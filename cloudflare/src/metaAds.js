@@ -32,25 +32,41 @@ export function normalizeAccount(get, prev = {}) {
   if (!ACCOUNT_RE.test(raw)) return { error: "광고 계정 번호(숫자, act_ 로 시작해도 됨)를 확인해 주세요." };
   const basis = str(get("basis")) === "all" ? "all" : "click";
   return { value: { accountId: digits(raw), name: str(get("name")).slice(0, 60),
-    margin: clamp(get("margin"), 1, 95, Number(prev.margin) || 30), organic: clamp(get("organic"), 0, 90, Number(prev.organic) || 0),
+    margin: clamp(str(get("margin")), 1, 95, get("margin") == null ? Number(prev.margin) || 30 : 30), organic: clamp(get("organic"), 0, 90, Number(prev.organic) || 0),
+    marginConfirmed: get("margin") == null ? Number(prev.margin_confirmed) === 1 : str(get("margin")) !== "",      // 빈칸 = 모름 (30% 로 가정)
     minClicks: Math.round(clamp(get("min_clicks"), 5, 1000, Number(prev.min_clicks) || 30)), vat: on(get("vat")),
     leadValue: Math.round(clamp(get("lead_value"), 0, 100_000_000, 0)), basis, managed: on(get("managed")), memo: str(get("memo")).slice(0, 300),
     reportEmail: get("report_email") == null ? str(prev.report_email) : emailOk(get("report_email")) ? str(get("report_email")).trim().toLowerCase() : "" } };
 }
 export async function saveAccount(db, s) {
-  await D.run(db, `INSERT INTO meta_accounts (account_id, name, margin, organic, min_clicks, vat, lead_value, basis, managed, memo, report_email, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+  await D.run(db, `INSERT INTO meta_accounts (account_id, name, margin, organic, min_clicks, vat, lead_value, basis, managed, memo, report_email, margin_confirmed, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
     ON CONFLICT(account_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
-      vat=excluded.vat, lead_value=excluded.lead_value, basis=excluded.basis, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email, updated_at=datetime('now')`,
-  s.accountId, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.leadValue, s.basis, s.managed ? 1 : 0, s.memo, s.reportEmail || "");
+      vat=excluded.vat, lead_value=excluded.lead_value, basis=excluded.basis, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email, margin_confirmed=excluded.margin_confirmed, updated_at=datetime('now')`,
+  s.accountId, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.leadValue, s.basis, s.managed ? 1 : 0, s.memo, s.reportEmail || "", s.marginConfirmed ? 1 : 0);
 }
 export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
 }
 // 자동 실행이 분석에 쓰는 설정 (naverads Settings.from_dict 와 같은 이름)
-export const settingsOut = (a) => ({ margin: Number(a.margin), organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
+export const settingsOut = (a) => ({ margin: Number(a.margin), marginConfirmed: Number(a.margin_confirmed) === 1, organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
   leadValue: Number(a.lead_value) || 0, basis: a.basis === "all" ? "all" : "click" });
+
+// 토큰으로 볼 수 있는 광고 계정: 매일 아침 자동 실행이 알려 준다. 메타 토큰이 GitHub 에만 있어도 콘솔에서 골라 추가할 수 있게
+export const META_FOUND_KEY = "meta_found";
+export async function saveFound(db, list, now = Date.now()) {
+  const accounts = (Array.isArray(list) ? list : []).slice(0, 100).map((a) => ({ id: digits(a && a.id), name: str(a && a.name).slice(0, 60),
+    status: Number(a && a.status) || 0, currency: str(a && a.currency).slice(0, 5) })).filter((a) => ACCOUNT_RE.test(a.id));
+  await D.setSetting(db, META_FOUND_KEY, JSON.stringify({ at: new Date(now).toISOString(), accounts }));
+  return accounts;
+}
+// 아직 등록하지 않은, 운영 중(status 1)인 계정만
+export async function foundAccounts(db, have) {
+  let v = null;
+  try { v = JSON.parse((await D.getSetting(db, META_FOUND_KEY)) || "null"); } catch {}
+  return ((v && Array.isArray(v.accounts) && v.accounts) || []).filter((a) => a && ACCOUNT_RE.test(str(a.id)) && a.status === 1 && !have.has(a.id));
+}
 
 // ---------- 리포트 ----------
 export async function getReport(db, id) {
@@ -224,6 +240,13 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     const rows = await listAccounts(db);
     return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, settings: settingsOut(a) })) });
   }
+  if (path === "/ads/api/meta/found") {
+    if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const body = await readJson(request, 65536);
+    if (body.error) return jres({ error: body.error }, body.status);
+    if (!body.value || !Array.isArray(body.value.accounts)) return jres({ error: "accounts 목록이 없습니다." }, 400);
+    return jres({ ok: true, saved: (await saveFound(db, body.value.accounts)).length });
+  }
   if (path === "/ads/api/meta/credentials") {
     // 운영사 콘솔 '열쇠 칸'의 메타 토큰, GitHub 에 또 넣지 않아도 되게. 꺼낼 때마다 기록을 남김 (값은 남기지 않음)
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -323,6 +346,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const { mailShell } = await import("./email.js");
   const name = account.name || `act_${account.account_id}`;
   const t = report.totals || {}, prof = report.mode === "profit";
+  const known = Number(account.margin_confirmed) === 1;      // 마진율을 모르면 남은 돈을 말하지 않음
   const since = new Date(now - 7 * DAY).toISOString();
   const acts = await D.all(db, "SELECT * FROM meta_actions WHERE account_id=? AND undone_at='' AND done_at > ? ORDER BY id DESC LIMIT 20", digits(account.account_id), since);
   const eff = Array.isArray(report.effects) ? report.effects : [];
@@ -331,7 +355,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
   const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
     ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, won(t.cost))}
-    ${prof ? row("광고로 생긴 매출", won(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) + row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", won(t.profit)) : ""}</table>`;
+    ${prof ? row("광고로 생긴 매출", won(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", won(t.profit)) : ""}</table>`;
   const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
     `<li style="margin:3px 0">${mesc(LEVELS[x.level] || "")} ${mesc(KINDS[x.kind] || x.kind)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${mesc(showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))})</span></li>`).join("")}</ul>`
     : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. 데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다.</p>`;

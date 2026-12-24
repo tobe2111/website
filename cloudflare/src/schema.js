@@ -1235,6 +1235,7 @@ CREATE TABLE IF NOT EXISTS meta_accounts (
   managed     INTEGER NOT NULL DEFAULT 1,
   memo        TEXT NOT NULL DEFAULT '',
   report_email TEXT NOT NULL DEFAULT '',   -- 광고주 주간 요약 받을 이메일 (v65)
+  margin_confirmed INTEGER NOT NULL DEFAULT 0, -- 1 = 마진율을 사람이 넣음, 0 = 기본 30% 로 가정한 값
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -2211,6 +2212,7 @@ async function migrateColumns(db) {
   managed     INTEGER NOT NULL DEFAULT 1,
   memo        TEXT NOT NULL DEFAULT '',
   report_email TEXT NOT NULL DEFAULT '',
+  margin_confirmed INTEGER NOT NULL DEFAULT 0,
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 )`).run();
@@ -2415,6 +2417,11 @@ async function migrateColumns(db) {
   {
     const haveM = new Set(((await db.prepare("PRAGMA table_info(meta_accounts)").all()).results || []).map((c) => c.name));
     if (!haveM.has("report_email")) await db.prepare("ALTER TABLE meta_accounts ADD COLUMN report_email TEXT NOT NULL DEFAULT ''").run();
+    // 이미 등록한 계정은 마진 칸이 채워져 있었으므로 넣은 값으로 본다 (구글과 같은 방식)
+    if (!haveM.has("margin_confirmed")) {
+      await db.prepare("ALTER TABLE meta_accounts ADD COLUMN margin_confirmed INTEGER NOT NULL DEFAULT 0").run();
+      await db.prepare("UPDATE meta_accounts SET margin_confirmed=1").run();
+    }
   }
 
   await romanizeSlugs(db);

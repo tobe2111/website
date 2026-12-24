@@ -52,7 +52,7 @@ test("메타 화면: 로그인 · 계정 추가 · 리포트 검사 · 자동 �
   assert.match(msgOf(await post("/super/meta/account", { account_id: "abc" })), /err=1/);
   assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_1234567", name: "가게", margin: "40", managed: "1", vat: "1" })), /err=1/);
   const api = await (await f("/ads/api/meta/accounts", { headers: { authorization: `Bearer ${token}` } })).json();
-  assert.deepEqual(api.accounts, [{ accountId: "1234567", name: "가게", managed: true, settings: { margin: 40, organic: 0, minClicks: 30, vat: true, leadValue: 0, basis: "click" } }]);
+  assert.deepEqual(api.accounts, [{ accountId: "1234567", name: "가게", managed: true, settings: { margin: 40, marginConfirmed: true, organic: 0, minClicks: 30, vat: true, leadValue: 0, basis: "click" } }]);
   assert.equal((await f("/ads/api/meta/accounts")).status, 401);
   assert.equal((await put("9999999", REPORT())).status, 404);
   assert.equal((await put("1234567", { ...REPORT(), channel: "google" })).status, 400);
@@ -371,4 +371,32 @@ test("운영사 첫 화면 할 일에 광고 승인 대기가 함께 뜬다", as
   assert.doesNotMatch(await (await f("/super", { headers: { cookie: jar } })).text(), /<b>77<\/b>/);
   await setSetting(env.DB, "ads_todo_cache", JSON.stringify({ at: Date.now() - 11 * 60000, counts: [0, 77, 0] }));
   assert.doesNotMatch(await (await f("/super", { headers: { cookie: jar } })).text(), /<b>77<\/b>/, "10분 지나면 새로 셈");
+});
+
+test("찾은 광고 계정: 자동 실행이 알려 준 목록에서 골라 추가 · 마진 빈칸은 '모름'이라 이익을 말하지 않음", async () => {
+  const send = (body, t = token) => f("/ads/api/meta/found", { method: "PUT", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await send({ accounts: [] }, "x")).status, 401);
+  assert.equal((await send({})).status, 400);
+  const list = [{ id: "act_6660001", name: "찾은가게<b>", status: 1, currency: "KRW" }, { id: "6660002", name: "닫힌가게", status: 101 }, { id: "abc", name: "이상", status: 1 }];
+  assert.equal((await (await send({ accounts: list })).json()).saved, 2);
+  const page = async () => (await f("/super/meta", { headers: { cookie: jar } })).text();
+  const h = await page();
+  assert.match(h, /아직 추가하지 않은 광고 계정/);
+  assert.match(h, /찾은가게&lt;b&gt;/);
+  assert.doesNotMatch(h, /닫힌가게/);
+  assert.match(msgOf(await post("/super/meta/found", { id: "6660009" })), /err=1/, "목록에 없는 번호는 받지 않음");
+  assert.match(msgOf(await post("/super/meta/found", { id: "6660001", margin_6660001: "" })), /1곳을 추가/);
+  const a = await M.getAccount(env.DB, "6660001");
+  assert.deepEqual([a.margin, a.margin_confirmed, a.vat, a.managed, a.min_clicks], [30, 0, 1, 1, 30]);
+  assert.equal(M.settingsOut(a).marginConfirmed, false);
+  assert.doesNotMatch(await page(), /id="meta-found"/);
+  assert.equal((await put("6660001", { ...REPORT(), marginHeld: 3 })).status, 200);
+  const block = (await page()).split('id="m-6660001"')[1].split("</section>")[0];
+  assert.match(block, /마진 확인 전/);
+  assert.match(block, /미뤄 둔 판단이 3건/);
+  assert.doesNotMatch(block, /100,000원|80,000원/, "이익 금액을 말하지 않음");
+  assert.doesNotMatch((await M.weeklyMail(env.DB, a, REPORT())).html, /광고로 남은 돈/);
+  await post("/super/meta/account", { account_id: "6660001", name: "찾은가게", margin: "45", vat: "1", managed: "1" });
+  assert.equal((await M.getAccount(env.DB, "6660001")).margin_confirmed, 1);
+  await M.deleteAccount(env.DB, "6660001");
 });
