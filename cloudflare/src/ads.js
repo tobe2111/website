@@ -584,7 +584,7 @@ export function scorecardLine(s) {
 //  입찰가 낮추기: 맞음 55% 미만 → '감액' 문턱 −0.05(덜 낮춤) · 80% 이상 → +0.05
 //  손해 키워드 끄기: 맞음 60% 미만 → 클릭이 100번 넘게 쌓인 키워드만 자동으로 끔
 export const LEARN_MIN = 20;
-export async function shadowLearning(db) {
+export async function shadowLearning(db, save = true) {
   const { all } = await shadowSummary(db);
   const o = (k) => (all && all.ops[k]) || { judged: 0, ok: 0 };
   const acc = (x) => (x.judged >= LEARN_MIN ? x.ok / x.judged : null);
@@ -595,7 +595,7 @@ export async function shadowLearning(db) {
     effDownStrict: ed != null && ed < 0.6, effUpOff: eu != null && eu < 0.5,
     basis: { bid_up: o("bid_up").judged, bid_down: o("bid_down").judged, off: o("off").judged, eff_down: o("eff_down").judged, eff_up: o("eff_up").judged },
     recorded: Object.values((all && all.ops) || {}).reduce((a, x) => a + (Number(x.n) || 0), 0) };
-  await D.setSetting(db, "ads_learning", JSON.stringify(out)).catch(() => {});
+  if (save) await D.setSetting(db, "ads_learning", JSON.stringify(out)).catch(() => {});
   return out;
 }
 
@@ -735,7 +735,7 @@ export async function handleApi({ env, db, url, request }) {
     // 엔진 리허설용: 고객 설정을 읽기만 (sync 처럼 고객을 등록하거나 '마지막 실행' 시각을 바꾸지 않음)
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const clients = await clientsOut(db);
-    return jres({ clients });
+    return jres({ clients, learning: await shadowLearning(db, false).catch(() => null) });
   }
   if (path === "/ads/api/gate-preview") {
     // 엔진 리허설용: '이 리포트가 오면 자동 운영이 무엇을 쉬겠나'를 저장 · 실행 없이 판정만 (마진 · 기준선 · 판단 기준)
