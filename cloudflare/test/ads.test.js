@@ -2321,3 +2321,18 @@ test("성적표: 평소 오르내리는 폭의 2.5배를 넘을 때만 좋아졌
   assert.match(A.scorecardLine(wild), /아직 좋아졌다 · 나빠졌다고 말할 수 없음/);
   assert.match(A.scorecardLine(none), /결론은 보류/);
 });
+
+test("이익 브레이크 안내: 평소 오르내리던 폭 안이면 '급히 볼 일은 아님', 크거나 모르면 '원인을 확인' (12-24)", async () => {
+  const db = makeEnv().DB, day = (i) => new Date(Date.now() - (i + 1) * 86400000).toISOString().slice(0, 10);
+  const brake = async (id, weekly) => {
+    await A.syncClients(db, [{ id, name: "B" + id }]);
+    for (let i = 0; i < 23; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, sales) VALUES (?,?,?,?,?)", id, day(i), 10000, i < 9 ? 3000 : 10000, i < 9 ? 26000 : 40000);
+    await D.run(db, "INSERT INTO ads_actions (customer_id, item_id, done_at, by_who, op, applied) VALUES (?,'nkw-1',?, 'auto','bid_up',1)", id, new Date().toISOString());
+    if (weekly) await D.run(db, "INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))", id, JSON.stringify({ weeklyPast: weekly }));
+    return A.autoBrake(db, await A.getClient(db, id));
+  };
+  const weeks = (amp) => Array.from({ length: 20 }, (_, i) => [70000, 70, 9, 280000 + (i % 2 ? amp : -amp)]);
+  const wild = await brake("82201", weeks(150000)), calm = await brake("82202", weeks(1000)), none = await brake("82203", null);
+  for (const b of [wild, calm, none]) assert.match(b, /^이익 브레이크/);        // 쉬는 것은 셋 다 같음
+  assert.match(wild, /급히 볼 일은 아님/); assert.match(calm, /원인을 확인해 주세요/); assert.match(none, /원인을 확인해 주세요/);
+});
