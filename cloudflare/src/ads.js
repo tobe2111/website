@@ -3206,6 +3206,36 @@ export function platformLanding(t) {
 export function clientPlatform(c) {
   try { const t = JSON.parse((c && c.last_tracking) || "null"); return t && t.status !== "ok" ? platformLanding(t) : ""; } catch { return ""; }
 }
+// ---------- 전화 · 예약 건수 (사장님이 직접 넣음) ----------
+// 플레이스 · 블로그로 가는 광고는 손님이 전화했는지 자동으로 셀 수 없다. 한 달에 한 번 숫자 하나만 넣으면 1건에 광고비가 얼마 들었는지 보여 준다.
+// 광고비 기록이 1일부터 빠짐없이 있는 달만 (중간부터 쌓인 달은 1건당 비용이 싸 보여 거짓이 됨)
+export const CALLS_MAX = 20000;
+const prevMonth = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 2, 1)).toISOString().slice(0, 7);
+export async function callMonths(db, id, now = Date.now()) {
+  const cur = ymdOf(dayNum(new Date(now + 9 * 3600000).toISOString().slice(0, 10))).slice(0, 7), prev = prevMonth(cur);
+  const [hist, saved] = await Promise.all([
+    D.all(db, "SELECT substr(date,1,7) m, COUNT(*) d, MAX(date) b, SUM(cost) c FROM ads_history WHERE customer_id=? AND date>=? GROUP BY 1", String(id), prev + "-01"),
+    D.all(db, "SELECT month, n, cost, through FROM ads_calls WHERE customer_id=? ORDER BY month DESC LIMIT 12", String(id)).catch(() => [])]);
+  const open = [];
+  for (const m of [cur, prev]) {
+    const h = hist.find((x) => x.m === m), last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate();
+    if (!h || Number(h.d) !== Number(String(h.b).slice(8)) || !(Number(h.c) > 0) || (m === prev && Number(h.d) !== last)) continue;
+    const s = saved.find((x) => x.month === m);
+    open.push({ month: m, through: h.b, cost: Math.round(Number(h.c)), done: Number(h.d) === last, saved: s ? { n: Number(s.n), cost: Number(s.cost), through: s.through } : null });
+  }
+  return { open, past: saved.filter((s) => !open.some((o) => o.month === s.month)).slice(0, 5).map((s) => ({ month: s.month, n: Number(s.n), cost: Number(s.cost), through: s.through })) };
+}
+export async function saveCalls(db, id, month, raw, now = Date.now()) {
+  const row = (await callMonths(db, id, now)).open.find((x) => x.month === String(month || ""));
+  if (!row) return { error: "이 달은 지금 넣을 수 없습니다. 새로고침한 뒤 다시 해 주세요." };
+  const v = String(raw ?? "").replace(/[,\s건]/g, "");
+  if (!v) { await D.run(db, "DELETE FROM ads_calls WHERE customer_id=? AND month=?", String(id), row.month); return { ok: true, n: null }; }
+  if (!/^\d{1,6}$/.test(v) || Number(v) > CALLS_MAX) return { error: "건수는 0부터 20,000 사이 숫자로 넣어 주세요. (예: 12)" };
+  await D.run(db, `INSERT INTO ads_calls (customer_id, month, n, cost, through, updated_at) VALUES (?,?,?,?,?,?)
+    ON CONFLICT(customer_id, month) DO UPDATE SET n=excluded.n, cost=excluded.cost, through=excluded.through, updated_at=excluded.updated_at`,
+    String(id), row.month, Number(v), row.cost, row.through, new Date(now).toISOString());
+  return { ok: true, n: Number(v) };
+}
 // 네이버 고객의 매출 추적이 지금 어느 상태인지 (구매 추적 점검 · 모든 매체 한눈에가 같은 말을 쓰게 한 곳에서 정함)
 // ok 매출이 잡힘 · lead 우리 문의 추적이 돌고 있음 · platform 네이버 화면으로 바로 가 붙일 수 없음 · silent 코드는 있는데 매출 0 · install 코드 없음 · unknown 주소를 모름
 export function trackState(c, now = Date.now()) {
