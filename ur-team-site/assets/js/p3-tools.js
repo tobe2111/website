@@ -2128,7 +2128,12 @@
     box.innerHTML = '<span class="tl__qload-ico" aria-hidden="true"><i class="tl__spin"></i></span><div class="tl__qload-tx"><b></b><span></span><i class="tl__qbar" aria-hidden="true"><i></i></i><small></small></div>';
     box.querySelector("b").textContent = has ? (EN ? "Checking more materials…" : "다른 소재 가격도 확인하는 중…") : QW.h;
     box.querySelector("small").textContent = QW.t;
-    const sp = box.querySelector(".tl__qload-tx > span"), tick = () => { if (!box.isConnected && sp.textContent) return clearInterval(iv); const sec = (Date.now() - (qwaitAt || Date.now())) / 1000; sp.textContent = QW.s[Math.min(QW.s.length - 1, sec < 4 ? 0 : sec < 10 ? 1 : sec < 22 ? 2 : 3)]; };
+    const sp = box.querySelector(".tl__qload-tx > span"), tick = () => { if (!box.isConnected && sp.textContent) return clearInterval(iv); const sec = (Date.now() - (qwaitAt || Date.now())) / 1000; sp.textContent = sec > 40 ? (EN ? "Taking longer than usual" : "평소보다 오래 걸리고 있어요") : QW.s[Math.min(QW.s.length - 1, sec < 4 ? 0 : sec < 10 ? 1 : sec < 22 ? 2 : 3)]; };
+    if (!has && parts.length) { // 오래 걸리면 기다리지 않고 문의할 길을 한 줄로 보여 준다
+      const w = d.createElement("button"); w.type = "button"; w.className = "tl__golink"; w.hidden = true; w.style.cssText = "margin:4px 0 -6px;font-size:14px;text-align:left"; w.textContent = EN ? "Send a request instead" : "기다리지 않고 문의하기";
+      w.addEventListener("click", () => { w.disabled = true; beacon("lead"); choose({ adv: 1 }); }); box.querySelector(".tl__qload-tx").appendChild(w);
+      const wt = setInterval(() => { if ((Date.now() - (qwaitAt || Date.now())) > 40000) { w.hidden = false; clearInterval(wt); } else if (qwaitAt && !box.isConnected && Date.now() - born > 2000) clearInterval(wt); }, 1000), born = Date.now();
+    }
     const iv = setInterval(tick, 1000); tick();
     if (!has) { box.appendChild(proBox(qwaitAt)); for (let i = 0; i < 2; i++) { const sk = d.createElement("div"); sk.className = "tl__qsk"; sk.setAttribute("aria-hidden", "true"); sk.innerHTML = "<i></i><i></i><i></i>"; box.appendChild(sk); } }
     return box;
@@ -2153,6 +2158,7 @@
   async function post0(u, body) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000); // 한 번에 20초까지만
     try { const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ac.signal }); if (!r.ok) throw new Error(r.status); return r.json(); } finally { clearTimeout(t); } }
   let qbusy = null;
+  const late = (ms) => { const a = new AbortController(); setTimeout(() => a.abort(), ms); return a.signal; };
   const QMAX = 30 * 1024 * 1024; // 공장이 받는 파일 크기
   const lighten = (m, target) => new Promise((ok, no) => {
     const w = new Worker("/assets/js/p3-simplify.js?v=1"), end = (f, v) => { clearTimeout(t); w.terminate(); f(v); }, t = setTimeout(() => end(no, new Error("time")), 60000);
@@ -2177,7 +2183,8 @@
       qc.slim = slim; if (qdlg && qc === qcache) { const o = qdlg.querySelector(".tl__basis"); if (o) o.replaceWith(basisBox(Math.max(1, Math.round(+qdlg.querySelector("input").value || 1)), true)); }
     }
     const fd = new FormData(); fd.append("file", blob, safe(baseName) + ".stl"); fd.append("name", safe(baseName) + ".stl");
-    const up = await (await fetch("/api/quote/upload", { method: "POST", body: fd })).json().catch(() => ({})); if (!up.id) { qc.why = "업로드 실패"; return qc; }
+    const up = await fetch("/api/quote/upload", { method: "POST", body: fd, signal: late(120000) }).then((r) => r.json()).catch(() => ({})); // 2분 안에 못 올리면 '견적 요청'으로 (예전에는 끝없이 기다렸다)
+    if (!up.id) { qc.why = "업로드 실패"; return qc; }
     qc.id = up.id;
     say(EN ? "Ready. Your file was sent only to calculate the quote." : "준비됐습니다. 파일은 견적을 계산하려고만 보냈습니다."); // '어디에도 올라가지 않았습니다'가 견적 뒤에도 남아 있던 것
     const until = Date.now() + 90000; // 공장 분석은 보통 10~50초 (붐비면 더). 90초까지는 기다리고, 그래도 안 되면 '견적 요청' 줄로 문의를 받는다
@@ -2389,15 +2396,31 @@
           fd.set("lines", JSON.stringify(all.map((l) => ({ item: `${l.name} · ${l.r.label} (${l.r.how})`, qty: l.qty, krw: l.r.own ? l.r.prod ?? l.r.krw : l.r.krw, kind: l.r.own ? "own" : "jlc",
             fid: l.r.own ? "" : l.r.fid || "", mat: l.r.o ? l.r.o.mat || "" : "", color: l.r.o ? l.r.o.color || "" : "", fast: !!l.r.fast, cfid: l.cfid, slim: l.slim, geo: l.geo }))));
           all.forEach((l, k) => { if (l.file) fd.set(k ? "file" + k : "file", l.file, l.fname); });
-          const j = await (await fetch("/api/p3/instant", { method: "POST", body: fd })).json();
+          const j = await fetch("/api/p3/instant", { method: "POST", body: fd, signal: late(75000) }).then((r) => r.json()).catch(() => ({}));
           if (j.ok && j.url) { window.gtag && gtag("event", q ? "p3_quote_doc" : "p3_pay_start", { value: cartSum(all), currency: "KRW", qab: AB }); if (!q) abHit("pay"); try { localStorage.removeItem("ut-lastq"); } catch (er) {} QCART.length = 0; location.href = j.url; return; }
-          msg.textContent = j.message || "주문서를 만들지 못했어요.";
+          if (/(넣어 주세요|동의해 주세요)\.$/.test(j.message || "")) { msg.textContent = j.message; btn.disabled = false; return; }
+          // 견적서 · 주문서를 만들지 못했을 때: 적은 내용과 모델로 일반 문의를 남긴다 (연락처까지 적은 손님을 놓치지 않게)
+          const plain = async () => {
+            msg.textContent = "문의로 보내는 중…"; const g = new FormData(), v = (n) => String(fd.get(n) || "").trim();
+            for (const n of ["name", "phone", "email", "page", "referrer", "utm_source", "utm_medium", "utm_campaign", "ab"]) if (v(n)) g.append(n, v(n));
+            g.append("funnel", "instant-quote"); g.append("lang", "ko");
+            g.append("message", `[견적서 자동 만들기 실패 → 문의로 접수]${v("company") ? " " + v("company") : ""}\n` + all.map((l) => `- ${l.name} · ${l.r.label} (${l.r.how}) · ${l.qty}개 · 화면에서 본 금액 ${wonFmt(l.r.krw)}`).join("\n") + (v("msg") ? `\n\n[손님 질문]\n${v("msg")}` : "") + (all.length > 1 ? "\n\n첨부는 첫 번째 모델만 있습니다." : ""));
+            if (all[0].file) g.append("attachment", all[0].file, all[0].fname);
+            const a = await fetch("/api/lead", { method: "POST", body: g, signal: late(60000) }).catch(() => null);
+            if (!a || !a.ok || a.status === 204) { msg.textContent = "지금은 보내지 못했어요. 잠시 뒤 다시 누르거나 카카오톡 채널 '유어팀'으로 보내 주세요."; btn.disabled = false; return; }
+            const no = ((await a.json().catch(() => ({}))) || {}).no; QCART.length = 0; cartDraw(); btn.textContent = "문의를 받았어요";
+            msg.textContent = `견적서 대신 문의로 받았어요${no ? ` (문의 번호 ${no})` : ""}. 모델을 보고 영업일 1일 안에 연락드릴게요.`;
+            try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: AB }); } catch (er) {}
+          };
+          if (q) { await plain(); return; }
+          msg.textContent = (j.message || "주문서를 만들지 못했어요.") + " "; const pb = d.createElement("button"); pb.type = "button"; pb.className = "tl__golink"; pb.textContent = "이 내용으로 문의 남기기";
+          pb.addEventListener("click", () => { btn.disabled = true; plain(); }); msg.appendChild(pb);
         } catch (er) { msg.textContent = "연결이 끊겼어요. 다시 시도해 주세요."; }
         btn.disabled = false;
       });
       root.appendChild(pdlg);
     }
-    pdlg._r = r ? { r, qty } : null;
+    pdlg._r = r ? { r, qty } : null; pdlg.querySelector("button[type=submit]").disabled = false;
     const fm = pdlg.querySelector("form"); fm.mode.value = mode === "quote" ? "quote" : "pay"; pdlg.querySelector(".p3-mode").hidden = mode === "quote"; pdlg._mode(); // '이 소재로 문의'로 들어오면 결제 방법을 다시 묻지 않는다
     const all = QCART.map((l) => [l.name, l.r, l.qty]).concat(r ? [[baseName, r, qty]] : []);
     pdlg.querySelector("[data-pt]").textContent = all.length > 1 ? `모델 ${all.length}개 · 합계 ${wonFmt(cartSum(all.map((a) => ({ r: a[1] }))))}` : r ? `${r.label} · ${qty}개 · ${wonFmt(r.krw)}` : "";
