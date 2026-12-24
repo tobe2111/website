@@ -1731,7 +1731,7 @@ function qdocPage(q, id, bank, msg, env, asked, bizMsg, againMsg) {
 var p=TossPayments(${JSON.stringify(String(env.TOSS_CLIENT_KEY).trim())}).payment({customerKey:TossPayments.ANONYMOUS});
 await p.requestPayment({method:"CARD",amount:{currency:"KRW",value:${sm.total}},orderId:${JSON.stringify("Q" + id.slice(0, 20) + "-")}+Date.now().toString(36),orderName:${JSON.stringify(("유어팀 견적 " + q.no).slice(0, 90))},
 customerName:${JSON.stringify(String(q.customer || "").slice(0, 40))},successUrl:location.origin+"/q/${h(id)}/paid",failUrl:location.origin+"/q/${h(id)}?fail=1"});}catch(e){m.textContent=(e&&e.message)||"결제를 시작하지 못했습니다.";}};</script>` : "";
-  const act = (q.acceptedAt || q.paidAt || expired) ? (expired ? `<p class="warn">유효 기간이 지난 견적서입니다. 다시 견적을 요청해 주세요.</p>` : (q.paidAt ? "" : payBtn))
+  const act = (q.acceptedAt || q.paidAt || expired) ? (expired ? "" : (q.paidAt ? "" : payBtn))
     : `${payBtn}<form method="post" action="/q/${h(id)}/accept"><button${canPay ? ' class="alt"' : ""}>${canPay ? "계좌이체로 주문 확정" : "이 견적으로 주문 확정"}</button></form><p class="s">${canPay ? "카드로 결제하거나, 계좌이체로 주문을 확정하면 입금 안내가 나옵니다." : "주문을 확정하면 입금 안내가 나옵니다."} 궁금한 점은 <a href="${ORG.kakao}">카카오톡</a> · ${ORG.phone} 으로 연락 주세요.</p>`;
   return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>견적서 ${h(q.no)} | ${ORG.name}</title>
 <style>body{margin:0;background:#f4f5f7;color:#0f1216;font:15px/1.6 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}main{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dfe3e8;padding:32px}
@@ -1784,9 +1784,16 @@ function qdocBizBox(id, q, bizMsg) {
 f.addEventListener("submit",function(){try{var o={};["name","no","ceo","who","email"].forEach(function(k){o[k]=f[k].value;});localStorage.setItem(K,JSON.stringify(o));}catch(e){}});})();</script>`;
 }
 // 견적서 '같은 걸로 다시 주문': 결제 · 주문 확정한 견적에서 단추 하나로 같은 내용의 새 문의를 만든다(파일은 지난 문의에 있음, 새 견적서는 사람이 확인 뒤 보냄)
+// 유효 기간이 지난(아직 확정 · 결제 안 한) 견적서에서는 같은 단추가 '새 견적 받기'가 된다 — 예전에는 글 한 줄만 나와 손님이 할 수 있는 일이 없었다 (2026-12-24)
+const qdocOld = (q) => !q.paidAt && !q.acceptedAt && Date.now() > q.at + (q.validDays || 14) * 86400e3;
 function qdocAgainBox(id, q, msg) {
-  if (!q.paidAt && !q.acceptedAt) return "";
-  const ok = /받았/.test(msg || "");
+  const old = qdocOld(q); if (!q.paidAt && !q.acceptedAt && !old) return "";
+  const ok = /받았/.test(msg || "") || (old && !!q.againAt);
+  if (old) return `<style>.again{margin-top:22px;border:1px solid #1747e6;border-radius:6px;background:#f5f8ff;padding:18px}.again h2{font-size:17px;margin:0 0 4px}.again label{display:block;margin-top:10px;font-size:14px}.again input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #c9cfd8;border-radius:4px;font:inherit}@media print{.again{display:none}}</style>
+<section class="again" id="again" aria-labelledby="again-h"><h2 id="again-h">${ok ? "새 견적 요청을 받았습니다" : "유효 기간이 지났습니다. 새 견적을 보내 드릴까요?"}</h2>${msg && !/받았/.test(msg) ? `<p class="warn" style="margin:6px 0">${h(msg)}</p>` : ""}
+${ok ? `<p class="s" style="margin:0">담당자가 확인한 뒤 영업일 기준 1일 안에 연락드립니다.</p>` : `<p class="s" style="margin:0">같은 내용으로 다시 계산해 드립니다. 파일을 또 올리지 않으셔도 됩니다. 재료값이나 환율이 바뀌었으면 금액이 조금 다를 수 있습니다.</p>
+<form method="post" action="/q/${h(id)}/again"><label>바꿀 점 (선택)<input type="text" name="memo" maxlength="300" placeholder="예) 수량을 20개로, 색은 검은색으로"></label>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><button type="submit">새 견적 받기</button></form>`}<p class="s" style="margin:12px 0 0">급하시면 <a href="${ORG.kakao}" target="_blank" rel="noopener">카카오톡</a>이나 <a href="tel:${ORG.phone.replace(/[^0-9]/g, "")}">전화 ${ORG.phone}</a>로 물어봐 주세요.</p></section>`;
   return `<style>.again{margin-top:20px;border:1px solid #dfe3e8;border-radius:6px;padding:14px 16px}.again h2{font-size:16px;margin:0 0 4px}.again label{display:block;margin-top:10px;font-size:14px}.again input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #c9cfd8;border-radius:4px;font:inherit}@media print{.again{display:none}}</style>
 <section class="again" id="again" aria-labelledby="again-h"><h2 id="again-h">같은 걸로 다시 주문</h2>${msg ? `<p class="${ok ? "ok" : "warn"}" style="margin:6px 0">${h(msg)}</p>` : ""}
 ${ok ? "" : `<p class="s" style="margin:0">지난번과 같은 파일 · 소재로 다시 만들고 싶으면 눌러 주세요. 파일을 다시 올리지 않아도 됩니다. 담당자가 확인한 뒤 새 견적서를 보내 드립니다(재료값 · 환율이 바뀌었으면 금액이 조금 다를 수 있어요).</p>
@@ -1795,20 +1802,20 @@ ${ok ? "" : `<p class="s" style="margin:0">지난번과 같은 파일 · 소재�
 }
 async function qdocAgain(req, env, kv, id, q) {
   const back = (m) => new Response(null, { status: 303, headers: { location: "/q/" + id + "?again=" + encodeURIComponent(m) + "#again" } });
-  if (!q.paidAt && !q.acceptedAt) return back("결제하거나 주문을 확정한 견적에서만 쓸 수 있어요.");
+  const old = qdocOld(q); if (!q.paidAt && !q.acceptedAt && !old) return back("결제하거나 주문을 확정한 견적에서만 쓸 수 있어요.");
   if (shopBusy(req, 4)) return back("잠시 뒤 다시 보내 주세요.");
   const f = await req.formData().catch(() => null); if (!f) return back("내용을 읽지 못했습니다.");
   if (String(f.get("website") || "")) return back("받았습니다.");
   const now = Date.now(); if (q.againAt && now - q.againAt < 10 * 60e3) return back("받았습니다. 방금 보내 주신 요청을 확인하고 있어요.");
   const S = (k, m) => String(f.get(k) || "").replace(/[<>]/g, "").trim().slice(0, m), qty = S("qty", 60), memo = S("memo", 300);
-  const old = q.lead ? await kv.get("lead:" + q.lead, "json").catch(() => null) : null;
+  const prev = q.lead ? await kv.get("lead:" + q.lead, "json").catch(() => null) : null;
   const nid = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
-  const lead = { status: "new", at: now, notes: "", name: (old && old.name) || q.customer || "", phone: (old && old.phone) || "", email: (old && old.email) || "", funnel: "reorder", page: "/3d-printing/",
-    reorderOf: q.lead || "", message: `[3D프린팅 같은 걸로 다시 주문] 지난 견적 ${q.no}\n` + (q.items || []).map((it) => `- ${it.name}${it.qty > 1 ? ` × ${it.qty}` : ""}`).join("\n") + `\n원하는 수량: ${qty || "지난번과 같게"}` + (memo ? `\n바꿀 점: ${memo}` : "") + (q.lead ? `\n모델 파일 · 사업자 정보는 지난 문의(${q.lead})에 있습니다` : "") };
+  const lead = { status: "new", at: now, notes: "", name: (prev && prev.name) || q.customer || "", phone: (prev && prev.phone) || "", email: (prev && prev.email) || "", funnel: "reorder", page: old ? (prev && prev.page) || "/3d-printing/" : "/3d-printing/",
+    reorderOf: q.lead || "", message: `${old ? `[유효 기간 지난 견적 · 새 견적 요청] 지난 견적 ${q.no}` : `[3D프린팅 같은 걸로 다시 주문] 지난 견적 ${q.no}`}\n` + (q.items || []).map((it) => `- ${it.name}${it.qty > 1 ? ` × ${it.qty}` : ""}`).join("\n") + `\n원하는 수량: ${qty || "지난번과 같게"}` + (memo ? `\n바꿀 점: ${memo}` : "") + (q.lead ? `\n모델 파일 · 사업자 정보는 지난 문의(${q.lead})에 있습니다` : "") };
   if (q.biz) lead.biz = q.biz;
   await kv.put("lead:" + nid, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
   q.againAt = now; await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
-  await ownerAlert(env, `다시 주문 요청 · 지난 견적 ${q.no} ${lead.name}${qty ? " · 수량 " + qty : ""}${memo ? " · " + memo : ""} — 관리자 > 문의함에서 새 견적서를 보내 주세요`).catch(() => {});
+  await ownerAlert(env, `${old ? "새 견적 요청(유효 기간 지남)" : "다시 주문 요청"} · 지난 견적 ${q.no} ${lead.name}${qty ? " · 수량 " + qty : ""}${memo ? " · " + memo : ""} — 관리자 > 문의함에서 새 견적서를 보내 주세요`).catch(() => {});
   return back("받았습니다. 담당자가 확인한 뒤 새 견적서를 보내 드립니다.");
 }
 async function qdocBiz(req, env, kv, id, q) {
