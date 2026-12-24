@@ -531,7 +531,7 @@
 .ads-verdict.is-warn{background:#fff4e5;color:#9a4d00}.ads-verdict.is-warn i{background:#f59e0b}
 .ads-verdict.is-bad{background:#fdecec;color:#b42318}.ads-verdict.is-bad i{background:#dc2626}
 .ads-hero2-h{margin:6px 0 0;font-size:clamp(1.35rem,2.6vw,1.9rem);line-height:1.38;letter-spacing:-.035em;font-weight:700;color:#0f1216}
-.ads-hero2-h em{font-style:normal;color:#1747e6}
+.ads-hero2-h em{font-style:normal;color:#1747e6;white-space:nowrap}
 .ads-hero2-sub{margin:12px 0 0;font-size:15px;line-height:1.7;color:#4b5563}
 .ads-hero2-meta{margin:12px 0 0;font-size:12.5px;color:#6b7280}
 .ads-gauge{background:#f7f8fa;border:1px solid #eef0f3;border-radius:12px;padding:20px 22px}
@@ -694,7 +694,7 @@
 .ads .ads-agree{transition:border-color .15s ease,background-color .15s ease}
 .ads .ads-agree:has(input:checked){border-color:var(--brand,#1f6cff);background:var(--brand-tint,#edf2ff);box-shadow:0 0 0 1px var(--brand,#1f6cff) inset}
 /* 마진율 상자의 '자동 운영도 켜기': 체크박스가 글과 떨어져 보이지 않게 */
-.ads .ads-margin-form label.ads-small{display:flex;gap:8px;align-items:flex-start}
+.ads .ads-margin-form label.ads-small:has(> input){display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin-top:0}
 .ads .ads-margin-form input[type=checkbox]{width:auto;flex:none;margin:3px 0 0}
 @media (prefers-reduced-motion:reduce){.ads .ads-agree{transition:none}}
 
