@@ -971,7 +971,10 @@
   const COLORS = [[.15, .36, .96], [.93, .45, .12], [.12, .62, .42], [.78, .2, .5], [.55, .38, .9], [.85, .68, .1], [.1, .6, .75], [.6, .4, .25], [.4, .55, .15], [.9, .3, .3]];
   const colOf = (i) => parts[i].col || parts[i].autoCol || { c: parts.length === 1 ? COLORS[0] : COLORS[i % COLORS.length], a: 1 };
   const colorOf = (i) => colOf(i).c;
-  if (gl) {
+  // 그래픽 가속(WebGL2)이 꺼진 브라우저에서는 간단한 방식(draw2d)으로 그린다. 빈 화면에 "준비됐습니다"만 뜨지 않게
+  const c2 = gl ? null : cv.getContext("2d");
+  const vnote = (t) => { let n = d.querySelector("[data-view-note]"); if (!n) { n = d.createElement("p"); n.className = "tl__vnote"; n.dataset.viewNote = ""; n.setAttribute("role", "status"); cv.after(n); } n.textContent = t; n.hidden = !t; };
+  function glInit() {
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     prog = gl.createProgram();
     // uM: 0 = 부품 한 색, 1 = 꼭짓점마다 색, 2 = 겉면 그림, 3 = 둘 다. uDim: 다른 부품을 가리킬 때 흐리게
@@ -987,11 +990,18 @@
         o=vec4(b*k+sp*.25,uA); }`));
     gl.linkProgram(prog);
   }
+  if (gl) {
+    glInit();
+    // 그래픽이 중간에 끊기면(절전 · 그래픽 드라이버 재시작) 되살아났을 때 다시 그린다
+    let lostT = 0;
+    cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lostT = setTimeout(() => vnote(EN ? "The 3D view stopped. Please reload the page and open the file again." : "3D 화면이 멈췄습니다. 페이지를 새로고침한 뒤 파일을 다시 열어 주세요."), 2500); });
+    cv.addEventListener("webglcontextrestored", () => { clearTimeout(lostT); vnote(""); glInit(); fx = []; glBufs = []; glTex = new Map(); vao = null; const z = zoom; if (info) { upload(); zoom = z; } });
+  }
   const U = (n) => gl.getUniformLocation(prog, n);
   // 파일 색 · 그림으로 그리는 부품은 삼각형을 풀어(꼭짓점 자리마다) 따로 올리고, 나머지는 예전처럼 한 버퍼에 모아 그린다
   let fx = [], glBufs = [], glTex = new Map();
   function upload() {
-    if (!gl) return;
+    if (!gl) { zoom = 1; ms.pts = []; ms.cut = 1; if (ms.sync) ms.sync(); vnote(EN ? "Graphics acceleration is off in this browser, so you are seeing a simplified view." : "이 브라우저는 그래픽 가속이 꺼져 있어 간단한 그림으로 보여 드립니다."); kick(); return; }
     for (const b of glBufs) gl.deleteBuffer(b); glBufs = []; for (const f of fx) if (f) gl.deleteVertexArray(f.vao); fx = []; if (vao) gl.deleteVertexArray(vao);
     const buf = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); glBufs.push(b); return b; };
     const aP = gl.getAttribLocation(prog, "aP"), aC = gl.getAttribLocation(prog, "aC"), aT = gl.getAttribLocation(prog, "aT");
@@ -1024,8 +1034,33 @@
   // 치수 재기 · 단면 보기 (뷰어 · 변환 페이지에서만 단추가 나온다). pts = 고른 점(모델 좌표 mm), cut = 1 이면 자르지 않음
   const ms = { mode: "", pts: [], ax: 0, sg: 1, cut: 1, sync: null, over: null };
   const cutPlane = () => { if (ms.cut >= 1 || !info) return [0, 0, 0, 1]; const v = [0, 0, 0, ms.sg * (info.mn[ms.ax] + info.size[ms.ax] * ms.cut)]; v[ms.ax] = ms.sg; return v; };
+  function draw2d() { // WebGL 없이 그리기: 가까운 면이 앞에 오게 점마다 깊이를 비교한다 (작은 크기로 그려 늘린다)
+    const cw = cv.clientWidth, ch = cv.clientHeight; if (!c2 || !cw || !ch) return;
+    const r = Math.min(1, 640 / cw), w = Math.round(cw * r), h = Math.round(ch * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const im = c2.createImageData(w, h), px = im.data, zb = new Float32Array(w * h), K = { ...camK(), w, h }, P = cutPlane();
+    parts.forEach((p, i) => {
+      if (!p.on) return; const c = colOf(i).c, dim = hi >= 0 && hi !== i, n = p.pos.length / 3, V = new Float32Array(n * 3), I = p.idx;
+      for (let k = 0; k < n; k++) { const q = toScreen(K, p.pos[k * 3], p.pos[k * 3 + 1], p.pos[k * 3 + 2]); V[k * 3] = q[0]; V[k * 3 + 1] = q[1]; V[k * 3 + 2] = 1 / q[2]; }
+      const f = 2.4 * h / 2 * Math.min(K.asp, 1), vx = (a) => (V[a] - w / 2) / f / V[a + 2], vy = (a) => (h / 2 - V[a + 1]) / f / V[a + 2];
+      for (let t = 0; t < I.length; t += 3) {
+        const a = I[t] * 3, b = I[t + 1] * 3, e = I[t + 2] * 3;
+        if (ms.cut < 1) { let s = 0; for (const q of [a, b, e]) s += P[0] * p.pos[q] + P[1] * p.pos[q + 1] + P[2] * p.pos[q + 2]; if (s / 3 > P[3]) continue; }
+        const ax = V[a], ay = V[a + 1], bx = V[b], by = V[b + 1], ex = V[e], ey = V[e + 1], ar = (bx - ax) * (ey - ay) - (ex - ax) * (by - ay); if (!ar) continue;
+        const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, ex) - .5)), x1 = Math.min(w - 1, Math.floor(Math.max(ax, bx, ex) - .5)), y0 = Math.max(0, Math.ceil(Math.min(ay, by, ey) - .5)), y1 = Math.min(h - 1, Math.floor(Math.max(ay, by, ey) - .5));
+        if (x0 > x1 || y0 > y1) continue;
+        const X = vx(a), Y = vy(a), Z = -1 / V[a + 2], ux = vx(b) - X, uy = vy(b) - Y, uz = -1 / V[b + 2] - Z, wx = vx(e) - X, wy = vy(e) - Y, wz = -1 / V[e + 2] - Z;
+        let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1, g = nz < 0 ? -1 / l : 1 / l; nx *= g; ny *= g; nz *= g;
+        const li = .32 + .62 * Math.max(0, nx * .398 + ny * .697 + nz * .597) + .14 * Math.max(0, nx * -.808 + ny * .115 + nz * .577), R = c.map((v) => Math.min(255, (dim ? v * .25 + .6 : v) * li * 255));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const u = ((ex - bx) * (y + .5 - by) - (ey - by) * (x + .5 - bx)) / ar, v = ((ax - ex) * (y + .5 - ey) - (ay - ey) * (x + .5 - ex)) / ar, s = 1 - u - v; if (u < 0 || v < 0 || s < 0) continue;
+          const D = u * V[a + 2] + v * V[b + 2] + s * V[e + 2], o = y * w + x; if (D <= zb[o]) continue; zb[o] = D; px[o * 4] = R[0]; px[o * 4 + 1] = R[1]; px[o * 4 + 2] = R[2]; px[o * 4 + 3] = 255;
+        }
+      }
+    });
+    c2.putImageData(im, 0, 0); if (ms.over) ms.over();
+  }
   function draw() {
-    raf = 0; if (!gl || !info) return;
+    raf = 0; if (!info) return; if (!gl) return draw2d(); if (gl.isContextLost()) return;
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
@@ -1402,6 +1437,16 @@
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("is-over"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("is-over"));
   zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("is-over"); load(e.dataTransfer.files); });
+  pick.addEventListener("click", () => { pick.value = ""; }); // 같은 파일을 다시 골라도 열리게
+  cv.addEventListener("click", () => { if (!info) pick.click(); }); // 아직 빈 3D 화면을 눌러도 파일 고르기가 열리게
+  // 점선 칸이 아닌 곳(큰 3D 화면, 제목 옆)에 놓아도 연다. 문의서 · 창 안은 그쪽이 받는다
+  const stray = (e) => !e.defaultPrevented && [...(e.dataTransfer?.types || [])].includes("Files") && !e.target.closest?.("form, dialog, input");
+  addEventListener("dragover", (e) => { if (stray(e)) { e.preventDefault(); zone.classList.add("is-over"); } });
+  addEventListener("dragleave", (e) => { if (!e.relatedTarget) zone.classList.remove("is-over"); });
+  addEventListener("drop", (e) => {
+    if (!stray(e)) return; e.preventDefault(); zone.classList.remove("is-over"); const fs = e.dataTransfer.files; if (!fs.length) return;
+    try { const dt = new DataTransfer(); [...fs].forEach((f) => dt.items.add(f)); pick.files = dt.files; pick.dispatchEvent(new Event("change", { bubbles: true })); } catch { load(fs); }
+  });
   // 뷰어를 앱으로 설치하면(크롬 · 엣지, app.webmanifest 의 file_handlers) 파일을 두 번 눌러 연다
   if (window.launchQueue) launchQueue.setConsumer(async (p) => {
     if (!p.files || !p.files.length) return;
