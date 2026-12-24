@@ -736,7 +736,8 @@ export async function handleApi({ env, db, url, request }) {
     // 엔진 리허설용: 고객 설정을 읽기만 (sync 처럼 고객을 등록하거나 '마지막 실행' 시각을 바꾸지 않음)
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const clients = await clientsOut(db);
-    return jres({ clients, learning: await shadowLearning(db, false).catch(() => null) });
+    const [learning, pulse] = await Promise.all([shadowLearning(db, false).catch(() => null), featurePulse(db).catch((e) => ({ error: cap(String((e && e.message) || e), 120) }))]);
+    return jres({ clients, learning, pulse });
   }
   if (path === "/ads/api/gate-preview") {
     // 엔진 리허설용: '이 리포트가 오면 자동 운영이 무엇을 쉬겠나'를 저장 · 실행 없이 판정만 (마진 · 기준선 · 판단 기준)
@@ -2102,6 +2103,43 @@ const MAX_TRIALS = 15;      // 동시에 시험 중인 새 키워드 수 한도
 const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() === 1;
 // 아침 첫 일(되돌리기)에서 어제까지 '돈 새는 키워드'로 낮춘 입찰가를 먼저 원래대로, 브레이크 · 연휴 · 이상 신호 · 오래된 리포트로
 // 다른 일이 쉬는 날에도 (예전엔 입찰가 조정 단계에 있어, 그 단계가 막히면 '오늘만' 낮춘 입찰가가 그대로 남았음)
+// ---------- 작동 점검: 기능마다 '실제로 결과가 나온 업체 수' ----------
+// 12월에 나온 문제는 대부분 오류가 아니라 '조용히 아무 일도 안 하던 것'이었음 (학습 기록 0 · 새 문구 대상 0 · 새 키워드 0 · 메일 스위치에 묶여 꺼짐).
+// 오류가 없으니 아무도 몰랐음 → 최근 리포트 전부를 훑어, 나와야 할 결과가 한 곳에서도 안 나온 기능을 찾음. 개수만 셈 (이름 · 금액 없음).
+// [칸, 이름, 대상(all: AI 관리 전부 · auto: 자동 운영), 늘 나와야 하나]. 늘 나오는 게 아닌 기능(손해가 없으면 할 말이 없는 것 등)은 세기만 하고 울리지 않음
+export const PULSE = [
+  ["items", "키워드 판단", "all", 1], ["campaigns", "캠페인별 성적", "all", 1], ["daily", "날짜별 추이", "all", 1], ["summary", "요약", "all", 1],
+  ["insights", "진단", "all", 1], ["plan", "할 일 목록", "all", 1], ["rankTable", "순위별 예상", "all", 1], ["structure", "광고그룹 구조 진단", "all", 0],
+  ["tracking", "전환 추적 점검", "all", 1], ["breakdown.hour", "시간대 분석", "all", 1], ["breakdown.device", "기기 분석", "all", 1], ["deviceSetup", "기기 설정 점검", "all", 1],
+  ["negativeKeywords", "제외 키워드 제안", "all", 1], ["positiveKeywords", "새 키워드 제안", "all", 1], ["ctrDiag", "클릭률 진단", "all", 1], ["lowQuality", "품질지수 진단", "all", 0],
+  ["extProfile", "확장소재 현황", "all", 1], ["adProfile", "문구 분포", "all", 1], ["adTests", "문구 승패", "all", 0], ["budgetLimited", "예산 부족 캠페인", "all", 0],
+  ["budgetShift", "예산 옮기기", "all", 0], ["schedulePlan", "시간대 배분안", "all", 0], ["season", "계절 흐름", "all", 0], ["reach", "확장 검색 점검", "all", 0], ["demand", "검색 수요 예측", "all", 0],
+  ["effBacktest", "효율 판단 과거 검증", "all", 0], ["backtest", "이익 판단 과거 검증", "all", 0], ["simTune", "과거 자료로 기준 고르기", "all", 0],
+  ["shoppingProducts", "쇼핑 상품 판단", "all", 0], ["expansion", "새 키워드 확장", "all", 0], ["weeklyPast", "성적표 기준 폭", "auto", 1], ["baseline", "시작 전후 비교", "auto", 0],
+  ["adCopy", "새 문구", "auto", 0], ["extensionIdeas", "확장소재 초안", "auto", 0], ["extEffect", "확장소재 효과", "auto", 0], ["aiKeywords", "AI 새 키워드", "auto", 0],
+  ["learn", "업체 간 학습 기록", "learn", 1], ["history", "날짜별 기록 저장", "all", 1],
+];
+export const PULSE_MIN = 3;                 // 대상이 이만큼은 있어야 '한 곳도 안 나옴'이 뜻이 있음 (자동 운영 대상 기능은 1곳부터)
+export async function featurePulse(db, today = kstToday()) {
+  const from = shiftDay(today, -2);
+  const pool = (await listClients(db)).filter((c) => isManaged(c) && c.last_at && kstToday(Date.parse(c.last_at)) >= from && Number(c.last_cost) > 0);
+  const ids = new Set(pool.map((c) => String(c.customer_id))), has = new Map(PULSE.map((f) => [f[0], new Set()]));
+  const full = "(j.type IN ('array','object') AND j.value NOT IN ('[]','{}') OR j.type='text' AND j.value!='' OR j.type IN ('integer','real','true'))";
+  const [secs, br, learn, hist] = await Promise.all([
+    D.all(db, `SELECT r.customer_id AS id, j.key AS k FROM ads_reports r, json_each(r.json) j WHERE ${full}`),
+    D.all(db, `SELECT r.customer_id AS id, 'breakdown.' || j.key AS k FROM ads_reports r, json_each(r.json, '$.breakdown') j WHERE ${full}`),
+    D.all(db, "SELECT DISTINCT customer_id AS id, 'learn' AS k FROM ads_shadow WHERE day>=?", shiftDay(today, -14)),
+    D.all(db, "SELECT DISTINCT customer_id AS id, 'history' AS k FROM ads_history WHERE date>=?", shiftDay(today, -3)),
+  ]);
+  for (const r of [...secs, ...br, ...learn, ...hist]) if (has.has(r.k) && ids.has(String(r.id))) has.get(r.k).add(String(r.id));
+  const list = PULSE.map(([key, name, who, must]) => {
+    const of = pool.filter((c) => (who === "auto" ? c.autopilot : who === "learn" ? !c.autopilot && SHADOW_MODES.includes(c.last_mode || "profit") : true));
+    const n = of.filter((c) => has.get(key).has(String(c.customer_id))).length;
+    return { key, name, n, of: of.length, dead: !!must && n === 0 && of.length >= (who === "auto" ? 1 : PULSE_MIN) };
+  });
+  return { clients: pool.length, list, dead: list.filter((x) => x.dead).map((x) => x.name) };
+}
+
 // ---------- 멈춤 감지: 자동 운영의 일이 며칠째 같은 이유로 아무것도 못 하면 '멈춤 의심' ----------
 // 12-07~17 투모로우에서 '제외 키워드 확인 후보 없음'(10일) · '새 키워드 후보 0개, 이유 표시 없음'처럼, 평범한 계정을 생각하고 만든
 // 조건이 이 계정에서는 영영 채워지지 않아 일이 조용히 멈춰 있던 것을 사람이 늦게 알았음. 이제 일마다 하루 결과를 남기고,

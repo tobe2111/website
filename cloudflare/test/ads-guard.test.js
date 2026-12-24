@@ -1379,3 +1379,24 @@ test("되돌리기: 비싼 상품은 구매 4건어치 넘게 줄어야 역효�
   assert.equal(await A.worseThanAccount(db, "9102", row, e, bad), false);
   assert.equal(await A.worseThanAccount(db, "9103", row, e, bad), true);      // 일별 기록이 없으면 예전 기준
 });
+
+test("작동 점검: 오류 없이 한 곳에서도 결과가 안 나오는 기능을 찾음 (12-24)", async () => {
+  const db = makeEnv().DB, now = new Date().toISOString(), day = now.slice(0, 10);
+  const full = { items: [{ id: "nkw-1" }], campaigns: [1], daily: [1], summary: ["a"], insights: [1], plan: [1], rankTable: [1], tracking: { status: "ok" }, breakdown: { weekday: [1], hour: [1], device: [1] },
+    deviceSetup: { a: 1 }, negativeKeywords: [], positiveKeywords: [1], ctrDiag: { a: 1 }, extProfile: "있음", adProfile: "" };
+  const put = async (id, rep, auto = 0) => {
+    await D.run(db, "INSERT INTO ads_clients (customer_id, name, token, added_at, managed, last_at, last_cost, last_mode, autopilot) VALUES (?,?,?,?,1,?,1000,'efficiency',?)", id, id, "t" + id, now, now, auto);
+    await D.run(db, "INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,?)", id, JSON.stringify(rep), now);
+    await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES (?,?,1,1)", id, day);
+  };
+  await put("1", full); await put("2", full);
+  assert.deepEqual((await A.featurePulse(db)).dead, []);                    // 두 곳뿐이면 아직 말하지 않음
+  await put("3", { ...full, adProfile: "3개", breakdown: { hour: [], device: [1] } });
+  await put("4", full, 1);
+  const p = await A.featurePulse(db);
+  assert.equal(p.clients, 4);
+  assert.deepEqual(p.dead.sort(), ["제외 키워드 제안", "성적표 기준 폭", "업체 간 학습 기록"].sort());     // 문구 분포는 한 곳이라도 나왔으니 정상
+  assert.equal(p.list.find((x) => x.key === "breakdown.hour").n, 3);
+  for (const id of ["1", "2"]) await D.run(db, "INSERT INTO ads_shadow (customer_id, day, item_id, name, op, before_json) VALUES (?,?,'nkw-1','a','eff_down','{}')", id, day);
+  assert.ok(!(await A.featurePulse(db)).dead.includes("업체 간 학습 기록"));
+});
