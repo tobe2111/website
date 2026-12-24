@@ -283,3 +283,17 @@ test("[지금 분석]: 열쇠와 분석할 계정이 있을 때만 보이고, �
     assert.match(h, /disabled>지금 분석/);
   } finally { globalThis.fetch = old; for (const k of Object.keys(env)) if (!(k in keep)) delete env[k]; }
 });
+
+test("멈춘 구글 · 메타 광고: 고객에게 물어볼 문구 복사 (새 리포트일 때만 · 카카오 링크 · 매체가 알려 준 까닭만)", async () => {
+  const { alertsBlock, stopAsk } = await import("../src/gadsPages.js");
+  const al = { type: "stopped", level: "높음", title: "광고가 10일째 나가지 않고 있습니다", detail: "d", days: 10, why: "캠페인 종료일이 지남" };
+  const t = stopAsk("google", "가게", al);
+  assert.match(t, /가게 담당자님, 구글 광고가 10일째 나가지 않고 있습니다/);
+  assert.match(t, /까닭은 '캠페인 종료일이 지남'/);
+  assert.match(t, /https:\/\/pf\.kakao\.com\/_AITdn\/chat/);
+  assert.match(stopAsk("meta", "", { days: 1 }), /메타\(인스타그램 · 페이스북\) 광고가 어제 나가지 않았습니다/);
+  const at = (h) => ({ generatedAt: new Date(Date.now() - h * 3600e3).toISOString(), alerts: [al] });
+  assert.match(alertsBlock(at(1), "google", "<가게>"), /data-copy="[^"]*&lt;가게&gt; 담당자님/);
+  assert.doesNotMatch(alertsBlock(at(72), "google", "가게"), /data-copy/);
+  assert.doesNotMatch(alertsBlock({ ...at(1), account: { demo: true } }, "google", "가게"), /data-copy/);
+});
