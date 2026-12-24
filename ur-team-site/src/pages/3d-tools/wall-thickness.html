@@ -1,0 +1,121 @@
+<!-- {"title": "무료 STL 벽 두께 검사 · 얇은 벽 찾기 (온라인)", "name": "무료 STL 벽 두께 검사", "description": "STL 벽 두께 검사 도구입니다. 3D 파일을 열면 얇은 벽을 빨간색으로 보여 주고, 두께별로 겉면이 얼마나 되는지 표로 알려 줍니다. 설치와 가입 없이 무료이고 파일은 서버로 올라가지 않습니다.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["STL 벽 두께 검사", "얇은 벽 찾기", "3D프린팅 최소 두께"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">무료 STL 벽 두께 검사 · 얇은 벽 찾기</h1>
+    <p class="lead">STL 벽 두께 검사는 3D 모델에서 부러지거나 출력되지 않을 만큼 얇은 곳을 찾는 일입니다. 파일을 열면 얇은 벽을 빨간색으로 칠해 보여 주고, 두께별로 겉면이 얼마나 되는지 표로 알려 줍니다. 무료이며 파일은 서버로 올라가지 않습니다.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. 풀컬러 · 겉면 그림도 그대로 보입니다(그림 파일은 모델과 함께 고르거나 ZIP으로).</span>
+        </label>
+
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠이나 두 손가락으로 확대</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">파일은 서버로 올라가지 않고, 이 브라우저 안에서만 처리됩니다.</p>
+        <dialog class="tl__pop" data-offer aria-labelledby="tl-pop-h">
+          <button type="button" class="tl__pop-x" data-offer-close aria-label="닫기">×</button>
+          <p class="tl__pop-k">변환이 끝났습니다</p>
+          <h2 id="tl-pop-h">3D 프린팅은 유어팀에서 합리적이고 전문적으로 진행하세요</h2>
+          <p>보내 주신 모델 파일을 출력 전에 먼저 검토합니다. 구멍 난 곳, 너무 얇은 벽, 받침이 필요한 곳 같은 문제점을 짚어 피드백을 드리고, 바로잡은 모델로 출력까지 진행합니다.</p>
+          <ul>
+            <li>모델 파일 문제점 검토 · 피드백 (출력 전에)</li>
+            <li>고칠 곳이 많으면 3D 모델링 수정 · 제작까지 (자료를 보고 무료 견적 · 수정 무제한)</li>
+            <li>FDM · SLA 장비 62대, 보통 8~15일 안에 배송</li>
+            <li>파일을 올리면 소재별 금액이 바로 나옵니다</li>
+          </ul>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/3d-printing/#quote" autofocus>파일 검토 · 출력 견적 받기</a><button type="button" class="btn btn--ghost" data-offer-close>다음에 할게요</button></div>
+        </dialog>
+        <dialog class="tl__pop" data-result aria-labelledby="tl-res-h">
+          <button type="button" class="tl__pop-x" data-result-close aria-label="닫기">×</button>
+          <p class="tl__pop-k" data-result-k></p>
+          <h2 id="tl-res-h" data-result-h></h2>
+          <div class="tl__pop-body" data-result-body></div>
+          <p data-result-p></p>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/3d-printing/#quote" autofocus data-result-cta>출력 견적 받기</a><button type="button" class="btn btn--ghost" data-result-close>닫기</button></div>
+        </dialog>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">부품 <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">벽 두께 결과</h2>
+        <div class="tl__ckbox" data-thin-out><p class="tl__small">모델을 열면 바로 잽니다. 두께별로 겉면이 몇 % 인지 여기에 나옵니다.</p></div>
+        <p class="tl__small">빨간색으로 칠하는 기준은 3D 화면 아래 '기준'에서 0.8~3 mm 사이로 바꿉니다.</p>
+        <h2 class="tl__h">모델 정보</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>크기</dt><dd>파일을 열면 표시됩니다</dd></div></dl>
+        <h2 class="tl__h">내려받기</h2>
+        <div class="tl__form">
+          <label>바꿀 형식<select data-to><option value="stl" selected>STL (이진, 3D프린팅 표준)</option><option value="stla">STL (문자)</option><option value="obj">OBJ</option><option value="3mf">3MF (3D프린팅용, 압축됨)</option><option value="glb">GLB (웹 · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>부품<select data-each><option value="one">한 파일에 모두 담기</option><option value="each">부품마다 따로 (ZIP 하나로 묶음)</option></select></label>
+          <label>원본 단위<select data-scale><option value="1">mm (대부분의 STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>크기 (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>가장 긴 변 (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="파일을 열면 표시"></label></div>
+          <label>압축<select data-pack><option value="none">압축 안 함</option><option value="zip">ZIP으로 압축</option></select></label>
+          <label>분할 <small>(큰 파일을 나눠 받기)</small><select data-split><option value="0">나누지 않음</option><option value="10">10 MB 씩</option><option value="25">25 MB 씩</option><option value="50">50 MB 씩</option><option value="100">100 MB 씩</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>변환해서 내려받기</button>
+          <button type="button" class="btn btn--ghost" data-png>화면을 PNG로 저장</button>
+        </div>
+        <p class="tl__small">3MF · OBJ · GLB · 문자 STL은 부품을 나눈 채로 한 파일에 담깁니다. 분할한 파일은 반디집 · 7-Zip 에서 첫 파일(.001)을 열면 하나로 합쳐집니다.</p>
+        <div class="tl__next">
+          <b>3D 프린팅은 유어팀에서 합리적이고 전문적으로 진행하세요</b>
+          <p>출력 전에 모델 파일의 문제점을 검토해 피드백을 드리고, 바로잡은 모델로 출력까지 진행합니다. 크기와 부피는 견적 문의서에 미리 채워 드립니다.</p>
+          <a class="btn btn--blue" href="/3d-printing/#quote">파일 검토 · 출력 견적 받기</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">벽 두께, 몇 mm면 괜찮을까요?</h2>
+    <p class="lead">유어팀이 안내하는 기본 기준은 1.5~2 mm 이상입니다. 재료와 모양에 따라 달라지므로 아래 표는 처음 판단할 때만 쓰세요.</p>
+    <div class="tl__fmt"><table><thead><tr><th scope="col">나온 두께</th><th scope="col">어떻게 보면 되나</th><th scope="col">할 일</th></tr></thead><tbody><tr><th scope="row">0.8 mm 미만</th><td>끊기거나 아예 나오지 않기 쉽습니다</td><td>두께를 늘리거나, 작은 글자와 무늬는 크게 바꿉니다</td></tr><tr><th scope="row">0.8~1.5 mm</th><td>나오더라도 휘거나 부러지기 쉽습니다</td><td>힘을 받지 않는 장식인지 확인하고, 가능하면 두껍게 합니다</td></tr><tr><th scope="row">1.5~2 mm</th><td>대부분의 모형과 케이스에 쓰는 두께입니다</td><td>나사 기둥, 걸쇠처럼 힘을 받는 곳만 더 두껍게 합니다</td></tr><tr><th scope="row">2 mm 이상</th><td>두께 때문에 문제가 되는 일은 드뭅니다</td><td>크고 두꺼운 덩어리라면 속을 비워 무게를 줄일 수 있습니다</td></tr></tbody></table></div>
+    <p class="tl__small" style="margin-top:12px">재료와 부위별 기준은 <a href="/blog/2025-01-28-3d-printing-minimum-wall-thickness/">3D프린팅 최소 벽 두께 글</a>에 자세히 적었습니다.</p>
+  </div>
+</section>
+<section class="sec sec--soft" id="fix">
+  <div class="wrap">
+    <h2 class="h2">얇은 벽이 나왔다면 이렇게 고치세요</h2>
+    <ol class="tl__small" style="font-size:16px;line-height:1.8;padding-left:1.3em"><li><strong>크기부터 확인합니다.</strong> 원래 큰 모델을 줄이면 벽도 같은 비율로 얇아집니다. 3 mm 벽을 절반으로 줄이면 1.5 mm가 됩니다. <a href="/3d-tools/stl-resize/">STL 크기 조절</a>에서 키워 본 뒤 다시 재 보세요.</li><li><strong>단위를 확인합니다.</strong> 모델 전체가 빨갛다면 inch나 cm로 만든 파일일 수 있습니다. '원본 단위'를 바꾸면 바로 다시 잽니다.</li><li><strong>모델링 프로그램에서 두껍게 합니다.</strong> 판처럼 얇은 면은 두께 주기(Solidify, Thicken) 기능으로 안쪽이나 바깥쪽으로 두께를 더합니다.</li><li><strong>방향을 바꾸거나 나눕니다.</strong> 길고 얇은 기둥은 따로 뽑아 끼우는 편이 튼튼합니다.</li></ol>
+    <p class="lead" style="margin-top:16px">직접 고치기 어려우면 파일을 보내 주세요. 얇은 곳을 짚어 드리고, 고친 모델로 출력까지 진행합니다.</p>
+    <div class="btns" style="margin-top:16px"><a class="btn btn--blue" href="/3d-printing/#quote">얇은 곳 고쳐서 출력 맡기기</a></div>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>STL 파일의 벽 두께는 어떻게 재나요?</summary><div class="acc__body"><p>이 페이지에 STL 파일을 끌어 놓으면 저절로 잽니다. 겉면을 잘게 나눈 뒤 각 자리에서 안쪽으로 곧게 들어가 맞은편 면까지의 거리를 재고, 기준보다 얇은 곳을 빨간색으로 칠합니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>결과가 정확한가요?</summary><div class="acc__body"><p>대략 살펴보는 자동 검사입니다. 뾰족한 모서리나 아주 복잡한 곳은 실제와 다르게 나올 수 있습니다. 한 곳을 정확히 재려면 <a href="/3d-viewer/">3D 뷰어</a>의 '단면 보기'로 자른 뒤 '거리 재기'로 두 점을 누르세요.</p></div></details>
+      <details><summary><span class="l">Q3</span>3D프린팅 최소 두께는 몇 mm인가요?</summary><div class="acc__body"><p>유어팀은 벽 두께 1.5~2 mm 이상을 안내합니다. 힘을 받거나 자주 만지는 부분은 더 두껍게 잡는 것이 안전합니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>모델 전체가 빨갛게 나와요.</summary><div class="acc__body"><p>크기가 너무 작거나 단위가 다른 파일일 가능성이 큽니다. '모델 정보'의 크기를 보고, 실제보다 작으면 '원본 단위'를 cm나 inch로 바꿔 보세요.</p></div></details>
+      <details><summary><span class="l">Q5</span>두께가 없는 면만 있는 모델도 되나요?</summary><div class="acc__body"><p>면 한 장으로 된 모델은 안쪽이 없어 두께를 잴 수 없습니다. 모델링 프로그램에서 두께를 준 뒤 다시 열어 주세요. 열린 곳이 있는지는 <a href="/3d-tools/stl-check/">STL 오류 검사</a>로 볼 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 출력 견적을 볼 때만 금액을 계산하려고 그 모델이 전송됩니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>무료인가요? 용량 제한이 있나요?</summary><div class="acc__body"><p>회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 용량 제한은 따로 없지만, 브라우저 메모리 안에서 처리하므로 수백 MB를 넘는 파일은 컴퓨터 사양에 따라 느리거나 멈출 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q8</span>STEP · SolidWorks · Fusion 360 파일도 되나요?</summary><div class="acc__body"><p>STEP(STP) · IGES(IGS) 는 이 페이지에서 바로 열고 STL · 3MF · OBJ로 바꿀 수 있습니다. SolidWorks(SLDPRT) · Fusion 360(F3D) 같은 프로그램 원본은 열리지 않으니, 그 프로그램의 '내보내기'에서 STEP 이나 3MF로 저장해 올려 주세요. 파일을 보내 주시면 변환과 출력을 함께 도와드립니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">다른 무료 3D 도구</h2>
+    <ul class="tl__links"><li><a href="/3d-tools/stl-check/">STL 오류 검사</a></li><li><a href="/3d-tools/stl-repair/">STL 자동 수리</a></li><li><a href="/3d-viewer/step/">STEP 뷰어</a></li><li><a href="/3d-converter/step-to-stl/">STEP → STL</a></li><li><a href="/3d-converter/step-to-3mf/">STEP → 3MF</a></li><li><a href="/3d-converter/step-to-obj/">STEP → OBJ</a></li><li><a href="/3d-converter/iges-to-stl/">IGES → STL</a></li><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-tools/keychain-maker/">키링 · 명판 만들기</a></li><li><a href="/3d-tools/lithophane/">사진 리토판 만들기</a></li><li><a href="/3d-tools/print-weight/">3D프린팅 무게 계산기</a></li><li><a href="/3d-tools/stl-resize/">STL 크기 조절</a></li><li><a href="/3d-tools/filament-calculator/">필라멘트 길이 · 무게 계산기</a></li></ul>
+    <ul class="tl__links"><li><a href="/3d-converter/stl-to-obj/">STL → OBJ</a></li><li><a href="/3d-converter/obj-to-stl/">OBJ → STL</a></li><li><a href="/3d-converter/stl-to-3mf/">STL → 3MF</a></li><li><a href="/3d-converter/3mf-to-stl/">3MF → STL</a></li><li><a href="/3d-converter/stl-to-glb/">STL → GLB</a></li><li><a href="/3d-converter/glb-to-stl/">GLB → STL</a></li><li><a href="/3d-converter/obj-to-glb/">OBJ → GLB</a></li><li><a href="/3d-converter/obj-to-3mf/">OBJ → 3MF</a></li><li><a href="/3d-converter/ply-to-stl/">PLY → STL</a></li><li><a href="/3d-converter/gltf-to-stl/">glTF → STL</a></li><li><a href="/3d-converter/3mf-to-obj/">3MF → OBJ</a></li><li><a href="/3d-converter/glb-to-obj/">GLB → OBJ</a></li><li><a href="/3d-converter/3mf-to-glb/">3MF → GLB</a></li><li><a href="/3d-converter/amf-to-stl/">AMF → STL</a></li><li><a href="/3d-converter/off-to-stl/">OFF → STL</a></li><li><a href="/3d-converter/stl-to-ply/">STL → PLY</a></li></ul>
+    <ul class="tl__links"><li><a href="/3d-converter/">3D 파일 변환기 (모든 형식)</a></li><li><a href="/3d-viewer/">3D 뷰어 (모든 형식)</a></li><li><a href="/3d-converter/split-zip/">3D 파일 분할 압축</a></li><li><a href="/3d-viewer/stl/">STL 뷰어</a></li><li><a href="/3d-viewer/obj/">OBJ 뷰어</a></li><li><a href="/3d-viewer/3mf/">3MF 뷰어</a></li><li><a href="/3d-viewer/glb/">GLB 뷰어</a></li><li><a href="/3d-viewer/ply/">PLY 뷰어</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D 프린팅은 유어팀에서 합리적이고 전문적으로</h2>
+    <p class="lead">출력 전에 모델 파일의 문제점을 검토해 피드백을 드리고, 바로잡은 모델로 출력까지 진행합니다. FDM · SLA 장비 62대로 시제품 · 부품 · 굿즈를 만들고, 견적은 크기 · 소재 · 수량에 따라 정해지고, 파일을 올리면 금액이 바로 나옵니다.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote">파일 검토 · 출력 견적 받기</a><a class="btn btn--ghost btn--lg" href="/3d-printing/">3D프린팅 제작 보기</a></div>
+  </div>
+</section>

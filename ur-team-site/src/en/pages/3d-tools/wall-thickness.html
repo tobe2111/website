@@ -1,0 +1,112 @@
+<!-- {"title": "Wall Thickness Checker for STL Files · Free, Online", "name": "Wall thickness checker", "description": "Free online wall thickness checker for STL, OBJ, 3MF and STEP files. Thin walls turn red and a table shows how much of the surface is under 0.8, 1.2, 1.5 or 2 mm.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["wall thickness checker", "stl wall thickness", "thin walls", "minimum wall thickness", "3d printing"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">Wall thickness checker for STL files</h1>
+    <p class="lead">Open a 3D file and thin walls turn red. A table shows how much of the surface is under 0.8, 1.2, 1.5, 2 and 3 mm, so you can fix weak spots before 3D printing. Free, no sign-up, and the check runs in your browser.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>Drop 3D files here or click to choose</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. Full color and textures show as they are: pick the texture images with the model, or upload one .zip.</span>
+        </label>
+        <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Your files never leave this browser.</p>
+        <dialog class="tl__pop" data-offer aria-labelledby="tl-pop-h">
+          <button type="button" class="tl__pop-x" data-offer-close aria-label="Close">×</button>
+          <p class="tl__pop-k">Done</p>
+          <h2 id="tl-pop-h">Have it 3D printed by UrTeam, properly and at a fair price</h2>
+          <p>We review your model before printing, point out problems such as holes, walls that are too thin or areas that need support, and print the corrected model.</p>
+          <ul>
+            <li>File review and feedback before printing</li>
+            <li>3D modeling or repair when the file needs more work</li>
+            <li>62 FDM and SLA printers, most orders arrive in 8–15 days</li>
+            <li>Upload a file to see prices by material</li>
+          </ul>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/en/3d-printing/#quote" autofocus>Get a review and print quote</a><button type="button" class="btn btn--ghost" data-offer-close>Not now</button></div>
+        </dialog>
+        <dialog class="tl__pop" data-result aria-labelledby="tl-res-h">
+          <button type="button" class="tl__pop-x" data-result-close aria-label="Close">×</button>
+          <p class="tl__pop-k" data-result-k></p>
+          <h2 id="tl-res-h" data-result-h></h2>
+          <div class="tl__pop-body" data-result-body></div>
+          <p data-result-p></p>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/en/3d-printing/#quote" autofocus data-result-cta>Get a print quote</a><button type="button" class="btn btn--ghost" data-result-close>Close</button></div>
+        </dialog>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Wall thickness</h2>
+        <div class="tl__ckbox" data-thin-out><p class="tl__small">Open a model to measure it. The share of the surface in each thickness range appears here.</p></div>
+        <p class="tl__small">Change the red limit from 0.8 to 3 mm under the 3D view.</p>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when you open a file</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Convert to<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option><option value="100">100 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Convert and download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <p class="tl__small">3MF · OBJ · GLB · ASCII STL keep parts separate inside one file. Split archives (.001) open in 7-Zip or Bandizip.</p>
+        <div class="tl__next">
+          <b>Have it 3D printed by UrTeam</b>
+          <p>We review the file, send feedback, and print it. Size and volume are filled into the quote form for you, and the model is attached.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">What wall thickness is safe for 3D printing?</h2>
+    <p class="lead">Our starting point is 1.5 to 2 mm or more. Material and shape change the answer, so use this table for a first look only.</p>
+    <div class="tl__fmt"><table><thead><tr><th scope="col">Measured</th><th scope="col">What it usually means</th><th scope="col">What to do</th></tr></thead><tbody><tr><th scope="row">Under 0.8 mm</th><td>Likely to break or not print at all</td><td>Make it thicker, or enlarge small text and details</td></tr><tr><th scope="row">0.8 to 1.5 mm</th><td>May print, but bends or snaps easily</td><td>Keep it for decoration only, or thicken it</td></tr><tr><th scope="row">1.5 to 2 mm</th><td>Used for most models and cases</td><td>Thicken only screw posts, clips and other loaded areas</td></tr><tr><th scope="row">2 mm or more</th><td>Thickness is rarely the problem</td><td>Hollow out large solid blocks to save weight</td></tr></tbody></table></div>
+    <h2 class="h2" style="margin-top:48px">How to fix thin walls</h2>
+    <ol class="tl__small" style="font-size:16px;line-height:1.8;padding-left:1.3em"><li><strong>Check the size.</strong> Walls shrink with the model: a 3 mm wall at 50% becomes 1.5 mm. Scale it with <a href="/en/3d-tools/stl-resize/">STL resize</a> and measure again.</li><li><strong>Check the unit.</strong> If everything is red, the file may be in inches or cm.</li><li><strong>Add thickness.</strong> Use Solidify or Thicken in your modeling program for flat, sheet-like faces.</li><li><strong>Split long thin pillars.</strong> Printing them separately and fitting them in is stronger.</li></ol>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>How do I check the wall thickness of an STL file?</summary><div class="acc__body"><p>Drop the STL on this page. The tool splits the surface into small pieces, looks straight inward from each one, and measures the distance to the opposite face. Anything thinner than your limit is painted red.</p></div></details>
+      <details><summary><span class="l">Q2</span>How accurate is it?</summary><div class="acc__body"><p>It is a rough automatic check. Sharp corners and very complex areas can read thinner or thicker than they are. To measure one spot, cut the model with Section view in the <a href="/en/3d-viewer/">3D viewer</a> and click two points with Distance.</p></div></details>
+      <details><summary><span class="l">Q3</span>What is the minimum wall thickness for 3D printing?</summary><div class="acc__body"><p>We recommend 1.5 to 2 mm or more. Parts that carry load or are handled often should be thicker.</p></div></details>
+      <details><summary><span class="l">Q4</span>Why is my whole model red?</summary><div class="acc__body"><p>The model is probably very small or was saved in another unit. Check the size under Model and change the original unit to cm or inch if it looks wrong.</p></div></details>
+      <details><summary><span class="l">Q5</span>Can it measure a model made of single surfaces?</summary><div class="acc__body"><p>No. A single surface has no inside, so there is no thickness to measure. Give it thickness in your modeling program first. Use the <a href="/en/3d-tools/stl-check/">STL error checker</a> to find open edges.</p></div></details>
+      <details><summary><span class="l">Q6</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. The model is sent only when you ask to see a print quote.</p></div></details>
+      <details><summary><span class="l">Q7</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q8</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q9</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Upload a file to see prices by material.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-converter/">3D file converter</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-tools/print-weight/">3D print weight calculator</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D printing, reviewed and done right</h2>
+    <p class="lead">We check your model before printing, send feedback, and print it on 62 FDM and SLA printers. Quotes depend on size, material and quantity.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a review and print quote</a><a class="btn btn--ghost btn--lg" href="/en/3d-printing/">3D printing service</a></div>
+  </div>
+</section>
