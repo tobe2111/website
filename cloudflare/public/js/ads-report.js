@@ -614,7 +614,7 @@
     }
     var planTotal = plan.reduce(function (a, x) { return a + Math.max(n(x.saveDay), n(x.gainDay)); }, 0);
     var todoPanel = plan.length ? panel('<div class="ads-plan-top"><h2 class="ads-h3">지금 할 일</h2>' +
-        (planTotal * 30 >= SMALL && !HALT ? '<span class="ads-plan-sum">모두 하면 한 달 약 <b>' + won(planTotal * 30) + "</b></span>" : "") + "</div>" +
+        (planTotal * 30 >= SMALL && !HALT ? '<span class="ads-plan-sum">모두 하면 한 달 ' + (NOMARGIN ? "광고비 " : "") + "약 <b>" + won(planTotal * 30) + "</b>" + (NOMARGIN ? " 절약" : "") + "</span>" : "") + "</div>" +
         '<p class="ads-muted ads-small">효과가 큰 순서입니다. ' + (AUTOPILOT ? "'자동 운영이 처리'는 따로 하지 않으셔도 됩니다." : "'자동 운영 가능'은 자동 운영을 켜면 알아서 합니다.") + "</p>" +
         '<ol class="ads-plans">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +
         (plan.length > 5 ? '<details class="ads-fold"><summary><b>나머지 ' + cnt(plan.length - 5) + "개</b></summary><ol class=\"ads-plans\">" + plan.slice(5).map(function (x, i) { return planRow(x, i + 5); }).join("") + "</ol></details>" : "") +
@@ -636,7 +636,7 @@
     var vtxt = (BL && NOMARGIN ? { "좋음": "좋음, 시작 전보다 효율이 좋습니다", "주의": "주의, 시작 전 효율 바로 아래", "위험": "위험, 시작 전보다 효율이 낮습니다" }
       : { "좋음": "좋음, 광고로 남는 돈이 나고 있습니다", "주의": "주의, 손익분기 바로 아래", "위험": "위험, 광고비가 새고 있습니다" })[vk] || "";
     var line1 = HALT ? "광고가 " + HALT + "일" + (HALT === ALLD.length ? " 넘게" : "째") + " 멈춰 있습니다." : EFF ? "광고비 " + man(t.cost) + ", 클릭 " + cnt(t.clk) + "회." : "광고비 " + man(t.cost) + "으로 매출 " + man(t.sales) + ".";
-    var line2 = HALT ? "다시 켜는 것이 먼저입니다." : planTotal * 30 >= SMALL ? "할 일 " + cnt(nPlan) + "개를 " + (nPlan > 1 ? "모두 " : "") + "하면 <em>한 달 +" + esc(man(planTotal * 30)) + "</em> " + (NOMARGIN || EFF ? "효과가 납니다." : "더 남습니다.") : "";
+    var line2 = HALT ? "다시 켜는 것이 먼저입니다." : planTotal * 30 >= SMALL ? "할 일 " + cnt(nPlan) + "개를 " + (nPlan > 1 ? "모두 " : "") + "하면 " + (NOMARGIN ? "<em>한 달 광고비 약 " + esc(man(planTotal * 30)) + "</em>을 줄일 수 있습니다." : "<em>한 달 +" + esc(man(planTotal * 30)) + "</em> " + (EFF ? "효과가 납니다." : "더 남습니다.")) : "";
     var lead2 = HALT ? "멈추기 전까지 최근 " + days + "일 동안 광고비 " + won(t.cost) + ", 클릭 " + cnt(t.clk) + "회. " + (haltAlert ? "" : "비즈머니 잔액, 꺼 둔 캠페인, 네이버 검수 보류를 확인해 주세요. 일부러 끄셨다면 그대로 두셔도 됩니다.") : plan[0] ? "가장 큰 할 일: " + String(plan[0].title || "") + (plan[0].why ? ", " + String(plan[0].why) : "") : "";
     if (!HALT && plan[0] && lead2.length > 110) lead2 = "가장 큰 할 일: " + String(plan[0].title || "");      // 이유까지 붙여 길어지면 잘리지 않게 제목만 (이유는 아래 할 일에 있음)
     if (lead2.length > 110) lead2 = lead2.slice(0, 108) + "…";
@@ -648,7 +648,7 @@
         '<div class="ads-gauge-bar' + (roas >= be ? " is-ok" : "") + '"><i style="width:' + at.toFixed(1) + '%"></i><span class="ads-gauge-be" style="left:' + bp.toFixed(1) + '%">' + beName + " " + pct(be) + "</span>" +
         '<span class="ads-gauge-me" style="left:' + at.toFixed(1) + '%"></span></div><div class="ads-gauge-l"><span>0%</span><span>' + pct(max) + "</span></div>" +
         '<p class="ads-gauge-big"><b>' + pct(roas) + "</b><span>" + (gap >= 0 ? beName + "보다 <em class=\"ads-up\">" + gap + "%p 위</em>" : beName + "까지 <em class=\"ads-warn\">" + (-gap) + "%p</em> 남음") + "</span></p></div>";
-    })() : planTotal * 30 >= SMALL && !HALT ? '<div class="ads-gauge ads-gauge-sum"><div class="ads-gauge-t"><span>할 일을 모두 하면</span></div><p class="ads-gauge-big"><b>+' + esc(man(planTotal * 30)) + "</b><span>한 달 효과 (어림)</span></p></div>" : "";
+    })() : planTotal * 30 >= SMALL && !HALT ? '<div class="ads-gauge ads-gauge-sum"><div class="ads-gauge-t"><span>할 일을 모두 하면</span></div><p class="ads-gauge-big"><b>' + (NOMARGIN ? "" : "+") + esc(man(planTotal * 30)) + "</b><span>" + (NOMARGIN ? "한 달에 줄어드는 광고비 (어림)" : "한 달 효과 (어림)") + "</span></p></div>" : "";
     var heroTag = data.demo ? "h2" : "h1";
     var hero = panel('<div class="ads-hero2"><div class="ads-hero2-main"><p class="ads-hero2-eye"><b>' + esc(NAME) + "</b> 님 · 네이버 광고 · " + esc(String(p.since || "").slice(5).replace("-", "/")) + " – " + esc(String(p.until || "").slice(5).replace("-", "/")) + " (" + esc(days) + "일)" +
       CONVTAG + "</p>" +
