@@ -389,9 +389,20 @@ export async function saveReport(db, id, report, text) {
 export const SHADOW_SCORE_DAYS = 28;     // 리포트 판단 기간(28일)이 통째로 기록 뒤가 되도록
 const SHADOW_GAP_DAYS = 7;               // 같은 키워드 · 같은 조치는 7일에 한 번만 (실제 운영의 7일 잠금과 같게)
 const SHADOW_MAX_PER_DAY = 60;
+const SHADOW_MODES = ["profit", "efficiency"];
+const SHADOW_EFF_MIN_CLK = 3, SHADOW_EFF_DEAR = 1.2;
 export function shadowPlan(report, client) {
-  if (!report || (report.mode && report.mode !== "profit")) return [];     // 이익을 못 재는 계정(추적 없음 · 문의 기준)은 채점할 수 없음
+  if (!report || (report.mode && !SHADOW_MODES.includes(report.mode))) return [];     // 문의 기준 계정은 아직 채점할 수 없음
   const out = [];
+  if (report.mode === "efficiency") {
+    // 12-24: 매출을 모르는 계정(대부분)의 판단도 배움. 예전엔 이익을 재는 계정만 기록해서 학습에 들어오는 자료가 거의 없었음
+    for (const i of Array.isArray(report.items) ? report.items : []) {
+      if (!i || !/^nkw-/.test(String(i.id ?? ""))) continue;
+      const op = i.verdict === "감액" ? "eff_down" : i.verdict === "증액" ? "eff_up" : "";
+      if (op) out.push({ itemId: String(i.id), op, name: String(i.name || "") });
+    }
+    return out.slice(0, SHADOW_MAX_PER_DAY);
+  }
   for (const p of stopPlan(report, client).plan) out.push({ itemId: p.itemId, op: "off", name: p.name });
   const offIds = new Set(out.map((x) => x.itemId));
   for (const i of Array.isArray(report.items) ? report.items : []) {
@@ -411,15 +422,29 @@ export function shadowScore(op, now) {
   if (op === "bid_up") return profit > 0 ? { result: "right", value: 0 } : { result: "wrong", value: 0 };
   return ["감액", "중단 검토"].includes(now.verdict) || profit <= 0 ? { result: "right", value: 0 } : { result: "wrong", value: 0 };
 }
+// 효율 판단 채점: 다음 28일에도 그 키워드가 (자기를 뺀) 나머지 키워드보다 비쌌나 / 싸고 잘 눌렸나. 클릭이 3번도 안 되면 채점 안 함
+// 지난 28주 실제 기록(12-24, 읽기만): '감액' 27건이 모두 다음 4주에도 20% 넘게 비쌌고, 판정하지 않은 키워드는 8~43% 만 그랬음
+export function shadowScoreEff(op, now, all) {
+  if (!now || !(Number(now.clk) >= SHADOW_EFF_MIN_CLK)) return { result: "gone", value: 0 };
+  const t = { cost: 0, clk: 0, imp: 0 };
+  for (const i of all) if (i && /^nkw-/.test(String(i.id ?? "")) && String(i.id) !== String(now.id)) { t.cost += numOr0(i.cost); t.clk += numOr0(i.clk); t.imp += numOr0(i.imp); }
+  if (!(t.clk > 0) || !(t.cost > 0)) return { result: "gone", value: 0 };
+  const cpc = numOr0(now.cost) / Number(now.clk), avg = t.cost / t.clk;
+  if (op === "eff_down") return { result: cpc > avg * SHADOW_EFF_DEAR ? "right" : "wrong", value: 0 };
+  const ctr = numOr0(now.imp) > 0 ? Number(now.clk) / numOr0(now.imp) : 0;
+  return { result: cpc <= avg && t.imp > 0 && ctr >= t.clk / t.imp ? "right" : "wrong", value: 0 };
+}
 export async function shadowRun(db, id, report, today = kstToday()) {
   const client = await getClient(db, id);
-  if (!client || !report || (report.mode && report.mode !== "profit")) return { recorded: 0, scored: 0 };
+  if (!client || !report || (report.mode && !SHADOW_MODES.includes(report.mode))) return { recorded: 0, scored: 0 };
+  const eff = report.mode === "efficiency";
   const items = new Map((Array.isArray(report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
   // 1) 채점: 기록한 지 28일 넘은 것
   const due = new Date(Date.parse(today + "T00:00:00Z") - SHADOW_SCORE_DAYS * DAY).toISOString().slice(0, 10);
   let scored = 0;
   for (const r of await D.all(db, "SELECT id, item_id, op FROM ads_shadow WHERE customer_id=? AND scored_at='' AND day<=? LIMIT 300", id, due)) {
-    const sc = shadowScore(r.op, items.get(r.item_id));
+    if (/^eff_/.test(r.op) !== eff) continue;       // 그사이 판단 기준이 바뀐 계정은 그 기준의 숫자가 없으므로 채점하지 않음
+    const sc = eff ? shadowScoreEff(r.op, items.get(r.item_id), [...items.values()]) : shadowScore(r.op, items.get(r.item_id));
     await D.run(db, "UPDATE ads_shadow SET result=?, value=?, scored_at=? WHERE id=?", sc.result, sc.value, today, r.id);
     scored++;
   }
@@ -563,14 +588,25 @@ export async function shadowLearning(db) {
   const { all } = await shadowSummary(db);
   const o = (k) => (all && all.ops[k]) || { judged: 0, ok: 0 };
   const acc = (x) => (x.judged >= LEARN_MIN ? x.ok / x.judged : null);
-  const up = acc(o("bid_up")), down = acc(o("bid_down")), off = acc(o("off"));
+  const up = acc(o("bid_up")), down = acc(o("bid_down")), off = acc(o("off")), ed = acc(o("eff_down")), eu = acc(o("eff_up"));
   const out = { upAdj: up == null ? 0 : up < 0.55 ? 0.1 : up >= 0.8 ? -0.05 : 0, downAdj: down == null ? 0 : down < 0.55 ? -0.05 : down >= 0.8 ? 0.05 : 0,
-    stopStrict: off != null && off < 0.6, basis: { bid_up: o("bid_up").judged, bid_down: o("bid_down").judged, off: o("off").judged } };
+    stopStrict: off != null && off < 0.6,
+    // 효율 판단은 '조심하는 쪽'으로만 배움: 잘 맞는다고 기준을 풀지는 않음 (비싸다 ≠ 손해다, 시뮬레이션에서 클릭 15번 기준은 잘 관리된 계정에 손해)
+    effDownStrict: ed != null && ed < 0.6, effUpOff: eu != null && eu < 0.5,
+    basis: { bid_up: o("bid_up").judged, bid_down: o("bid_down").judged, off: o("off").judged, eff_down: o("eff_down").judged, eff_up: o("eff_up").judged },
+    recorded: Object.values((all && all.ops) || {}).reduce((a, x) => a + (Number(x.n) || 0), 0) };
   await D.setSetting(db, "ads_learning", JSON.stringify(out)).catch(() => {});
   return out;
 }
 
-export const SHADOW_OPS = { off: "손해 키워드 끄기", bid_up: "입찰가 올리기", bid_down: "입찰가 낮추기" };
+export const SHADOW_OPS = { off: "손해 키워드 끄기", bid_up: "입찰가 올리기", bid_down: "입찰가 낮추기", eff_down: "비싼 클릭 줄이기", eff_up: "잘 눌리는 키워드 올리기" };
+// 콘솔 한 줄: 지금 무엇을 배우고 있고, 배운 것이 판단에 들어갔나
+export function learningLine(all) {
+  const ops = Object.entries((all && all.ops) || {});
+  if (!ops.length) return "업체 간 학습: 아직 기록이 없음";
+  const parts = ops.map(([k, o]) => `${SHADOW_OPS[k] || k} ${o.judged >= LEARN_MIN ? `맞음 ${Math.round((o.ok / o.judged) * 100)}% (판단에 반영 중)` : `채점 ${o.judged}/${LEARN_MIN}개`}`);
+  return `업체 간 학습: ${parts.join(" · ")} · 판단 종류마다 ${LEARN_MIN}개가 채점되면 기준에 반영`;
+}
 export function shadowLine(s) {
   if (!s || !s.n) return "";
   const pct = (o) => (o.judged ? `${Math.round((o.ok / o.judged) * 100)}%` : "채점 전");

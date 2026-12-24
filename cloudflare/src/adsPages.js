@@ -1393,7 +1393,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     ${setupList}
     ${tokenWarn ? `<p class="flash flash-err"><b>${esc(tokenWarn)}</b></p>` : ""}
     ${lastRun ? runSummaryLine(runSum) : ""}
-    ${shadow.all && shadow.all.n ? `<p class="ads-small" title="자동 운영이 꺼진 고객에게 '켜져 있었다면 했을 조치'를 기록만 하고(광고는 그대로) 4주 뒤 실제 성과로 채점합니다">${esc(A.shadowLine(shadow.all))} <span class="ads-muted">(자동 운영 꺼진 고객 전체)</span></p>` : ""}
+    ${shadow.all && shadow.all.n ? `<p class="ads-small" title="자동 운영이 꺼진 고객에게 '켜져 있었다면 했을 조치'를 기록만 하고(광고는 그대로) 4주 뒤 실제 성과로 채점합니다">${esc(A.shadowLine(shadow.all))}<br>${esc(A.learningLine(shadow.all))} <span class="ads-muted">(자동 운영 꺼진 고객 전체)</span></p>` : ""}
     ${agency ? `<p class="panel-hint">연결된 네이버 계정: <b>${agency.loginId ? esc(agency.loginId) : "아이디 확인 중"}</b>${agency.customerId ? ` (고객번호 ${esc(agency.customerId)})` : ""}
      , 이 키가 '관리 중인 광고주'로 보는 업체는 1시간 안에 아래 목록에 저절로 생깁니다. 네이버 화면의 '운영 관리 권한'만으로는 보이지 않을 수 있어, 그런 업체는 그 업체 계정의 키를 '고객 추가'에 넣어 주세요.
       ${agency.loginId ? "" : "네이버가 아이디를 알려 주지 않아 고객번호만 보입니다. 네이버 광고시스템 → 도구 → SA API 사용 관리의 CUSTOMER_ID 와 같으면 그 계정입니다."}</p>` : ""}
