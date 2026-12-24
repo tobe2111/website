@@ -317,6 +317,7 @@ async function admin(req, env, url) {
     if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
     if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
     if ("md" in b) { const v = P3B_MD[b.md] ? b.md : ""; if (v !== (L.md || "")) { L.md = v; L.mdAt = Date.now(); } } // 3D 업무 현황: 모델링 진행
+    if ("pdue" in b) L.pdue = /^20\d{2}-\d{2}-\d{2}$/.test(b.pdue || "") ? b.pdue : ""; // 3D 업무 현황: 손님과 약속한 날
     if ("sub" in b) { // 3D 업무 현황: 맡긴 곳 (JLC 가 아닌 하청 업체, 손님 화면에는 안 나감). 맡기면 결제된 건은 '제작 중'으로
       const x = b.sub && typeof b.sub === "object" ? b.sub : {}, v = String(x.v || "").replace(/[\r\n<>]/g, " ").trim().slice(0, 40), st = P3B_SUB[x.st] ? x.st : "send", o = L.sub || {};
       L.sub = v ? { v, st, at: o.v === v && o.st === st ? o.at : Date.now(), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || "") ? x.due : "" } : null;
@@ -336,7 +337,7 @@ async function admin(req, env, url) {
     await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
     return J({ ok: true, lead: L });
   }
-  if (p === "/api/admin/p3board" && req.method === "POST") return J(await p3Board(env, kv, await req.json().catch(() => ({})), only3d)); // 3D 업무 현황: JLC · 택배 새로 확인 · 입금 확인
+  if (p === "/api/admin/p3board" && req.method === "POST") return J(await p3Board(env, kv, await req.json().catch(() => ({})), only3d, Date.now(), owner || perms.includes("quote"))); // 3D 업무 현황: JLC · 택배 새로 확인 · 입금 확인
   if (p === "/api/admin/lead-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
@@ -3713,6 +3714,7 @@ async function shopRefund(env, kv, id, o, amount, reason, opt = {}) {
 // Secret TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET 이 있으면 택배사 기록을 받아 주문 조회 화면에 보이고,
 // '배송 완료'가 되면 주문을 '완료'로 바꾸고 손님에게 배송 완료 알림을 보낸다. 열쇠가 없으면 택배사 조회 링크만 보인다.
 const TRK_ID = { cj: "kr.cjlogistics", epost: "kr.epost", hanjin: "kr.hanjin", lotte: "kr.lotte", logen: "kr.logen" };
+const TRK_INTL = { dhl: "de.dhl", fedex: "us.fedex", ups: "us.ups", ems: "un.upu.ems" }; // 국제 배송 (3D 업무 현황, Delivery Tracker 열쇠가 있을 때)
 const TRK_ST = { INFORMATION_RECEIVED: "송장 접수", AT_PICKUP: "택배사가 받음", IN_TRANSIT: "이동 중", OUT_FOR_DELIVERY: "배송 출발", ATTEMPT_FAIL: "배달 못 함", DELIVERED: "배송 완료", AVAILABLE_FOR_PICKUP: "찾아가실 곳에 보관 중", EXCEPTION: "확인 필요", UNKNOWN: "" };
 const trkDT = (env) => !!(String(env.TRACKER_CLIENT_ID || "").trim() && String(env.TRACKER_CLIENT_SECRET || "").trim());
 const epostOn = (env) => !!String(env.EPOST_KEY || "").trim();
@@ -3739,7 +3741,7 @@ async function epostFetch(env, no) {
 }
 async function trackFetch(env, carrier, no) { // null = 확인 못 함(열쇠 · 네트워크), { code:"", ev:[] } = 아직 택배사 기록 없음
   if (carrier === "epost" && no && epostOn(env)) return epostFetch(env, no);
-  const cid = TRK_ID[carrier]; if (!cid || !no || !trkDT(env)) return null;
+  const cid = TRK_ID[carrier] || TRK_INTL[carrier]; if (!cid || !no || !trkDT(env)) return null;
   const query = "query T($c: ID!, $n: String!) { track(carrierId: $c, trackingNumber: $n) { lastEvent { time status { code } } events(last: 30) { edges { node { time status { code name } description location { name } } } } } }";
   try {
     const r = await fetch("https://apis.tracker.delivery/graphql", { method: "POST", signal: AbortSignal.timeout(8000),
@@ -4063,6 +4065,9 @@ async function cronWatch(env, res, now = Date.now()) {
   if (bad.length) await ownerAlert(env, `자동 작업이 2번 연속 실패했어요: ${bad.join(", ")} — 키 · 연결 상태를 확인해 주세요. 다시 되면 알려 드려요`).catch(() => {});
   if (back.length) await ownerAlert(env, `자동 작업 복구됐어요: ${back.join(", ")}`).catch(() => {});
 }
+const jlcStepT = (x) => jlcTime(pick(x, /time|date/i));
+const jlcDone = (steps) => { const a = Array.isArray(steps) ? steps : [], t = a.filter((x) => jlcStepT(x)); return t.length ? t : a; }; // 앞으로 할 단계까지 함께 오면 날짜가 적힌 지난 단계만
+const jlcLast = (steps) => { const a = jlcDone(steps); return a.length ? a.reduce((x, y) => (+y.progress > +x.progress ? y : x)) : null; };
 const JLC_GO = 32; // JLC 진행 단계 번호: 32 = Delivery(출발)
 // 모아 주문: JLC 는 만들고(2~3일) 한국까지 오는 데(5~8일) 약 9일 → 결제 후 '늦음 기준(쇼핑몰 설정 late 기본 14일, 아득은 lateA 기본 21일)' − 9일 안에 주문해야 약속을 지킨다
 // 아득 늦어짐 알림은 21일이지만 주문 마감은 결제 뒤 5일을 넘기지 않는다: JLC 주문부터 도착까지 영업일 9~16일이라 더 기다리면 2~3주 약속을 넘긴다.
@@ -4177,7 +4182,7 @@ async function jlcAuto(env, now = Date.now()) {
     else if (!f.sent && calls < 20) { // 진행 단계 (묶음이면 가장 늦은 주문 기준)
       let low = 99, name = "";
       for (const x of rows) { const pr = await jlc(env, TDP.progress, { orderNo: x.orderNo }), steps = dataOf(pr); calls++;
-        const lastStep = Array.isArray(steps) && steps.length ? steps.reduce((a, b) => (+b.progress > +a.progress ? b : a)) : null;
+        const lastStep = jlcLast(steps);
         const p = lastStep ? +lastStep.progress : -1; if (p < low) { low = p; name = lastStep ? lastStep.progressName : "접수"; } }
       const st = low >= JLC_GO ? "JLC 출발" : name ? "JLC " + name : f.st;
       if (st && st !== f.st) { f.st = st; f.stAt = now; ch = true; }
@@ -4210,7 +4215,7 @@ async function jlcLeadSync(env, kv, leads, map, now = Date.now(), calls = 0) {
     else if (!x.sent && calls < 30) {
       let low = 99, name = "";
       for (const r of rows) { const pr = await jlc(env, TDP.progress, { orderNo: r.orderNo }), steps = dataOf(pr); calls++;
-        const last = Array.isArray(steps) && steps.length ? steps.reduce((a, b) => (+b.progress > +a.progress ? b : a)) : null;
+        const last = jlcLast(steps);
         const p = last ? +last.progress : -1; if (p < low) { low = p; name = last ? last.progressName : ""; } }
       const jst = low >= JLC_GO ? "JLC 출발" : name ? "JLC " + name : "JLC 접수";
       if (jst !== x.jst) { x.jst = jst; x.jstAt = now; ch = true; }
@@ -4254,13 +4259,15 @@ async function p3bSnap(env, kv, orders, all, now, budget = 30) {
   for (const r of ((await kv.get("p3b:jlc", "json").catch(() => null)) || {}).rows || []) prev[r.no] = r;
   for (const o of orders) for (const f of [...(o.fabs || []), o.fab].filter(Boolean)) for (const n of [f.jno, f.no]) if (n) (link[n] = link[n] || new Set()).add(o.id);
   const own = new Set((await listJson(kv, "lead:", 500)).filter((l) => l.ext && l.ext.no && l.status !== "lost").map((l) => l.ext.no));
-  const rows = [];
+  const rows = [], parts = {};
   for (const B of all) {
     const at = Math.min(...B.xs.map((x) => jlcTime(x.createTime || x.payTime) || now)), nos = B.xs.map((x) => String(x.orderNo || "")).filter(Boolean), p = prev[B.no] || {};
     if (now - at > (B.wait ? 14 : 90) * 864e5) continue; // 담아 두고 결제하지 않은 오래된 것 · 석 달 지난 것은 뺀다
     const shop = [...new Set([B.no, ...nos].flatMap((n) => [...(link[n] || [])]))].slice(0, 5), kit = [...new Set(B.xs.map((x) => (P3B_KIT.test(name(x)) ? name(x).replace(/^JLC_/, "").slice(0, 2) : "")).filter(Boolean))];
+    parts[B.no] = B.xs.slice(0, 60).map((x) => { const i = x.productInfo || {}, w = [x.resolveList || i.resolveList || []].flat().map((v) => String(typeof v === "string" ? v : pick(v || {}, /desc|msg|message|content|name/i) || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">")).filter(Boolean).join(", ").slice(0, 160);
+      return { o: String(x.orderNo || ""), f: name(x), m: String(i.materialName || "").slice(0, 40), c: String(i.materialColor || "").slice(0, 30), q: +i.quantity || 0, v: +i.modelVolume || 0, usd: +x.productFee || 0, ship: +x.shippingCharge || 0, tax: +x.tariffChargesMoney || 0, paid: jlcTime(x.payTime), ...(w ? { w } : {}) }; });
     rows.push({ no: B.no, nos, at, files: B.xs.slice(0, 3).map(name), n: B.xs.length, qty: B.xs.reduce((t, x) => t + (+(x.productInfo || {}).quantity || 0), 0), mat: String((B.xs[0].productInfo || {}).materialName || "").slice(0, 40), shop, kit,
-      usd: r2(B.xs.reduce((t, x) => t + (+x.productFee || 0) + (+x.shippingCharge || 0) + (+x.tariffChargesMoney || 0), 0)), due: Math.max(0, ...B.xs.map((x) => jlcTime(x.deliveryTime))),
+      warn: parts[B.no].filter((x) => x.w).length, paid: Math.max(0, ...parts[B.no].map((x) => x.paid)), usd: r2(B.xs.reduce((t, x) => t + (+x.productFee || 0) + (+x.shippingCharge || 0) + (+x.tariffChargesMoney || 0), 0)), due: Math.max(0, ...B.xs.map((x) => jlcTime(x.deliveryTime))),
       pay: B.xs.every((x) => x.closeReason) ? "closed" : B.wait || B.xs.some((x) => x.payStatus && x.payStatus !== "paySuccess") ? "wait" : "paid", mine: own.has(B.no) || nos.some((n) => own.has(n)) ? 1 : 0,
       pg: p.pg || {}, jst: p.jst || "", jstAt: p.jstAt || 0, sent: p.sent || 0, sentAt: p.sentAt || 0, track: p.track || "", carrier: p.carrier || "", eta: p.eta || "", dAt: p.dAt || 0 });
   }
@@ -4269,7 +4276,7 @@ async function p3bSnap(env, kv, orders, all, now, budget = 30) {
   for (const r of rows.filter((r) => r.pay === "paid" && !r.mine && !r.sent && r.nos.length).sort((a, b) => oldest(a) - oldest(b) || b.at - a.at)) {
     const todo = r.nos.filter((n) => !((r.pg[n] || [])[0] >= JLC_GO)).sort((a, b) => ((r.pg[a] || [])[2] || 0) - ((r.pg[b] || [])[2] || 0)).slice(0, Math.max(0, budget));
     for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i + 5).map(async (n) => { const st = await ask(TDP.progress, { orderNo: n }); if (!Array.isArray(st)) return;
-      const last = st.length ? st.reduce((a, b) => (+b.progress > +a.progress ? b : a)) : null; r.pg[n] = [last ? +last.progress : -1, last ? String(last.progressName || "") : "", now, last ? jlcTime(pick(last, /time|date/i)) : 0]; }));
+      const last = jlcLast(st); r.pg[n] = [last ? +last.progress : -1, last ? String(last.progressName || "") : "", now, last ? jlcStepT(last) : 0]; }));
     const seen = r.nos.map((n) => r.pg[n]).filter(Boolean); if (!seen.length) continue;
     const low = seen.reduce((a, b) => (b[0] < a[0] ? b : a)), go = seen.length === r.nos.length && low[0] >= JLC_GO, jst = go ? "JLC 출발" : low[0] >= JLC_GO ? r.jst || "JLC 확인 중" : low[1] ? "JLC " + low[1] : "JLC 접수";
     if (jst !== r.jst) { const first = !r.jst; r.jst = jst; r.jstAt = first ? 0 : now; } // 처음 본 단계는 언제부터인지 모르므로 날짜를 적지 않는다
@@ -4279,6 +4286,36 @@ async function p3bSnap(env, kv, orders, all, now, budget = 30) {
     r.dAt = now; const d = (await ask(TDP.detail, { batchNum: r.no })) || {}, t = (d.tdpOrderDetail || []).find((x) => x.expressNo) || (d.tdpOrderDetail || [])[0] || {};
     r.track = String(t.expressNo || "").replace(/[^\w-]/g, "").slice(0, 40); r.carrier = INTL_OF(t.freightModeName || ""); }
   await kv.put("p3b:jlc", JSON.stringify({ at: now, cnt: all.length, rows: rows.sort((a, b) => b.at - a.at).slice(0, 80) }));
+  await kv.put("p3b:jp", JSON.stringify(Object.fromEntries(rows.slice(0, 80).map((r) => [r.no, parts[r.no]]))));
+}
+// 줄을 펼쳤을 때: 그 JLC 주문의 부품마다 지금 단계 · 지나온 단계와 날짜 · 국제 배송 기록 (10분 안에 다시 펼치면 저장해 둔 것)
+async function p3bDetail(env, kv, no, money, now) {
+  const row = (((await kv.get("p3b:jlc", "json").catch(() => null)) || {}).rows || []).find((r) => r.no === no || (r.nos || []).includes(no)); if (!row) return { error: "이 JLC 주문을 아직 찾지 못했습니다. '새로 확인'을 누른 뒤 다시 펼쳐 주세요." };
+  const key = "p3b:jd:" + row.no, old = (await kv.get(key, "json").catch(() => null)) || {}, parts = ((await kv.get("p3b:jp", "json").catch(() => null)) || {})[row.no] || [];
+  let D = old;
+  if (now - (old.at || 0) > 10 * 60e3 && row.pay === "paid" && jlcKeys(env)) {
+    const st = { ...(old.st || {}) }, todo = parts.filter((p) => p.o && !((st[p.o] || [])[0] >= JLC_GO)).slice(0, 36); let steps = old.steps || [], low = 1e9, bad = 0, raw = old.raw || {};
+    for (let i = 0; i < todo.length; i += 6) await Promise.all(todo.slice(i, i + 6).map(async (p) => { let a = null; try { const r = await jlc(env, TDP.progress, { orderNo: p.o }); a = okOf(r) ? dataOf(r) : null; if (!raw.step || a) raw.step = JSON.stringify(a || r.data).slice(0, 1500); } catch {}
+      if (!Array.isArray(a)) { bad++; return; } const l = jlcLast(a), g = l ? +l.progress : -1; st[p.o] = [g, l ? String(l.progressName || "") : "", l ? jlcStepT(l) : 0];
+      if (g < low) { low = g; steps = jlcDone(a).map((x) => ({ p: +x.progress || 0, n: String(x.progressName || ""), t: jlcStepT(x) })).sort((x, y) => x.p - y.p).slice(-15); } }));
+    D = { at: now, st, steps, bad, raw };
+    try { const r = await jlc(env, TDP.detail, { batchNum: row.no }), d = okOf(r) ? dataOf(r) : null; if (d) { const ds = d.tdpOrderDetail || [], t = ds.find((x) => x.expressNo) || ds[0] || {};
+      D.track = String(t.expressNo || "").replace(/[^\w-]/g, "").slice(0, 40); D.mode = String(t.freightModeName || "").slice(0, 60); D.raw = { ...raw, detail: Object.keys(d).join(", ") + " / " + Object.keys(t).join(", ") }; } } catch {} // 원본 답에는 주소 · 이름이 있어 항목 이름만 남긴다
+    await kv.put(key, JSON.stringify(D), { expirationTtl: 60 * 86400 });
+  }
+  const track = D.track || row.track || "", carrier = INTL_OF(D.mode || "") || row.carrier || "", it = ((await kv.get("p3b:itrk", "json").catch(() => null)) || {})[track], pg = row.pg || {};
+  return { ok: true, no: row.no, at: D.at || 0, steps: D.steps || [], bad: D.bad || 0, track, carrier, mode: D.mode || "", ev: (it && it.ev) || [], raw: D.raw || {},
+    parts: parts.map(({ usd, ship, tax, paid, ...p }) => { const s = (D.st || {})[p.o] || (pg[p.o] ? [pg[p.o][0], pg[p.o][1], pg[p.o][3]] : null); return { ...p, st: s ? s[1] || "접수" : "", go: s && s[0] >= JLC_GO ? 1 : 0, stAt: s ? s[2] : 0, ...(money ? { usd } : {}) }; }),
+    ...(money ? { cost: { make: parts.reduce((t, p) => t + p.usd, 0), ship: parts.reduce((t, p) => t + p.ship, 0), tax: parts.reduce((t, p) => t + p.tax, 0), all: row.usd } } : {}) };
+}
+// 국제 배송 기록 (송장 번호마다 3시간에 한 번, KV p3b:itrk)
+async function p3bIntl(env, kv, leads, now) {
+  if (!trkDT(env)) return; const T = (await kv.get("p3b:itrk", "json").catch(() => null)) || {}, got = (await kv.get("p3b:jgot", "json").catch(() => null)) || {}, want = new Map();
+  for (const l of leads) if (l.status === "making" && l.ext && l.ext.track && TRK_INTL[l.ext.carrier]) want.set(l.ext.track, l.ext.carrier);
+  for (const r of ((await kv.get("p3b:jlc", "json").catch(() => null)) || {}).rows || []) if (r.track && TRK_INTL[r.carrier] && !got[r.no] && now - r.at < 60 * 864e5) want.set(r.track, r.carrier);
+  const due = [...want].filter(([n]) => (T[n] || {}).code !== "DELIVERED" && now - ((T[n] || {}).at || 0) > 3 * 3600e3).slice(0, 8); if (!due.length) return;
+  await Promise.all(due.map(async ([n, c]) => { const r = await trackFetch(env, c, n); T[n] = r ? { at: now, code: r.code, name: TRK_ST[r.code] || "", ev: r.ev.slice(-12) } : { ...(T[n] || {}), at: now }; }));
+  await kv.put("p3b:itrk", JSON.stringify(Object.fromEntries(Object.entries(T).sort((a, b) => b[1].at - a[1].at).slice(0, 80))));
 }
 async function p3bInfo(env, kv, rows, money) { // 문의 줄에 견적서 결제 기록(q)을 붙이고 JLC 마지막 확인 시각을 준다
   const want = rows.filter((l) => l.qdoc && is3dLead(l) && l.status !== "lost");
@@ -4286,10 +4323,11 @@ async function p3bInfo(env, kv, rows, money) { // 문의 줄에 견적서 결제
     l.q = { no: q.no, item: (q.items || [])[0] ? q.items[0].name + (q.items.length > 1 ? ` 외 ${q.items.length - 1}개` : "") : "", total: qdocSum(q).total, acceptedAt: q.acceptedAt || 0, paidAt: q.paidAt || 0, viewedAt: q.viewedAt || 0, method: q.paidAt ? p.method || "카드" : "", bank: !!(q.paidAt && !p.key), receipt: p.receipt || "", end: q.at + (q.validDays || 14) * 864e5 }; }));
   const s = (await kv.get("p3b:jlc", "json").catch(() => null)) || { at: 0, rows: [] }, got = (await kv.get("p3b:jgot", "json").catch(() => null)) || {};
   s.rows = s.rows.map(({ pg, dAt, usd, ...r }) => ({ ...r, ...(money ? { usd } : {}), ask: pg ? Object.keys(pg).length : 0, got: got[r.no] || 0, done: got[r.no] || (r.sent && Date.now() - (r.sentAt || r.at) > 30 * 864e5) ? 1 : 0 }));
-  return { shops: (await kv.get("p3b:shops", "json").catch(() => null)) || [], at: s.at, cnt: s.cnt, jlc: s.rows, on: jlcKeys(env), trk: trkOn(env), err: s.err || "" };
+  return { shops: (await kv.get("p3b:shops", "json").catch(() => null)) || [], at: s.at, cnt: s.cnt, jlc: s.rows, on: jlcKeys(env), trk: trkOn(env), itrk: Object.fromEntries(Object.entries((await kv.get("p3b:itrk", "json").catch(() => null)) || {}).map(([n, x]) => { const e = (x.ev || [])[(x.ev || []).length - 1] || {}; return [n, { code: x.code || "", name: x.name || "", t: e.t || "", d: e.d || "", l: e.l || "" }]; })), dt: trkDT(env), err: s.err || "" };
 }
-async function p3Board(env, kv, b, only3d, now = Date.now()) {
+async function p3Board(env, kv, b, only3d, now = Date.now(), money = false) {
   if (!kv) return { error: "저장 공간이 없습니다." };
+  if (b.op === "jd") return /^[\w-]{2,40}$/.test(String(b.no || "")) ? p3bDetail(env, kv, String(b.no), money, now) : { error: "JLC 주문을 찾지 못했습니다." };
   if (b.op === "sync") { // 지금 확인: 1분에 한 번만 (여러 기기에서 열어 두어도 JLC 를 자주 부르지 않게)
     const last = (await kv.get("p3b:jlc", "json").catch(() => null)) || { at: 0, rows: [] };
     if (now - (+(await kv.get("p3b:lock")) || 0) < (b.now ? 5e3 : 60e3)) return { ok: true, skip: true, at: last.at };
@@ -4298,6 +4336,7 @@ async function p3Board(env, kv, b, only3d, now = Date.now()) {
     if (jlcKeys(env)) { const jl = await jlcOrderMap(env);
       if (jl.error) { out.error = "JLC 에서 주문을 받아 오지 못했습니다: " + jl.error; out.at = last.at; await kv.put("p3b:jlc", JSON.stringify({ ...last, err: out.error })); }
       else { out.leads = await jlcLeadSync(env, kv, all.filter(jlcLeadWant), jl.map, now).catch(() => "error"); await p3bSnap(env, kv, await listJson(kv, "shop:o:", 500), jl.all, now, 38 - ((out.leads && out.leads.calls) || 0)); } }
+    await p3bIntl(env, kv, all, now).catch(() => {});
     if (trkOn(env)) for (const l of all.filter((l) => l.status === "shipped" && is3dLead(l) && l.ship && TRK_ID[l.ship.carrier] && l.ship.no && (l.trk || {}).code !== "DELIVERED" && now - (l.trkAt || 0) > 10 * 60e3).slice(0, 15)) {
       const r = await trackFetch(env, l.ship.carrier, l.ship.no); if (!r) continue;
       const c = await kv.get("lead:" + l.id, "json"); if (!c || !c.ship || c.ship.no !== l.ship.no) continue;
