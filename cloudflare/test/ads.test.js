@@ -1845,8 +1845,9 @@ test("그림자 운영: 자동 운영 꺼진 고객은 '했을 조치'만 기록
   const s = (await A.shadowSummary(db)).by.get("78001");
   assert.equal(s.judged, 3); assert.equal(s.ok, 2); assert.equal(s.value, 25000);
   assert.match(A.shadowLine(s), /3개 중 67% 맞음 · 켰다면 아꼈을 손해 약 25,000원/);
-  // 이익을 못 재는 계정은 기록하지 않음
-  assert.equal((await A.shadowRun(db, "78001", { ...r1, mode: "efficiency" }, "2027-01-20")).recorded, 0);
+  // 문의로 판단하는 계정은 기록하지 않음 · 매출을 모르는(효율) 계정은 12-24부터 기록 (감액 · 증액 판정만)
+  assert.equal((await A.shadowRun(db, "78001", { ...r1, mode: "leads" }, "2027-01-20")).recorded, 0);
+  assert.equal((await A.shadowRun(db, "78001", { ...r1, mode: "efficiency" }, "2027-01-20")).recorded, 2);
 });
 
 test("GitHub 실행 키: 응답 머리의 만료일을 기억 → 2주 안이면 · 거절되면 경고 · 운영사 메일은 하루 한 번", async () => {
@@ -2335,4 +2336,21 @@ test("이익 브레이크 안내: 평소 오르내리던 폭 안이면 '급히 �
   const wild = await brake("82201", weeks(150000)), calm = await brake("82202", weeks(1000)), none = await brake("82203", null);
   for (const b of [wild, calm, none]) assert.match(b, /^이익 브레이크/);        // 쉬는 것은 셋 다 같음
   assert.match(wild, /급히 볼 일은 아님/); assert.match(calm, /원인을 확인해 주세요/); assert.match(none, /원인을 확인해 주세요/);
+});
+
+test("업체 간 학습: 매출을 모르는 계정의 판단도 기록 → 4주 뒤 채점 → 자주 틀리면 조심하는 쪽으로만 반영 (12-24)", async () => {
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "82301", name: "E" }]);
+  await D.run(db, "UPDATE ads_clients SET managed=1, autopilot=0 WHERE customer_id='82301'");
+  const it = (id, verdict, cost, clk, imp = 1000) => ({ id, name: id, verdict, cost, clk, imp });
+  const rep = (a, b) => ({ mode: "efficiency", items: [it("nkw-1", "감액", a, 20), it("nkw-2", "감액", b, 20), it("nkw-3", "유지", 50000, 100), it("grp-1", "감액", 9, 9)] });
+  assert.equal((await A.shadowRun(db, "82301", rep(40000, 40000), "2026-11-01")).recorded, 2);      // 키워드만
+  assert.equal((await A.shadowRun(db, "82301", { mode: "profit", items: [] }, "2026-12-05")).scored, 0);   // 기준이 바뀌면 채점 안 함
+  assert.equal((await A.shadowRun(db, "82301", { ...rep(40000, 8000), items: rep(40000, 8000).items.map((x) => ({ ...x, verdict: "유지" })) }, "2026-12-05")).scored, 2);
+  const { all } = await A.shadowSummary(db);
+  assert.deepEqual([all.ops.eff_down.judged, all.ops.eff_down.ok], [2, 1]);          // 1번은 계속 비쌈, 2번은 싸짐
+  assert.match(A.learningLine(all), /비싼 클릭 줄이기 채점 2\/20개/);
+  assert.equal((await A.shadowLearning(db)).effDownStrict, false);                    // 20개 전에는 반영 안 함
+  for (let i = 0; i < 20; i++) await D.run(db, "INSERT INTO ads_shadow (customer_id, day, item_id, name, op, before_json, result, scored_at) VALUES ('82301','2026-11-02',?,'x','eff_down','{}','wrong','2026-12-05')", "nkw-9" + i);
+  assert.equal((await A.shadowLearning(db)).effDownStrict, true);
 });
