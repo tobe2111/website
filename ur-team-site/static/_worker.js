@@ -5529,29 +5529,38 @@ async function mmIndex(kv, items) {
     if (i === undefined) { at.set(m.id, cur.length); cur.push(img ? [m.id, Date.now(), img] : [m.id, Date.now()]); ch++; } else if (img && cur[i][2] !== img) { cur[i][2] = img; ch++; } }
   if (ch) await kv.put("mm:idx", JSON.stringify(cur.slice(-5000)));
 }
-// 모델 한 개의 정보 (두 사이트에서 직접 다시 확인: 라이선스 · 내려받기 · 금지 낱말 · 숨김). 하루 기억
-async function mmOne(env, id) {
+// 모델 한 개의 정보 (두 사이트에서 직접 다시 확인: 라이선스 · 내려받기 · 금지 낱말 · 숨김). 하루마다 새로 확인, 14일 기억
+// null = 정말 없는 모델(지워짐 · 라이선스 · 금지 낱말). 원래 사이트가 잠깐 답을 못 한 것은 MM_BUSY 오류로 알린다 — '없는 페이지(404)'로 하루 동안 굳어 구글이 지워진 줄 알던 것(2026-12-24)
+const MM_BUSY = "mm-busy";
+const mmFetch = async (u, h) => { const r = await fetch(u, { headers: h, signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (r && r.ok) { const d = await r.json().catch(() => null); if (d) return d; } else if (r && (r.status === 404 || r.status === 410)) return null;
+  throw new Error(MM_BUSY); };
+async function mmOne(env, id, bg) { // bg = 사이트맵 점검: 저장하지 않고 읽기만
   const kv = store(env), m = /^(sf|tv)-([a-z0-9]{1,40})$/i.exec(id); if (!m) return null;
   if (kv && JSON.parse(await kv.get("mm:hide") || "[]").some((x) => x === id || x === m[2])) return null;
-  const ck = "mm:one:" + id, hit = kv && await kv.get(ck); if (hit) return JSON.parse(hit) || null;
+  const ck = "mm:one2:" + id, old = JSON.parse((kv && await kv.get(ck)) || "null"); if (old && Date.now() - old.at < 86400e3) return old.o || null;
+  let o = null;
+  try { o = await mmLoad(env, id, m); } catch (e) { if (old && old.o) return old.o; throw e; } // 잠깐 막히면 지난번 정보로 보여 준다
+  if (kv && !bg) await kv.put(ck, JSON.stringify({ at: Date.now(), o }), { expirationTtl: 14 * 86400 }).catch(() => {});
+  return o;
+}
+async function mmLoad(env, id, m) {
   let o = null;
   if (m[1] === "sf") {
-    const d = await fetch("https://api.sketchfab.com/v3/models/" + m[2], { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    const d = await mmFetch("https://api.sketchfab.com/v3/models/" + m[2], { accept: "application/json" });
     const lab = d && (typeof d.license === "string" ? d.license : d.license && (d.license.label || d.license.slug)) || "";
     const lic = Object.keys(MM_LIC).find((k) => MM_LIC[k] === lab || k === lab) || (/cc0|public/i.test(lab) ? "cc0" : /share/i.test(lab) ? "by-sa" : /^cc attribution$|^by$/i.test(lab) ? "by" : "");
     if (d && lic && d.isDownloadable !== false && !d.isAgeRestricted) { const imgs = (d.thumbnails && d.thumbnails.images) || [], th = imgs.filter((i) => i.width >= 600).sort((a, b) => a.width - b.width)[0] || imgs[0];
       o = { id, src: "sf", uid: m[2], name: String(d.name || "").slice(0, 100), desc: String(d.description || "").slice(0, 1200), tags: (d.tags || []).map((t) => t.name || t).slice(0, 20), img: th ? th.url : "",
         by: d.user ? d.user.displayName || d.user.username : "", byUrl: d.user ? "https://sketchfab.com/" + encodeURIComponent(d.user.username) : "", url: "https://sketchfab.com/3d-models/" + m[2], lic, faces: d.faceCount || 0 }; }
   } else if (env.THINGIVERSE_TOKEN) {
-    const d = await fetch("https://api.thingiverse.com/things/" + m[2], { headers: { authorization: "Bearer " + String(env.THINGIVERSE_TOKEN).trim(), accept: "application/json", "user-agent": MM_UA }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    const d = await mmFetch("https://api.thingiverse.com/things/" + m[2], { authorization: "Bearer " + String(env.THINGIVERSE_TOKEN).trim(), accept: "application/json", "user-agent": MM_UA });
     const lic = d ? mmTvLic(d.license) : "";
     if (d && lic) { const im = d.default_image && (d.default_image.sizes || []).find((x) => x.type === "display" && x.size === "large");
       o = { id, src: "tv", uid: m[2], name: String(d.name || "").slice(0, 100), desc: String(d.description || "").replace(/<[^>]+>/g, " ").slice(0, 1200), tags: (d.tags || []).map((t) => t.name || t).slice(0, 20),
         img: im ? im.url : d.thumbnail || "", by: d.creator ? d.creator.name : "", byUrl: d.creator ? d.creator.public_url : "", url: d.public_url || "https://www.thingiverse.com/thing:" + m[2], lic }; }
   }
-  if (o && MM_BLOCK.test([o.name, o.by, ...o.tags].join(" "))) o = null;
-  if (kv) await kv.put(ck, JSON.stringify(o), { expirationTtl: 86400 }).catch(() => {});
-  return o;
+  return o && MM_BLOCK.test([o.name, o.by, ...o.tags].join(" ")) ? null : o;
 }
 const MM_ONE_CSS = ".mm-crumb{font-size:14px;color:var(--ink-2);margin-bottom:10px}.mm-crumb a{color:inherit}.mm-one{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;margin-top:20px}.mm-one__v{position:relative;aspect-ratio:4/3;background:#111;border-radius:14px;overflow:hidden}.mm-one__v iframe,.mm-one__v img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}.mm-one__b{display:grid;gap:14px;align-content:start}.mm-tags{display:flex;flex-wrap:wrap;gap:6px}.mm-desc{margin-top:18px}.mm-desc p{white-space:pre-line;color:var(--ink-2);font-size:14px}@media (max-width:760px){.mm-one{grid-template-columns:minmax(0,1fr)}}";
 const mmEsc = (t) => String(t || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -5597,8 +5606,9 @@ async function mmPage(req, env, url) {
   const id = url.pathname.split("/")[3] || "", base = "https://ur-team.com";
   if (!url.pathname.endsWith("/")) return Response.redirect(url.origin + url.pathname + "/", 301);
   if (id.startsWith("mk-")) return mkPage(req, env, url, id.slice(3));
-  const o = await mmOne(env, id).catch(() => null);
+  let busy = false; const o = await mmOne(env, id).catch(() => { busy = true; return null; });
   const tpl = await env.ASSETS.fetch(new Request(new URL("/3d-printing/models/", url.origin), { headers: req.headers }));
+  if (busy) return new Response(tpl.body, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "3600", "cache-control": "no-store" } }); // 지워진 게 아니라 잠깐 못 읽은 것: 구글은 나중에 다시 온다
   if (!o) return new Response(tpl.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } });
   const ko = mmEn2Ko(o.name), name = ko ? `${ko} (${o.name})` : o.name, licKo = MM_LIC_KO[o.lic], src = MM_SRC[o.src], canon = base + "/3d-printing/model/" + id + "/";
   const title = `${ko || o.name} 3D프린팅 출력 · ${o.name} 3D 모델 | 유어팀 3D프린팅`;
@@ -5638,7 +5648,8 @@ ${geo.html}
     .on('script[type="application/ld+json"]', { element(el) { el.remove(); } })
     .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>${MM_ONE_CSS}${MM_GEO_CSS}${MM_REL_CSS}</style>`, { html: true }); } })
     .on("main#main", { element(el) { el.setInnerContent(body, { html: true }); } })
-    .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } }));
+    // 한글 이름이 없는 모델은 한국어로 찾을 말이 없는 얇은 페이지라 검색에서만 뺀다(손님은 그대로 본다). 구글이 본 모델 페이지의 절반 넘게가 '색인 안 됨'이었다
+    .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600", ...(ko ? {} : { "x-robots-tag": "noindex, follow" }) } }));
   return res;
 }
 // 작가 판매 모델 페이지 /3d-printing/model/mk-<id>/ — 사진 · 가격 · 사기(결제) · 산 뒤 내려받기와 '유어팀에서 출력하기'
@@ -5836,16 +5847,19 @@ async function mmPopular(env) { const kv = store(env), hide = kv ? new Set(JSON.
   const st = await mmQStats(env, 14), top = Object.entries(st).filter(([w, [n, z]]) => n >= 3 && z * 2 < n && !hide.has(w)).sort((a, b) => b[1][0] - a[1][0]).map(([w]) => w).slice(0, 8);
   for (const w of MM_POP_DEF) if (top.length < 6 && !top.includes(w)) top.push(w); return top; }
 async function mmSitemap(env) {
-  const kv = store(env), list = kv ? JSON.parse(await kv.get("mm:idx") || "[]") : [];
-  if (kv) { // 사진이 아직 없는 옛 줄: 한 번에 20개씩 채우고, 모델을 못 찾으면 사이트맵에서 뺀다(없는 페이지를 알리지 않게). 모델 정보(1일 캐시 · 없으면 원래 사이트)에서 대표 사진을 채운다
-    const miss = list.filter((x) => !x[2] && (!x[3] || Date.now() - x[3] > 7 * 86400e3)).slice(0, 20); // 못 찾은 것(x[3] = 시각)은 7일 뒤 다시
-    if (miss.length) { await Promise.all(miss.map(async (x) => { const o = await mmOne(env, x[0]).catch(() => null); if (o && /^https:\/\//.test(o.img || "")) { x[2] = o.img; x.length = 3; } else x[3] = Date.now(); }));
+  const kv = store(env); let list = kv ? JSON.parse(await kv.get("mm:idx") || "[]") : [];
+  if (kv) { // 줄 = [번호, 처음 본 때, 사진, 확인한 때, 1 = 알림 · 0 = 뺌]. 부를 때마다 20개씩 실제로 열어 확인하고, 있고 한글 이름이 있는 모델만 구글에 알린다. 30일마다 다시, 잠깐 못 읽은 것은 1시간 뒤 다시
+    const now = Date.now(), due = list.filter((x) => now - (x[3] || 0) > (x[4] == null ? 3600e3 : 30 * 86400e3)).slice(0, 20), got = new Map();
+    await Promise.all(due.map(async (x) => { try { const o = await mmOne(env, x[0], 1); got.set(x[0], [o && /^https:\/\//.test(o.img || "") ? o.img : "", o && mmEn2Ko(o.name) ? 1 : 0]); } catch (e) { got.set(x[0], null); } }));
+    if (due.length) { list = JSON.parse(await kv.get("mm:idx") || "[]"); // 확인하는 사이 새로 들어온 줄을 지우지 않게 다시 읽는다
+      for (const x of list) if (got.has(x[0])) { const g = got.get(x[0]); x[2] = (g && g[0]) || x[2] || ""; x[3] = now; if (g) x[4] = g[1]; }
       await kv.put("mm:idx", JSON.stringify(list)).catch(() => {}); } }
+  list = list.filter((x) => x[4] === 1);
   if (kv) for (const x of await mkList(kv, (x) => x.s === "on").catch(() => [])) list.unshift(["mk-" + x.id, x.t || Date.now(), x.i ? "https://ur-team.com/api/mk/img/" + x.i : ""]);
   const xe = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const cats = MM_CATLIST.flatMap((c) => [c.k, ...c.subs.map((s) => s.k)]).map((k) => `<url><loc>https://ur-team.com${mmCatPath(k)}</loc><changefreq>daily</changefreq></url>`).join("\n");
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` + cats + "\n" +
-    list.filter((x) => !x[3] || x[2]).map(([id, t, img]) => `<url><loc>https://ur-team.com/3d-printing/model/${id}/</loc><lastmod>${new Date(t).toISOString().slice(0, 10)}</lastmod>${img ? `<image:image><image:loc>${xe(img)}</image:loc></image:image>` : ""}</url>`).join("\n") + `\n</urlset>\n`;
+    list.map(([id, t, img]) => `<url><loc>https://ur-team.com/3d-printing/model/${id}/</loc><lastmod>${new Date(t).toISOString().slice(0, 10)}</lastmod>${img ? `<image:image><image:loc>${xe(img)}</image:loc></image:image>` : ""}</url>`).join("\n") + `\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
 }
 
