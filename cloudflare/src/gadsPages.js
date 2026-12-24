@@ -477,6 +477,22 @@ export async function superGadsWeekly(ctx) {
 
 // 구매 추적 점검표 (/super/track): 홈페이지 첫 화면의 태그 + 광고 계정 리포트를 합쳐 '무엇을 고칠지' 쉬운 말로
 const MARK = { true: ["badge-ok", "됨"], false: ["badge-no", "고칠 것"], null: ["badge-muted", "확인 못 함"] };
+// 고객마다 매출이 잡히는지, 안 잡히면 고칠 수 있는 곳인지 (점검 화면을 처음 열면 보이는 목록)
+function trackOverview(A, clients) {
+  const live = clients.filter((c) => c.last_at && Number(c.last_cost) > 0).map((c) => ({ c, s: A.trackState(c) }));
+  if (!live.length) return "";
+  const of = (...k) => live.filter((x) => k.includes(x.s.key)).sort((a, b) => Number(b.c.last_cost) - Number(a.c.last_cost));
+  const nm = (c) => c.name || c.naver_name || String(c.customer_id);
+  const link = (c) => `/super/track?naver=${esc(c.customer_id)}`;
+  const fix = of("install", "silent"), wait = of("unknown"), plat = of("platform"), ok = of("ok", "lead");
+  const list = (xs, sub) => xs.map((x) => `<a href="${link(x.c)}">${esc(nm(x.c))}</a>${sub ? sub(x) : ""}`).join(", ");
+  return `<section class="panel" id="track-all"><h2 class="panel-title">네이버 고객 매출 추적 <span class="badge badge-muted">최근 광고비가 있는 ${live.length}곳</span></h2>
+    ${fix.length ? `<h3 class="ads-h3">고치면 되는 곳 ${fix.length}곳</h3><ul class="ads-todo">${fix.map(({ c, s }) => `<li><div><b><a href="${link(c)}">${esc(nm(c))}</a></b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)} · ${s.key === "silent" ? "코드는 있는데 구매가 한 건도 잡히지 않음. 결제 · 문의 완료 페이지의 전환 스크립트를 확인" : "홈페이지에 네이버 추적 코드가 없음. 다른 회사 사이트 안의 페이지면 붙일 수 없을 수 있음"}</span></div>
+      ${s.key === "install" ? `<button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(T.trackAsk(nm(c)))}">안내 문구 복사</button>` : ""}</li>`).join("")}</ul>` : `<p class="panel-hint">지금 코드를 붙이거나 고쳐야 하는 고객이 없습니다.</p>`}
+    ${ok.length ? `<p class="ads-small"><b>매출 · 문의가 잡히는 곳 ${ok.length}곳</b>: ${list(ok)}</p>` : ""}
+    ${plat.length ? `<p class="ads-small"><b>네이버 화면으로 바로 가서 붙일 수 없는 곳 ${plat.length}곳</b>: ${list(plat, (x) => ` <span class="ads-muted">(${esc(x.s.where)})</span>`)}. 고장이 아니니 할 일이 없습니다. 전화 · 예약 건수를 고객에게 물어보는 편이 정확합니다.</p>` : ""}
+    ${wait.length ? `<p class="ads-small"><b>광고에 연결된 주소를 아직 못 찾은 곳 ${wait.length}곳</b>: ${list(wait)}. 다음 아침 분석에서 다시 찾습니다.</p>` : ""}</section>`;
+}
 export async function superTrack(ctx) {
   const { db, user, csrf, query, env } = ctx;
   const A = await import("./ads.js");
@@ -494,7 +510,7 @@ export async function superTrack(ctx) {
   const [gRep, nRep, mRep] = await Promise.all([ga ? G.getReport(db, ga.customer_id) : null, nc ? A.getReport(db, nc.customer_id) : null, ma ? M.getReport(db, ma.account_id) : null]);
   let url = String(query.get("url") || "").trim().slice(0, 300);
   if (!url && ga) url = String((G.parseSetupBrief(ga.setup_brief) || {}).url || "");
-  if (!url && nRep && nRep.tracking && Array.isArray(nRep.tracking.pages) && nRep.tracking.pages[0]) url = String(nRep.tracking.pages[0].url || "");
+  if (!url && nRep && nRep.tracking && Array.isArray(nRep.tracking.pages) && nRep.tracking.pages[0]) url = String((nRep.tracking.pages.find((p) => p && !A.platformLanding({ pages: [p] })) || {}).url || "");      // 플레이스 · 블로그는 네이버 화면이라 읽지 않음
   let scan = null, siteErr = "", siteUrl = "";
   if (url) {
     const r = await T.fetchSite(url, { selfOrigin: env.PUBLIC_ORIGIN || "", fetchImpl: ctx.fetchImpl || fetch });
@@ -510,7 +526,10 @@ export async function superTrack(ctx) {
     }
   }
   const ran = !!(url || ga || nc || ma);
-  const res = T.checklist({ scan, google: gRep, naver: nRep, meta: mRep });
+  // 플레이스 · 블로그로 바로 가는 고객: 붙일 수 없는 코드를 '고칠 것'으로 세지 않는다. 홈페이지 주소를 직접 넣었으면 그대로 점검
+  const where = nc && !url && A.trackState(nc).key === "platform" ? A.clientPlatform(nc) : "";
+  const only = query.get("url") ? null : [ga && "google", nc && !where && "naver", ma && "meta"].filter(Boolean);
+  const res = where && !(only && only.length) ? { sections: [], todo: 0, builder: null } : T.checklist({ scan, google: gRep, naver: nRep, meta: mRep, only });
   const opt = (list, cur, idOf, nameOf) => list.map((x) => `<option value="${esc(idOf(x))}"${idOf(x) === cur ? " selected" : ""}>${esc(nameOf(x))}</option>`).join("");
   const form = `<form method="get" action="/super/track" class="ads-form">
       <label>홈페이지 주소 <input name="url" value="${esc(url)}" placeholder="https://내가게.com" /></label>
@@ -524,15 +543,18 @@ export async function superTrack(ctx) {
   const result = !ran ? `<p class="empty">홈페이지 주소를 넣거나 광고 계정을 고른 뒤 <b>점검</b>을 누르세요.</p>`
     : `${siteErr ? `<p class="honest-line">${esc(siteErr)}</p>` : siteUrl ? `<p class="ads-small">읽은 페이지: ${esc(siteUrl)}${scan && scan.google.boxes && scan.google.boxes.length ? ` · 태그 관리자 ${esc(scan.google.boxes.join(", "))} 안쪽까지 읽음` : ""}${res.builder ? ` · 만든 곳: <b>${esc(res.builder.name)}</b>` : ""}</p>${scan && scan.google.failed && scan.google.failed.length ? `<p class="honest-line">${esc(scan.google.failed.join(" "))}</p>` : ""}` : ""}
       ${auto.length ? `<p class="ads-small">네이버 고객에 묶인 ${auto.join(" · ")} 계정도 함께 봤습니다.</p>` : ""}
-      <p><b>${res.todo ? `고칠 것 ${res.todo}개` : "고칠 것이 보이지 않습니다"}</b></p>${sections}`;
+      ${where ? `<p><b>${esc(nc.name || "이 고객")}의 네이버 광고는 네이버 ${esc(where)}로 바로 갑니다</b></p><p class="ads-small">네이버 화면이라 추적 코드를 붙일 수 없습니다. 고장이 아니니 고칠 것도 없고, 클릭 효율로만 판단합니다. 전화 · 예약 건수를 고객에게 물어보는 편이 정확합니다. 따로 홈페이지가 있으면 위 칸에 주소를 넣고 점검하세요.</p>` : ""}
+      ${where && !(only && only.length) ? "" : `<p><b>${res.todo ? `고칠 것 ${res.todo}개` : "고칠 것이 보이지 않습니다"}</b></p>${sections}`}`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">구매 추적 점검</h1>
       <p class="dash-sub">광고가 구매를 셀 수 있게 붙어 있는지, 무엇을 고치면 되는지 봅니다</p></div></div>
     <div class="console-grid">${side("track")}<div class="console-main">
-      <section class="panel">${form}</section>
+      ${ran ? `<p class="ads-small"><a href="/super/track">← 전체 고객 보기</a></p>` : trackOverview(A, nClients)}
+      <section class="panel">${ran ? "" : `<h2 class="panel-title">한 곳 자세히 점검</h2>`}${form}</section>
       <section class="panel">${result}</section>
       <p class="honest-line">홈페이지 첫 화면만 읽습니다. 결제 완료 페이지는 주문을 해야 열려 직접 볼 수 없어, 구매가 실제로 잡히는지는 광고 계정의 숫자로 판단합니다.
         태그 관리자(GTM)를 쓰면 그 상자도 읽어 안쪽 태그와 구매 태그가 있는지 보지만, 태그가 어느 페이지에서 켜지는지까지는 알 수 없습니다. 아무것도 바꾸지 않습니다.</p>
     </div></div></div></section>`;
-  return html(layout({ title: "구매 추적 점검", console: "super", user, body, csrf, head: CSS() }), 200, NOSTORE);
+  return html(layout({ title: "구매 추적 점검", console: "super", user, body, csrf, head: CSS(),
+    scripts: `<script src="${assetUrl("/js/ads-console.js")}" defer></script>` }), 200, NOSTORE);
 }

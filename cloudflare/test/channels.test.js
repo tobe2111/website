@@ -170,3 +170,40 @@ test("마진율을 모르는 네이버 고객은 손해라고 하지 않고, 멈
   assert.doesNotMatch(page, /<th scope="col">구글/, "결과가 없는 매체는 칸을 만들지 않음");
   assert.match(page, /구글 · 메타 칸은 첫 분석/);
 });
+
+test("구매 추적 점검: 고칠 수 있는 고객만 할 일로, 플레이스로 가는 고객에게 코드를 붙이라고 하지 않음", async () => {
+  const { superTrack } = await import("../src/gadsPages.js"), A = await import("../src/ads.js");
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const page = (url, wcs = false) => ({ url, ok: wcs, wcs, status: 200 });
+  const add = async (id, name, tracking, sales = 0) => {
+    await D.run(e.DB, "INSERT INTO ads_clients (customer_id, name, added_at, token, last_at, last_mode, last_cost, last_sales, last_tracking) VALUES (?, ?, '2026-12-01', ?, ?, 'efficiency', 5000, ?, ?)", id, name, "t" + id, new Date().toISOString(), sales, JSON.stringify(tracking));
+    await D.run(e.DB, "INSERT INTO ads_reports (customer_id, json) VALUES (?, ?)", id, JSON.stringify({ generatedAt: new Date().toISOString(), mode: "efficiency", totals: { cost: 5000, sales }, tracking }));
+  };
+  await add("1", "식당", { status: "platform", pages: [page("https://map.naver.com/p/entry/place/1")] });
+  await add("2", "골프", { status: "missing", pages: [page("https://map.naver.com/p/entry/place/2"), page("https://golf.example.com/")] });
+  await add("3", "학원", { status: "ok", pages: [page("https://study.example.com/", true)] }, 1000);
+  await add("4", "조용", { status: "ok", pages: [page("https://quiet.example.com/", true)] });
+  await add("5", "모름", { status: "unknown", summary: "x", pages: [] });
+  const cs = await A.listClients(e.DB);
+  assert.deepEqual(["1", "2", "3", "4", "5"].map((id) => A.trackState(cs.find((c) => c.customer_id === id)).key), ["platform", "install", "ok", "silent", "unknown"]);
+  const seen = [];
+  const run = async (q) => (await superTrack({ db: e.DB, env: e, user: { name: "운영" }, csrf: "c", query: new URLSearchParams(q),
+    fetchImpl: async (u) => { seen.push(String(u)); return new Response("<html></html>", { status: 200 }); } })).text();
+  const all = await run("");
+  assert.match(all, /고치면 되는 곳 2곳/);
+  assert.match(all, /붙일 수 없는 곳 1곳<\/b>: <a[^>]*>식당/);
+  assert.match(all, /data-copy="\[유어팀 광고 리포트\] 골프 사장님/);
+  assert.match(all, /https:\/\/ads\.ur-team\.com\/ads\/guide\/tracking/, "고객이 열 수 있는 주소");
+  const place = await run("naver=1");
+  assert.match(place, /네이버 플레이스로 바로 갑니다/);
+  assert.doesNotMatch(place, /고칠 것 \d|고치는 법/);
+  assert.deepEqual(seen, [], "네이버 화면은 읽지 않음");
+  const golf = await run("naver=2");
+  assert.deepEqual(seen, ["https://golf.example.com/"], "플레이스가 아닌 홈페이지를 골라 읽음");
+  assert.match(golf, /고칠 것 2개/);
+  assert.doesNotMatch(golf, /메타 픽셀|구글 태그/, "광고하지 않는 매체는 고칠 것으로 세지 않음");
+  const { todoItems } = await import("../src/channelsPage.js");
+  const rows = await channelRows(e.DB), why = (n) => rows.find((r) => r.name === n).naver.why;
+  assert.deepEqual([why("식당"), why("골프"), why("학원")], ["네이버 플레이스라 매출 못 봄", "매출 기록 없음", "마진 확인 전"]);
+  assert.match(todoItems(rows).join(" "), /고칠 수 있는 광고주 2곳/);
+});

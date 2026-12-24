@@ -3187,6 +3187,18 @@ export function platformLanding(t) {
 export function clientPlatform(c) {
   try { const t = JSON.parse((c && c.last_tracking) || "null"); return t && t.status !== "ok" ? platformLanding(t) : ""; } catch { return ""; }
 }
+// 네이버 고객의 매출 추적이 지금 어느 상태인지 (구매 추적 점검 · 모든 매체 한눈에가 같은 말을 쓰게 한 곳에서 정함)
+// ok 매출이 잡힘 · lead 우리 문의 추적이 돌고 있음 · platform 네이버 화면으로 바로 가 붙일 수 없음 · silent 코드는 있는데 매출 0 · install 코드 없음 · unknown 주소를 모름
+export function trackState(c, now = Date.now()) {
+  let t = null;
+  try { t = JSON.parse((c && c.last_tracking) || "null"); } catch {}
+  if (Number(c.last_sales) > 0 || (c.last_at && c.last_mode && c.last_mode !== "efficiency")) return { key: "ok", where: "" };
+  if (c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY) return { key: "lead", where: "" };
+  const where = clientPlatform(c);
+  if (where) return { key: "platform", where };
+  const st = t && t.status;
+  return { key: st === "ok" ? "silent" : ["missing", "partial"].includes(st) ? "install" : "unknown", where: "" };
+}
 // 예전 분석이 '미설치'로 남긴 것도 바로잡음
 export function honestTracking(t) {
   const where = t && typeof t === "object" && t.status !== "ok" ? platformLanding(t) : "";
