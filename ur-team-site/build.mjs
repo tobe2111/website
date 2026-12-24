@@ -953,11 +953,18 @@ function postSvc(lang, slug) {
   if (r && lang === "en" && !EN_P3.has(r[1])) return null;
   return r ? [`${LANGS[lang].prefix}/3d-printing/${r[1]}/`, r[2]] : lang === "en" ? null : ["/3d-printing/prototype/", "시제품 제작"];
 }
+// 둘째 제작 페이지: 새로 만든 페이지가 글에서 거의 이어지지 않아(3~6개) 구글이 읽고도 등록을 미뤄, 주제가 맞는 글에서 한 줄 더 잇는다 (2026-12-24)
+const POST_SVC2 = [[/로고|입체 사인|간판|진열|명판/, "logo", "입체 로고 · 글자 제작"], [/사진으로 3D|피규어 만들기|피규어 도색|피규어 3D (모델링|프린팅)|흉상|AI 3D/, "pet-figure", "반려동물 피규어 제작"],
+  [/목업|모형|미니어처|교구|수업|전시|공모전|분할/, "scale-model", "축소 모형 제작"], [/외주|업체|소량|대량|양산|금형|견적서|부품표|재주문|보안|구매 vs|대행|플랫폼|굿즈|검수|납기|크라우드펀딩|플라스틱 주문/, "business", "기업 · 기관 3D프린팅"]];
+function postSvc2(slug, first) {
+  const title = posts("ko").find((x) => x.slug === slug)?.title || "", r = POST_SVC2.find(([re]) => re.test(title));
+  return r && first?.[0] !== `/3d-printing/${r[1]}/` ? [`/3d-printing/${r[1]}/`, r[2]] : null;
+}
 function postTools(lang, slug) {
-  const EN = lang === "en", pm = !EN && POST_MODELS[slug], sv = postSvc(lang, slug);
+  const EN = lang === "en", pm = !EN && POST_MODELS[slug], sv = postSvc(lang, slug), s2 = EN ? null : postSvc2(slug, sv);
   const tools = EN ? [["/en/3d-viewer/", "Free 3D viewer"], ["/en/3d-viewer/step/", "STEP viewer"], ["/en/3d-converter/step-to-stl/", "STEP to STL"], ["/en/3d-tools/print-weight/", "Print weight calculator"], ["/en/3d-tools/filament-calculator/", "Filament calculator"], ["/en/3d-converter/split-zip/", "STL compressor"]]
     : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/print-weight/", "무게 · 견적 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
-  return `<ul class="tl__links">${[...(sv ? [sv] : []), ...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 3)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
+  return `<ul class="tl__links">${[...(sv ? [sv] : []), ...(s2 ? [s2] : []), ...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 3)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
 }
 function toolGuide(path, lang) {
   const p = path.replace(/^\/en/, "");
