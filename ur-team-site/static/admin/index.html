@@ -417,6 +417,28 @@ body.drawer-open{overflow:hidden}
 .adsai-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
 .adsai-wrap{position:relative;border:1px solid #dfe3e8;border-radius:10px;overflow:hidden;background:#f5f6f8}
 .adsai-wait{position:absolute;inset:0;display:grid;place-items:center;margin:0}
+/* 3D 업무 현황 */
+.b3steps{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:14px}
+.b3steps button{min-height:64px;padding:8px 10px;border:1px solid #e1e5ec;border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.b3steps button:hover{border-color:#b6bfce}.b3steps small{display:block;font-size:12.5px;color:#4b5563;white-space:nowrap}.b3steps b{font-size:21px;font-variant-numeric:tabular-nums;line-height:1.3}
+.b3steps .zero b{color:#8a919d;font-weight:500}.b3steps [aria-pressed=true]{border-color:var(--accent);background:#eef2ff;box-shadow:inset 0 0 0 1px var(--accent)}
+.b3todo{list-style:none;margin:10px 0 0;padding:0}.b3todo li+li{border-top:1px solid #eef1f5}
+.b3todo button{display:flex;gap:12px;align-items:center;width:100%;min-height:46px;padding:8px 4px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.b3todo button:hover{background:#f8f9fc}.b3todo b{flex:0 0 130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.b3todo span{flex:1;min-width:0}.b3todo .hot span{color:#a32020;font-weight:600}
+.b3todo em{font-style:normal;font-size:12.5px;color:#5b6472;white-space:nowrap}.b3todo .more{justify-content:center;color:var(--accent);font-weight:600}
+.b3g{margin-bottom:26px;min-width:0}@media(min-width:1240px){#b3List{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;align-items:start}#b3List>.card{grid-column:1/-1}.b3g{grid-column:span var(--n)}.b3g .b3grid{grid-template-columns:repeat(var(--n),minmax(0,1fr))}}.b3g h3{margin:0 0 10px;font-size:16px}.b3g h3 span{color:#5b6472;font-weight:500;font-size:14px}
+.b3grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.b3c{display:flex;flex-direction:column;background:#fff;border:1px solid #e3e7ee;border-radius:12px;padding:14px 16px;min-width:0}.b3c.hot{border-color:#e3a3a3}
+.b3h{display:flex;justify-content:space-between;align-items:center;gap:10px}.b3name{min-height:32px;padding:0;border:0;background:none;font:inherit;font-size:16px;font-weight:700;color:inherit;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.b3name:hover{text-decoration:underline}
+.b3day{font-size:12.5px;color:#5b6472;white-space:nowrap}.b3item{margin:0 0 10px;color:#4b5563;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b3c dl{margin:0;display:grid;gap:7px}.b3c dl>div{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:center}.b3c dt{font-size:12.5px;color:#5b6472}.b3c dd{margin:0;font-size:13.5px;overflow-wrap:anywhere}.b3c dd small{color:#5b6472}
+.b3p{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12.5px;font-weight:600}.b3p.ok{background:#e4f4ea;color:#0d5a31}.b3p.wait{background:#fff0d6;color:#7a4300}.b3p.off{background:#eef0f3;color:#434b57}.b3amt{font-weight:600;font-variant-numeric:tabular-nums}
+.b3undo{display:block;min-height:28px;padding:0;border:0;background:none;font:inherit;font-size:12.5px;color:#4b5563;text-decoration:underline;cursor:pointer}
+.b3c dd select{min-height:36px;width:auto;max-width:100%;padding:0 30px 0 10px;font-size:13.5px}.b3c .md-todo,.b3c .md-doing,.b3c .md-check{border-color:#7f97ea;background-color:#eef2ff;font-weight:600}.b3c .md-no{color:#5b6472}
+.b3need{margin:12px 0 0;padding:8px 10px;border-radius:8px;background:#f4f6fa;font-size:13.5px;font-weight:600}.b3c.hot .b3need{background:#fdeeee;color:#8f1c1c}
+.b3c footer{display:flex;gap:8px;margin-top:auto;padding-top:12px}.b3c footer .btn{flex:1}.b3link{display:flex;gap:6px;align-items:center}.b3link select{min-width:180px}
+@media(max-width:900px){.b3steps{grid-template-columns:repeat(4,1fr);gap:6px}.b3steps button{padding:7px 8px;min-height:58px}.b3steps b{font-size:19px}}
+@media(max-width:700px){.b3grid{grid-template-columns:minmax(0,1fr)}.b3c footer .btn,.b3c dd select,.b3name{min-height:44px}.b3undo{min-height:40px}.b3todo b{flex-basis:84px}.b3todo em{display:none}}
 .adsai-frame{position:relative;display:block;width:100%;height:calc(100vh - 170px);min-height:560px;border:0;background:transparent}
 .adsai-help{margin-top:12px;font-size:14px}.adsai-help summary{cursor:pointer;font-weight:600}
 </style>
@@ -426,6 +448,7 @@ body.drawer-open{overflow:hidden}
   <span class="navg" data-g="a">손님 · 주문</span>
   <button role="tab" aria-selected="false" data-tab="dash"><i>◎</i>한눈에</button>
   <button role="tab" aria-selected="false" data-tab="inbox"><i>✉</i>문의함<b class="nbadge" id="inboxBadge" hidden></b></button>
+  <button role="tab" aria-selected="false" data-tab="p3b"><i>▦</i>3D 업무 현황<b class="nbadge" id="b3Badge" hidden></b></button>
   <button role="tab" aria-selected="false" data-tab="quote"><i>₩</i>즉시 견적</button>
   <span class="navg" data-g="b">3D 도구</span>
   <button role="tab" aria-selected="false" data-tab="subs"><i>★</i>구독</button>
@@ -545,6 +568,21 @@ body.drawer-open{overflow:hidden}
   <div class="card"><h2>JLC 외주 주문 · 선불 잔액</h2><p class="muted">문의함 · 쇼핑몰에서 JLC 로 맡긴 외주 주문의 합계(제작비 + 배송 · 관세, 달러)입니다. 금액은 JLC 에서 2시간마다 저절로 맞춰집니다.</p><div id="dJlc">불러오는 중…</div><p class="note" id="dJlcBal" style="margin-top:10px"></p></div>
 </section>
 
+<section data-panel="p3b" hidden>
+  <div class="card b3top">
+    <div class="hd"><h2>3D 업무 현황</h2><div class="hd__act"><span class="muted" id="b3At" role="status"></span><button class="btn sm pri" type="button" id="b3Sync">지금 새로 확인</button></div></div>
+    <div class="b3steps" id="b3Steps" role="group" aria-label="단계별로 보기"></div>
+    <p class="note warn" id="b3Err" hidden style="margin-top:12px"></p>
+  </div>
+  <div class="card" id="b3TodoCard" hidden><h2>지금 할 일</h2><ul class="b3todo" id="b3Todo"></ul></div>
+  <div id="b3List"><div class="card"><p class="muted">불러오는 중…</p></div></div>
+  <div class="card" id="b3JlcCard" hidden><h2>문의에 안 이어진 JLC 주문</h2><p class="muted">JLC 에는 있지만 어느 손님 것인지 모르는 주문입니다. 손님을 고르고 '이어 주기'를 누르면 제작 · 배송 상태가 그 손님 칸에 저절로 나옵니다.</p>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>주문한 날</th><th>JLC 번호</th><th>파일</th><th class="n">수량</th><th>JLC 결제</th><th>어느 손님 것인가요?</th></tr></thead><tbody id="b3Jlc"></tbody></table></div></div>
+  <div class="card"><details><summary style="cursor:pointer;font-weight:600">무엇이 저절로 바뀌고, 무엇을 직접 누르나요?</summary>
+    <p style="margin:10px 0 0"><b>저절로</b>: 카드 결제 완료, 손님의 계좌이체 주문 확정, JLC 제작 단계 · 출발 · 국제 송장, 국내 택배 배송 상태(택배 조회 열쇠가 있을 때). 이 화면을 열면 새로 확인하고, 열어 두면 3분마다 다시 불러옵니다.</p>
+    <p style="margin:8px 0 0"><b>직접</b>: 모델링 단계, 계좌이체 '입금 확인', 제작 시작, 국내 송장 번호. 통장은 자동으로 읽지 못하니 입금은 꼭 통장에서 확인하고 눌러 주세요.</p></details></div>
+</section>
+
 <section data-panel="inbox" hidden>
   <div class="card">
     <div class="hd"><h2>문의함</h2><div class="hd__act"><button class="btn sm" type="button" id="iload">새로 고침</button><button class="btn sm pri" type="button" id="inew">+ 결제 링크 만들기</button></div></div>
@@ -582,6 +620,7 @@ body.drawer-open{overflow:hidden}
       <label>송장 번호<input id="idShipNo" inputmode="numeric" placeholder="넣으면 고객 주문 조회에 배송 조회가 뜹니다"></label>
       <label>금액 (부가세 포함, 원)<input id="idAmount" inputmode="numeric"></label>
     </div>
+    <div class="grid" id="idMdW" style="margin-top:10px"><label>모델링 (3D 업무 현황에 보임, 고객에게 안 보임)<select id="idMd"><option value="">필요 없음</option><option value="todo">모델링 필요</option><option value="doing">모델링 중</option><option value="check">손님 확인 중</option><option value="done">모델링 끝</option></select></label></div>
     <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idAns" hidden>답장했어요 (답장 필요에서 빼기)</button><button class="btn" type="button" id="idFollow" hidden>연락했어요 (3일 뒤 다시 알림)</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><span class="muted" id="idMsg" role="status"></span><button class="btn danger" type="button" id="idDel">삭제</button></div>
     <div id="idX">
@@ -1170,7 +1209,7 @@ const TABP = { dash: "dash", inbox: "inbox", quote: "quote", subs: "subs", stats
 function drawPass() { $("#passState").textContent = ME.toolPass ? "이 기기: 무제한 켜짐 ✓" : "이 기기: 꺼짐"; $("#passOn").hidden = ME.toolPass; $("#passOff").hidden = !ME.toolPass; }
 async function setPass(on) { const r = await fetch("/api/admin/tool-pass", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) }); if (r.ok) { ME.toolPass = on; drawPass(); } }
 function applyPerms() {
-  $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" || k === "adsai" || k === "shop" ? !ME.owner : k === "set" ? false : k === "inbox" ? !(can("inbox") || can("p3")) : !can(TABP[k]); });
+  $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" || k === "adsai" || k === "shop" ? !ME.owner : k === "set" ? false : k === "inbox" || k === "p3b" ? !(can("inbox") || can("p3")) : !can(TABP[k]); });
   $$(".navg").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("navg")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
   $("#jlcCard").hidden = !ME.owner; $("#passCard").hidden = false; drawPass(); $("#bkCard").hidden = !LEDGER; $("#abCard").hidden = !ME.owner; if (ME.owner) abLoad(); $("#idDone").textContent = LEDGER ? "완료 처리 · 장부에 매출 기록" : "완료 처리";
 }
@@ -1584,8 +1623,120 @@ function leadCat(l) {
   if (/마케팅|광고|블로그|인스타|플레이스|체험단|맘카페|당근/.test(m)) return "mkt";
   return "etc";
 }
+// ══ 3D 업무 현황 ══ 3D 의뢰만 모아 결제 · 모델링 · 제작(JLC) · 배송을 한 화면에 (서버: /api/admin/leads?board=1 · /api/admin/p3board)
+const B3 = { on: false, busy: null, f: "", info: null, all: false };
+const B3S = [["ask", "문의 · 견적"], ["pay", "입금 대기"], ["model", "모델링"], ["ready", "제작 준비"], ["make", "제작 중"], ["intl", "해외 배송"], ["ship", "국내 배송"], ["done", "완료"]], B3N = Object.fromEntries(B3S);
+const B3M = { "": "모델링 없음", todo: "모델링 필요", doing: "모델링 중", check: "손님 확인 중", done: "모델링 끝" };
+const b3Is = (l) => leadCat(l) === "3d" && !NO_ANS(l) && l.status !== "lost" && !/\/partners\//.test(l.page || "") && !(l.status === "done" && Date.now() - (l.doneAt || l.updatedAt || l.at) > 30 * 864e5);
+const b3Paid = (l) => !!(l.q && l.q.paidAt) || ["paid", "making", "shipped", "done"].includes(l.status);
+function b3Stage(l) {
+  if (l.status === "done") return "done"; if (l.status === "shipped") return "ship";
+  const x = l.ext || {};
+  if (l.status === "making") return x.stage === "intl" || x.stage === "customs" || x.sent ? "intl" : "make";
+  if (["todo", "doing", "check"].includes(l.md)) return "model";
+  if (b3Paid(l)) return "ready";
+  return l.status === "accepted" || (l.q && l.q.acceptedAt) ? "pay" : "ask";
+}
+const B3J = [[/review|audit|verif/i, "파일 검토 중"], [/pre.?production|prepar|schedul/i, "제작 준비 중"], [/print|machin|produc|process/i, "만드는 중"], [/post|polish|paint|dye|finish|clean/i, "후가공 중"], [/inspect|quality|\bqc\b/i, "검사 중"], [/pack/i, "포장 중"], [/deliver|ship/i, "출발"]];
+const b3Jst = (t) => { const s = String(t || "").replace(/^JLC\s*/, ""); if (!/[a-z]{3}/i.test(s)) return s; const h = B3J.find(([r]) => r.test(s)); return h ? h[1] : s; };
+const b3Days = (ms) => Math.max(0, Math.floor((Date.now() - ms) / 864e5));
+const b3Ago = (ms) => { const d = b3Days(ms); return d ? d + "일째" : "오늘"; };
+function b3Since(l, s) { const x = l.ext || {}, q = l.q || {}; return (s === "ask" ? l.quotedAt : s === "pay" ? q.acceptedAt || l.acceptedAt : s === "model" ? l.mdAt : s === "ready" ? q.paidAt || l.paidAt : s === "make" ? l.paidAt || x.jstAt : s === "intl" ? x.sent : s === "ship" ? l.shipAt : l.doneAt) || l.updatedAt || l.at; }
+function b3Pay(l) { // [글, 색]
+  const q = l.q || {};
+  if (q.paidAt && !q.bank) return [`${/카드/.test(q.method) ? "카드" : q.method} 결제 완료 ${tKST(q.paidAt).slice(5, 10).replace("-", "/")}`, "ok"];
+  if (l.payHow === "bank" || q.bank) return [`계좌이체 입금 확인 ${tKST(l.paidAt || q.paidAt).slice(5, 10).replace("-", "/")}`, "ok"];
+  if (b3Paid(l)) return ["결제 완료 (직접 표시)", "ok"];
+  if (l.status === "accepted" || q.acceptedAt) return ["계좌이체 입금 대기", "wait"];
+  return [l.qdoc ? "결제 전 (견적 보냄)" : "결제 전", "off"];
+}
+// 지금 사람이 해야 할 일 한 줄 (없으면 "") — [글, 급함]
+function b3Need(l) {
+  const s = b3Stage(l), x = l.ext || {}, d = b3Days(b3Since(l, s)), today = tKST(Date.now()).slice(0, 10);
+  if (x.gone && s !== "ship" && s !== "done") return ["JLC 주문이 취소 · 환불된 것 같아요. JLC 에서 확인해 주세요", 1];
+  if (needAns(l)) return [l.asks && l.asks.length ? "손님 추가 질문에 답장" : "답장하기", 1];
+  if (s === "ask") return stale(l) ? [`견적 보낸 뒤 ${d}일째 답이 없어요. 연락해 보기`, 0] : null;
+  if (s === "pay") return ["통장에서 입금 확인", d >= 3 ? 1 : 0];
+  if (s === "model") return l.md === "todo" ? ["모델링 시작", d >= 2 ? 1 : 0] : l.md === "check" && d >= 3 ? [`손님 확인을 기다린 지 ${d}일. 다시 물어보기`, 0] : null;
+  if (s === "ready") return l.jlc && l.jlc.length && !(l.jlcOrd && l.jlcOrd.batch) && !x.no ? ["JLC 에 주문 넣기", 1] : ["제작 시작", d >= 1 ? 1 : 0];
+  if (s === "make") return x.lateTold && !x.sent ? ["JLC 제작이 약속보다 늦어요. 손님께 미리 연락", 1] : null;
+  if (s === "intl") return x.eta && x.eta < today ? [`도착 예상일(${x.eta.slice(5).replace("-", "/")})이 지났어요. 도착했으면 국내 발송`, 1] : null;
+  if (s === "ship") return l.trk && l.trk.code === "DELIVERED" ? ["배송 완료. 완료 처리", 0] : null;
+  return LEDGER && s === "done" && !l.ledgerId ? ["장부에 매출이 없어요. 확인하기", 0] : null;
+}
+const B3C = { dhl: ["DHL", "https://www.dhl.com/kr-ko/home/tracking/tracking-express.html?submit=1&tracking-id="], fedex: ["FedEx", "https://www.fedex.com/fedextrack/?trknbr="], ups: ["UPS", "https://www.ups.com/track?loc=ko_KR&tracknum="], ems: ["EMS", "https://service.epost.go.kr/trace.RetrieveEmsRigiTraceList.comm?POST_CODE="], other: ["국제 배송", ""] };
+const B3D = { cj: ["CJ대한통운", "https://trace.cjlogistics.com/next/tracking.html?wblNo="], epost: ["우체국택배", "https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1="], hanjin: ["한진택배", ""], lotte: ["롯데택배", ""], logen: ["로젠택배", ""], quick: ["퀵 · 직접 전달", ""] };
+const b3Trk = (t, no) => { const [n, u] = t || ["", ""]; return `${esc(n)} ${no ? (u ? `<a target="_blank" rel="noopener" href="${esc(u + encodeURIComponent(no))}">${esc(no)}</a>` : esc(no)) : ""}`.trim(); };
+function b3Make(l) { // 제작 · 배송 줄들
+  const x = l.ext || {}, s = b3Stage(l), out = [];
+  if (x.no) out.push(["제작", `${esc(x.dom ? x.v || "국내 업체" : x.v || "JLC")} ${esc(x.no)}${x.jst ? ` <b>${esc(b3Jst(x.jst))}</b>${x.jstAt ? ` <small>${tKST(x.jstAt).slice(5, 10).replace("-", "/")}부터</small>` : ""}` : s === "make" ? " <small>상태 확인 전</small>" : ""}`]);
+  else if (s === "make") out.push(["제작", "유어팀에서 직접 제작 중"]);
+  if (x.track || (s === "intl" && x.eta)) out.push(["해외 배송", `${b3Trk(B3C[x.carrier], x.track)}${x.stage === "customs" ? " <b>통관 중</b>" : ""}${x.eta && s === "intl" ? ` <small>도착 예상 ${x.eta.slice(5).replace("-", "/")}</small>` : ""}`]);
+  if (l.ship && l.ship.no) out.push(["국내 배송", `${b3Trk(B3D[l.ship.carrier], l.ship.no)}${l.trk && l.trk.name ? ` <b>${esc(l.trk.name)}</b>` : ""}`]);
+  return out;
+}
+const b3Item = (l) => (l.q && l.q.item) || ((l.message || "").match(/\[만들 물건\] ([^\n]+)/) || [])[1] || (l.message || "").replace(/^관심 분야:[^\n]*\n?/, "").replace(/\s+/g, " ").trim().slice(0, 60) || "내용 없음";
+function b3Card(l) {
+  const s = b3Stage(l), [pt, pc] = b3Pay(l), nd = b3Need(l), amt = l.amount || (l.q && l.q.total) || 0;
+  const act = s === "pay" || (s === "model" && !b3Paid(l)) || (s === "ask" && l.qdoc) ? '<button type="button" class="btn sm" data-b3="bank">입금 확인</button>' : s === "ready" ? '<button type="button" class="btn sm" data-b3="make">제작 시작</button>' : "";
+  const undo = l.payHow === "bank" && l.status === "paid" ? '<button type="button" class="b3undo" data-b3="unbank">입금 확인 되돌리기</button>' : "";
+  return `<article class="b3c${nd && nd[1] ? " hot" : ""}" data-id="${esc(l.id)}"><div class="b3h"><button type="button" class="b3name" data-b3="open">${esc(l.name || "이름 없음")}</button><span class="b3day">${b3Ago(b3Since(l, s))}</span></div>
+    <p class="b3item">${esc(b3Item(l))}</p>
+    <dl><div><dt>결제</dt><dd><span class="b3p ${pc}">${esc(pt)}</span>${amt ? ` <span class="b3amt">${won(amt)}원</span>` : ""}${undo}</dd></div>
+    <div><dt>모델링</dt><dd><select data-b3md aria-label="${esc(l.name || "")} 모델링 단계" class="md-${l.md || "no"}">${Object.entries(B3M).map(([k, n]) => `<option value="${k}"${k === (l.md || "") ? " selected" : ""}>${n}</option>`).join("")}</select></dd></div>
+    ${b3Make(l).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+    ${nd ? `<p class="b3need">할 일: ${esc(nd[0])}</p>` : ""}<footer>${act}<button type="button" class="btn sm" data-b3="open">자세히</button></footer></article>`;
+}
+function b3Draw() {
+  const L = LEADS.filter(b3Is), by = {}; for (const l of L) (by[b3Stage(l)] = by[b3Stage(l)] || []).push(l);
+  const need = L.map((l) => [l, b3Need(l)]).filter((x) => x[1]).sort((a, b) => b[1][1] - a[1][1]), hot = need.filter((x) => x[1][1]).length;
+  { const b = $("#b3Badge"); b.textContent = hot > 99 ? "99+" : String(hot); b.hidden = !hot; }
+  $("#b3Steps").innerHTML = B3S.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${B3.f === k}"${(by[k] || []).length ? "" : ' class="zero"'}><small>${n}</small><b>${(by[k] || []).length}</b></button>`).join("");
+  $("#b3TodoCard").hidden = !need.length || !!B3.f;
+  const top = B3.all ? need : need.slice(0, 6);
+  $("#b3Todo").innerHTML = top.map(([l, [t, h]]) => `<li><button type="button" data-id="${esc(l.id)}"${h ? ' class="hot"' : ""}><b>${esc(l.name || "이름 없음")}</b><span>${esc(t)}</span><em>${B3N[b3Stage(l)]}</em></button></li>`).join("") + (need.length > 6 ? `<li><button type="button" class="more" data-more>${B3.all ? "접기" : `${need.length - 6}개 더 보기`}</button></li>` : "");
+  const show = B3S.filter(([k]) => (B3.f ? k === B3.f : (by[k] || []).length && k !== "done"));
+  $("#b3List").innerHTML = show.map(([k, n]) => { const r = (by[k] || []).sort((a, b) => b3Since(a, k) - b3Since(b, k)); return `<section class="b3g" style="--n:${Math.min(3, Math.max(1, r.length))}"><h3>${n} <span>${r.length}건</span></h3>${r.length ? `<div class="b3grid">${r.map(b3Card).join("")}</div>` : '<p class="muted">이 단계의 일이 없습니다.</p>'}</section>`; }).join("")
+    || `<div class="card"><p class="muted">진행 중인 3D 의뢰가 없습니다. 새 의뢰가 문의함에 들어오면 여기에도 나옵니다.</p></div>`;
+  const I = B3.info || {}, nos = new Set(LEADS.map((l) => l.ext && l.ext.no).filter(Boolean)), un = (I.jlc || []).filter((r) => r.pay !== "closed" && !nos.has(r.no) && !(r.nos || []).some((n) => nos.has(n))), can2 = L.filter((l) => !(l.ext && l.ext.no) && ["accepted", "paid", "making"].includes(l.status));
+  $("#b3JlcCard").hidden = !un.length;
+  $("#b3Jlc").innerHTML = un.map((r) => `<tr data-no="${esc(r.no)}"><td>${r.at ? tKST(r.at).slice(5, 10).replace("-", "/") : ""}</td><td>${esc(r.no)}</td><td>${esc(r.files.join(", "))}${r.n > 3 ? ` 외 ${r.n - 3}개` : ""}</td><td class="n">${won(r.qty)}</td><td>${r.pay === "paid" ? "결제됨" : '<b class="bad">결제 대기</b>'}${r.usd ? ` $${r.usd.toFixed(2)}` : ""}</td><td>${can2.length ? `<span class="b3link"><select aria-label="${esc(r.no)} 손님 고르기"><option value="">손님 고르기</option>${can2.map((l) => `<option value="${esc(l.id)}">${esc((l.name || "이름 없음") + ", " + b3Item(l).slice(0, 24))}</option>`).join("")}</select><button type="button" class="btn sm" data-link>이어 주기</button></span>` : '<span class="muted">이을 수 있는 의뢰가 없습니다</span>'}</td></tr>`).join("");
+}
+function b3Msg(t) { $("#b3Err").hidden = !t; $("#b3Err").textContent = t || ""; }
+async function b3Load() { let j = {}; try { j = await (await fetch("/api/admin/leads?board=1", { credentials: "same-origin" })).json(); } catch (e) {}
+  if (!j.kv || !j.rows) { b3Msg("의뢰를 불러오지 못했습니다. 잠시 뒤 '지금 새로 확인'을 눌러 주세요."); return false; }
+  LEADS = j.rows; LSMS = !!j.sms; LGM = !!j.gmail; B3.info = j.board || {}; B3.on = true; drawInbox();
+  $("#b3At").textContent = !B3.info.on ? "JLC 연결 안 됨" : B3.info.at ? `JLC 확인 ${tKST(B3.info.at).slice(5).replace("-", "/")}` : "JLC 확인 전"; b3Msg(B3.info.err || ""); return true; }
+const b3Post = async (b) => (await fetch("/api/admin/p3board", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json().catch(() => ({ error: "서버가 답하지 않습니다." }));
+function b3Sync() { if (B3.busy) return B3.busy; const b = $("#b3Sync"); b.disabled = true; b.textContent = "확인하는 중…";
+  B3.busy = (async () => { let j; try { j = await b3Post({ op: "sync" }); await b3Load(); if (j.error) b3Msg(j.error); else if (j.skip) $("#b3At").textContent += " (1분 안에 이미 확인함)"; } catch (e) { b3Msg("확인하지 못했습니다. 인터넷 연결을 봐 주세요."); }
+    finally { b.disabled = false; b.textContent = "지금 새로 확인"; B3.busy = null; } })(); return B3.busy; }
+async function b3Open() { const ok = await b3Load(); if (ok && Date.now() - (B3.info.at || 0) > 10 * 60e3) b3Sync(); }
+const b3Seen = () => !$('[data-panel="p3b"]').hidden && !document.hidden && $("#idet").hidden && !(document.activeElement && document.activeElement.closest("#b3List select, #b3Jlc select"));
+setInterval(() => { if (b3Seen() && !B3.busy) b3Open(); }, 180e3);
+document.addEventListener("visibilitychange", () => { if (B3.on && b3Seen() && !B3.busy) b3Open(); });
+async function b3Put(l, body) { const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: l.id, ...body }) }), j = await r.json().catch(() => ({}));
+  if (j.lead) { Object.assign(l, j.lead); b3Msg(""); } else b3Msg("저장하지 못했습니다. 다시 눌러 주세요."); drawInbox(); return !!j.lead; }
+$("#b3Sync").addEventListener("click", b3Sync);
+$("#b3Steps").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; B3.f = B3.f === b.dataset.s ? "" : b.dataset.s; b3Draw(); const n = $(`#b3Steps [data-s="${b.dataset.s}"]`); if (n) n.focus({ preventScroll: true }); });
+$("#b3Todo").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if ("more" in b.dataset) { B3.all = !B3.all; b3Draw(); } else openLead(b.dataset.id); });
+$("#b3List").addEventListener("change", async (e) => { const s = e.target.closest("[data-b3md]"); if (!s) return; const l = LEADS.find((x) => x.id === s.closest("[data-id]").dataset.id); if (!l) return; const v = s.value; s.blur(); await b3Put(l, { md: v }); });
+$("#b3List").addEventListener("click", async (e) => { const b = e.target.closest("[data-b3]"); if (!b) return; const id = b.closest("[data-id]").dataset.id, l = LEADS.find((x) => x.id === id), k = b.dataset.b3; if (!l) return;
+  if (k === "open") return openLead(id);
+  const amt = l.amount || (l.q && l.q.total) || 0;
+  if (k === "bank" && !confirm(`${l.name || "이 손님"}${amt ? ` ${won(amt)}원` : ""} 입금을 통장에서 확인하셨나요?\n\n'확인'을 누르면 결제 완료로 바뀌고, 손님 견적서에도 '계좌이체 결제 완료'로 보입니다.`)) return;
+  if (k === "unbank" && !confirm("입금 확인을 되돌릴까요? 손님 견적서도 결제 전으로 돌아갑니다.")) return;
+  b.disabled = true; if (B3.busy) await B3.busy;
+  const c = LEADS.find((x) => x.id === id) || l;
+  if (k === "make") return b3Put(c, { status: "making" });
+  const j = await b3Post({ op: k, id }); await b3Load(); if (j.error) b3Msg(j.error); });
+$("#b3Jlc").addEventListener("click", async (e) => { const b = e.target.closest("[data-link]"); if (!b) return; const tr = b.closest("tr"), id = tr.querySelector("select").value, l = LEADS.find((x) => x.id === id); if (!l) { b3Msg("먼저 손님을 골라 주세요."); return; }
+  if (!confirm(`JLC 주문 ${tr.dataset.no} 을(를) ${l.name || "이 손님"} 의뢰에 이을까요? JLC 금액은 장부 매입에도 적힙니다.`)) return;
+  b.disabled = true; if (await b3Put(l, { ext: { ...(l.ext || {}), v: "JLC", no: tr.dataset.no } })) b3Sync(); });
+document.querySelector('[data-tab="p3b"]').addEventListener("click", b3Open);
 let ICAT = (() => { try { return localStorage.getItem("ut-icat") || "all"; } catch (e) { return "all"; } })();
 function drawInbox() {
+  if (B3.on) b3Draw();
   { const n = LEADS.filter(needAns).length, b = $("#inboxBadge"); b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n; }
   for (const l of LEADS) l._c = leadCat(l);
   if (!LCAT_N[ICAT]) ICAT = "all";
@@ -1679,7 +1830,7 @@ document.addEventListener("click", async (e) => {
 function openLead(id) {
   cur = LEADS.find((l) => l.id === id); if (!cur) return;
   $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}${cur.no ? " · 문의 번호 " + cur.no : ""}`;
-  { const k = leadCat(cur), t = $("#idCat"); t.className = "ctag ctag--" + k; t.textContent = LCAT_N[k]; $("#idX").hidden = k !== "3d" && !cur.ext; }
+  { const k = leadCat(cur), t = $("#idCat"); t.className = "ctag ctag--" + k; t.textContent = LCAT_N[k]; $("#idX").hidden = k !== "3d" && !cur.ext; $("#idMdW").hidden = $("#idX").hidden; $("#idMd").value = cur.md || ""; }
   const f = cur.file, fileUrl = f ? "/api/admin/lead-file?id=" + encodeURIComponent(cur.id) : "";
   $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["알게 된 경로", cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]
     .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
@@ -1718,6 +1869,7 @@ function openLead(id) {
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
 // ── 문의 상세는 오른쪽에서 열리는 창(휴대폰은 전체 화면) · 바깥을 누르거나 Esc 로 닫힘 · 고른 줄 표시 ──
+document.querySelector("main").appendChild($("#idet")); // 3D 업무 현황 탭에서도 같은 상세 창을 연다
 { const D = $("#idet"), bg = document.createElement("div"); bg.className = "drawer-bg"; bg.hidden = true; document.body.appendChild(bg);
   const sync = () => { const open = !D.hidden; bg.hidden = !open; document.body.classList.toggle("drawer-open", open);
     $$("#irows tr.is-sel").forEach((t) => t.classList.remove("is-sel")); if (open && cur) { const tr = $(`#irows tr[data-id="${CSS.escape(cur.id)}"]`); if (tr) tr.classList.add("is-sel"); } };
@@ -1730,7 +1882,7 @@ function xDomUI() { const d = $("#xDom").checked; document.querySelectorAll(".xA
 $("#xDom").addEventListener("change", xDomUI);
 $("#qAdd").addEventListener("click", () => qRow());
 async function saveLead(extra) {
-  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ext: { usd: +$("#xUsd").value || 0, ship: +$("#xShip").value || 0, no: $("#xNo").value, v: $("#xV").value || "JLC", dom: $("#xDom").checked, ev: $("#xEv").value, krw: +$("#xKrw").value || 0, duty: +$("#xDuty").value || 0, cvat: +$("#xCvat").value || 0, stage: $("#xStage").value, carrier: $("#xCarrier").value, track: $("#xTrack").value, eta: $("#xEta").value }, ...extra };
+  const body = { id: cur.id, md: $("#idMd").value, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ext: { usd: +$("#xUsd").value || 0, ship: +$("#xShip").value || 0, no: $("#xNo").value, v: $("#xV").value || "JLC", dom: $("#xDom").checked, ev: $("#xEv").value, krw: +$("#xKrw").value || 0, duty: +$("#xDuty").value || 0, cvat: +$("#xCvat").value || 0, stage: $("#xStage").value, carrier: $("#xCarrier").value, track: $("#xTrack").value, eta: $("#xEta").value }, ...extra };
   const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); if (j.lead) Object.assign(cur, j.lead); drawInbox();
   if (j.lead && j.lead.book && j.lead.ext && j.lead.ext.no) $("#xOut").innerHTML = `장부에 외주 생산 매입 <b>${won(j.lead.book.krw)}원</b>을 적었습니다${j.lead.book.fx ? ` (오늘 환율 ${won(j.lead.book.fx)}원으로 낸 추정 — 카드 명세서 금액을 넣고 저장하면 바뀝니다)` : ""}.${/^jlc/i.test(j.lead.ext.v || "JLC") && !j.lead.ext.dom ? ` JLC 외주 합계 $${j.lead.book.sum}` : ""}`;
