@@ -3349,6 +3349,30 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .p3x-gal--two { grid-template-columns: 1fr 1fr; }
 .p3x-gal--two .p3x-gal__img { aspect-ratio: 16 / 10; }
 
+/* 내용을 설명하는 그림(p3g): 9초에 한 번, 순서대로 나타난다. 움직임을 끄면 마지막 장면 그대로 보인다 */
+.g-t { fill: #2a3038; font: 600 15px/1 "Pretendard Variable", Pretendard, sans-serif; }
+.g-t--b { font-weight: 700; font-size: 17px; }
+.g-t--s { font-size: 13px; }
+.g-1, .g-2, .g-3, .g-4, .g-5 { animation: 9s ease-out infinite both; }
+.g-1 { animation-name: g-1; } .g-2 { animation-name: g-2; } .g-3 { animation-name: g-3; } .g-4 { animation-name: g-4; } .g-5 { animation-name: g-5; }
+@keyframes g-1 { 0%, 2% { opacity: 0; transform: translateY(8px); } 7%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+@keyframes g-2 { 0%, 14% { opacity: 0; transform: translateY(8px); } 19%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+@keyframes g-3 { 0%, 26% { opacity: 0; transform: translateY(8px); } 31%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+@keyframes g-4 { 0%, 38% { opacity: 0; transform: translateY(8px); } 43%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+@keyframes g-5 { 0%, 50% { opacity: 0; transform: translateY(8px); } 55%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+.g-draw path { fill: none; stroke: #e3b341; stroke-width: 2.6; stroke-dasharray: 1; animation: g-draw 9s ease-in-out infinite both; }
+@keyframes g-draw { 0%, 8% { stroke-dashoffset: 1; opacity: 0; } 9% { opacity: 1; } 26%, 92% { stroke-dashoffset: 0; opacity: 1; } 97%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.g-ext { transform: translate(calc(var(--f) * 44px), calc(var(--f) * -32px)); animation: g-ext 7s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes g-ext { 0%, 18% { transform: none; } 50%, 88% { transform: translate(calc(var(--f) * 44px), calc(var(--f) * -32px)); } 100% { transform: none; } }
+.g-swap-a { opacity: 0; animation: g-swa 7s infinite; }
+.g-swap-b { animation: g-swb 7s infinite; }
+@keyframes g-swa { 0%, 22% { opacity: 1; } 30%, 92% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes g-swb { 0%, 30% { opacity: 0; } 42%, 86% { opacity: 1; } 94%, 100% { opacity: 0; } }
+.g-shrink { transform: translate(305px, 191.200px) scale(.2); animation: g-shrink 9s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes g-shrink { 0%, 20% { transform: translate(0, 16px) scale(1); } 44%, 90% { transform: translate(305px, 191.200px) scale(.2); } 100% { transform: translate(0, 16px) scale(1); } }
+.pt-hero .p3x-stage figcaption { color: rgba(255, 255, 255, .72); }
+.p3x-gal--one { grid-template-columns: minmax(0, 760px); }
+
 /* 특수 소재: 만드는 과정 그림 세 칸 */
 .p3x-proc { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); }
 .p3x-proc li { display: grid; gap: 12px; align-content: start; }
@@ -3409,7 +3433,7 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
   .p3x-steps > li:last-child { background-size: 2px 100%; }
   .p3x-steps > li::after { left: 15px; right: auto; top: 0; width: 2px; height: calc(100% + 28px); transform: scaleY(0); transform-origin: top; }
   .p3x-steps > li:last-child::after { height: 100%; }
-  .p3x-gal, .p3x-gal--two { grid-template-columns: 1fr; }
+  .p3x-gal, .p3x-gal--two, .p3x-gal--one { grid-template-columns: 1fr; }
   .p3x-gal__big { grid-row: auto; }
   .p3x-gal__big .p3x-gal__img { aspect-ratio: 4 / 3; min-height: 0; flex: none; }
   .p3x-proc { grid-template-columns: 1fr; }
@@ -3560,6 +3584,8 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .rf-mbar { display: none; }
 @media (max-width: 760px) {
   .rf-mbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 44; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .97); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px -16px rgba(15, 23, 42, .35); }
+  .rf-mbar { transition: transform .25s var(--ease); }
+  .rf-mbar.is-off:not(:focus-within) { transform: translateY(110%); }
   .rf-mbar .btn { min-height: 46px; justify-content: center; padding: 0 10px; font-size: 15px; white-space: nowrap; }
   body:has(.rf-mbar) { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
   body:has(.rf-mbar) .float { display: none; }
