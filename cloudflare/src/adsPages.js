@@ -9,7 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
-import { esc, kstStamp } from "./util.js";
+import { esc, kstStamp, KAKAO_CHAT } from "./util.js";
 import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse, redirect } from "./http.js";
@@ -1135,7 +1135,7 @@ export function startGuide(c, link) {
     return `${name}, 네이버 광고 분석 리포트가 준비돼 있습니다. 로그인 없이 바로 보실 수 있습니다.\n\n리포트 보기: ${link}\n\n`
       + (need.length ? `아래${need.length > 1 ? " 두 가지만" : "만"} 넣어 주시면 '실제로 남는 돈' 기준으로 더 정확히 봐 드립니다 (2분).\n\n넣는 곳: ${link}/setup\n\n${need.map((t, i) => `${i + 1}) ${t}`).join("\n")}\n\n` : "")
       + (todo.includes("track") ? "지금은 광고로 온 손님이 실제로 문의 · 구매했는지 셀 수 없어 클릭까지만 보입니다. 홈페이지 관리하시는 분이 계시면 알려 주세요, 코드 한 줄로 셀 수 있습니다.\n\n" : "")
-      + "이 링크는 사장님 전용이니 다른 분께 전달하지 말아 주세요.";
+      + `이 링크는 사장님 전용이니 다른 분께 전달하지 말아 주세요.\n\n궁금한 점은 카카오톡으로 물어보세요: ${KAKAO_CHAT}`;
   }
   const steps = [];
   if (todo.includes("key")) steps.push("네이버 광고(searchad.naver.com) 로그인 → 오른쪽 위에서 우리 가게 광고 계정 선택 → 왼쪽 '도구' → 'SA API 사용 관리' → 액세스라이선스 · 비밀키를 복사해 설정 화면의 '네이버 광고 API 키' 두 칸에 붙여넣기 (처음이면 'API 사용 신청'부터)");
@@ -1144,7 +1144,7 @@ export function startGuide(c, link) {
   steps.push("운영 방식 고르기, 보고만 받기 / 기본 자동 / 전부 자동 (마케터가 따로 없으면 '기본 자동' 이상 권장) → 저장");
   return `${name}, 광고 리포트를 시작하려면 아래만 해 주세요 (5분).\n\n설정 화면: ${link}/setup\n\n`
     + steps.map((t, i) => `${i + 1}) ${t}`).join("\n")
-    + "\n\n키는 저장할 때 네이버에 맞는지 확인하고 잠가 두며, 다시 보여 주지 않습니다. 저장하면 5~15분 안에 첫 리포트가 만들어집니다.";
+    + "\n\n키는 저장할 때 네이버에 맞는지 확인하고 잠가 두며, 다시 보여 주지 않습니다. 저장하면 5~15분 안에 첫 리포트가 만들어집니다.\n\n궁금한 점은 카카오톡으로 물어보세요: " + KAKAO_CHAT;
 }
 // 부탁을 보냈는지 · 고객이 그 뒤 열어 봤는지 (last_view_at 은 운영사가 연 것을 세지 않음)
 const ASK_WAIT_DAYS = 3;
@@ -1159,18 +1159,18 @@ export function askedLine(c, now = Date.now()) {
 // 곧 멈출 고객(잔액) · 심사에서 반려된 광고가 있는 고객에게 보낼 말
 export function balanceAsk(c, al, link) {
   const d = Number(al.daysLeft) || 0, gone = Number(al.stoppedDays) || 0;
-  if (gone) return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 광고 충전금(비즈머니)이 ${won(al.bizmoney)} 남아 광고가 ${gone}일째 나가지 않고 있습니다.\n\n네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전하시면 다시 나갑니다. 평소 하루 광고비는 ${won(al.avgCost)}입니다. '자동 충전'을 켜 두면 다시 멈추지 않습니다.\n\n이미 충전하셨다면 이 메시지는 넘기셔도 됩니다.\n\n리포트 보기: ${link}`;
-  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 광고 충전금(비즈머니)이 ${won(al.bizmoney)} 남았습니다.\n\n하루 평균 광고비가 ${won(al.avgCost)}이라 ${d < 1 ? "오늘 안에" : `${Math.max(1, Math.floor(d))}~${Math.floor(d) + 1}일 안에`} 광고가 멈출 수 있습니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요. '자동 충전'을 켜 두면 다시 걱정하지 않으셔도 됩니다.\n\n이미 충전하셨다면 이 메시지는 넘기셔도 됩니다.\n\n리포트 보기: ${link}`;
+  if (gone) return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 광고 충전금(비즈머니)이 ${won(al.bizmoney)} 남아 광고가 ${gone}일째 나가지 않고 있습니다.\n\n네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전하시면 다시 나갑니다. 평소 하루 광고비는 ${won(al.avgCost)}입니다. '자동 충전'을 켜 두면 다시 멈추지 않습니다.\n\n이미 충전하셨다면 이 메시지는 넘기셔도 됩니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
+  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 광고 충전금(비즈머니)이 ${won(al.bizmoney)} 남았습니다.\n\n하루 평균 광고비가 ${won(al.avgCost)}이라 ${d < 1 ? "오늘 안에" : `${Math.max(1, Math.floor(d))}~${Math.floor(d) + 1}일 안에`} 광고가 멈출 수 있습니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요. '자동 충전'을 켜 두면 다시 걱정하지 않으셔도 됩니다.\n\n이미 충전하셨다면 이 메시지는 넘기셔도 됩니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 export function reviewAsk(c, link) {
-  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 심사에서 반려되어 나가지 않는 광고가 있습니다.\n\n네이버 광고시스템에서 해당 광고의 '반려 사유'를 확인해 주세요. 사유를 캡처해 답장 주시면 어떻게 고치면 되는지 함께 봐 드리겠습니다.\n\n리포트 보기: ${link}`;
+  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 심사에서 반려되어 나가지 않는 광고가 있습니다.\n\n네이버 광고시스템에서 해당 광고의 '반려 사유'를 확인해 주세요. 사유를 캡처해 답장 주시면 어떻게 고치면 되는지 함께 봐 드리겠습니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 export function stoppedAsk(c, days, link, alert = null) {
   const cause = alert && alert.type === "stopped" ? alert.cause : "";
   const how = cause === "balance" ? "비즈머니(광고 충전금)가 거의 남지 않아 멈춘 것으로 보입니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전하시면 다시 나갑니다."
     : cause === "off" ? "켜져 있는 광고가 하나도 없는 상태입니다. 꺼 두셨거나 네이버 검수에서 막힌 것일 수 있습니다."
       : "비즈머니(광고 충전금)가 떨어졌거나, 광고가 꺼졌거나, 네이버 검수에서 막혔을 수 있습니다.";
-  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 광고가 ${days}일째 나가지 않고 있습니다.\n\n${how}\n\n일부러 끄신 거라면 그대로 두셔도 됩니다. 아니라면 이 메시지에 답장 주세요, 함께 확인해 드리겠습니다.\n\n리포트 보기: ${link}`;
+  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 광고가 ${days}일째 나가지 않고 있습니다.\n\n${how}\n\n일부러 끄신 거라면 그대로 두셔도 됩니다. 아니라면 이 메시지에 답장 주세요, 함께 확인해 드리겠습니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 const askButton = (c, link, csrf) => `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(startGuide(c, link))}" data-asked="${esc(c.customer_id)}" data-csrf="${esc(csrf)}" title="카톡 · 문자로 보낼 부탁 문구, 고객이 아직 안 넣은 것만 들어갑니다">부탁 문구 복사</button>`;
 

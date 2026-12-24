@@ -508,7 +508,7 @@ export async function superGadsWeekly(ctx) {
 const MARK = { true: ["badge-ok", "됨"], false: ["badge-no", "고칠 것"], null: ["badge-muted", "확인 못 함"] };
 // 고객마다 매출이 잡히는지, 안 잡히면 고칠 수 있는 곳인지 (점검 화면을 처음 열면 보이는 목록)
 // 플레이스 · 블로그로 가는 고객 한 줄: 물어볼 문구 복사 + 답장으로 온 숫자 넣기. 자동으로 셀 수 없어 사람이 물어야만 성과를 안다
-const callSpan = (o) => `${Number(o.month.slice(5))}월${o.done ? " 한 달" : ` 1일부터 ${Number(o.through.slice(8))}일까지`}`;
+export const callSpan = (o) => `${Number(o.month.slice(5))}월${o.done ? " 한 달" : ` 1일부터 ${Number(o.through.slice(8))}일까지`}`;
 export function callsAsk(name, o, link = "") {
   return `[유어팀 광고 리포트] ${name ? `${name} 사장님, ` : ""}${callSpan(o)} 전화 · 예약이 모두 몇 건쯤이었는지 알려 주실 수 있을까요?\n\n지금 광고는 네이버 화면으로 바로 연결돼 손님이 전화했는지 자동으로 셀 수 없습니다. 건수를 알려 주시면 1건에 광고비가 얼마 들었는지 계산해 드립니다. 네이버 스마트플레이스 통계나 가게 기록을 보시면 되고, 정확하지 않아도 괜찮습니다.\n\n이 메시지에 숫자만 답장해 주세요. (예: 12)${link ? `\n직접 넣으실 수도 있습니다: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
