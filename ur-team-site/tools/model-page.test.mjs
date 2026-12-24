@@ -28,7 +28,7 @@ test("잠깐 못 읽으면 404 가 아니라 503, 지난 정보가 있으면 그
   const api = { cc: () => new Response("", { status: 429 }) }, s = setup(api);
   assert.equal((await s.get(P("cc"))).status, 503);
   api.cc = model("Cat"); assert.equal((await s.get(P("cc"))).status, 200); // 실패가 굳지 않는다
-  T += 2 * 864e5; api.cc = () => { throw new Error("끊김"); }; assert.equal((await s.get(P("cc"))).status, 200);
+  T += 8 * 864e5; api.cc = () => { throw new Error("끊김"); }; assert.equal((await s.get(P("cc"))).status, 200);
   assert.equal((await s.get(P("none"))).status, 404); // 정말 없는 모델
 });
 test("사이트맵: 열리고 한글 이름이 있는 모델만", async () => {

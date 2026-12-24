@@ -5561,19 +5561,19 @@ async function mmIndex(kv, items) {
     if (i === undefined) { at.set(m.id, cur.length); cur.push(img ? [m.id, Date.now(), img] : [m.id, Date.now()]); ch++; } else if (img && cur[i][2] !== img) { cur[i][2] = img; ch++; } }
   if (ch) await kv.put("mm:idx", JSON.stringify(cur.slice(-5000)));
 }
-// 모델 한 개의 정보 (두 사이트에서 직접 다시 확인: 라이선스 · 내려받기 · 금지 낱말 · 숨김). 하루마다 새로 확인, 14일 기억
+// 모델 한 개의 정보 (두 사이트에서 직접 다시 확인: 라이선스 · 내려받기 · 금지 낱말 · 숨김). 7일마다 새로 확인, 45일 기억
 // null = 정말 없는 모델(지워짐 · 라이선스 · 금지 낱말). 원래 사이트가 잠깐 답을 못 한 것은 MM_BUSY 오류로 알린다 — '없는 페이지(404)'로 하루 동안 굳어 구글이 지워진 줄 알던 것(2026-12-24)
 const MM_BUSY = "mm-busy";
 const mmFetch = async (u, h) => { const r = await fetch(u, { headers: h, signal: AbortSignal.timeout(8000) }).catch(() => null);
   if (r && r.ok) { const d = await r.json().catch(() => null); if (d) return d; } else if (r && (r.status === 404 || r.status === 410)) return null;
   throw new Error(MM_BUSY); };
-async function mmOne(env, id, bg) { // bg = 사이트맵 점검: 저장하지 않고 읽기만
+async function mmOne(env, id, bg) { // bg = 사이트맵 점검: 구글에 알릴 모델(한글 이름)만 저장해 두고, 나머지는 읽기만
   const kv = store(env), m = /^(sf|tv)-([a-z0-9]{1,40})$/i.exec(id); if (!m) return null;
   if (kv && JSON.parse(await kv.get("mm:hide") || "[]").some((x) => x === id || x === m[2])) return null;
-  const ck = "mm:one2:" + id, old = JSON.parse((kv && await kv.get(ck)) || "null"); if (old && Date.now() - old.at < 86400e3) return old.o || null;
+  const ck = "mm:one2:" + id, old = JSON.parse((kv && await kv.get(ck)) || "null"); if (old && Date.now() - old.at < (old.o ? 7 : 1) * 86400e3) return old.o || null; // 원래 사이트의 조회 한도를 아끼려고 있는 모델은 7일에 한 번만 다시 묻는다
   let o = null;
   try { o = await mmLoad(env, id, m); } catch (e) { if (old && old.o) return old.o; throw e; } // 잠깐 막히면 지난번 정보로 보여 준다
-  if (kv && !bg) await kv.put(ck, JSON.stringify({ at: Date.now(), o }), { expirationTtl: 14 * 86400 }).catch(() => {});
+  if (kv && (!bg || (o && mmEn2Ko(o.name)))) await kv.put(ck, JSON.stringify({ at: Date.now(), o }), { expirationTtl: 45 * 86400 }).catch(() => {});
   return o;
 }
 async function mmLoad(env, id, m) {
