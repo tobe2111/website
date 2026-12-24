@@ -90,7 +90,8 @@
   });
   var q = document.querySelector("[data-ads-filter]");
   if (q) q.addEventListener("input", function () {
-    var v = q.value.trim().toLowerCase();
+    var v = q.value.trim().toLowerCase(), fold = document.querySelector("[data-idle-fold]");
+    if (fold && v) fold.open = true;
     document.querySelectorAll(".ads-client").forEach(function (el) {
       el.hidden = !!v && (el.getAttribute("data-search") || "").indexOf(v) < 0;
     });
@@ -103,6 +104,8 @@
     var id = decodeURIComponent((location.hash || "").slice(1));
     if (!/^c-\d+$/.test(id)) return;
     var el = document.getElementById(id);
+    var fold = el && el.closest("[data-idle-fold]");
+    if (fold && !fold.open) { fold.open = true; el.scrollIntoView(); }
     var more = el && el.querySelector("[data-client-more]");
     if (more) more.open = true;
   }

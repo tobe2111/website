@@ -1296,6 +1296,8 @@ export async function costWindows(db, today = kstToday()) {
   return out;
 }
 // 고객 한 곳의 위험 표시. 무거운 순서대로.
+// 이익을 말해도 되는 고객인지: 마진율을 확인했거나, '마진율을 몰라요'로 시작 전 성과를 기준선으로 잡은 곳. 기본값 25%로 낸 손익은 임시값
+export const marginKnown = (c) => !!c.margin_confirmed || hasBaseline(c);
 export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 0, cu = null) {
   const out = [];
   const since = (iso) => (iso ? (now - Date.parse(iso)) / DAY : Infinity);
@@ -1306,10 +1308,10 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   if (cu && cu.ask > 0) out.push({ key: "undoask", label: `되돌리기 요청 ${cu.ask}`, w: 5, why: ["고객이 되돌리려 했지만 광고비 한도에 막혀 담당자 연락을 기다림"] });
   if (cu && cu.done >= 3) out.push({ key: "cundo", label: `고객이 되돌림 ${cu.done}`, w: 3, why: ["최근 14일 자동 운영이 바꾼 것을 여러 번 되돌림, 자동 운영이 마음에 안 드는지 확인"] });
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
-  if (c.last_at && c.last_mode === "profit" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
+  if (c.last_at && c.last_mode === "profit" && marginKnown(c) && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (win && win.stopped) out.push({ key: "stopped", label: `광고 멈춤 ${win.stopped}일`, w: 5, why: ["광고비가 0원. 비즈머니 잔액 · 검수 보류 · 꺼 둔 캠페인 확인"] });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
-  if (c.last_mode === "efficiency" && !clientTracked(c) && !clientPlatform(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
+  if (c.last_mode === "efficiency" && Number(c.last_cost ?? 1) > 0 && !clientTracked(c) && !clientPlatform(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
   // 이탈 위험
   const churn = [];
   if (c.enabled && since(c.added_at) > 30 && since(c.last_view_at) > 30) churn.push("30일 넘게 대시보드를 안 봄");
@@ -3174,13 +3176,14 @@ export async function superAdsQuickStart(ctx) {
     if (!c) continue;
     const em = cleanEmails(f.get(`email_${id}`));
     if (em.bad.length) { bad.push(c.name); continue; }
+    const typed = String(f.get(`margin_${id}`) ?? "").trim() !== "";      // 빈칸이면 지금 값 그대로, '확인함'으로 치지 않음
     const margin = Math.round(clampNum(f.get(`margin_${id}`), 1, 100, c.margin) * 10) / 10;
     const want = f.get(`on_${id}`) === "1";
     const enable = want && !!em.value;
     if (want && !em.value) noMail.push(c.name);
     // '고객에게 확인함'은 이번에 켜거나 마진을 고친 줄에만, 손대지 않은 줄의 기본 마진(25%)까지 확인 처리하지 않게
     const touched = want || Number(c.margin) !== margin;
-    const marginOk = confirmed && touched ? 1 : (Number(c.margin) === margin ? c.margin_confirmed : 0);
+    const marginOk = confirmed && touched && typed ? 1 : (Number(c.margin) === margin ? c.margin_confirmed : 0);
     await D.run(ctx.db, `UPDATE ads_clients SET email=?, margin=?, margin_confirmed=?, enabled=CASE WHEN ?=1 THEN 1 ELSE enabled END, mail_stop=CASE WHEN ?=1 THEN '' ELSE mail_stop END,
       started_at=CASE WHEN ?=1 AND started_at='' THEN ? ELSE started_at END WHERE customer_id=?`,
       em.value, margin, marginOk ? 1 : 0, enable ? 1 : 0, enable ? 1 : 0, enable ? 1 : 0, kstToday(), id);
