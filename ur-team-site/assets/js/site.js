@@ -780,7 +780,8 @@
     gl.useProgram(prog); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
     const U = (n) => gl.getUniformLocation(prog, n), aP = gl.getAttribLocation(prog, "aP"), aL = gl.getAttribLocation(prog, "aL");
     const cache = new Map();
-    let cur = null, yaw = 1.05, pitch = Number(box.dataset.p3Pitch) || 0.12, drag = null, seen = false, idle = 0, raf = 0, want = "";
+    const PT0 = Number(box.dataset.p3Pitch) || 0.12;
+    let cur = null, yaw = 1.05, pitch = PT0, drag = null, seen = false, idle = 0, raf = 0, want = "";
     const load = (url) => {
       if (cache.has(url)) return Promise.resolve(cache.get(url));
       return fetch(url).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((buf) => {
@@ -793,24 +794,48 @@
         gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 1, gl.UNSIGNED_BYTE, false, 0, 0);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, 32 + n * 7 + (n % 2), m * 3), gl.STATIC_DRAW);
         const mdl = { vao, count: m * 3, mn, sc, c: mn.map((v, i) => v + ext[i] / 2), inv: 2 / Math.hypot(ext[0], ext[1], ext[2]) * 1.15 };
+        // 공룡 모형(머리 0 · 꼬리 3 표시가 있는 파일): 머리가 왼쪽인 옆모습에서 시작하고, 화면에 맞출 때 쓸 점을 고르게 뽑아 둔다
+        const lb = new Uint8Array(buf, 32 + n * 6, n), qv = new Uint16Array(buf, 32, n * 3), zs = [0, 0], zn = [0, 0]; let zl = 1e9, zh = -1e9;
+        for (let i = 0; i < n; i++) { const z = qv[i * 3 + 2]; if (lb[i] < 4) { zl = Math.min(zl, z); zh = Math.max(zh, z); } const k = lb[i] === 0 ? 0 : lb[i] === 3 ? 1 : -1; if (k >= 0) { zs[k] += z; zn[k]++; } }
+        if (tabs.length && zn[1] + zn[0] && lb.some((v) => v === 5)) {
+          const mid = (zl + zh) / 2, dir = zn[0] ? (zs[0] / zn[0] >= mid ? 1 : -1) : zs[1] / zn[1] >= mid ? -1 : 1, P = [], at = (i) => [0, 1, 2].map((k) => qv[i * 3 + k] * sc[k] + mn[k]);
+          for (let i = 0, st = Math.max(1, Math.floor(n / 900)); i < n; i += st) P.push(at(i));
+          for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) if (a || b || c) { let best = -1e9, bi = 0; for (let i = 0; i < n; i++) { const v = a * qv[i * 3] * sc[0] + b * qv[i * 3 + 1] * sc[1] + c * qv[i * 3 + 2] * sc[2]; if (v > best) { best = v; bi = i; } } P.push(at(bi)); }
+          mdl.P = P; mdl.y0 = Math.atan2(-dir * Math.cos(TURN), dir * Math.sin(TURN));
+        }
         cache.set(url, mdl); return mdl;
       });
     };
-    const draw = () => {
+    // 화면에 꽉 차게(이름 글자가 있는 아래쪽은 비우고), 좌우로 움직이는 동안에도 잘리지 않게
+    const TURN = 0.35, SWAY = 0.26; let swT = 0, last = 0;
+    const fit = (m, as) => {
+      m.fa = as; let inv = m.inv, c = m.c.slice(); const cp = Math.cos(PT0), sp = Math.sin(PT0), fx = 2.6 / Math.max(as, 1), fy = 2.6 * Math.min(as, 1);
+      const bb = (y) => { const cy = Math.cos(y), sy = Math.sin(y), o = [1e9, -1e9, 1e9, -1e9]; for (const q of m.P) { const x = (q[0] - c[0]) * inv, h = (q[1] - c[1]) * inv, z = (q[2] - c[2]) * inv, X = cy * x + sy * z, Z = cy * z - sy * x, w = Math.max(0.6, 3.4 - (sp * h + cp * Z)), u = X * fx / w, v = (cp * h - sp * Z) * fy / w; o[0] = Math.min(o[0], u); o[1] = Math.max(o[1], u); o[2] = Math.min(o[2], v); o[3] = Math.max(o[3], v); } return o; };
+      for (let i = 0; i < 10; i++) {
+        const a = bb(m.y0), e = a.slice(); for (const q of [bb(m.y0 - SWAY), bb(m.y0 + SWAY)]) { e[0] = Math.min(e[0], q[0]); e[1] = Math.max(e[1], q[1]); e[2] = Math.min(e[2], q[2]); e[3] = Math.max(e[3], q[3]); }
+        const mx = (e[0] + e[1]) / 2 * 3.4 / fx / inv, my = ((e[2] + e[3]) / 2 - 0.16) * 3.4 / fy / inv;
+        c = [c[0] + Math.cos(m.y0) * mx, c[1] + my / cp, c[2] + Math.sin(m.y0) * mx];
+        inv /= Math.max((a[1] - a[0]) / 1.7, (e[1] - e[0]) / 1.86, (e[3] - e[2]) / 1.36);
+      }
+      m.fc = c; m.fi = inv;
+    };
+    const draw = (t) => {
       raf = 0;
       if (!cur) return;
+      const dt = last && t ? Math.min(60, t - last) : 16; last = t || 0;
       const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.bindVertexArray(cur.vao);
-      gl.uniform3fv(U("uMin"), cur.mn); gl.uniform3fv(U("uSc"), cur.sc); gl.uniform3fv(U("uC"), cur.c);
-      gl.uniform1f(U("uInv"), cur.inv * zoom); gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h);
+      gl.uniform3fv(U("uMin"), cur.mn); gl.uniform3fv(U("uSc"), cur.sc); if (cur.P && Math.abs((cur.fa || 0) - w / h) > 0.001) fit(cur, w / h);
+      gl.uniform3fv(U("uC"), cur.P ? cur.fc : cur.c);
+      gl.uniform1f(U("uInv"), cur.P ? cur.fi : cur.inv * zoom); gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h);
       // 출력 미리보기: 7초 동안 아래에서 위로 쌓이고, 3초 동안 다 된 모습으로 머문다
       let clip = 2;
       if (build) { if (!t0) t0 = performance.now(); clip = Math.min(1, ((performance.now() - t0) % 10000) / 7000); if (clip >= 1) clip = 2; const n = Math.round(Math.min(1, clip) * 100); if (pct && n !== lastPct) { lastPct = n; pct.textContent = n; } }
       gl.uniform1f(U("uClip"), clip);
       gl.drawElements(gl.TRIANGLES, cur.count, gl.UNSIGNED_SHORT, 0);
-      if (seen && !drag && !reduce && performance.now() > idle) { yaw += 0.006; kick(); } else if (seen && build) kick();
+      if (seen && !drag && !reduce && performance.now() > idle) { if (cur.P) { yaw += SWAY * (Math.sin(swT + dt * 0.0004) - Math.sin(swT)); swT += dt * 0.0004; } else yaw += 0.006; kick(); } else if (seen && build) kick();
     };
     const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
     const pick = (t) => {
@@ -819,7 +844,7 @@
       want = t.dataset.p3Model;
       if (!seen) return;
       const url = want;
-      load(url).then((m) => { if (url !== want) return; cur = m; box.classList.add("is-ready"); kick(); }).catch(() => { if (!cur) box.classList.add("is-off"); });
+      load(url).then((m) => { if (url !== want) return; if (m !== cur) { if (m.P) { yaw = m.y0; pitch = PT0; swT = 0; } cur = m; } box.classList.add("is-ready"); kick(); }).catch(() => { if (!cur) box.classList.add("is-off"); });
     };
     tabs.forEach((t) => t.addEventListener("click", () => pick(t)));
     cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });

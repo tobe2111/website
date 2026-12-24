@@ -280,6 +280,9 @@
 .ax3d.is-ready canvas { opacity: 1; }
 .ax3d__hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 980px; background: rgba(0, 0, 0, .5); color: var(--mut); font-size: 13px; pointer-events: none; transition: opacity .5s; white-space: nowrap; }
 .ax3d.is-used .ax3d__hint { opacity: 0; }
+/* 안내 글은 잠깐 보였다가 사라져 받침판을 가리지 않는다 */
+.ax3d.is-ready .ax3d__hint { animation: ax-hint .6s 5s forwards; }
+@keyframes ax-hint { to { opacity: 0; } }
 .ax3d__len { position: absolute; left: 22px; top: 18px; margin: 0; font-size: 13px; color: var(--mut); font-variant-numeric: tabular-nums; }
 .ax3d__fb { display: none; }
 .ax3d.is-fb { height: auto; background: var(--sf); }
