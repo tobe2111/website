@@ -1196,6 +1196,7 @@ CREATE TABLE IF NOT EXISTS gads_accounts (
   margin_rules   TEXT NOT NULL DEFAULT '',   -- 상품별 마진 '단어=마진%' 쉼표로 (v62)
   auto_apply     INTEGER NOT NULL DEFAULT 0, -- 1 = 위험 낮은 제안(돈만 쓴 검색어 제외)은 자동 적용 (v62)
   setup_brief    TEXT NOT NULL DEFAULT '',   -- 처음 세팅안 요청 JSON {business, region, url, budget, at} (v63)
+  margin_confirmed INTEGER NOT NULL DEFAULT 0, -- 1 = 마진율을 사람이 넣음, 0 = 기본 25% 로 가정한 값
   created_at     TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -2404,6 +2405,11 @@ async function migrateColumns(db) {
     if (!haveG.has("margin_rules")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN margin_rules TEXT NOT NULL DEFAULT ''").run();
     if (!haveG.has("auto_apply")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN auto_apply INTEGER NOT NULL DEFAULT 0").run();
     if (!haveG.has("setup_brief")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN setup_brief TEXT NOT NULL DEFAULT ''").run();
+    // 이미 등록한 계정은 마진 칸이 필수였으므로 넣은 값으로 본다
+    if (!haveG.has("margin_confirmed")) {
+      await db.prepare("ALTER TABLE gads_accounts ADD COLUMN margin_confirmed INTEGER NOT NULL DEFAULT 0").run();
+      await db.prepare("UPDATE gads_accounts SET margin_confirmed=1").run();
+    }
   }
   // v65: 메타 광고 광고주 주간 요약 받을 이메일 (metaAds.js sendWeeklyDigests)
   {
