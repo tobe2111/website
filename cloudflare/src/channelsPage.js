@@ -10,6 +10,8 @@ import * as D from "./db.js";
 import * as A from "./ads.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
+import { contactList, contactPanel } from "./contactPlan.js";
+import { publicOrigin } from "./adsPages.js";
 
 const NOSTORE = { "cache-control": "no-store" };
 const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
@@ -198,6 +200,7 @@ export async function superChannels(ctx) {
   const { db, user, csrf, query } = ctx;
   const [rows, allClients] = await Promise.all([channelRows(db), A.listClients(db)]);
   const clients = allClients.slice(0, 300);
+  const [contacts, origin] = await Promise.all([contactList(db, clients).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
   const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const cost = sum("cost"), tCost = sum("trackedCost"), tSales = sum("trackedSales"), trackedN = rows.filter((r) => r.trackedCost > 0).length;
@@ -231,6 +234,7 @@ export async function superChannels(ctx) {
       </div></section>
       ${(() => { const t = todoItems(rows); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
         : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 멈춘 광고 · 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
+      ${contactPanel(contacts, origin, csrf)}
       <section class="panel">${table}
         ${quiet.length ? `<p class="ads-small ads-muted">최근 광고비가 없는 광고주 ${quiet.length}곳: ${quiet.map((r) => `<a href="${esc(firstLink(r))}">${esc(r.name)}</a>`).join(", ")}</p>` : ""}
         ${rows.length && missing.length ? `<p class="ads-small ads-muted">${missing.join(" · ")} 칸은 첫 분석 결과가 들어오면 생깁니다.</p>` : ""}</section>
@@ -238,5 +242,5 @@ export async function superChannels(ctx) {
         '남은 돈'은 원가 · 광고비를 뺀 값이라 마진율을 넣은 광고주만 보여 주고, 한 매체라도 계산하지 못했으면 합계를 비워 둡니다. 광고 수익률은 매출이 잡히는 광고비만으로 셉니다. 같은 손님이 두 매체를 거쳐 사면 양쪽 매출에 함께 잡힐 수 있습니다.</p>
     </div></div></div></section>`;
   return html(layout({ title: "모든 매체 한눈에", console: "super", user, body, csrf,
-    head: `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />` }), 200, NOSTORE);
+    head: `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`, scripts: `<script src="${assetUrl("/js/ads-console.js")}" defer></script>` }), 200, NOSTORE);
 }
