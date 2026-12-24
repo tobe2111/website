@@ -37,6 +37,9 @@ function cellOf(rep, link, known = true, now = Date.now(), noSales = "매출 기
 // 광고주별 줄 만들기 (테스트에서도 부른다)
 export async function channelRows(db, now = Date.now()) {
   const [clients, gAccounts, mAccounts] = await Promise.all([A.listClients(db), G.listAccounts(db), M.listAccounts(db)]);
+  // 지난달이나 이번 달 전화 · 예약 건수를 넣은 고객 (플레이스 · 블로그 광고는 이 숫자로만 성과를 안다)
+  const k = new Date(now + 9 * 3600000), prevYm = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+  const called = new Set((await D.all(db, "SELECT DISTINCT customer_id FROM ads_calls WHERE month>=?", prevYm).catch(() => [])).map((x) => String(x.customer_id)));
   const mById = new Map(mAccounts.map((a) => [a.account_id, a]));
   const mUsed = new Set();
   // 메타 AI 리포트(meta_reports): 누르고 산 구매만 인정 · 마진 반영이라 네이버 리포트 안의 메타 칸보다 정확
@@ -70,7 +73,7 @@ export async function channelRows(db, now = Date.now()) {
     let google = gCell;
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     const track = A.trackState(c, now), naver = cellOf(rep, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
-    if (naver) naver.track = track.key;
+    if (naver) { naver.track = track.key; naver.askCalls = track.key === "platform" && naver.cost > 0 && !called.has(String(c.customer_id)); }
     let meta = mCell;
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     if (!naver && !google && !meta) return null;
@@ -161,6 +164,8 @@ export function todoItems(rows) {
   const noSale = (c) => c && c.ai && c.cost > 0 && !c.tracked;      // 구글 · 메타는 태그를 붙여 고칠 수 있음
   const fixT = rows.filter((r) => (r.naver && r.naver.cost > 0 && ["install", "silent"].includes(r.naver.track)) || noSale(r.google) || noSale(r.meta));
   if (fixT.length) out.push(`<b>매출이 안 잡히는데 고칠 수 있는 광고주 ${fixT.length}곳</b>: ${names(fixT, trackLink)}`);
+  const call = rows.filter((r) => r.naver && r.naver.askCalls);
+  if (call.length) out.push(`<b>전화 · 예약 건수를 물어볼 광고주 ${call.length}곳</b>: 네이버 화면으로 바로 가는 광고라 물어봐야 성과를 압니다. <a href="/super/track#track-calls">문구 복사하고 숫자 넣기</a>`);
   const stale = rows.filter((r) => r.stale);
   if (stale.length) out.push(`<b>분석이 사흘 넘게 멈춘 광고주 ${stale.length}곳</b>: 자동 실행을 확인해 주세요. ${names(stale)}`);
   return out;
