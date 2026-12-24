@@ -1618,7 +1618,7 @@
       try { const on = chosen(); if (on.length) { const blob = await pack3mf(on); if (blob.size <= 5 * 1024 * 1024) fd.append("attachment", blob, safe(baseName) + ".3mf"); } } catch (er) {}
       const r = await fetch("/api/lead", { method: "POST", body: fd }).catch(() => null);
       if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "무료로 전체 견적 바로 보기"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
-      box.dataset.via = via; let kept = false; try { sessionStorage.setItem("ut-qsent:" + baseName, via); kept = !!qSent(); } catch (er) {}
+      box.dataset.via = via; let kept = false; try { localStorage.removeItem("ut-lastq"); sessionStorage.setItem("ut-qsent:" + baseName, via); kept = !!qSent(); } catch (er) {}
       abHit("lead"); beacon("lead"); try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: AB }); } catch (er) {}
       if (kept) d.dispatchEvent(new Event("ut-qopen")); else thanks(); // 전체 견적을 바로 연다 (저장소가 막힌 브라우저는 감사 안내만)
     });
@@ -1926,7 +1926,7 @@
       const noneMake = opts.length && !opts.some((o) => o.ok); // 공장이 '이 모델은 못 만든다'고 답함 (대개 너무 큼 · 단위 문제) → 시스템 고장이 아니다
       if (!done.length && noneMake) { body.textContent = ""; body.appendChild(tooBig(opts, qty)); qdlg.classList.remove("is-wait"); return; }
       if (!done.length) qfail(q.why || (opts.length ? "소재 가격 모두 실패" : "만들 수 있는 소재 없음"));
-      body.textContent = ""; if (done.length) { abHit("view"); const lo = done[0].krw, hi = done[done.length - 1].krw; seenQ = hi > lo ? `${wonFmt(lo)} ~ ${wonFmt(hi)}` : wonFmt(lo); }
+      body.textContent = ""; if (done.length) { abHit("view"); const lo = done[0].krw, hi = done[done.length - 1].krw; seenQ = hi > lo ? `${wonFmt(lo)} ~ ${wonFmt(hi)}` : wonFmt(lo); lastQ(qty); }
       { const sn = done.length && sentNote(); if (sn) body.appendChild(sn); } body.appendChild(done.length && !qOpen() ? gateBox(done, qty) : qtable(done.length ? done : specialRows(), false)); qdlg.classList.remove("is-wait");
     } catch (e) { if (run === qrun) { qfail("오류 " + (e && e.message || "")); body.textContent = ""; body.appendChild(qtable(rows.length ? rows : specialRows(), false)); qdlg.classList.remove("is-wait"); } }
   }
@@ -2104,7 +2104,7 @@
             fid: l.r.own ? "" : l.r.fid || "", mat: l.r.o ? l.r.o.mat || "" : "", color: l.r.o ? l.r.o.color || "" : "", fast: !!l.r.fast, cfid: l.cfid, geo: l.geo }))));
           all.forEach((l, k) => { if (l.file) fd.set(k ? "file" + k : "file", l.file, l.fname); });
           const j = await (await fetch("/api/p3/instant", { method: "POST", body: fd })).json();
-          if (j.ok && j.url) { window.gtag && gtag("event", q ? "p3_quote_doc" : "p3_pay_start", { value: cartSum(all), currency: "KRW", qab: AB }); if (!q) abHit("pay"); QCART.length = 0; location.href = j.url; return; }
+          if (j.ok && j.url) { window.gtag && gtag("event", q ? "p3_quote_doc" : "p3_pay_start", { value: cartSum(all), currency: "KRW", qab: AB }); if (!q) abHit("pay"); try { localStorage.removeItem("ut-lastq"); } catch (er) {} QCART.length = 0; location.href = j.url; return; }
           msg.textContent = j.message || "주문서를 만들지 못했어요.";
         } catch (er) { msg.textContent = "연결이 끊겼어요. 다시 시도해 주세요."; }
         btn.disabled = false;
@@ -2140,6 +2140,12 @@
   // ── 금액을 보고 창을 닫은 손님에게 한 줄: 파일 · 수량 · 본 금액이 적힌 문의서로 (2026-12-24)
   // 이미 문의했거나 닫기를 누르면 다시 띄우지 않는다. A/B 두 화면에 똑같이 나온다.
   let seenQ = "", afterBar = null, asked = false;
+  // 문의 없이 다른 페이지로 갔거나 며칠 뒤 다시 온 손님에게 site.js 가 '앞서 본 견적, 이어서 문의' 띠를 띄운다. 이 기기에만 적고(서버로 보내지 않음) 문의하면 지운다
+  function lastQ(qty) {
+    d.querySelector(".ask-bar--last")?.remove();
+    if (OWNER || qSent()) return;
+    try { localStorage.setItem("ut-lastq", JSON.stringify({ n: String(baseName).slice(0, 80), q: seenQ, qty, at: Date.now() })); } catch (e) {}
+  }
   function afterQuote() {
     if (!seenQ || asked || OWNER || qSent() || !parts.length) return;
     try { if (sessionStorage.getItem("ut-aq")) return; } catch (e) {}

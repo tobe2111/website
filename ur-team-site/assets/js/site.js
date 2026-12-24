@@ -419,6 +419,7 @@
       }
       // 방문 통계(구글 애널리틱스): 문의서 보냈다는 신호만 남긴다(이름 · 연락처는 보내지 않음)
       try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname }); } catch (e4) {}
+      try { localStorage.removeItem("ut-lastq"); } catch (e6) {} // 지난 견적 띠(아래)를 더 띄우지 않는다
       // 견적 창의 '추천받기'로 들어온 문의도 견적 화면 A/B 숫자에 한 번 센다 (p3-tools.js 의 abHit 과 같은 열쇠)
       try { const v = sessionStorage.getItem("ut-ab-adv"); if (v && !sessionStorage.getItem("ut-ab:lead")) { sessionStorage.setItem("ut-ab:lead", "1"); navigator.sendBeacon?.(`/api/t?e=ab&p=/lead/${v}`); } } catch (e5) {}
       const btn = f.querySelector('button[type="submit"]');
@@ -930,6 +931,40 @@
   // 짧은 문의 칸(.post__cta)이 화면에 있는 동안은 오른쪽 아래 떠 있는 버튼을 숨긴다 — 휴대폰에서 동의 칸 · 보내기 단추를 가렸다
   (() => { const q = document.querySelectorAll(".post__cta"), fl = document.querySelector(".float"); if (!q.length || !fl || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver((es) => es.forEach((e) => fl.classList.toggle("is-form", e.isIntersecting))); q.forEach((x) => io.observe(x)); })();
+
+  // 견적을 보고 문의 없이 다른 페이지로 갔거나 다른 날 다시 온 손님에게 한 줄: 앞서 본 파일 이름 · 수량 · 본 금액이 적힌 문의 칸으로 (2026-12-24)
+  // 적어 둔 것은 이 기기에만 있고(p3-tools.js 의 lastQ), 14일이 지나거나 문의 · 닫기를 하면 지운다. 견적을 본 바로 그 화면에서는 p3-tools.js 의 띠(파일까지 붙음)가 맡고, 거기서 닫았으면 이번 방문에는 안 띄운다.
+  (() => {
+    const KEY = "ut-lastq", drop = () => { try { localStorage.removeItem(KEY); } catch (e) {} };
+    let q = null; try { q = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    if (!q || !q.n) return; try { if (sessionStorage.getItem("ut-aq")) return; } catch (e) {}
+    if (!(Date.now() - q.at < 14 * 864e5)) { drop(); return; }
+    if (!/^\/(en\/)?3d-(printing|tools|viewer|converter)\//.test(location.pathname)) return;
+    const f = document.querySelector("#quote form[data-lead], #inq form[data-lead]"), it = f && f.querySelector(`[data-msg-part="${EN ? "Item" : "만들 물건"}"]`); if (!it) return;
+    document.querySelector("[data-ask-bar]")?.remove(); // 같은 자리에 두 줄이 겹치지 않게
+    const fl = document.querySelector(".float"), bar = document.createElement("div"), day = new Date(q.at), nm = q.n.length > 16 ? q.n.slice(0, 15) + "…" : q.n;
+    bar.className = "ask-bar ask-bar--aq ask-bar--last"; bar.hidden = true; bar.setAttribute("role", "status");
+    bar.innerHTML = `<p><b></b><small></small></p><button type="button" class="btn btn--blue">${EN ? "Ask us" : "이어서 문의"}</button><button type="button" class="ask-bar__x" aria-label="${EN ? "Close" : "닫기"}">×</button>`;
+    bar.querySelector("b").textContent = EN ? "Questions about your quote?" : "앞서 본 견적, 더 궁금하세요?";
+    bar.querySelector("small").textContent = EN ? `${nm} · quantity and prices filled in` : `${nm} · 본 금액까지 적어 드려요`;
+    document.body.appendChild(bar);
+    let off = false, near = false, ready = false;
+    const set = () => { if (off || !bar.isConnected) { bar.hidden = true; if (!off) return; } else bar.hidden = near || !ready; fl?.classList.toggle("is-ask", !bar.hidden); };
+    const end = () => { off = true; set(); };
+    new IntersectionObserver((es) => { near = es[es.length - 1].isIntersecting; set(); }).observe(f);
+    setTimeout(() => { ready = true; set(); }, 2500);
+    document.addEventListener("change", (e) => { if (e.target.type === "file") end(); }); document.addEventListener("drop", end); // 새 모델을 열면 비켜 준다
+    f.addEventListener("submit", end);
+    bar.querySelector(".ask-bar__x").addEventListener("click", () => { drop(); end(); });
+    bar.querySelector(".btn").addEventListener("click", () => {
+      end(); try { window.gtag && gtag("event", "p3_last_quote", { lead_page: location.pathname }); } catch (e) {}
+      const line = EN ? `${q.n} · ${q.qty} pcs · about the instant quote I saw on ${day.toLocaleDateString("en-US", { month: "short", day: "numeric" })} (${q.q}). Question: ` : `${q.n} · ${q.qty}개 · ${day.getMonth() + 1}월 ${day.getDate()}일에 본 즉시 견적(${q.q})으로 문의. 궁금한 점: `;
+      if (!it.value.includes(line)) it.value = it.value.trim() ? line + "\n" + it.value : line;
+      it.dispatchEvent(new Event("input", { bubbles: true }));
+      (f.closest("#quote, #inq") || f).scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => { it.focus({ preventScroll: true }); it.setSelectionRange(it.value.indexOf(line) + line.length, it.value.indexOf(line) + line.length); }, 500);
+    });
+  })();
 
   // 블로그 글 아래 띠 상담 안내: 글 중간 상담 상자를 지나 내려가면 보이고, 글 끝 상담 칸이 보이면 숨긴다.
   // 닫으면 이번 방문 동안은 다시 띄우지 않는다. 띠가 보이는 동안 오른쪽 아래 떠 있는 버튼은 잠시 숨긴다.
