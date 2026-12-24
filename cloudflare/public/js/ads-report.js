@@ -201,8 +201,9 @@
     // 광고비가 며칠째 0원 (3일부터, 주말만 쉬는 가게는 안 걸림). 멈춘 광고에 '한 달 +N만 원 효과'라고 하지 않음
     var ALLD = arr(R.daily).filter(function (d) { return d && d.date; }), HALT = 0;
     while (HALT < ALLD.length && !n(ALLD[ALLD.length - 1 - HALT].cost) && !n(ALLD[ALLD.length - 1 - HALT].clk)) HALT++;
-    if (HALT < 3 || !n(t.cost)) HALT = 0;
-    var haltAlert = arr(R.alerts).some(function (a) { return a && a.type === "stopped"; });
+    // 충전금이 바닥난 것이 확실하면 하루만 멈춰도 (분석이 stoppedDays 를 붙임)
+    var haltAlert = arr(R.alerts).some(function (a) { return a && (a.type === "stopped" || n(a.stoppedDays) > 0); });
+    if ((HALT < 3 && !arr(R.alerts).some(function (a) { return a && n(a.stoppedDays) > 0; })) || !n(t.cost)) HALT = 0;
     // 광고가 네이버 플레이스 · 블로그로만 감: 코드를 붙일 수 없으니 설치하라고 하지 않음
     var PLAT = !!(R.tracking && R.tracking.status === "platform");
     var effNote = LEADS ? '<div class="ads-alert is-info"><b>홈페이지 문의 추적으로 판단했습니다</b><p>광고로 들어온 손님이 전화 · 카톡 · 상담 신청을 몇 번 했는지 키워드별로 세어, ' +

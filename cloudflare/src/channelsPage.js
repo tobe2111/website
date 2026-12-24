@@ -28,7 +28,7 @@ function cellOf(rep, link, known = true, now = Date.now(), noSales = "매출 기
   const bal = al.find((x) => x.type === "balance" && Number.isFinite(Number(x.daysLeft)));
   return { cost: Number(t.cost) || 0, sales: Number(t.sales) || 0, tracked, profit: prof && known ? Number(t.profit) || 0 : null,
     why: !tracked ? noSales : !known ? "마진 확인 전" : prof ? "" : "판매가 적어 계산 전",
-    alert: !fresh ? null : al.some((x) => x.type === "stopped") ? { type: "stopped" } : bal ? { type: "balance", days: Number(bal.daysLeft) } : null,
+    alert: !fresh ? null : al.some((x) => x.type === "stopped") ? { type: "stopped" } : bal ? { type: "balance", days: Number(bal.daysLeft), gone: Number(bal.stoppedDays) || 0 } : null,
     at: rep.generatedAt || "", days: Number((rep.period || {}).days) || 0, link,
     // 승인해 바꾼 뒤 나빠진 변경 (되돌린 것은 다음 리포트에서 빠진다)
     worse: (Array.isArray(rep.effects) ? rep.effects : []).filter((e) => e && e.verdict === "나빠짐").length };
@@ -105,7 +105,7 @@ export async function channelRows(db, now = Date.now()) {
 function cellHtml(c, label = "") {
   const l = label ? ` data-l="${label}"` : "";
   if (!c) return `<td class="ads-muted ch-empty"${l}>-</td>`;
-  const al = !c.alert ? "" : ` · <b class="ch-loss">${c.alert.type === "stopped" ? "광고 멈춤" : c.alert.days < 1 ? "충전금 오늘 바닥" : `충전금 ${Math.floor(c.alert.days)}일치`}</b>`;
+  const al = !c.alert ? "" : ` · <b class="ch-loss">${c.alert.type === "stopped" ? "광고 멈춤" : c.alert.gone ? "충전금 바닥, 멈춤" : c.alert.days < 1 ? "충전금 오늘 바닥" : `충전금 ${Math.floor(c.alert.days)}일치`}</b>`;
   const p = c.profit == null ? `<span class="ads-muted">${esc(c.why || "이익 계산 전")}</span>`
     : `<span class="${c.profit < 0 ? "ch-loss" : "ch-gain"}">${won(c.profit)}</span>`;
   return `<td${l}><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${al}${c.pending ? ` · 제안 ${c.pending}건` : ""}${c.worse ? ` · <b class="ch-loss">나빠짐 ${c.worse}건</b>` : ""}</span></td>`;
@@ -146,7 +146,7 @@ export function todoItems(rows) {
   // 광고가 멈췄거나 곧 멈출 곳이 가장 먼저 (안내 문구는 네이버 광고 화면 위쪽에 있다)
   const stopped = rows.filter((r) => r.stopped), low = rows.filter((r) => r.low);
   if (stopped.length) out.push(`<b>광고가 멈춘 광고주 ${stopped.length}곳</b>: 일부러 끈 것인지 물어보세요. ${names(stopped, cellBy((c) => c.alert && c.alert.type === "stopped"))}`);
-  if (low.length) out.push(`<b>충전금이 곧 떨어질 광고주 ${low.length}곳</b>: ${names(low, cellBy((c) => c.alert && c.alert.type === "balance"))}`);
+  if (low.length) out.push(`<b>충전금이 떨어졌거나 곧 떨어질 광고주 ${low.length}곳</b>: ${names(low, cellBy((c) => c.alert && c.alert.type === "balance"))}`);
   if ([...stopped, ...low].some((r) => r.naver && r.naver.alert)) out[out.length - 1] += ` · <a href="/super/ads">보낼 안내 문구 보기</a>`;
   const worse = rows.filter((r) => r.worse);
   if (worse.length) out.push(`<b>되돌릴지 볼 변경 ${worse.reduce((s, r) => s + r.worse, 0)}건</b>: 승인해 바꾼 뒤 나빠졌습니다. ${names(worse)}`);

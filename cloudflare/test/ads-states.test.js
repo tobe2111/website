@@ -375,6 +375,8 @@ test("미리 연락할 고객: 잔액이 곧 떨어질 곳 · 심사 반려를 �
   assert.equal(u.has("2"), false); assert.equal(u.get("3").balance, null); assert.equal(u.get("4").review, null);
   assert.match(balanceAsk({ name: "가게" }, bal, "L"), /84,507원 남았습니다.*오늘 안에.*충전/s);
   assert.match(balanceAsk({ name: "가게" }, { ...bal, daysLeft: 2.2 }, "L"), /2~3일 안에/);
+  const gone = balanceAsk({ name: "가게" }, { ...bal, bizmoney: 611, daysLeft: 0, stoppedDays: 2 }, "L");      // 이미 멈춘 고객에게 '멈출 수 있습니다'라고 하지 않음
+  assert.match(gone, /611원 남아 광고가 2일째 나가지 않고/); assert.doesNotMatch(gone, /멈출 수 있습니다|—/);
   assert.match(reviewAsk({ name: "가게" }, "L"), /반려 사유/);
 });
 
