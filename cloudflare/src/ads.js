@@ -263,6 +263,26 @@ export function carryPlan(prevJson, report) {
   return out;
 }
 
+// 주 1회(월요일)만 계산하는 결과. 리포트는 날마다 통째로 바뀌어, 월요일에 낸 결과가 화요일 아침이면 지워지고 있었음
+// (12-24 작동 점검: 과거 검증 · 수요 예측 0곳) → 새 리포트에 없으면 지난번 것을 최대 8일 이어 붙임. 만든 날은 weeklyAt 에.
+export const WEEKLY_KEYS = ["backtest", "demand"], WEEKLY_KEEP_DAYS = 8;
+export function carryWeekly(prevJson, report) {
+  if (!report || typeof report !== "object" || Array.isArray(report)) return false;
+  let prev = null;
+  try { prev = JSON.parse(prevJson || "null"); } catch {}
+  const ymd = (v) => { const s = String(v || "").slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ""; };
+  const today = ymd(report.generatedAt) || kstToday(), was = (prev && prev.weeklyAt) || {}, at = {};
+  for (const k of WEEKLY_KEYS) {
+    if (report[k]) { at[k] = today; continue; }
+    const day = prev && prev[k] ? ymd(was[k]) || ymd(prev.generatedAt) : "";
+    if (!day || dayNum(today) - dayNum(day) > WEEKLY_KEEP_DAYS) continue;
+    report[k] = prev[k]; at[k] = day;
+  }
+  if (!Object.keys(at).length) return false;
+  report.weeklyAt = at;
+  return true;
+}
+
 // ── 기준선(마진율을 모르는 고객), 서비스 시작 전 성과. 리포트 합계에서 한 번 잡아 두고 그 뒤로는 바꾸지 않음(다시 잡기는 운영사 콘솔)
 export const BASELINE_MIN_DAYS = 14, BASELINE_MIN_COST = 100000, BASELINE_MIN_CONV = 5, BASELINE_MIN_CLICKS = 100;
 export const BASELINE_ROAS_MIN = 100, BASELINE_ROAS_MAX = 1500;     // 엔진(analyze.py)과 같은 범위, 밖이면 기준선으로 쓰지 않음
@@ -347,10 +367,9 @@ export async function recentModeChanges(db, days = 7) {
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 export async function saveReport(db, id, report, text) {
-  const prevRow = report && Array.isArray(report.plan) && report.plan.length
-    ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
+  const prevRow = report ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
   const carried = carryPlan(prevRow && prevRow.json, report);
-  if (carried) text = JSON.stringify(report);
+  if (carryWeekly(prevRow && prevRow.json, report) || carried) text = JSON.stringify(report);
   const t = (report && report.totals) || {};
   const at = cap(String((report && report.generatedAt) || new Date().toISOString()), 40);
   await D.run(db, `INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
@@ -2111,7 +2130,7 @@ export const PULSE = [
   ["items", "키워드 판단", "all", 1], ["campaigns", "캠페인별 성적", "all", 1], ["daily", "날짜별 추이", "all", 1], ["summary", "요약", "all", 1],
   ["insights", "진단", "all", 1], ["plan", "할 일 목록", "all", 1], ["rankTable", "순위별 예상", "all", 1], ["structure", "광고그룹 구조 진단", "all", 0],
   ["tracking", "전환 추적 점검", "all", 1], ["breakdown.hour", "시간대 분석", "all", 1], ["breakdown.device", "기기 분석", "all", 1], ["deviceSetup", "기기 설정 점검", "all", 1],
-  ["negativeKeywords", "제외 키워드 제안", "all", 1], ["positiveKeywords", "새 키워드 제안", "all", 1], ["ctrDiag", "클릭률 진단", "all", 1], ["lowQuality", "품질지수 진단", "all", 0],
+  ["negativeKeywords", "제외 키워드 제안", "all", 1], ["positiveKeywords", "새 키워드 제안", "all", 1], ["ctrDiag", "클릭률 진단", "all", 1], ["lowQuality", "품질 점수 진단", "all", 0],
   ["extProfile", "확장소재 현황", "all", 1], ["adProfile", "문구 분포", "all", 1], ["adTests", "문구 승패", "all", 0], ["budgetLimited", "예산 부족 캠페인", "all", 0],
   ["budgetShift", "예산 옮기기", "all", 0], ["schedulePlan", "시간대 배분안", "all", 0], ["season", "계절 흐름", "all", 0], ["reach", "확장 검색 점검", "all", 0], ["demand", "검색 수요 예측", "all", 0],
   ["effBacktest", "효율 판단 과거 검증", "all", 0], ["backtest", "이익 판단 과거 검증", "all", 0], ["simTune", "과거 자료로 기준 고르기", "all", 0],

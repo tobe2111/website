@@ -129,7 +129,7 @@
     return html.replace('<section class="ads-panel">', '<section class="ads-panel" id="' + id + '">');
   }
   function nameCell(i, grp) { return '<span class="ads-name">' + esc(i.name) + "</span>" +
-    (i.qi != null && n(i.qi) > 0 && n(i.qi) <= 3 ? ' <span class="ads-v v-stop" title="품질지수 1~7 중 ' + esc(i.qi) + '">품질 ' + esc(i.qi) + "</span>" : "") +
+    (i.qi != null && n(i.qi) > 0 && n(i.qi) <= 3 ? ' <span class="ads-v v-stop" title="네이버 품질 점수 10점 중 ' + esc(i.qi) + '점">품질 ' + esc(i.qi) + "</span>" : "") +
     (i.experiment === "test" ? ' <span class="ads-tag is-new">실험군</span>' : i.experiment === "control" ? ' <span class="ads-tag">대조군</span>' : "") +
     (n(i.maxCpc) > 0 ? '<span class="ads-sub2">손익분기 클릭 단가 ' + won(i.maxCpc) + "</span>" : "") + (grp && grp.showCamp === false ? "" : '<span class="ads-sub2">' + esc(i.campaign) + (i.level === "adgroup" ? " · 광고그룹" : "") + "</span>"); }
   function markBtn(platform, id, i) {
@@ -532,9 +532,9 @@
       ctrTable("순위에 비해 덜 눌림: 문구 · 키워드부터 고치기", "입찰가를 올려도 잘 안 눌립니다. 광고 제목에 이 키워드를 넣거나, 더 맞는 광고그룹 · 문구로 옮기는 것이 먼저입니다.", arr(cdg.low)) +
       ctrTable("순위에 비해 잘 눌림: 찾는 사람이 원하는 광고", "같은 순위의 다른 키워드보다 확실히 많이 눌립니다. 클릭 단가가 감당되면 순위를 올려 볼 만한 후보입니다.", arr(cdg.high)) +
       ctrTable("순위가 낮아 덜 보일 뿐", "그 순위로는 보통만큼 눌립니다. 클릭률이 낮은 건 문구 탓이 아니라 순위 탓입니다.", arr(cdg.rankOnly))) : "";
-    var lowQ = lq.length ? panel('<h2 class="ads-h3">품질지수가 낮은 키워드</h2><p class="ads-muted ads-small">품질지수(1~7)가 낮으면 같은 순위에 더 비싼 값을 냅니다. 고치는 방법: <b>키워드를 광고 제목에 넣기</b> · <b>그 키워드와 맞는 랜딩페이지로 보내기</b> · 관련 없는 키워드는 다른 광고그룹으로 나누기.</p>' +
-      '<div class="table-scroll"><table class="ads-table"><thead><tr><th>키워드</th><th>품질지수</th><th>광고비</th><th class="ads-l">클릭</th></tr></thead><tbody>' +
-      lq.map(function (x) { return '<tr><td class="ads-name">' + esc(x.name) + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span>" + (x.fix ? '<span class="ads-sub2">→ ' + esc(x.fix) + "</span>" : "") + (x.landingAdvice ? '<span class="ads-sub2">AI 페이지 점검: ' + esc(x.landingAdvice) + "</span>" : "") + '</td><td><span class="ads-v v-stop">' + esc(x.qi) + " / 7</span></td><td>" + won(x.cost) + '</td><td class="ads-l">' + cnt(x.clk) + "</td></tr>"; }).join("") +
+    var lowQ = lq.length ? panel('<h2 class="ads-h3">네이버 품질 점수가 낮은 키워드</h2><p class="ads-muted ads-small">네이버가 키워드마다 매기는 두 점수(검색어와 맞는 정도 · 눌릴 가능성, 각 10점) 가운데 하나라도 3점 이하인 키워드입니다. 고치는 방법: <b>키워드를 광고 제목에 넣기</b> · <b>그 키워드와 맞는 랜딩페이지로 보내기</b> · 관련 없는 키워드는 다른 광고그룹으로 나누기.</p>' +
+      '<div class="table-scroll"><table class="ads-table"><thead><tr><th>키워드</th><th>점수 (10점)</th><th>광고비</th><th class="ads-l">클릭</th></tr></thead><tbody>' +
+      lq.map(function (x) { return '<tr><td class="ads-name">' + esc(x.name) + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span>" + (x.fix ? '<span class="ads-sub2">→ ' + esc(x.fix) + "</span>" : "") + (x.landingAdvice ? '<span class="ads-sub2">AI 페이지 점검: ' + esc(x.landingAdvice) + "</span>" : "") + '</td><td><span class="ads-v v-stop">' + (x.relScore != null || x.clkScore != null ? "연관 " + esc(x.relScore != null ? x.relScore : "-") + " · 클릭 " + esc(x.clkScore != null ? x.clkScore : "-") : esc(x.qi)) + "</span></td><td>" + won(x.cost) + '</td><td class="ads-l">' + cnt(x.clk) + "</td></tr>"; }).join("") +
       "</tbody></table></div>") : "";
     var bl2 = arr(R.budgetLimited).filter(function (x) { return x && (x.title || x.campaign); });
     var budget = bl2.length ? panel('<h2 class="ads-h3">하루 예산이 일찍 떨어지는 캠페인</h2><div class="ads-cards">' + bl2.map(function (x) {
