@@ -1298,17 +1298,18 @@
   }
 
   if (root.querySelector(".tl__view")) {
-    const T = EN ? { size: "Dimensions", three: "3D", front: "Front", side: "Side", top: "Top", dir: "View direction", unit: "Unit", cmp: "Compare size", none: "None", thin: "Show thin walls", lim: "Limit", run: "Looking for thin walls…", no: (v) => `No walls thinner than ${v} mm were found.`, yes: (v, p) => `Red areas are walls thinner than ${v} mm (about ${p}% of the surface).${v > 1.5 ? "" : " They may break or not print."}`, note: " This is a rough automatic check. We review files again before printing.", rows: [[.8, "Under 0.8 mm"], [1.2, "0.8 to 1.2 mm"], [1.5, "1.2 to 1.5 mm"], [2, "1.5 to 2 mm"], [3, "2 to 3 mm"]], rest: "3 mm or more, or not measured", big: "This model has too many triangles to check here. Reduce it first, or send it to us.", cell: "1 grid square = ", off: "Tick at least one part to check." }
-      : { size: "치수 표시", three: "입체", front: "앞", side: "옆", top: "위", dir: "보는 방향", unit: "단위", cmp: "크기 비교", none: "선택 안 함", thin: "얇은 벽 보기", lim: "기준", run: "얇은 벽을 찾는 중…", no: (v) => `${v} mm보다 얇은 벽을 찾지 못했습니다.`, yes: (v, p) => `빨간 곳은 벽이 ${v} mm보다 얇습니다(겉면의 약 ${p}%).${v > 1.5 ? "" : " 부러지거나 출력되지 않을 수 있습니다."}`, note: " 자동으로 대략 살펴본 결과이며, 맡기시면 출력 전에 사람이 다시 확인합니다.", rows: [[.8, "0.8 mm 미만"], [1.2, "0.8~1.2 mm"], [1.5, "1.2~1.5 mm"], [2, "1.5~2 mm"], [3, "2~3 mm"]], rest: "3 mm 이상 · 재지 못한 곳", big: "삼각형이 너무 많아 여기서는 확인하기 어렵습니다. 용량을 줄인 뒤 다시 열거나 파일을 보내 주세요.", cell: "바닥 한 칸 = ", off: "부품을 하나 이상 켜 주세요." };
+    const T = EN ? { size: "Dimensions", three: "3D", front: "Front", side: "Side", top: "Top", dir: "View direction", unit: "Unit", cmp: "Compare size", none: "None", thin: "Show thin walls", lim: "Limit", run: "Looking for thin walls…", no: (v) => `No walls thinner than ${v} mm were found.`, yes: (v, p) => `Red areas are walls thinner than ${v} mm (about ${p}% of the surface).${v > 1.5 ? "" : " They may break or not print."}`, note: " This is a rough automatic check. We review files again before printing.", rows: [[.8, "Under 0.8 mm"], [1.2, "0.8 to 1.2 mm"], [1.5, "1.2 to 1.5 mm"], [2, "1.5 to 2 mm"], [3, "2 to 3 mm"]], rest: "3 mm or more, or not measured", fix: "Ask us to thicken and print it", ask: (v, p) => `Thicken walls under ${v} mm (about ${p}% of the surface), then print`, big: "This model has too many triangles to check here. Reduce it first, or send it to us.", cell: "1 grid square = ", off: "Tick at least one part to check." }
+      : { size: "치수 표시", three: "입체", front: "앞", side: "옆", top: "위", dir: "보는 방향", unit: "단위", cmp: "크기 비교", none: "선택 안 함", thin: "얇은 벽 보기", lim: "기준", run: "얇은 벽을 찾는 중…", no: (v) => `${v} mm보다 얇은 벽을 찾지 못했습니다.`, yes: (v, p) => `빨간 곳은 벽이 ${v} mm보다 얇습니다(겉면의 약 ${p}%).${v > 1.5 ? "" : " 부러지거나 출력되지 않을 수 있습니다."}`, note: " 자동으로 대략 살펴본 결과이며, 맡기시면 출력 전에 사람이 다시 확인합니다.", rows: [[.8, "0.8 mm 미만"], [1.2, "0.8~1.2 mm"], [1.5, "1.2~1.5 mm"], [2, "1.5~2 mm"], [3, "2~3 mm"]], rest: "3 mm 이상 · 재지 못한 곳", fix: "얇은 곳 고쳐서 출력 문의", ask: (v, p) => `${v} mm보다 얇은 벽(겉면의 약 ${p}%)을 두껍게 고쳐서 출력`, big: "삼각형이 너무 많아 여기서는 확인하기 어렵습니다. 용량을 줄인 뒤 다시 열거나 파일을 보내 주세요.", cell: "바닥 한 칸 = ", off: "부품을 하나 이상 켜 주세요." };
     const view = root.querySelector(".tl__view"), NS = "http://www.w3.org/2000/svg", svg = (c) => { const s = d.createElementNS(NS, "svg"); s.setAttribute("class", c); s.setAttribute("aria-hidden", "true"); return s; }, floor = svg("tl__floor"), ov = svg("tl__dims");
     cv.before(floor); cv.after(ov);
     const top = d.createElement("div"); top.className = "tl__dm"; top.hidden = true;
     top.innerHTML = `<div role="group" aria-label="${T.dir}">${[["three", .7, .55], ["front", 0, 0], ["side", -Math.PI / 2, 0], ["top", 0, Math.PI / 2]].map(([k, y, p]) => `<button type="button" data-y="${y}" data-p="${p}" aria-pressed="false">${T[k]}</button>`).join("")}</div><div role="group" aria-label="${T.unit}"><button type="button" data-u="mm">mm</button><button type="button" data-u="cm">cm</button><button type="button" data-dim>${T.size}</button></div>`;
     view.before(top);
     const row = d.createElement("div"); row.className = "tl__dx"; row.hidden = true;
-    row.innerHTML = `<label>${T.cmp} <select data-ref><option value="">${T.none}</option>${Object.entries(REFS).map(([k, r]) => `<option value="${k}">${r.n} (${r.s})</option>`).join("")}</select></label><button type="button" data-thin aria-pressed="false">${T.thin}</button><label data-lim-w hidden>${T.lim} <select data-lim>${[0.8, 1, 1.2, 1.5, 2, 3].map((v) => `<option${v === 1.5 ? " selected" : ""} value="${v}">${v} mm</option>`).join("")}</select></label><p class="tl__mso" role="status" aria-live="polite" hidden></p>`;
+    row.innerHTML = `<label>${T.cmp} <select data-ref><option value="">${T.none}</option>${Object.entries(REFS).map(([k, r]) => `<option value="${k}">${r.n} (${r.s})</option>`).join("")}</select></label><button type="button" data-thin aria-pressed="false">${T.thin}</button><label data-lim-w hidden>${T.lim} <select data-lim>${[0.8, 1, 1.2, 1.5, 2, 3].map((v) => `<option${v === 1.5 ? " selected" : ""} value="${v}">${v} mm</option>`).join("")}</select></label><p class="tl__mso" role="status" aria-live="polite" hidden></p><button type="button" class="tl__dxfix" data-thin-fix hidden>${T.fix}</button>`;
     view.after(row);
-    const dirB = [...top.querySelectorAll("[data-y]")], uB = [...top.querySelectorAll("[data-u]")], dimB = top.querySelector("[data-dim]"), thinB = row.querySelector("[data-thin]"), limW = row.querySelector("[data-lim-w]"), say2 = (t) => { const o = row.querySelector(".tl__mso"); o.textContent = t; o.hidden = !t; };
+    row.querySelector("[data-thin-fix]").addEventListener("click", () => dm.fix && dm.fix());
+    const dirB = [...top.querySelectorAll("[data-y]")], uB = [...top.querySelectorAll("[data-u]")], dimB = top.querySelector("[data-dim]"), thinB = row.querySelector("[data-thin]"), limW = row.querySelector("[data-lim-w]"), say2 = (t) => { const o = row.querySelector(".tl__mso"); o.textContent = t; o.hidden = !t; dm.fix = null; row.querySelector("[data-thin-fix]").hidden = true; };
     const paint = () => { uB.forEach((b) => b.setAttribute("aria-pressed", b.dataset.u === dm.unit)); dimB.setAttribute("aria-pressed", dm.on); }; paint();
     let glide = 0;
     dirB.forEach((b) => b.addEventListener("click", () => { // 고른 방향으로 짧게 돌려 보여 준다
@@ -1333,7 +1334,11 @@
       if (!r) { say2(T.run); if (tOut) tOut.textContent = T.run; try { r = await findThin(3, () => me === dm.job); } catch (e) { r = me === dm.job ? { fail: 1 } : null; } }
       if (!r || me !== dm.job) return; if (r.fail) { if (tOut) tOut.textContent = T.big; return say2(T.big); } dm.found = r; table(r);
       const pc = r.under(dm.lim) * 100; if (pc < .02) return say2(T.no(dm.lim) + T.note);
-      thinParts = r.parts3(dm.lim); say2(T.yes(dm.lim, pc < 1 ? fmt(Math.max(.1, pc), 1) : fmt(pc, 0)) + T.note); kick();
+      thinParts = r.parts3(dm.lim); const pt = pc < 1 ? fmt(Math.max(.1, pc), 1) : fmt(pc, 0); say2(T.yes(dm.lim, pt) + T.note); kick();
+      if (dm.lim <= 1.5) { // 고칠 곳이 있으면 모델과 검사 결과를 담아 바로 문의하게
+        dm.fix = () => { if (nudgeEl) nudgeEl.classList.remove("is-on"); window.gtag && gtag("event", "p3_thin_fix", { lead_page: location.pathname }); handoff().catch(() => null).then((h) => { if (!formHere(T.ask(dm.lim, pt), h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; }); };
+        row.querySelector("[data-thin-fix]").hidden = false;
+      }
     }
     thinB.addEventListener("click", () => (dm.thin ? thinOff() : thinOn()));
     row.querySelector("[data-lim]").addEventListener("change", (e) => { dm.lim = +e.target.value; thinOn(); });
@@ -1493,10 +1498,16 @@
       say(QS.jlc && root.hasAttribute("data-compare") ? (EN ? "Ready. Sending your file to calculate the quote." : "준비됐습니다. 견적을 계산하려고 파일을 보냅니다.") : parts.length > 1 ? L.manyParts(parts.length) : L.done);
       if (ctx.miss.size) { const ms = [...ctx.miss].slice(0, 3).join(", ") + (ctx.miss.size > 3 ? ` +${ctx.miss.size - 3}` : "");
         say(EN ? `Some texture images were not included (${ms}), so those surfaces show the base color. Choose the images together with the model, or upload everything as one .zip.` : `겉면 그림 파일(${ms})이 없어 그 부분은 기본 색으로 보입니다. 그림 파일을 모델과 함께 고르거나 ZIP 하나로 묶어 올려 주세요.`); }
-      busy(false);
+      busy(false); showView();
       root.dispatchEvent(new CustomEvent("p3:ready"));
       if (!root.hasAttribute("data-compare")) { if (root.querySelector(".tl__unit")) popLater = true; else { popLater = false; setTimeout(popResult, 350); } }
     } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
+  }
+  function showView() { // 파일을 열면 3D 화면이 보이게 올린다 (휴대폰에서 모델이 화면 아래에 걸리고 안내 카드에 가리던 것)
+    const v = root.querySelector(".tl__view"), m = root.querySelector(".tl__dm"); if (!v || !m || !/\/3d-(viewer|converter|tools)\//.test(location.pathname)) return;
+    const small = innerWidth <= 760, a = (small ? m : v).getBoundingClientRect().top, z = v.getBoundingClientRect().bottom, bar = d.querySelector("header")?.getBoundingClientRect().bottom || 0;
+    if (z <= innerHeight - (small ? 330 : 0) && a >= bar) return;
+    scrollTo({ top: scrollY + a - Math.max(64, Math.min(90, bar)) - 10, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
     parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
@@ -1522,8 +1533,10 @@
         nudgeEl.querySelector(".p3-nudge__k").textContent = EN ? "Challenging the lowest print price in Korea" : "국내 최저가 출력 비용에 도전합니다";
         nudgeEl.querySelector(".p3-nudge__s").textContent = EN ? "Confident in our prices. See prices by material right away — free, no sign-up. Got a cheaper quote elsewhere? Show us and we will review ours." : "출력 비용, 자신 있습니다. 소재별 예상 금액을 바로 보여 드려요(무료 · 가입 없이). 다른 곳 견적서가 있으면 보여 주세요. 다시 검토해 드립니다.";
         const [yes, no] = nudgeEl.querySelectorAll(".p3-nudge__b button"); yes.textContent = EN ? "See estimate" : "예상 견적 받아보기"; no.textContent = EN ? "Not now" : "괜찮아요";
+        const fix = dm.fix; // 얇은 벽이 나온 모델이면 견적보다 고치는 이야기를 먼저
+        if (fix) { const t = EN ? ["Wall thickness result", "This model has thin walls. Shall we fix and print it?", "Send it with one click. We tell you which spots need to be thicker before printing.", "Ask to fix and print"] : ["벽 두께 검사 결과", "얇은 벽이 있습니다. 고쳐서 출력해 드릴까요?", "보시던 모델과 검사 결과를 그대로 담아 문의합니다. 어디를 두껍게 해야 하는지 출력 전에 알려 드려요.", "고쳐서 출력 문의"]; [".p3-nudge__k", ".p3-nudge__h", ".p3-nudge__s"].forEach((q, i) => { nudgeEl.querySelector(q).textContent = t[i]; }); yes.textContent = t[3]; }
         const close = () => nudgeEl.classList.remove("is-on");
-        yes.addEventListener("click", () => { close(); window.gtag && gtag("event", "p3_nudge_yes", { lead_page: location.pathname }); openQuote(); });
+        yes.addEventListener("click", () => { close(); window.gtag && gtag("event", "p3_nudge_yes", { lead_page: location.pathname }); if (fix && dm.fix) dm.fix(); else openQuote(); });
         no.addEventListener("click", close); nudgeEl.querySelector(".p3-nudge__x").addEventListener("click", close);
         d.body.appendChild(nudgeEl);
       }

@@ -2349,6 +2349,7 @@ a.prod:hover b { color: var(--accent); }
 .tl__dx button, .tl__dx select { min-height: 44px; font-size: 14px; }
 .tl__dx select { max-width: 100%; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-weight: 500; }
 .tl__dx .tl__mso { flex-basis: 100%; margin: 0; }
+.tl__dx .tl__dxfix { background: var(--accent); border-color: var(--accent); color: #fff; }
 @media (max-width: 760px) {
   .tl__dm { height: auto; padding: 0; margin-top: 12px; flex-wrap: wrap; gap: 6px; }
   .tl__dm > div { margin-top: 0; }
