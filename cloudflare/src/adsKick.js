@@ -5,6 +5,7 @@
 // 그래서 운영사 콘솔 열쇠 칸에 'GitHub 실행 시작용 키'(GITHUB_ACTIONS_TOKEN)가 있으면, 5분마다 여기서
 //   1) 콘솔에서 누른 '지금 실행' 요청을 바로 시작
 //   2) 매일 아침 07:25 이후 오늘 리포트 실행이 안 다녀갔으면 시작 (실패 시 1시간 뒤 한 번 더)
+//   2-2) 구글(07:40) · 메타(07:50) 분석도 오늘 리포트가 안 온 계정이 있으면 시작 (12-24: GitHub 예약이 매일 4시간쯤 늦게 돌고 있었음)
 //   3) 매시 10분 이후 그 시간의 이상 감지를 시작 (아침 분석이 도는 8시대만 쉼)
 // 겹쳐 돌아도 괜찮다, 매일 실행은 고객별 '오늘 보냄' 기록으로 두 번 보내지 않고, 이상 감지도 같은 알림을 하루 한 번만 보낸다.
 import * as D from "./db.js";
@@ -29,6 +30,14 @@ const RETRY_MAX = 20;               // 다시 돌릴 고객 수 상한 (GitHub �
 const WATCH_HOURS = [0, 23];        // 하루 내내 KST, 밤사이 광고비가 터져도 다음 날 9시까지 기다리지 않게 (24시간 영업 업종)
 const WATCH_SKIP_HOUR = 8;           // 8시대는 아침 분석이 네이버를 많이 부르는 때라 겹치지 않게 쉼
 const WATCH_MINUTE = 10;
+
+// 오늘(한국 날짜) 리포트가 아직 안 온 분석 대상 계정 수
+const MEDIA = [
+  { key: "google", file: "google-ads.yml", from: 7 * 60 + 40,
+    sql: "SELECT COUNT(*) AS n FROM gads_accounts a LEFT JOIN gads_reports r ON r.customer_id=a.customer_id WHERE a.managed=1 AND (r.updated_at IS NULL OR r.updated_at < ?)" },
+  { key: "meta", file: "meta-ads.yml", from: 7 * 60 + 50,
+    sql: "SELECT COUNT(*) AS n FROM meta_accounts a LEFT JOIN meta_reports r ON r.account_id=a.account_id WHERE a.managed=1 AND (r.updated_at IS NULL OR r.updated_at < ?)" },
+];
 
 const kst = (ms) => new Date(ms + KST);
 const ymd = (d) => d.toISOString().slice(0, 10);
@@ -207,6 +216,21 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
         if (r.ok) done.push(`retry:${miss.length}`); else st.lastError = { at: new Date(now).toISOString(), what: "retry", status: r.status };
       }
     }
+  }
+  // 2-2) 구글 · 메타 아침 분석
+  for (const m of MEDIA) {
+    if (mins < m.from || mins >= DAILY_UNTIL) continue;
+    const d = st[m.key] && st[m.key].day === today ? st[m.key] : { day: today, tries: 0, at: 0, ok: false };
+    if (d.tries >= DAILY_TRIES || (d.tries && now - d.at < (d.ok ? DAILY_STUCK_MS : RETRY_AFTER_MS))) continue;
+    const since = new Date(Date.parse(`${today}T00:00:00Z`) - KST).toISOString().slice(0, 19).replace("T", " ");      // 한국 0시를 DB 시각(표준시)으로
+    const wait = await D.first(db, m.sql, since).catch(() => null);
+    if (!wait || !Number(wait.n)) continue;
+    d.tries += 1; d.at = now; st[m.key] = d;
+    await save();
+    const r = await dispatch(token, m.file, { mode: "sync" }, fetchImpl);
+    noteToken(st, r, now);
+    d.status = r.status; d.ok = r.ok;
+    if (r.ok) done.push(m.key); else st.lastError = { at: new Date(now).toISOString(), what: m.key, status: r.status };
   }
   // 3) 1시간 이상 감지
   const h = k.getUTCHours();

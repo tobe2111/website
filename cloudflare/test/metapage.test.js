@@ -52,7 +52,7 @@ test("메타 화면: 로그인 · 계정 추가 · 리포트 검사 · 자동 �
   assert.match(msgOf(await post("/super/meta/account", { account_id: "abc" })), /err=1/);
   assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_1234567", name: "가게", margin: "40", managed: "1", vat: "1" })), /err=1/);
   const api = await (await f("/ads/api/meta/accounts", { headers: { authorization: `Bearer ${token}` } })).json();
-  assert.deepEqual(api.accounts, [{ accountId: "1234567", name: "가게", managed: true, settings: { margin: 40, marginConfirmed: true, organic: 0, minClicks: 30, vat: true, leadValue: 0, basis: "click" } }]);
+  assert.deepEqual(api.accounts, [{ accountId: "1234567", name: "가게", managed: true, reportAt: "", settings: { margin: 40, marginConfirmed: true, organic: 0, minClicks: 30, vat: true, leadValue: 0, basis: "click" } }]);
   assert.equal((await f("/ads/api/meta/accounts")).status, 401);
   assert.equal((await put("9999999", REPORT())).status, 404);
   assert.equal((await put("1234567", { ...REPORT(), channel: "google" })).status, 400);

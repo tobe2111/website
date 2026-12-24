@@ -713,11 +713,12 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
   if (path === "/ads/api/gads/accounts") {
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const rows = await listAccounts(db);
+    const at = new Map((await D.all(db, "SELECT customer_id, updated_at FROM gads_reports")).map((r) => [r.customer_id, r.updated_at]));   // 예비 실행이 오늘 끝난 계정을 건너뛰게
     // 연결 초대를 보냈지만 광고주가 아직 수락하지 않은 계정은 분석에서 뺀다 (구글이 권한 없음으로 거절해 매일 실패로 보이지 않게)
     let links = null;
     try { const { withStoredKeys } = await import("./keys.js"); links = await clientLinks(await withStoredKeys(env, db, db)); } catch { links = null; }
     return jres({ accounts: rows.map((a) => ({ customerId: dashed(a.customer_id), name: a.name,
-      managed: !!a.managed && !linkBlocked(links, a.customer_id), link: links ? (links.get(digits(a.customer_id)) || "NONE") : "", settings: settingsOut(a) })) });
+      managed: !!a.managed && !linkBlocked(links, a.customer_id), link: links ? (links.get(digits(a.customer_id)) || "NONE") : "", reportAt: at.get(a.customer_id) || "", settings: settingsOut(a) })) });
   }
   if (path === "/ads/api/gads/credentials") {
     // 운영사 콘솔 '열쇠 칸'의 구글 열쇠, GitHub 에 또 넣지 않아도 되게. 꺼낼 때마다 기록을 남김 (값은 남기지 않음)

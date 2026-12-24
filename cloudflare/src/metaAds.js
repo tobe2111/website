@@ -238,7 +238,8 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
   if (path === "/ads/api/meta/accounts") {
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const rows = await listAccounts(db);
-    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, settings: settingsOut(a) })) });
+    const at = new Map((await D.all(db, "SELECT account_id, updated_at FROM meta_reports")).map((r) => [r.account_id, r.updated_at]));     // 예비 실행이 오늘 끝난 계정을 건너뛰게
+    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, reportAt: at.get(a.account_id) || "", settings: settingsOut(a) })) });
   }
   if (path === "/ads/api/meta/found") {
     if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);

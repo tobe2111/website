@@ -1394,6 +1394,25 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   assert.equal(JSON.parse(await D.getSetting(db2, KICK_KEY)).lastError.status, 403);
 });
 
+test("구글 · 메타 아침 분석도 이 사이트가 제시간에 시작 (오늘 리포트가 안 온 계정이 있을 때만, 하루 두 번까지)", async () => {
+  const { kickAds } = await import("../src/adsKick.js");
+  const db = makeEnv().DB, env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) }, calls = [];
+  const fx = async (u, init) => { calls.push([String(u).split("/").at(-2), JSON.parse(init.body).inputs]); return { ok: true, status: 204 }; };
+  const go = async (t) => (await kickAds(env2, Date.parse(`2026-12-25T${t}:00+09:00`), fx)).done.filter((x) => x === "google" || x === "meta");
+  assert.deepEqual(await go("07:45"), []);                                   // 등록된 계정이 없으면 안 함
+  await db.prepare("INSERT INTO gads_accounts (customer_id, managed) VALUES ('1234567890',1),('1111111111',0)").run();
+  await db.prepare("INSERT INTO meta_accounts (account_id, managed) VALUES ('7654321',1)").run();
+  await db.prepare("INSERT INTO gads_reports (customer_id, json, updated_at) VALUES ('1234567890','{}','2026-12-24 03:00:00')").run();     // 어제 낮 것
+  assert.deepEqual(await go("07:35"), []);
+  assert.deepEqual(await go("07:45"), ["google"]);
+  assert.deepEqual(calls.at(-1), ["google-ads.yml", { mode: "sync" }]);
+  assert.deepEqual(await go("07:50"), ["meta"]);
+  assert.deepEqual(await go("08:55"), []);                                   // 받아 줬으면 90분은 기다림
+  await db.prepare("UPDATE gads_reports SET updated_at='2026-12-24 22:45:00'").run();      // 한국 25일 07:45 에 도착
+  assert.deepEqual(await go("09:25"), ["meta"]);                             // 안 온 쪽만 한 번 더
+  assert.deepEqual(await go("15:00"), []);
+});
+
 test("받아 준 아침 실행이 90분 지나도 한 번도 오지 않으면(시작하자마자 죽음) 한 번 더 시작", async () => {
   const { kickAds } = await import("../src/adsKick.js");
   const db = makeEnv().DB;
