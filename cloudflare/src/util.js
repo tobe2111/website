@@ -356,3 +356,21 @@ export function outletTone(name) {
   h >>>= 0;
   return ((h >>> 28) ^ (h >>> 20) ^ (h >>> 12)) & 7;
 }
+
+// 주간 요약 메일 맨 위: 광고가 멈춰 있으면 그것부터. 며칠 지난 리포트면 그 사이 다시 나갔을 수 있어 적지 않는다
+export function stoppedNote(report, now = Date.now()) {
+  const al = (Array.isArray(report && report.alerts) ? report.alerts : []).find((a) => a && a.type === "stopped");
+  if (!al || !(now - Date.parse(report.generatedAt || "") < 2 * 86400000)) return "";
+  return `<div style="border-left:3px solid #d70015;padding:8px 12px;margin:10px 0;background:#fff5f5">
+    <b style="display:block;font-size:15px">${esc(al.title)}</b><p style="margin:4px 0 0">${esc(al.detail)} 다시 켜길 원하시면 답장해 주세요.</p></div>`;
+}
+
+// 구매 전환은 없고 문의 · 전화 · 예약 전환만 켜진 곳 (상담 · 신청형 업체). 쇼핑몰 기준으로 '고칠 것'이라 하지 않게
+const LEAD_KINDS = ["문의", "전화", "예약"];
+export function leadConv(conv) {
+  if (!conv || conv.purchase > 0) return null;
+  const acts = (Array.isArray(conv.actions) ? conv.actions : []).filter((a) => a && a.on && LEAD_KINDS.includes(a.kind));
+  if (!acts.length) return null;
+  const known = acts.filter((a) => a.recent != null);
+  return { acts, recent: known.length ? Math.round(known.reduce((s, a) => s + (Number(a.recent) || 0), 0) * 10) / 10 : null };
+}

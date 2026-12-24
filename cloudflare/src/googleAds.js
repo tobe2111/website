@@ -20,7 +20,7 @@
 // 열쇠: GOOGLE_ADS_DEVELOPER_TOKEN · GOOGLE_ADS_CLIENT_ID · GOOGLE_ADS_CLIENT_SECRET · GOOGLE_ADS_REFRESH_TOKEN ·
 //       GOOGLE_ADS_LOGIN_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
 import * as D from "./db.js";
-import { cap } from "./util.js";
+import { cap, leadConv, stoppedNote } from "./util.js";
 import { mailShell } from "./email.js";
 
 export const GADS_VERSION = "v25";
@@ -941,23 +941,24 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const known = Number(account.margin_confirmed) === 1;      // 마진율을 모르면 남은 돈을 말하지 않음
   const since = new Date(now - 7 * DAY).toISOString();
   const acts = await D.all(db, "SELECT * FROM gads_actions WHERE customer_id=? AND status='applied' AND done_at > ? ORDER BY id DESC LIMIT 20", digits(account.customer_id), since);
+  const stop = stoppedNote(report, now), lead = prof ? null : leadConv(report.conversionSetup);
   const eff = Array.isArray(report.effects) ? report.effects : [];
   const sm = report.effectsSummary || {};
   const pending = (report.proposals || []).length;
   const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
   const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
     ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, mwon(t.cost))}
-    ${prof ? row("광고로 생긴 매출", mwon(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", mwon(t.profit)) : ""}</table>`;
+    ${prof ? row("광고로 생긴 매출", mwon(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", mwon(t.profit)) : ""}${lead && lead.recent > 0 ? row("구글이 센 문의 (최근 30일)", `${lead.recent}건`) : ""}</table>`;
   const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
     `<li style="margin:3px 0">${mesc(OPS[x.op] || x.op)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(show(UNIT[x.op], x.before_v))} → ${mesc(show(UNIT[x.op], x.after_v))})</span></li>`).join("")}</ul>`
-    : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. 데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다.</p>`;
+    : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. ${stop ? "광고가 멈춰 있어 새로 판단할 자료가 없습니다." : "데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다."}</p>`;
   const good = eff.filter((e) => e.verdict === "좋아짐").slice(0, 3);
   const effLine = eff.length ? `<p style="margin:6px 0">그동안 바꾼 것 ${eff.length}건을 바꾸기 전과 비교했더니 <b>${Number(sm.better) || 0}건이 좋아졌습니다</b>.`
     + (known && Number(sm.profitGain) > 0 ? ` 남는 돈이 바꾸기 전보다 <b>${mwon(sm.profitGain)}</b> 늘었고,` : "")
     + (Number(sm.negSaved) > 0 ? ` 돈만 쓰던 검색어를 막아 <b>${mwon(sm.negSaved)}</b>을 아꼈습니다.` : "") + `</p>`
     + (good.length ? `<ul style="padding-left:18px;margin:6px 0">${good.map((e) => `<li style="margin:3px 0">${mesc(e.label)} · ${mesc(e.name)}: 광고비 ${mwon((e.before || {}).cost)} → ${mwon((e.after || {}).cost)}</li>`).join("")}</ul>` : "")
     + `<p style="margin:6px 0;font-size:12px;color:#86868b">바꾼 날 앞뒤를 같은 날수로 견준 값이라 계절 · 경쟁 영향도 섞여 있습니다.</p>` : "";
-  const inner = `<p style="margin:0 0 12px">${mesc(name)} 구글 광고의 지난주 운영 요약입니다.</p>
+  const inner = `<p style="margin:0 0 12px">${mesc(name)} 구글 광고의 지난주 운영 요약입니다.</p>${stop}
     <h2 style="font-size:16px;margin:18px 0 6px">성과</h2>${kpi}
     <h2 style="font-size:16px;margin:18px 0 6px">지난주 바꾼 것</h2>${did}
     ${effLine ? `<h2 style="font-size:16px;margin:18px 0 6px">바꾼 것의 효과</h2>${effLine}` : ""}

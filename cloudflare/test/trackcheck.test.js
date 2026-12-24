@@ -130,3 +130,33 @@ test("태그 관리자(GTM) 상자 안쪽까지 읽어 구글 · 메타 · 네�
   assert.equal(T.checklist({ scan: fail }).sections[0].rows[0].ok, null);
   assert.equal(fail.google.failed.length, 1);
 });
+
+test("상담 · 신청형 업체: 문의 전환이 있으면 구매 전환을 만들라고 하지 않음", () => {
+  const conv = (recent, kind = "문의") => ({ mode: "efficiency", conversionSetup: { status: "no_purchase", title: "x", purchase: 0, actions: [{ name: "리드 양식: 제출", kind, on: true, recent }, { name: "페이지 조회", kind: "페이지 방문", on: true, recent: 9 }] } });
+  const g = (r) => T.checklist({ google: r, only: ["google"] });
+  let c = g(conv(0));
+  assert.equal(c.todo, 1);
+  assert.match(c.sections[0].rows[1].label, /문의 전환이 있음/);
+  assert.equal(c.sections[0].rows[1].ok, true);
+  assert.match(c.sections[0].rows[2].note, /최근 30일 0건/);
+  assert.match(c.sections[0].rows[2].fix, /신청이 있었는지/);
+  assert.equal(g(conv(4)).todo, 0);
+  assert.equal(g(conv(null)).sections[0].rows[2].ok, null);
+  c = g(conv(3, "장바구니"));                       // 문의가 아닌 전환만 있으면 예전처럼 구매 전환 안내
+  assert.match(c.sections[0].rows[1].label, /'구매' 전환/);
+  assert.equal(c.todo, 2);
+});
+
+test("주간 요약: 멈춘 광고를 '잘 맞고 있다'고 쓰지 않음 · 문의 건수", async () => {
+  const { makeEnv } = await import("./shim.js"), G = await import("../src/googleAds.js"), M = await import("../src/metaAds.js");
+  const db = makeEnv().DB, now = Date.now();
+  const rep = (h) => ({ generatedAt: new Date(now - h * 3600e3).toISOString(), mode: "efficiency", totals: { cost: 1 }, alerts: [{ type: "stopped", level: "높음", title: "광고가 10일째 나가지 않고 있습니다", detail: "<b>" }],
+    conversionSetup: { purchase: 0, actions: [{ kind: "문의", on: true, recent: 4 }] } });
+  const g = (await G.weeklyMail(db, { customer_id: "1234567890", name: "가게" }, rep(1), now)).html;
+  assert.match(g, /10일째/);
+  assert.match(g, /&lt;b&gt;/);
+  assert.doesNotMatch(g, /잘 맞고/);
+  assert.match(g, /구글이 센 문의[\s\S]*4건/);
+  assert.match((await M.weeklyMail(db, { account_id: "7654321", name: "가게" }, rep(1), now)).html, /10일째/);
+  assert.doesNotMatch((await G.weeklyMail(db, { customer_id: "1234567890", name: "가게" }, rep(80), now)).html, /10일째/);
+});
