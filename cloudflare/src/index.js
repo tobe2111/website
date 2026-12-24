@@ -19,6 +19,7 @@ import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
 import * as metaPages from "./metaPages.js";
 import * as channelsPage from "./channelsPage.js";
+import * as contactPlan from "./contactPlan.js";
 import * as adsTrack from "./adsTrack.js";
 import * as chat from "./chat.js";
 import * as chatPages from "./chatPages.js";
@@ -215,6 +216,7 @@ export const GLOBAL = [
   // 구글 광고: AI 제안을 운영사가 미리보기 → 적용 (googleAds.js)
   ["GET", "/super/channels", channelsPage.superChannels, "SUPERADMIN"],
   ["POST", "/super/channels/link", channelsPage.superChannelsLink, "SUPERADMIN"],
+  ["POST", "/super/channels/answer", contactPlan.superContactAnswer, "SUPERADMIN"],
   ["GET", "/super/gads", gadsPages.superGads, "SUPERADMIN"],
   ["GET", "/super/track", gadsPages.superTrack, "SUPERADMIN"],
   ["POST", "/super/track/calls", gadsPages.superTrackCalls, "SUPERADMIN"],
