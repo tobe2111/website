@@ -357,8 +357,18 @@ function organization(lang) {
 function faqOf(body) {
   const secs = [...body.matchAll(/<section[^>]*id="faq[\w-]*"[\s\S]*?<\/section>/g)].map((m) => m[0]).join("");
   const text = (h) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-  return [...secs.matchAll(/<summary>(?:<span[^>]*>[^<]*<\/span>)?([\s\S]*?)<\/summary>\s*<div class="acc__body">([\s\S]*?)<\/div>/g)]
+  const accs = (src) => [...src.matchAll(/<summary>(?:<span[^>]*>[^<]*<\/span>)?([\s\S]*?)<\/summary>\s*<div class="acc__body">([\s\S]*?)<\/div>/g)]
     .map(([, q, a]) => ({ q: text(q), a: text(a) })).filter((x) => x.q && x.a);
+  const out = accs(secs);
+  if (out.length) return out;
+  // 블로그 글: '자주 묻는 질문' 제목 아래의 <h3>질문</h3><p>답 또는 <p><strong>질문</strong><br>답 — 화면에 보이는 글 그대로 읽게 한다
+  const sec = body.match(/<h2[^>]*>\s*자주 묻는 질문[^<]*<\/h2>([\s\S]*?)(?=<h2|<\/article>|<section|<aside|<form|$)/);
+  if (!sec) return [];
+  const ac = accs(sec[1]);
+  if (ac.length) return ac;
+  const h3 = [...sec[1].matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>\s*((?:<p>[\s\S]*?<\/p>\s*)+)/g)];
+  const st = [...sec[1].matchAll(/<p><strong>([^<]*\?)<\/strong>\s*<br\s*\/?>([\s\S]*?)<\/p>/g)];
+  return (h3.length ? h3 : st).map(([, q, a]) => ({ q: text(q), a: text(a.replace(/<\/p>/g, " ")) })).filter((x) => x.q.endsWith("?") && x.a);
 }
 
 function jsonld(ctx) {
