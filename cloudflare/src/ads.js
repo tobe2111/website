@@ -3001,6 +3001,7 @@ const TRACK_STATUS = ["ok", "missing", "broken", "unknown", "platform"];
 const PLATFORM_HOSTS = [["플레이스", /(^|\.)(map\.naver\.com|place\.naver\.com|naver\.me)$/], ["블로그", /(^|\.)(blog|post|cafe)\.naver\.com$/]];
 export function platformLanding(t) {
   const pages = t && Array.isArray(t.pages) ? t.pages : [];
+  if (!pages.length && t && t.status === "platform") return "플레이스";       // 플레이스 광고만 하면 주소가 없음
   const names = pages.map((p) => { try { const h = new URL(String((p && p.url) || "")).hostname; return (PLATFORM_HOSTS.find(([, re]) => re.test(h)) || [""])[0]; } catch { return ""; } });
   return names.length && names.every(Boolean) ? [...new Set(names)].join(" · ") : "";
 }
