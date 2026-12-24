@@ -2320,7 +2320,7 @@ a.prod:hover b { color: var(--accent); }
 .tl__drop span { font-size: 14px; color: var(--muted); }
 .tl__view { position: relative; margin-top: 12px; aspect-ratio: 4 / 3; background: radial-gradient(90% 80% at 50% 40%, #f6f8fb, #dfe4ea); border: 1px solid var(--line); }
 .tl__view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
-.tl__vnote { position: absolute; left: 12px; right: 12px; top: 10px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink, #0f1216); pointer-events: none; }
+.tl__vnote { position: absolute; left: 12px; right: 12px; top: 60px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink, #0f1216); pointer-events: none; }
 .tl__vnote[hidden] { display: none; }
 .tl__hint { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: var(--muted); pointer-events: none; }
 .tl__ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -2328,6 +2328,42 @@ a.prod:hover b { color: var(--accent); }
 .tl__ov circle { fill: #c2300b; stroke: #fff; stroke-width: 1.5; }
 .tl__ov text { font-size: 15px; font-weight: 700; fill: #17191c; stroke: #fff; stroke-width: 4; paint-order: stroke; }
 .tl__view.is-ms canvas { cursor: crosshair; }
+/* 치수선 · 바닥 눈금 · 보는 방향 · 크기 비교 · 얇은 벽 */
+.tl__floor, .tl__dims { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tl__floor path { fill: none; stroke: #ccd3dd; stroke-width: .7; }
+.tl__floor path.is-5 { stroke: #97a4b6; stroke-width: 1; }
+.tl__dims path { fill: none; stroke: #0f1216; stroke-width: 1.4; }
+.tl__dims path.is-ext { stroke-width: .8; }
+.tl__dims path.is-tip { fill: #0f1216; stroke: none; }
+.tl__dims rect { fill: #0f1216; }
+.tl__dims text { font-size: 13.5px; font-weight: 700; fill: #fff; text-anchor: middle; }
+.tl__dims text.is-note { font-size: 12.5px; font-weight: 500; fill: #4b5563; text-anchor: start; }
+.tl__dims text.is-ref { font-size: 13px; fill: #17191c; stroke: #fff; stroke-width: 4; paint-order: stroke; }
+.tl__dm { position: relative; z-index: 2; height: 0; padding: 0 12px; display: flex; justify-content: space-between; align-items: flex-start; }
+.tl__dm[hidden], .tl__dx[hidden], .tl__dx [hidden] { display: none; }
+.tl__dm > div { display: flex; gap: 5px; margin-top: 24px; }
+.tl__dm button, .tl__dx button { min-height: 38px; padding: 6px 13px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tl__dm button[aria-pressed="true"], .tl__dx button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.tl__dx { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; font-size: 14px; font-weight: 600; }
+.tl__dx label { display: inline-flex; align-items: center; gap: 8px; }
+.tl__dx button, .tl__dx select { min-height: 44px; font-size: 14px; }
+.tl__dx select { max-width: 100%; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-weight: 500; }
+.tl__dx .tl__mso { flex-basis: 100%; margin: 0; }
+@media (max-width: 760px) {
+  .tl__dm { height: auto; padding: 0; margin-top: 12px; flex-wrap: wrap; gap: 6px; }
+  .tl__dm > div { margin-top: 0; }
+  .tl__vnote { top: 26px; }
+  .tl__dm { justify-content: space-between; }
+  .tl__dm > div { gap: 4px; }
+  .tl__dm button { min-height: 44px; padding: 6px 8px; font-size: 13px; }
+  .tl__ms .tl__msb { gap: 5px; }
+  .tl__ms .tl__msb button { padding: 8px 9px; min-width: 40px; }
+  .tl__dx { gap: 8px; }
+  .tl__dx [data-ref] { width: 168px; }
+  .tl__view.is-on .tl__hint { display: none; }
+  .tl__dims text { font-size: 12px; }
+  .tl__dims text.is-note, .tl__dims text.is-ref { font-size: 11.5px; }
+}
 .tl__msb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tl__msb button { min-width: 44px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .tl__msb button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
