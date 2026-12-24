@@ -189,7 +189,8 @@ export function clientOut(r) {
     margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled, managed: isManaged(r),
     token: r.token, memo: r.memo, addedAt: r.added_at, frequency: r.frequency || "daily",
     phone: r.phone || "", alimtalk: !!r.alimtalk, metaAccountId: r.meta_account_id || "", googleCustomerId: r.google_customer_id || "",
-    startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
+    // 메일 발송을 켜지 않은 고객은 시작일이 비어 '시작 전 30일 비교'가 안 나왔음 → 자동 운영을 켠 날을 시작일로 봄 (운영사가 적은 날이 우선)
+    startedAt: r.started_at || (r.autopilot ? String(r.autopilot_on_at || "").slice(0, 10) : ""), tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
     convBasis: r.conv_basis || "purchase", refundRate: r.refund_rate === "" || r.refund_rate == null ? null : Number(r.refund_rate),
     productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
     autopilotPlus: !!r.autopilot_plus, autopilotOnAt: r.autopilot_on_at || "", goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
@@ -1377,7 +1378,8 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   if (stop === "client") out.push({ key: "mailstop", label: "고객이 메일 끔", w: 3, why: ["메일의 '그만 받기'를 눌렀음, 불편한 점이 있는지 확인"] });
   if (cu && cu.ask > 0) out.push({ key: "undoask", label: `되돌리기 요청 ${cu.ask}`, w: 5, why: ["고객이 되돌리려 했지만 광고비 한도에 막혀 담당자 연락을 기다림"] });
   if (cu && cu.done >= 3) out.push({ key: "cundo", label: `고객이 되돌림 ${cu.done}`, w: 3, why: ["최근 14일 자동 운영이 바꾼 것을 여러 번 되돌림, 자동 운영이 마음에 안 드는지 확인"] });
-  if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
+  // 메일을 끈 고객도 AI 관리 중이면 매일 분석하므로 멈추면 알림 (예전엔 메일이 켜진 고객만 봐서, 메일을 끈 고객은 멈춰도 몰랐음)
+  if ((c.enabled || (isManaged(c) && c.managed != null)) && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
   if (c.last_at && c.last_mode === "profit" && marginKnown(c) && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (win && win.stopped) out.push({ key: "stopped", label: `광고 멈춤 ${win.stopped}일`, w: 5, why: ["광고비가 0원. 비즈머니 잔액 · 검수 보류 · 꺼 둔 캠페인 확인"] });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
@@ -1398,9 +1400,9 @@ export function readinessOf(c, agencyKey = false) {
   const steps = [
     ["key", "네이버 키", !!c.naver_creds || agencyKey, "고객 설정(또는 고객 링크의 ⚙ 설정)에 이 광고 계정의 API 키"],
     ["margin", "마진", !!c.margin_confirmed || hasBaseline(c), "순마진율을 고객에게 확인하지 않음, 고객 링크에서 직접 넣게 하거나, 확인 후 '마진 확인함' 체크 (확인 전엔 자동 운영이 쉼)"],
-    ["email", "받을 메일", !!String(c.email || "").trim(), "리포트를 받을 메일"],
-    ["on", "발송 켜짐", !!c.enabled, "'리포트 · 메일 발송' 체크"],
-    ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
+    ["on", "AI 관리", isManaged(c), "고객 카드의 'AI 관리 켜기' (메일을 보내지 않아도 매일 분석 · 관리함)"],
+    ...(c.enabled ? [["email", "받을 메일", !!String(c.email || "").trim(), "메일 발송이 켜져 있는데 받을 주소가 없음"]] : []),   // 메일은 선택, 꺼 두었으면 할 일로 세지 않음
+    ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · AI 관리가 먼저)"],
     ["track", "전환 추적", (clientTracked(c) && (!track || track.status === "ok")) || (!!c.track_seen && Date.now() - Date.parse(c.track_seen) < 3 * DAY),
       "네이버 전환 추적(프리미엄 로그분석) 또는 우리 문의 추적 코드, 없으면 무엇이 문의 · 매출로 이어지는지 못 잼"],
     ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (켠 뒤 1주(전환 추적 없으면 2주)는 손해 줄이기만, 늘리는 조치는 그 뒤부터)"],
