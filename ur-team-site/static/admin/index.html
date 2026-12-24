@@ -417,30 +417,82 @@ body.drawer-open{overflow:hidden}
 .adsai-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
 .adsai-wrap{position:relative;border:1px solid #dfe3e8;border-radius:10px;overflow:hidden;background:#f5f6f8}
 .adsai-wait{position:absolute;inset:0;display:grid;place-items:center;margin:0}
-/* 3D 업무 현황 */
-.b3steps{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:14px}
-.b3steps button{min-height:64px;padding:8px 10px;border:1px solid #e1e5ec;border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}
-.b3steps button:hover{border-color:#b6bfce}.b3steps small{display:block;font-size:12.5px;color:#4b5563;white-space:nowrap}.b3steps b{font-size:21px;font-variant-numeric:tabular-nums;line-height:1.3}
-.b3steps .zero b{color:#8a919d;font-weight:500}.b3steps [aria-pressed=true]{border-color:var(--accent);background:#eef2ff;box-shadow:inset 0 0 0 1px var(--accent)}
-.b3todo{list-style:none;margin:10px 0 0;padding:0}.b3todo li+li{border-top:1px solid #eef1f5}
-.b3todo button{display:flex;gap:12px;align-items:center;width:100%;min-height:46px;padding:8px 4px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:inherit}
-.b3todo button:hover{background:#f8f9fc}.b3todo b{flex:0 0 130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.b3todo span{flex:1;min-width:0}.b3todo .hot span{color:#a32020;font-weight:600}
-.b3todo em{font-style:normal;font-size:12.5px;color:#5b6472;white-space:nowrap}.b3todo .more{justify-content:center;color:var(--accent);font-weight:600}
-.b3g{margin-bottom:26px;min-width:0}@media(min-width:1240px){#b3List{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;align-items:start}#b3List>.card{grid-column:1/-1}.b3g{grid-column:span var(--n)}.b3g .b3grid{grid-template-columns:repeat(var(--n),minmax(0,1fr))}}.b3g h3{margin:0 0 10px;font-size:16px}.b3g h3 span{color:#5b6472;font-weight:500;font-size:14px}
-.b3grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
-.b3c{display:flex;flex-direction:column;background:#fff;border:1px solid #e3e7ee;border-radius:12px;padding:14px 16px;min-width:0}.b3c.hot{border-color:#e3a3a3}
-.b3h{display:flex;justify-content:space-between;align-items:center;gap:10px}.b3name{min-height:32px;padding:0;border:0;background:none;font:inherit;font-size:16px;font-weight:700;color:inherit;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.b3name:hover{text-decoration:underline}
-.b3day{font-size:12.5px;color:#5b6472;white-space:nowrap}.b3item{margin:0 0 10px;color:#4b5563;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.b3c dl{margin:0;display:grid;gap:7px}.b3c dl>div{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:center}.b3c dt{font-size:12.5px;color:#5b6472}.b3c dd{margin:0;font-size:13.5px;overflow-wrap:anywhere}.b3c dd small{color:#5b6472}
-.b3p{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12.5px;font-weight:600}.b3p.ok{background:#e4f4ea;color:#0d5a31}.b3p.wait{background:#fff0d6;color:#7a4300}.b3p.off{background:#eef0f3;color:#434b57}.b3amt{font-weight:600;font-variant-numeric:tabular-nums}
-.b3undo{display:block;min-height:28px;padding:0;border:0;background:none;font:inherit;font-size:12.5px;color:#4b5563;text-decoration:underline;cursor:pointer}
-.b3c dd select{min-height:36px;width:auto;max-width:100%;padding:0 30px 0 10px;font-size:13.5px}.b3c .md-todo,.b3c .md-doing,.b3c .md-check{border-color:#7f97ea;background-color:#eef2ff;font-weight:600}.b3c .md-no{color:#5b6472}
-.b3need{margin:12px 0 0;padding:8px 10px;border-radius:8px;background:#f4f6fa;font-size:13.5px;font-weight:600}.b3c.hot .b3need{background:#fdeeee;color:#8f1c1c}
-.b3c footer{display:flex;gap:8px;margin-top:auto;padding-top:12px}.b3c footer .btn{flex:1}.b3link{display:flex;gap:6px;align-items:center}.b3link select{min-width:180px}
-@media(max-width:900px){.b3steps{grid-template-columns:repeat(4,1fr);gap:6px}.b3steps button{padding:7px 8px;min-height:58px}.b3steps b{font-size:19px}}
-@media(max-width:700px){.b3grid{grid-template-columns:minmax(0,1fr)}.b3c footer .btn,.b3c dd select,.b3name{min-height:44px}.b3undo{min-height:40px}.b3todo b{flex-basis:84px}.b3todo em{display:none}}
 .adsai-frame{position:relative;display:block;width:100%;height:calc(100vh - 170px);min-height:560px;border:0;background:transparent}
 .adsai-help{margin-top:12px;font-size:14px}.adsai-help summary{cursor:pointer;font-weight:600}
+
+/* ══ 2026-12-24 촘촘한 관리자: 작은 탭 · 물음표 설명 · 낮은 칸 · 숫자는 한 줄 띠 ══ */
+:root{--side:196px;--bg:#f5f6f8;--line:#e3e6eb;--line2:#d5dae2}
+body{font-size:14px;line-height:1.5}
+header{padding:16px 10px}header .brand{font-size:16.5px;padding:0 10px 4px}header nav .navg{margin:12px 10px 4px;font-size:11.5px;letter-spacing:0;color:#8b93a1}
+header nav button{padding:0 10px;min-height:34px;font-size:14px;gap:9px;border-radius:7px}header nav button i{width:18px;height:18px;background:none!important;font-size:13px}
+header nav button[aria-selected=true]{background:#262d38;color:#fff}header a.out{padding-top:12px;font-size:13px}
+main{max-width:1500px;padding:16px 24px 48px}
+.phead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:12px;min-height:36px}
+#pageTitle{margin:0;font-size:20px;letter-spacing:-.02em;white-space:nowrap}
+#subnav{display:contents}.sub1,.sub2{display:flex;flex-wrap:wrap;gap:2px}.sub1{padding:3px;border-radius:9px;background:#e8ebf0}
+.sub1 button,.sub2 button{min-height:30px;padding:0 12px;border:0;border-radius:7px;background:none;font:inherit;font-size:13.5px;font-weight:600;color:#4b5563;cursor:pointer;white-space:nowrap}
+.sub1 button:hover,.sub2 button:hover{color:#111827}.sub1 button[aria-pressed=true]{background:#fff;color:#111827;box-shadow:0 1px 2px rgba(16,24,40,.14)}
+.sub2{flex:1 0 100%;gap:4px 2px;border-bottom:1px solid var(--line2)}.sub2 button{border-radius:0;padding:0 10px;margin-bottom:-1px;border-bottom:2px solid transparent;font-weight:500}.sub2 button[aria-pressed=true]{color:#111827;font-weight:700;border-color:#111827}
+.suboff{display:none!important}.shg{margin:0}.shg>summary{display:none!important}
+#where:not(.warn){display:none}
+.card{padding:14px 16px;border-radius:10px;margin-bottom:12px;box-shadow:none;border-color:var(--line)}
+h2{font-size:15.5px;margin-bottom:6px}h3{font-size:14px;margin:16px 0 6px}
+h2.dup{font-size:0;height:auto;overflow:visible;margin:0;float:right}h2.dup .sp-cnt{display:none}.hd:has(h2.dup){margin-top:0}
+.qh{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:6px;padding:0;border:1px solid #c5ccd6;border-radius:50%;background:#fff;font:600 12px/1 inherit;font-family:inherit;color:#5b6472;cursor:pointer;vertical-align:2px;position:relative}
+.qh::after{content:"";position:absolute;inset:-10px}.qh[aria-expanded=true]{background:#111827;border-color:#111827;color:#fff}
+.qh__p{margin:0 0 10px;padding:9px 12px;border-radius:8px;background:#f1f3f7;color:#374151;clear:both}
+.muted{font-size:13px;line-height:1.5;color:#5b6472}p.clamp{-webkit-line-clamp:1}.morebtn{margin:0 0 6px;font-size:12.5px}
+input,select,textarea{min-height:36px;font-size:14px;border-radius:7px;padding-left:10px}label{font-size:12.5px;gap:3px;color:#4b5563}.grid{gap:10px 12px}
+input[type=checkbox],input[type=radio]{min-height:0}
+.btn{min-height:36px;padding:0 14px;font-size:13.5px;border-radius:7px}.btn.sm{min-height:30px;padding:0 10px;font-size:13px;border-radius:6px}.btn.pri{box-shadow:none}
+.row{gap:8px 10px}.note{padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:10px}
+.sum{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:9px;background:#fff;overflow:hidden}
+.sum>div{flex:1 1 130px;border:0;border-radius:0;padding:9px 14px;box-shadow:1px 1px 0 0 var(--line)}.sum div::before{display:none}.sum small{font-size:12.5px;margin:0;color:#5b6472}.sum b{font-size:17px;line-height:1.35}
+.scroll{border-radius:9px;max-height:calc(100vh - 190px)}th{padding:7px 10px;font-size:12.5px;background:#f7f8fa;color:#4b5563}td{padding:7px 10px;font-size:13.5px}
+.seg{padding:3px;border-radius:9px}.seg button{min-height:30px;padding:0 11px;font-size:13.5px;border-radius:7px}
+.pf-bar{margin:2px 0 8px}.pf-sum{margin-bottom:8px;gap:8px}.pf-sum>div{padding:7px 12px;border-radius:8px;background:#fff}.pf-sum b{font-size:16px;margin:0}.pf-day{margin-top:8px;padding-top:8px}.pf-day li{padding:5px 0;font-size:13.5px}.pf-day h3{margin:0 0 6px;font-size:14px}
+.todo{gap:0;margin:0}.todo li+li{border-top:1px solid #eef1f5}.todo button,.todo button.hot{padding:8px 4px;border:0;border-radius:0;background:none}.todo button:hover{background:#f6f7f9}.todo b{font-size:14px}.todo .hot b{color:#a32020}.todo span{font-size:12.5px}
+.sp-t td{padding:4px 8px}.sp-t td[data-l="재고"]{white-space:nowrap}.sp-t td[data-l="재고"] .sp-mto{display:inline-flex;margin:0 0 0 8px;vertical-align:middle}.sp-p img,.sp-noimg{width:32px;height:32px}.sp-top{margin-bottom:8px}.sp-info{margin:8px 0 2px}
+#idet .hd{top:-14px;margin:-14px -16px 10px;padding:12px 16px}
+@media(min-width:1100px){section[data-panel=dash][data-sub="0"]:not([hidden]){display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:0 12px;align-items:start}
+  section[data-panel=set]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}section[data-panel=set]>#usersCard,section[data-panel=set]>#jlcCard,section[data-panel=set]>#abCard{grid-column:1/-1}}
+@media(min-width:1000px){.inboxbar{display:flex;gap:10px;align-items:center}.inboxbar .fbar{flex:1;margin:0}}
+/* 3D 업무 현황: 한 줄에 한 건 */
+.b3top{padding:10px 0 0}.b3bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:0 12px 10px}.b3top .note{margin:0 12px 10px}
+.b3steps{display:flex;flex-wrap:wrap;gap:4px}.b3steps button{min-height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:7px;background:#fff;font:inherit;font-size:13px;color:#374151;cursor:pointer;white-space:nowrap}
+.b3steps button:hover{border-color:#8b94a3}.b3steps b{font-variant-numeric:tabular-nums}.b3steps .zero{color:#767e8a;border-color:transparent}.b3steps .zero b{font-weight:500}.b3steps [aria-pressed=true]{background:#111827;border-color:#111827;color:#fff}
+.b3act{display:flex;gap:8px;align-items:center}.b3act input{width:200px;min-height:32px}.b3act .muted{white-space:nowrap}
+.b3t{width:100%;border-collapse:collapse}.b3t th{position:sticky;top:0;z-index:2;text-align:left;border-top:1px solid var(--line)}.b3t td{padding:6px 10px;height:46px;vertical-align:middle}.b3t th:first-child,.b3t td:first-child{padding-left:16px}.b3t tbody tr{cursor:pointer}
+.b3t .c1{max-width:250px}.b3name{display:block;max-width:100%;padding:0;border:0;background:none;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.b3name:hover{text-decoration:underline}
+.b3item{display:block;color:#5b6472;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b3st{font-size:13px;font-weight:600;white-space:nowrap}.b3st::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#9aa3b0}.s-pay::before{background:#d98a00}.s-model::before{background:#6b57c9}.s-ready::before{background:#d6453d}.s-make::before{background:#1747e6}.s-intl::before,.s-ship::before{background:#0a7f8c}.s-done::before{background:#1f8a4c}
+.b3t .c3{white-space:nowrap}.b3amt{display:block;font-variant-numeric:tabular-nums}.b3p{font-size:12.5px;font-weight:600}.b3p.ok{color:#0d6b37}.b3p.wait{color:#8f5200}.b3p.off{color:#5b6472;font-weight:500}
+.b3undo{margin-left:8px;padding:0;border:0;background:none;font:inherit;font-size:12.5px;color:#4b5563;text-decoration:underline;cursor:pointer;position:relative}.b3undo::after{content:"";position:absolute;inset:-8px -6px}
+.b3t select,.b3t input{min-height:32px;width:auto;font-size:13px;padding-left:8px}.b3t .c4 select{width:104px}.b3t .md-no{border-color:transparent;background-color:transparent;color:#767e8a}.b3t tr:hover .md-no{border-color:var(--line2)}.b3t .md-todo,.b3t .md-doing,.b3t .md-check{border-color:#b9aff0;background-color:#f4f2ff;font-weight:600}
+.b3t .c5{font-size:13px}.b3t .c5 small{color:#5b6472}.b3sub{display:flex;gap:5px}.b3sub select:first-child{max-width:190px}.b3sub input{width:128px}
+.b3t .c6{white-space:nowrap;font-size:13px;color:#5b6472}.b3t .c7{white-space:nowrap}.b3t .c7 .btn{min-width:86px}.b3t .c7 small{display:block;margin-top:2px;font-size:12px}.b3none{padding:26px 16px!important;cursor:default}
+.b3shops{list-style:none;margin:0;padding:0;max-width:560px}.b3shops li{display:flex;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid #eef1f5}.b3shops .btn{margin-left:auto}.b3link{display:flex;gap:6px;align-items:center}.b3link select{min-width:180px}
+@media(max-width:1180px) and (min-width:761px){.b3wrap{overflow-x:auto}.b3t{min-width:980px}}
+@media(max-width:900px){main{padding:12px 12px 48px}header{padding:10px 12px 0}header nav{margin:8px -12px 0;width:calc(100% + 24px);padding:0 10px 8px}header nav button{min-height:36px}header nav button[aria-selected=true]{background:#fff;color:#111827}
+  .phead{gap:8px;margin-bottom:10px}#pageTitle{font-size:19px}.sub1,.sub2{flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.sub1 button,.sub2 button{min-height:38px;flex:none}.sub1:not(:has(button:nth-child(5))) button{flex:1 0 auto;padding:0 8px}
+  .card{padding:12px}.sum>div{flex-basis:45%;padding:8px 12px}.sum b{font-size:16px}input,select,.btn{min-height:42px}.btn.sm{min-height:38px}.scroll{max-height:none}}
+@media(max-width:760px){.b3top{padding:10px 0 0}.b3steps{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;max-width:100vw}.b3steps button{min-height:38px;flex:none}.b3bar{display:block}.b3act{margin-top:8px}.b3act input{flex:1;width:auto;min-width:0;min-height:40px}.b3act .muted{display:none}
+  .b3t,.b3t tbody{display:block}.b3t thead{display:none}.b3t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;border-top:1px solid var(--line)}.b3t td,.b3t td:first-child{display:block;height:auto;padding:0;border:0}
+  .b3t .c1{grid-area:1/1;max-width:none}.b3t .c7{grid-area:1/2;text-align:right}.b3t .c2{grid-area:2/1}.b3t .c6{grid-area:2/2;text-align:right}.b3t .c3{grid-area:3/1;align-self:center;white-space:normal}.b3amt{display:inline;margin-right:8px}.b3t .c4{grid-area:3/2}.b3t .c5{grid-column:1/-1}.b3t .c5:empty{display:none}
+  .b3t select,.b3t input,.b3t .c7 .btn{min-height:40px}.b3sub{flex-wrap:wrap}.b3sub select:first-child{flex:1 1 100%;max-width:none}.b3sub select,.b3sub input{flex:1}.b3name{font-size:15px;min-height:26px}}
+p.clamp{margin-bottom:0}.row+.scroll{margin-top:8px}.b3act input{width:170px}
+@media(min-width:1000px){.b3bar{flex-wrap:nowrap}.b3steps button{padding:0 8px}.b3t .c4 select{width:92px}.b3t tr:not(:hover) .md-no:not(:focus){background-image:none}}
+@media(min-width:1000px) and (max-width:1330px){.b3act .muted{display:none}}
+@media(min-width:1240px){.inboxhd{float:right;margin:0 0 0 12px}.inboxhd h2.dup{float:none;order:2}.inboxbar{overflow:hidden}.inboxbar .fbar__f select{min-width:150px}}
+@media(max-width:900px){.itbl tbody tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 12px}.itbl td:nth-child(1){grid-area:1/2;font-size:12px;text-align:right}.itbl td:nth-child(1) br,.itbl td:nth-child(3) br{display:none}.itbl td:nth-child(1) .muted{display:none}
+  .itbl td:nth-child(3){grid-area:1/1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.itbl td:nth-child(3) .muted{margin-left:6px;font-size:12px}.itbl td:nth-child(4){grid-area:2/1/3/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;max-width:none}.itbl td:nth-child(5){grid-area:3/1}.itbl td:nth-child(2){grid-area:3/2}.itbl td:nth-child(6){display:none}.itbl td[colspan]{grid-area:1/1/2/-1;white-space:normal;text-align:left}
+  .fbar{gap:8px;margin:8px 0 4px}.fbar__f{flex:0 0 40%}.fbar__f select{min-width:0;width:100%}.fbar__q{flex:1 1 0;min-width:0}.fbar .muted{display:none}}
+@media(max-width:760px){.b3t .md-no{display:none}.b3t tr{gap:2px 10px;grid-template-columns:auto minmax(0,1fr) auto}.b3t .c1{grid-area:1/1/2/3}.b3t .c7{grid-area:1/3/3/4;align-self:center}.b3t .c7 .btn{min-width:78px}.b3t .c7 small{display:none}.b3t .c2{grid-area:2/1}.b3t .c3{grid-area:2/2;font-size:13px}.b3t .c6{grid-area:3/3}.b3t .c4{grid-area:3/1/4/-1}.b3t .c4:has(.md-no){display:none}.b3t .c5{grid-area:4/1/5/-1}.b3t .c6{display:none}}
+.sp-more{display:none}.b3sub{flex-wrap:wrap}.b3t .c7{white-space:normal}.b3t .c7 .btn{white-space:nowrap}.b3t .c7 small{max-width:150px}.b3t .c4 select.md-doing{width:112px}
+@media(min-width:761px) and (max-width:1420px){.b3sub{max-width:250px}.b3sub select:first-child{max-width:150px}.b3t .c1{max-width:200px}}
+@media(max-width:1100px){.sp-t tbody tr{padding:10px 4px;gap:6px 12px;grid-template-columns:minmax(0,1fr) 116px}.sp-t tbody tr:not(.is-more) td:is([data-l="받침판 없이"],[data-l="재고"],[data-l="제안가"]),.sp-t tbody tr:not(.is-more):not(.is-loss) td[data-l="남는 돈"]{display:none}
+  .sp-t tbody tr.is-dirty td{display:flex!important}.sp-t td[data-l="판매가"]{flex-direction:row;align-items:center}.sp-t td[data-l="판매가"]::before{white-space:nowrap}.sp-t td.c{padding:4px 10px}
+  .sp-t td.sp-act{flex-direction:row;align-items:center;justify-content:space-between}.sp-t td.sp-act .btn{width:auto}.sp-more{display:inline-block;min-height:30px;padding:0;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--accent);cursor:pointer}}
 </style>
 </head>
 <body>
@@ -464,7 +516,7 @@ body.drawer-open{overflow:hidden}
   <button role="tab" aria-selected="false" data-tab="set"><i>⚙</i>설정 · 백업</button>
 </nav><a class="out" href="logout">로그아웃</a></header>
 <main>
-<h1 id="pageTitle">한눈에</h1>
+<div class="phead"><h1 id="pageTitle">한눈에</h1><div id="subnav"></div></div>
 <p class="note" id="where">불러오는 중…</p>
 
 <section data-panel="add">
@@ -529,22 +581,24 @@ body.drawer-open{overflow:hidden}
       <label class="chk"><input type="checkbox" id="trec" checked> 매달 3일에 지난달 토스 결제와 장부를 맞춰 보고 빠진 매출을 저절로 채움</label></div>
     <p class="muted" id="tNext"></p>
     <div class="sum" id="taxSum" style="margin-top:16px"></div>
-    <h3>토스 ↔ 장부 대조 (빠진 돈 찾기)</h3>
-    <p class="muted">토스가 그달 받은 결제를 주문 번호마다 장부의 카드 매출과 맞춰 봅니다. 장부에 없는 결제(예: 3D 도구 구독료)와 금액이 다른 것을 찾아 줍니다. 실제 토스 열쇠일 때만 됩니다(시험 키는 건너뜀).</p>
-    <div class="row"><label>달<input type="month" id="rcM"></label><button class="btn sm" type="button" id="rcGo">대조하기</button><button class="btn sm pri" type="button" id="rcFix" hidden>빠진 것 장부에 채우기</button><span class="muted" id="rcMsg" role="status"></span></div>
-    <div class="scroll"><table id="rcT" style="margin-top:8px"></table></div>
-    <h3>신고할 때 쓸 자료</h3>
-    <div class="row"><label>기간<select id="tp"><option value="h1">1기 (1 ~ 6월)</option><option value="h2">2기 (7 ~ 12월)</option><option value="y">1년 전체</option></select></label>
-      <button class="btn sm" type="button" id="tDoc">신고 자료 내려받기 (엑셀에서 열림)</button></div>
-    <div class="scroll"><table id="tDocT" style="margin-top:8px"></table></div>
-    <p class="muted">홈택스에서 부가세를 신고할 때 <b>카드 매출 · 토스(결제대행) 매출 · 사업용 카드 매입</b>은 '신용카드 매출자료 조회' · '판매(결제)대행 매출자료 조회' · '사업용 신용카드 매입' 메뉴에 이미 들어와 있어 불러오기만 하면 됩니다.
-      위 표는 장부와 그 숫자가 맞는지 대조하고, 증빙 없는 현금 매출 · 종이 세금계산서처럼 홈택스에 없는 것을 직접 넣을 때 씁니다. 세무사에게 맡기면 이 파일을 그대로 보내면 됩니다.</p>
     <h3>부가가치세 (반기마다 신고)</h3>
     <div id="vatTables" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
     <h3>종합소득세 (다음 해 5월 신고)</h3>
     <table class="calc" id="incomeTable"></table>
     <p class="muted" style="margin-top:14px">이 계산은 장부에 적은 금액만으로 만든 <b>추정치</b>입니다. 근로 · 다른 사업 소득, 감가상각, 각종 세액공제 · 감면, 중간예납, 기납부세액은 반영하지 않았습니다. 실제 신고 전에는 세무사 확인을 받으세요.
       개인 일반과세자는 4월 · 10월에 부가세 예정고지(직전 기 납부세액의 절반)가 나올 수 있습니다.</p>
+  </div>
+  <div class="card"><h2>신고할 때 쓸 자료</h2>
+    <div class="row"><label>기간<select id="tp"><option value="h1">1기 (1 ~ 6월)</option><option value="h2">2기 (7 ~ 12월)</option><option value="y">1년 전체</option></select></label>
+      <button class="btn sm" type="button" id="tDoc">신고 자료 내려받기 (엑셀에서 열림)</button></div>
+    <div class="scroll"><table id="tDocT" style="margin-top:8px"></table></div>
+    <p class="muted">홈택스에서 부가세를 신고할 때 <b>카드 매출 · 토스(결제대행) 매출 · 사업용 카드 매입</b>은 '신용카드 매출자료 조회' · '판매(결제)대행 매출자료 조회' · '사업용 신용카드 매입' 메뉴에 이미 들어와 있어 불러오기만 하면 됩니다.
+      위 표는 장부와 그 숫자가 맞는지 대조하고, 증빙 없는 현금 매출 · 종이 세금계산서처럼 홈택스에 없는 것을 직접 넣을 때 씁니다. 세무사에게 맡기면 이 파일을 그대로 보내면 됩니다.</p>
+  </div>
+  <div class="card"><h2>토스 ↔ 장부 대조</h2>
+    <p class="muted">토스가 그달 받은 결제를 주문 번호마다 장부의 카드 매출과 맞춰 봅니다. 장부에 없는 결제(예: 3D 도구 구독료)와 금액이 다른 것을 찾아 줍니다. 실제 토스 열쇠일 때만 됩니다(시험 키는 건너뜀).</p>
+    <div class="row"><label>달<input type="month" id="rcM"></label><button class="btn sm" type="button" id="rcGo">대조하기</button><button class="btn sm pri" type="button" id="rcFix" hidden>빠진 것 장부에 채우기</button><span class="muted" id="rcMsg" role="status"></span></div>
+    <div class="scroll"><table id="rcT" style="margin-top:8px"></table></div>
   </div>
 </section>
 
@@ -559,35 +613,37 @@ body.drawer-open{overflow:hidden}
     <div class="pf-day" id="pfDet"></div>
   </div>
   <div class="card">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">이번 달 한눈에</h2><label>달<input type="month" id="dm"></label></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">손님 흐름</h2><label>달<input type="month" id="dm"></label></div>
     <p class="muted">무료 도구에서 문의 · 견적 · 결제 · 매출까지 어디서 손님이 빠지는지 봅니다. 도구 숫자는 '도구 통계', 문의는 '문의함', 매출은 '장부'에서 가져옵니다.</p>
-    <div class="sum" id="dSum" style="margin-top:12px"></div>
-    <h3>흐름</h3><div id="dFunnel"></div>
+    <div id="dFunnel"></div>
     <h3>매출을 만든 무료 도구</h3><div class="scroll"><table><thead><tr><th>도구</th><th class="n">파일 연 수</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="dTools"></tbody></table></div>
   </div>
-  <div class="card"><h2>JLC 외주 주문 · 선불 잔액</h2><p class="muted">문의함 · 쇼핑몰에서 JLC 로 맡긴 외주 주문의 합계(제작비 + 배송 · 관세, 달러)입니다. 금액은 JLC 에서 2시간마다 저절로 맞춰집니다.</p><div id="dJlc">불러오는 중…</div><p class="note" id="dJlcBal" style="margin-top:10px"></p></div>
 </section>
 
 <section data-panel="p3b" hidden>
   <div class="card b3top">
-    <div class="hd"><h2>3D 업무 현황</h2><div class="hd__act"><span class="muted" id="b3At" role="status"></span><button class="btn sm pri" type="button" id="b3Sync">지금 새로 확인</button></div></div>
-    <div class="b3steps" id="b3Steps" role="group" aria-label="단계별로 보기"></div>
-    <p class="note warn" id="b3Err" hidden style="margin-top:12px"></p>
+    <div class="b3bar"><div class="b3steps" id="b3Steps" role="group" aria-label="단계별로 보기"></div>
+      <div class="b3act"><input type="search" id="b3Q" placeholder="이름, 내용, 번호로 찾기" aria-label="3D 업무 찾기"><span class="muted" id="b3At" role="status"></span><button class="btn sm" type="button" id="b3Sync">새로 확인</button></div></div>
+    <p class="note warn" id="b3Err" hidden></p>
+    <div class="b3wrap"><table class="b3t"><thead><tr><th>손님</th><th>단계</th><th>결제</th><th>모델링</th><th>제작 · 배송</th><th>지남</th><th>할 일</th></tr></thead><tbody id="b3List"><tr><td colspan="7" class="muted">불러오는 중…</td></tr></tbody></table></div>
   </div>
-  <div class="card" id="b3TodoCard" hidden><h2>지금 할 일</h2><ul class="b3todo" id="b3Todo"></ul></div>
-  <div id="b3List"><div class="card"><p class="muted">불러오는 중…</p></div></div>
-  <div class="card" id="b3JlcCard" hidden><h2>문의에 안 이어진 JLC 주문</h2><p class="muted">JLC 에는 있지만 어느 손님 것인지 모르는 주문입니다. 손님을 고르고 '이어 주기'를 누르면 제작 · 배송 상태가 그 손님 칸에 저절로 나옵니다.</p>
-    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>주문한 날</th><th>JLC 번호</th><th>파일</th><th class="n">수량</th><th>JLC 결제</th><th>어느 손님 것인가요?</th></tr></thead><tbody id="b3Jlc"></tbody></table></div></div>
-  <div class="card"><details><summary style="cursor:pointer;font-weight:600">무엇이 저절로 바뀌고, 무엇을 직접 누르나요?</summary>
-    <p style="margin:10px 0 0"><b>저절로</b>: 카드 결제 완료, 손님의 계좌이체 주문 확정, JLC 제작 단계 · 출발 · 국제 송장, 국내 택배 배송 상태(택배 조회 열쇠가 있을 때). 이 화면을 열면 새로 확인하고, 열어 두면 3분마다 다시 불러옵니다.</p>
-    <p style="margin:8px 0 0"><b>직접</b>: 모델링 단계, 계좌이체 '입금 확인', 제작 시작, 국내 송장 번호. 통장은 자동으로 읽지 못하니 입금은 꼭 통장에서 확인하고 눌러 주세요.</p></details></div>
+  <div class="card" id="b3JlcCard"><h2>JLC 주문</h2>
+    <div id="dJlc">불러오는 중…</div><p class="note" id="dJlcBal" style="margin-top:8px"></p>
+    <h3>어느 손님 것인지 모르는 주문</h3><p class="muted">손님을 고르고 '이어 주기'를 누르면 제작 · 배송 상태가 그 손님 줄에 저절로 나옵니다.</p>
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>주문한 날</th><th>JLC 번호</th><th>파일</th><th class="n">수량</th><th>JLC 결제</th><th>어느 손님 것인가요?</th></tr></thead><tbody id="b3Jlc"></tbody></table></div></div>
+  <div class="card" id="b3ShopCard"><h2>맡기는 곳</h2><p class="muted">JLC 말고 제작을 맡기는 하청 업체입니다. 넣어 두면 의뢰마다 고를 수 있습니다. 손님에게는 보이지 않습니다.</p>
+    <ul class="b3shops" id="b3Shops"></ul>
+    <form id="b3ShopF" class="row" style="margin-top:12px"><label style="flex:0 1 320px">업체와 담당자<input name="name" maxlength="40" required placeholder="예: ○○대학교 ○○○ 선생님"></label><label class="chk" style="align-self:end"><input type="checkbox" name="fdm" checked> FDM은 보통 여기에 맡김</label><button class="btn" style="align-self:end">넣기</button></form></div>
+  <div class="card" id="b3HelpCard"><h2>도움말</h2>
+    <p><b>저절로 바뀌는 것</b>: 카드 결제 완료, 손님의 계좌이체 주문 확정, JLC 제작 단계와 출발, 국제 송장, 국내 택배 상태(택배 조회 열쇠가 있을 때). 열어 두면 3분마다 다시 불러옵니다.</p>
+    <p style="margin-top:8px"><b>직접 누르는 것</b>: 모델링 단계, 계좌이체 '입금 확인', 제작 시작, 하청 업체에 맡김과 받음, 국내 송장 번호. 통장은 자동으로 읽지 못하니 입금은 통장에서 확인하고 눌러 주세요.</p></div>
 </section>
 
 <section data-panel="inbox" hidden>
   <div class="card">
-    <div class="hd"><h2>문의함</h2><div class="hd__act"><button class="btn sm" type="button" id="iload">새로 고침</button><button class="btn sm pri" type="button" id="inew">+ 결제 링크 만들기</button></div></div>
-    <div class="seg" id="icat" role="tablist" aria-label="문의 종류"></div>
-    <div class="fbar"><label class="fbar__f"><span class="sr">상태</span><select id="ifl"><option value="">모든 상태</option><option value="need">답장 필요</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 손님 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><label class="fbar__q"><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 내용, 문의 번호로 찾기"></label><span class="muted" id="icnt"></span></div>
+    <div class="hd inboxhd"><h2>문의함</h2><div class="hd__act"><button class="btn sm" type="button" id="iload">새로 고침</button><button class="btn sm pri" type="button" id="inew">+ 결제 링크 만들기</button></div></div>
+    <div class="inboxbar"><div class="seg" id="icat" role="tablist" aria-label="문의 종류"></div>
+    <div class="fbar"><label class="fbar__f"><span class="sr">상태</span><select id="ifl"><option value="">모든 상태</option><option value="need">답장 필요</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 손님 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><label class="fbar__q"><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 내용, 문의 번호로 찾기"></label><span class="muted" id="icnt"></span></div></div>
     <form id="inewf" class="card" hidden style="margin-top:12px;background:#f7f8fa">
       <h3 style="margin-top:0">손님 결제 링크 만들기</h3>
       <p class="muted">손님 이름과 금액만 넣으면 카드로 결제할 수 있는 링크가 만들어집니다. 카톡 · 문자로 보내면 손님이 링크에서 바로 결제하고, 결제되면 문의함 상태와 장부가 자동으로 바뀝니다.</p>
@@ -608,7 +664,6 @@ body.drawer-open{overflow:hidden}
       </div>
     </form>
     <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 설정 · 백업에서 연결하면 메일로 직접 온 문의도 들어옵니다. 24시간 넘게 답하지 않은 문의는 휴대폰으로 알려 드립니다. 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
-    <div class="sum" id="iSum" style="margin-top:12px"></div>
     <div class="scroll" style="margin-top:12px"><table class="itbl"><thead><tr><th>받은 때</th><th>분야</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
   </div>
   <div class="card" id="idet" hidden>
@@ -671,7 +726,7 @@ body.drawer-open{overflow:hidden}
     <form id="qf">
       <div class="grid">
         <label class="chk" style="align-self:center"><input type="checkbox" name="on"> JLC 가격으로 손님 즉시 견적 보여 주기</label>
-        <label class="chk" style="align-self:center"><input type="checkbox" name="pcb"> PCB 즉시 견적 보여 주기 (/3d-printing/pcb/ — 아래 'PCB · 부품 견적'에서 실제 가격이 맞게 나오는지 먼저 확인)</label>
+        <label class="chk" style="align-self:center"><input type="checkbox" name="pcb"> PCB 즉시 견적 보여 주기 (/3d-printing/pcb/ — 'PCB · 부품' 탭에서 실제 가격이 맞게 나오는지 먼저 확인)</label>
         <label class="chk" style="align-self:center"><input type="checkbox" name="own"> 유어팀 직접 출력 가격도 함께 보이기 (끄면 모든 소재를 JLC 가격으로)</label>
         <label>마진 (원가의 몇 배로 팔지, 최소 1.5)<input name="margin" type="number" step="0.05" min="1.5" max="10"></label>
         <label>최소 금액 (원, 이보다 싸게는 안 받음)<input name="min" type="number" step="1000" min="0"></label>
@@ -722,10 +777,6 @@ body.drawer-open{overflow:hidden}
     <div id="ptRes" style="margin-top:10px"></div>
     <div class="row" style="margin-top:18px"><button class="btn" type="button" id="stBtn">스텐실 단가표 보기</button><span class="muted" id="stMsg"></span></div>
     <pre id="stOut" style="margin-top:8px;max-height:300px;overflow:auto;background:#f4f5f7;padding:12px;font-size:12px;white-space:pre-wrap" hidden></pre>
-  </div>
-  <div class="card"><h2>JLC 3D 주문 목록</h2><p class="muted">JLC 에 들어간 3D프린팅 주문입니다(읽기만). 3D 권한 심사가 끝나야 보입니다.</p>
-    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="jord">불러오기</button><span class="muted" id="jordMsg"></span></div>
-    <pre id="jordOut" style="max-height:360px;overflow:auto;background:#f4f5f7;padding:12px;font-size:13px;white-space:pre-wrap" hidden></pre>
   </div>
 </section>
 
@@ -866,7 +917,7 @@ body.drawer-open{overflow:hidden}
     </details>
   </div>
   <div class="card" id="kpCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">공룡별 부속품, 원가 입력</h2><span class="muted" id="kpSrc"></span></div>
-    <p class="muted">공룡 키트마다 사야 할 스테인리스 핀, 받침봉, 상자, 속포장을 보여 줍니다. 세트 수를 넣으면 모두 곱해서 보여 주고, 품목을 누르면 위 '부속품 구매처'의 같은 품목 링크로 갑니다. 숫자는 비공개 저장소(dino-kits)의 포장표가 바뀔 때 저절로 들어옵니다. 아래에 <b>받침판 값</b>과 <b>부품값</b>(핀, 봉, 상자, 속포장 1세트)을 넣으면 '상품, 가격, 재고'의 원가와 남는 돈에 그 값이 들어갑니다(부품값이 비면 어림).</p>
+    <p class="muted">공룡 키트마다 사야 할 스테인리스 핀, 받침봉, 상자, 속포장을 보여 줍니다. 세트 수를 넣으면 모두 곱해서 보여 주고, 품목을 누르면 '부자재'에 있는 '부속품 구매처'의 같은 품목 링크로 갑니다. 숫자는 비공개 저장소(dino-kits)의 포장표가 바뀔 때 저절로 들어옵니다. 아래에 <b>받침판 값</b>과 <b>부품값</b>(핀, 봉, 상자, 속포장 1세트)을 넣으면 '상품, 가격, 재고'의 원가와 남는 돈에 그 값이 들어갑니다(부품값이 비면 어림).</p>
     <div class="row" style="margin:8px 0;gap:8px;flex-wrap:wrap;align-items:center"><select id="kpKit" aria-label="공룡 키트"></select><label class="row" style="gap:6px;align-items:center"><span>세트 수</span><input id="kpQty" type="number" min="1" max="999" value="1" style="width:80px"></label><button class="btn" type="button" id="kpCopy">사야 할 것 복사</button></div>
     <div id="kpBody"></div>
     <div class="grid" style="margin-top:12px"><label>받침판 값 (원, 1세트)<input id="kpPlate" inputmode="numeric" placeholder="비우면 0원으로 계산"></label><label>부품값 (원, 1세트: 핀, 봉, 상자, 속포장)<input id="kpParts" inputmode="numeric" placeholder="비우면 어림"></label><label>메모<input id="kpMemo" maxlength="200" placeholder="예: 12월 첫 주문 기준"></label></div>
@@ -1624,9 +1675,9 @@ function leadCat(l) {
   return "etc";
 }
 // ══ 3D 업무 현황 ══ 3D 의뢰만 모아 결제 · 모델링 · 제작(JLC) · 배송을 한 화면에 (서버: /api/admin/leads?board=1 · /api/admin/p3board)
-const B3 = { on: false, busy: null, f: "", info: null, all: false };
+const B3 = { on: false, busy: null, f: "", info: null, jlc: 0 };
 const B3S = [["ask", "문의 · 견적"], ["pay", "입금 대기"], ["model", "모델링"], ["ready", "제작 준비"], ["make", "제작 중"], ["intl", "해외 배송"], ["ship", "국내 배송"], ["done", "완료"]], B3N = Object.fromEntries(B3S);
-const B3M = { "": "모델링 없음", todo: "모델링 필요", doing: "모델링 중", check: "손님 확인 중", done: "모델링 끝" };
+const B3M = { "": "없음", todo: "필요", doing: "모델링 중", check: "손님 확인", done: "끝" };
 const b3Is = (l) => leadCat(l) === "3d" && !NO_ANS(l) && l.status !== "lost" && !/\/partners\//.test(l.page || "") && !(l.status === "done" && Date.now() - (l.doneAt || l.updatedAt || l.at) > 30 * 864e5);
 const b3Paid = (l) => !!(l.q && l.q.paidAt) || ["paid", "making", "shipped", "done"].includes(l.status);
 function b3Stage(l) {
@@ -1637,6 +1688,9 @@ function b3Stage(l) {
   if (b3Paid(l)) return "ready";
   return l.status === "accepted" || (l.q && l.q.acceptedAt) ? "pay" : "ask";
 }
+const B3SUB = { send: "맡기기 전", make: "제작 중", got: "받음" };
+const b3Fdm = (l) => /FDM|\bPLA\b|PETG|\bABS\b|\bASA\b|\bTPU\b|필라멘트/i.test([(l.q || {}).item, l.message].join(" ")) && !(l.jlc && l.jlc.length);
+const b3Def = (l) => (l.sub ? null : b3Fdm(l) && !(l.ext && l.ext.no) ? ((B3.info || {}).shops || []).find((x) => x.fdm) : null); // FDM 일이면 보통 맡기는 곳
 const B3J = [[/review|audit|verif/i, "파일 검토 중"], [/pre.?production|prepar|schedul/i, "제작 준비 중"], [/print|machin|produc|process/i, "만드는 중"], [/post|polish|paint|dye|finish|clean/i, "후가공 중"], [/inspect|quality|\bqc\b/i, "검사 중"], [/pack/i, "포장 중"], [/deliver|ship/i, "출발"]];
 const b3Jst = (t) => { const s = String(t || "").replace(/^JLC\s*/, ""); if (!/[a-z]{3}/i.test(s)) return s; const h = B3J.find(([r]) => r.test(s)); return h ? h[1] : s; };
 const b3Days = (ms) => Math.max(0, Math.floor((Date.now() - ms) / 864e5));
@@ -1644,95 +1698,102 @@ const b3Ago = (ms) => { const d = b3Days(ms); return d ? d + "일째" : "오늘"
 function b3Since(l, s) { const x = l.ext || {}, q = l.q || {}; return (s === "ask" ? l.quotedAt : s === "pay" ? q.acceptedAt || l.acceptedAt : s === "model" ? l.mdAt : s === "ready" ? q.paidAt || l.paidAt : s === "make" ? l.paidAt || x.jstAt : s === "intl" ? x.sent : s === "ship" ? l.shipAt : l.doneAt) || l.updatedAt || l.at; }
 function b3Pay(l) { // [글, 색]
   const q = l.q || {};
-  if (q.paidAt && !q.bank) return [`${/카드/.test(q.method) ? "카드" : q.method} 결제 완료 ${tKST(q.paidAt).slice(5, 10).replace("-", "/")}`, "ok"];
-  if (l.payHow === "bank" || q.bank) return [`계좌이체 입금 확인 ${tKST(l.paidAt || q.paidAt).slice(5, 10).replace("-", "/")}`, "ok"];
-  if (b3Paid(l)) return ["결제 완료 (직접 표시)", "ok"];
-  if (l.status === "accepted" || q.acceptedAt) return ["계좌이체 입금 대기", "wait"];
-  return [l.qdoc ? "결제 전 (견적 보냄)" : "결제 전", "off"];
+  if (q.paidAt && !q.bank) return [`${/카드/.test(q.method) ? "카드" : q.method} 결제 ${tKST(q.paidAt).slice(5, 10).replace("-", "/")}`, "ok"];
+  if (l.payHow === "bank" || q.bank) return [`계좌이체 입금 ${tKST(l.paidAt || q.paidAt).slice(5, 10).replace("-", "/")}`, "ok"];
+  if (b3Paid(l)) return ["결제 확인", "ok"];
+  if (l.status === "accepted" || q.acceptedAt) return ["계좌이체 대기", "wait"];
+  return ["결제 전", "off"];
 }
-// 지금 사람이 해야 할 일 한 줄 (없으면 "") — [글, 급함]
-function b3Need(l) {
-  const s = b3Stage(l), x = l.ext || {}, d = b3Days(b3Since(l, s)), today = tKST(Date.now()).slice(0, 10);
-  if (x.gone && s !== "ship" && s !== "done") return ["JLC 주문이 취소 · 환불된 것 같아요. JLC 에서 확인해 주세요", 1];
-  if (needAns(l)) return [l.asks && l.asks.length ? "손님 추가 질문에 답장" : "답장하기", 1];
-  if (s === "ask") return stale(l) ? [`견적 보낸 뒤 ${d}일째 답이 없어요. 연락해 보기`, 0] : null;
-  if (s === "pay") return ["통장에서 입금 확인", d >= 3 ? 1 : 0];
-  if (s === "model") return l.md === "todo" ? ["모델링 시작", d >= 2 ? 1 : 0] : l.md === "check" && d >= 3 ? [`손님 확인을 기다린 지 ${d}일. 다시 물어보기`, 0] : null;
-  if (s === "ready") return l.jlc && l.jlc.length && !(l.jlcOrd && l.jlcOrd.batch) && !x.no ? ["JLC 에 주문 넣기", 1] : ["제작 시작", d >= 1 ? 1 : 0];
-  if (s === "make") return x.lateTold && !x.sent ? ["JLC 제작이 약속보다 늦어요. 손님께 미리 연락", 1] : null;
-  if (s === "intl") return x.eta && x.eta < today ? [`도착 예상일(${x.eta.slice(5).replace("-", "/")})이 지났어요. 도착했으면 국내 발송`, 1] : null;
-  if (s === "ship") return l.trk && l.trk.code === "DELIVERED" ? ["배송 완료. 완료 처리", 0] : null;
-  return LEDGER && s === "done" && !l.ledgerId ? ["장부에 매출이 없어요. 확인하기", 0] : null;
+// 지금 할 일 = 단추 하나 { t 글자, k 동작, hot 급함, why 까닭 } (없으면 null)
+function b3Act(l) {
+  const s = b3Stage(l), x = l.ext || {}, d = b3Days(b3Since(l, s)), today = tKST(Date.now()).slice(0, 10), md = (v) => v.slice(5).replace("-", "/"), A = (t, k, hot, why) => ({ t, k, hot: hot ? 1 : 0, why: why || "" });
+  if (x.gone && s !== "ship" && s !== "done") return A("JLC 확인", "open", 1, "JLC 주문이 취소되거나 환불된 것 같아요");
+  if (needAns(l)) return A("답장하기", "open", 1, l.asks && l.asks.length ? "손님이 추가로 물어봤어요" : "");
+  if (s === "ask") return stale(l) ? A("연락하기", "open", 0, "견적 보낸 뒤 답이 없어요") : null;
+  if (s === "pay") return A("입금 확인", "bank", 1);
+  if (s === "model") return l.md === "todo" ? A("모델링 시작", "mdgo", 1) : l.md === "check" && d >= 3 ? A("다시 물어보기", "open", 0, "손님 확인을 기다리는 중") : null;
+  if (l.sub && l.sub.st === "got" && (s === "ready" || s === "make")) return A("발송하기", "open", 1, "물건을 받았어요");
+  if (s === "ready") return (l.sub && l.sub.st === "send") || b3Def(l) ? A("맡기기", "give", 1) : l.jlc && l.jlc.length && !(l.jlcOrd && l.jlcOrd.batch) && !x.no ? A("JLC 주문 넣기", "open", 1) : A("제작 시작", "make", 1);
+  if (s === "make") return l.sub ? (l.sub.due && l.sub.due < today ? A("물건 받음", "got", 1, `받기로 한 날(${md(l.sub.due)})이 지났어요`) : A("물건 받음", "got", 0)) : x.no ? (x.lateTold && !x.sent ? A("손님께 연락", "open", 1, "JLC 가 약속보다 늦어요") : null) : A("발송하기", "open", 0);
+  if (s === "intl") return x.eta && x.eta < today ? A("도착 확인", "open", 1, `도착 예상일(${md(x.eta)})이 지났어요`) : null;
+  if (s === "ship") return A("완료 처리", "open", l.trk && l.trk.code === "DELIVERED");
+  return LEDGER && !l.ledgerId ? A("장부 확인", "open", 0, "장부에 매출이 없어요") : null;
 }
 const B3C = { dhl: ["DHL", "https://www.dhl.com/kr-ko/home/tracking/tracking-express.html?submit=1&tracking-id="], fedex: ["FedEx", "https://www.fedex.com/fedextrack/?trknbr="], ups: ["UPS", "https://www.ups.com/track?loc=ko_KR&tracknum="], ems: ["EMS", "https://service.epost.go.kr/trace.RetrieveEmsRigiTraceList.comm?POST_CODE="], other: ["국제 배송", ""] };
 const B3D = { cj: ["CJ대한통운", "https://trace.cjlogistics.com/next/tracking.html?wblNo="], epost: ["우체국택배", "https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1="], hanjin: ["한진택배", ""], lotte: ["롯데택배", ""], logen: ["로젠택배", ""], quick: ["퀵 · 직접 전달", ""] };
 const b3Trk = (t, no) => { const [n, u] = t || ["", ""]; return `${esc(n)} ${no ? (u ? `<a target="_blank" rel="noopener" href="${esc(u + encodeURIComponent(no))}">${esc(no)}</a>` : esc(no)) : ""}`.trim(); };
-function b3Make(l) { // 제작 · 배송 줄들
-  const x = l.ext || {}, s = b3Stage(l), out = [];
-  if (x.no) out.push(["제작", `${esc(x.dom ? x.v || "국내 업체" : x.v || "JLC")} ${esc(x.no)}${x.jst ? ` <b>${esc(b3Jst(x.jst))}</b>${x.jstAt ? ` <small>${tKST(x.jstAt).slice(5, 10).replace("-", "/")}부터</small>` : ""}` : s === "make" ? " <small>상태 확인 전</small>" : ""}`]);
-  else if (s === "make") out.push(["제작", "유어팀에서 직접 제작 중"]);
-  if (x.track || (s === "intl" && x.eta)) out.push(["해외 배송", `${b3Trk(B3C[x.carrier], x.track)}${x.stage === "customs" ? " <b>통관 중</b>" : ""}${x.eta && s === "intl" ? ` <small>도착 예상 ${x.eta.slice(5).replace("-", "/")}</small>` : ""}`]);
-  if (l.ship && l.ship.no) out.push(["국내 배송", `${b3Trk(B3D[l.ship.carrier], l.ship.no)}${l.trk && l.trk.name ? ` <b>${esc(l.trk.name)}</b>` : ""}`]);
-  return out;
+function b3Make(l) { // 제작 · 배송 칸
+  const x = l.ext || {}, s = b3Stage(l), out = [], day = (t) => tKST(t).slice(5, 10).replace("-", "/"), shops = (B3.info || {}).shops || [], fin = s === "ship" || s === "done";
+  if (l.ship && l.ship.no) out.push(`${b3Trk(B3D[l.ship.carrier], l.ship.no)}${l.trk && l.trk.name ? ` <b>${esc(l.trk.name)}</b>` : ""}`);
+  else if (x.track || (s === "intl" && x.eta)) out.push(`${b3Trk(B3C[x.carrier], x.track)}${x.stage === "customs" ? " <b>통관 중</b>" : ""}${x.eta && s === "intl" ? ` <small>${x.eta.slice(5).replace("-", "/")} 도착 예상</small>` : ""}`);
+  else if (x.no) out.push(`${esc(x.v || "JLC")} <b>${x.jst ? esc(b3Jst(x.jst)) : "상태 확인 전"}</b> <small>${esc(x.no)}${x.jstAt ? `, ${day(x.jstAt)}부터` : ""}</small>`);
+  else if (["model", "ready", "make"].includes(s) && (shops.length || l.sub)) { const df = b3Def(l), v = l.sub ? l.sub.v : s !== "make" && df ? df.name : "", names = [...new Set([...shops.map((z) => z.name), ...(l.sub ? [l.sub.v] : [])])];
+    out.push(`<span class="b3sub"><select data-b3sub="v" aria-label="맡긴 곳"><option value="">유어팀 직접</option>${names.map((n) => `<option${v === n ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>${l.sub ? `<select data-b3sub="st" aria-label="맡긴 상태">${Object.entries(B3SUB).map(([k, n]) => `<option value="${k}"${l.sub.st === k ? " selected" : ""}>${n}</option>`).join("")}</select><input type="date" data-b3sub="due" title="받기로 한 날" aria-label="받기로 한 날" value="${esc(l.sub.due || "")}">` : ""}</span>`); }
+  else if (s === "make") out.push("유어팀 직접 제작");
+  if (fin && l.sub) out.push(`<small>${esc(l.sub.v)} 제작</small>`);
+  return out.join("<br>");
 }
 const b3Item = (l) => (l.q && l.q.item) || ((l.message || "").match(/\[만들 물건\] ([^\n]+)/) || [])[1] || (l.message || "").replace(/^관심 분야:[^\n]*\n?/, "").replace(/\s+/g, " ").trim().slice(0, 60) || "내용 없음";
-function b3Card(l) {
-  const s = b3Stage(l), [pt, pc] = b3Pay(l), nd = b3Need(l), amt = l.amount || (l.q && l.q.total) || 0;
-  const act = s === "pay" || (s === "model" && !b3Paid(l)) || (s === "ask" && l.qdoc) ? '<button type="button" class="btn sm" data-b3="bank">입금 확인</button>' : s === "ready" ? '<button type="button" class="btn sm" data-b3="make">제작 시작</button>' : "";
-  const undo = l.payHow === "bank" && l.status === "paid" ? '<button type="button" class="b3undo" data-b3="unbank">입금 확인 되돌리기</button>' : "";
-  return `<article class="b3c${nd && nd[1] ? " hot" : ""}" data-id="${esc(l.id)}"><div class="b3h"><button type="button" class="b3name" data-b3="open">${esc(l.name || "이름 없음")}</button><span class="b3day">${b3Ago(b3Since(l, s))}</span></div>
-    <p class="b3item">${esc(b3Item(l))}</p>
-    <dl><div><dt>결제</dt><dd><span class="b3p ${pc}">${esc(pt)}</span>${amt ? ` <span class="b3amt">${won(amt)}원</span>` : ""}${undo}</dd></div>
-    <div><dt>모델링</dt><dd><select data-b3md aria-label="${esc(l.name || "")} 모델링 단계" class="md-${l.md || "no"}">${Object.entries(B3M).map(([k, n]) => `<option value="${k}"${k === (l.md || "") ? " selected" : ""}>${n}</option>`).join("")}</select></dd></div>
-    ${b3Make(l).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-    ${nd ? `<p class="b3need">할 일: ${esc(nd[0])}</p>` : ""}<footer>${act}<button type="button" class="btn sm" data-b3="open">자세히</button></footer></article>`;
+function b3Row(l) {
+  const s = b3Stage(l), [pt, pc] = b3Pay(l), a = b3Act(l), amt = l.amount || (l.q && l.q.total) || 0;
+  const pay = l.payHow === "bank" && l.status === "paid" ? '<button type="button" class="b3undo" data-b3="unbank">되돌리기</button>' : !b3Paid(l) && l.qdoc && s !== "pay" ? '<button type="button" class="b3undo" data-b3="bank">입금 확인</button>' : "";
+  return `<tr data-id="${esc(l.id)}"><td class="c1"><button type="button" class="b3name" data-b3="open">${esc(l.name || "이름 없음")}</button><span class="b3item">${esc(b3Item(l))}</span></td>
+    <td class="c2"><span class="b3st s-${s}">${B3N[s]}</span></td><td class="c3">${amt ? `<b class="b3amt">${won(amt)}원</b>` : ""}<span class="b3p ${pc}">${esc(pt)}</span>${pay}</td>
+    <td class="c4"><select data-b3md aria-label="${esc(l.name || "")} 모델링 단계" class="md-${l.md || "no"}">${Object.entries(B3M).map(([k, n]) => `<option value="${k}"${k === (l.md || "") ? " selected" : ""}>${n}</option>`).join("")}</select></td>
+    <td class="c5">${b3Make(l)}</td><td class="c6">${b3Ago(b3Since(l, s))}</td>
+    <td class="c7">${a ? `<button type="button" class="btn sm${a.hot ? " pri" : ""}" data-b3="${a.k}">${a.t}</button>${a.why ? `<small class="${a.hot ? "bad" : "muted"}">${esc(a.why)}</small>` : ""}` : ""}</td></tr>`;
 }
 function b3Draw() {
-  const L = LEADS.filter(b3Is), by = {}; for (const l of L) (by[b3Stage(l)] = by[b3Stage(l)] || []).push(l);
-  const need = L.map((l) => [l, b3Need(l)]).filter((x) => x[1]).sort((a, b) => b[1][1] - a[1][1]), hot = need.filter((x) => x[1][1]).length;
+  const L = LEADS.filter(b3Is).map((l) => ({ l, s: b3Stage(l), a: b3Act(l) })), n = (k) => L.filter((r) => r.s === k).length, hot = L.filter((r) => r.a && r.a.hot).length, live = L.filter((r) => r.s !== "done").length, od = B3S.map(([k]) => k);
   { const b = $("#b3Badge"); b.textContent = hot > 99 ? "99+" : String(hot); b.hidden = !hot; }
-  $("#b3Steps").innerHTML = B3S.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${B3.f === k}"${(by[k] || []).length ? "" : ' class="zero"'}><small>${n}</small><b>${(by[k] || []).length}</b></button>`).join("");
-  $("#b3TodoCard").hidden = !need.length || !!B3.f;
-  const top = B3.all ? need : need.slice(0, 6);
-  $("#b3Todo").innerHTML = top.map(([l, [t, h]]) => `<li><button type="button" data-id="${esc(l.id)}"${h ? ' class="hot"' : ""}><b>${esc(l.name || "이름 없음")}</b><span>${esc(t)}</span><em>${B3N[b3Stage(l)]}</em></button></li>`).join("") + (need.length > 6 ? `<li><button type="button" class="more" data-more>${B3.all ? "접기" : `${need.length - 6}개 더 보기`}</button></li>` : "");
-  const show = B3S.filter(([k]) => (B3.f ? k === B3.f : (by[k] || []).length && k !== "done"));
-  $("#b3List").innerHTML = show.map(([k, n]) => { const r = (by[k] || []).sort((a, b) => b3Since(a, k) - b3Since(b, k)); return `<section class="b3g" style="--n:${Math.min(3, Math.max(1, r.length))}"><h3>${n} <span>${r.length}건</span></h3>${r.length ? `<div class="b3grid">${r.map(b3Card).join("")}</div>` : '<p class="muted">이 단계의 일이 없습니다.</p>'}</section>`; }).join("")
-    || `<div class="card"><p class="muted">진행 중인 3D 의뢰가 없습니다. 새 의뢰가 문의함에 들어오면 여기에도 나옵니다.</p></div>`;
-  const I = B3.info || {}, nos = new Set(LEADS.map((l) => l.ext && l.ext.no).filter(Boolean)), un = (I.jlc || []).filter((r) => r.pay !== "closed" && !nos.has(r.no) && !(r.nos || []).some((n) => nos.has(n))), can2 = L.filter((l) => !(l.ext && l.ext.no) && ["accepted", "paid", "making"].includes(l.status));
-  $("#b3JlcCard").hidden = !un.length;
-  $("#b3Jlc").innerHTML = un.map((r) => `<tr data-no="${esc(r.no)}"><td>${r.at ? tKST(r.at).slice(5, 10).replace("-", "/") : ""}</td><td>${esc(r.no)}</td><td>${esc(r.files.join(", "))}${r.n > 3 ? ` 외 ${r.n - 3}개` : ""}</td><td class="n">${won(r.qty)}</td><td>${r.pay === "paid" ? "결제됨" : '<b class="bad">결제 대기</b>'}${r.usd ? ` $${r.usd.toFixed(2)}` : ""}</td><td>${can2.length ? `<span class="b3link"><select aria-label="${esc(r.no)} 손님 고르기"><option value="">손님 고르기</option>${can2.map((l) => `<option value="${esc(l.id)}">${esc((l.name || "이름 없음") + ", " + b3Item(l).slice(0, 24))}</option>`).join("")}</select><button type="button" class="btn sm" data-link>이어 주기</button></span>` : '<span class="muted">이을 수 있는 의뢰가 없습니다</span>'}</td></tr>`).join("");
+  $("#b3Steps").innerHTML = [["", "진행 중", live], ["hot", "급한 일", hot], ...B3S.map(([k, t]) => [k, t, n(k)])].map(([k, t, c]) => `<button type="button" data-s="${k}" aria-pressed="${B3.f === k}"${c ? "" : ' class="zero"'}>${t} <b>${c}</b></button>`).join("");
+  const q = $("#b3Q").value.trim().toLowerCase();
+  const rows = L.filter(({ l, s, a }) => (q ? [l.name, l.phone, l.no, b3Item(l), l.message, (l.ext || {}).no].join(" ").toLowerCase().includes(q) : B3.f === "hot" ? a && a.hot : B3.f ? s === B3.f : s !== "done"))
+    .sort((x, y) => ((y.a && y.a.hot) || 0) - ((x.a && x.a.hot) || 0) || od.indexOf(x.s) - od.indexOf(y.s) || b3Since(x.l, x.s) - b3Since(y.l, y.s));
+  $("#b3List").innerHTML = rows.map((r) => b3Row(r.l)).join("") || `<tr><td colspan="7" class="muted b3none">${q ? "찾는 의뢰가 없습니다." : B3.f ? "이 단계의 일이 없습니다." : "진행 중인 3D 의뢰가 없습니다."}</td></tr>`;
+  $("#b3Shops").innerHTML = ((B3.info || {}).shops || []).map((x) => `<li><b>${esc(x.name)}</b>${x.fdm ? ' <span class="tag sale">FDM 기본</span>' : ""}<button type="button" class="btn sm" data-n="${esc(x.name)}">빼기</button></li>`).join("");
+  const I = B3.info || {}, nos = new Set(LEADS.map((l) => l.ext && l.ext.no).filter(Boolean)), un = (I.jlc || []).filter((r) => r.pay !== "closed" && !nos.has(r.no) && !(r.nos || []).some((n) => nos.has(n))), can2 = LEADS.filter((l) => b3Is(l) && !(l.ext && l.ext.no) && ["accepted", "paid", "making"].includes(l.status));
+  $("#b3Jlc").innerHTML = un.map((r) => `<tr data-no="${esc(r.no)}"><td>${r.at ? tKST(r.at).slice(5, 10).replace("-", "/") : ""}</td><td>${esc(r.no)}</td><td>${esc(r.files.join(", "))}${r.n > 3 ? ` 외 ${r.n - 3}개` : ""}</td><td class="n">${won(r.qty)}</td><td>${r.pay === "paid" ? "결제됨" : '<b class="bad">결제 대기</b>'}${r.usd ? ` $${r.usd.toFixed(2)}` : ""}</td><td>${can2.length ? `<span class="b3link"><select aria-label="${esc(r.no)} 손님 고르기"><option value="">손님 고르기</option>${can2.map((l) => `<option value="${esc(l.id)}">${esc((l.name || "이름 없음") + ", " + b3Item(l).slice(0, 24))}</option>`).join("")}</select><button type="button" class="btn sm" data-link>이어 주기</button></span>` : '<span class="muted">이을 수 있는 의뢰가 없습니다</span>'}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">모두 손님과 이어져 있습니다.</td></tr>';
 }
 function b3Msg(t) { $("#b3Err").hidden = !t; $("#b3Err").textContent = t || ""; }
 async function b3Load() { let j = {}; try { j = await (await fetch("/api/admin/leads?board=1", { credentials: "same-origin" })).json(); } catch (e) {}
-  if (!j.kv || !j.rows) { b3Msg("의뢰를 불러오지 못했습니다. 잠시 뒤 '지금 새로 확인'을 눌러 주세요."); return false; }
+  if (!j.kv || !j.rows) { b3Msg("의뢰를 불러오지 못했습니다. 잠시 뒤 '새로 확인'을 눌러 주세요."); return false; }
   LEADS = j.rows; LSMS = !!j.sms; LGM = !!j.gmail; B3.info = j.board || {}; B3.on = true; drawInbox();
-  $("#b3At").textContent = !B3.info.on ? "JLC 연결 안 됨" : B3.info.at ? `JLC 확인 ${tKST(B3.info.at).slice(5).replace("-", "/")}` : "JLC 확인 전"; b3Msg(B3.info.err || ""); return true; }
+  $("#b3At").textContent = !B3.info.on ? "JLC 연결 안 됨" : B3.info.at ? `JLC ${tKST(B3.info.at).slice(11, 16)} 확인` : "JLC 확인 전"; b3Msg(B3.info.err || ""); return true; }
 const b3Post = async (b) => (await fetch("/api/admin/p3board", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json().catch(() => ({ error: "서버가 답하지 않습니다." }));
 function b3Sync() { if (B3.busy) return B3.busy; const b = $("#b3Sync"); b.disabled = true; b.textContent = "확인하는 중…";
   B3.busy = (async () => { let j; try { j = await b3Post({ op: "sync" }); await b3Load(); if (j.error) b3Msg(j.error); else if (j.skip) $("#b3At").textContent += " (1분 안에 이미 확인함)"; } catch (e) { b3Msg("확인하지 못했습니다. 인터넷 연결을 봐 주세요."); }
-    finally { b.disabled = false; b.textContent = "지금 새로 확인"; B3.busy = null; } })(); return B3.busy; }
-async function b3Open() { const ok = await b3Load(); if (ok && Date.now() - (B3.info.at || 0) > 10 * 60e3) b3Sync(); }
-const b3Seen = () => !$('[data-panel="p3b"]').hidden && !document.hidden && $("#idet").hidden && !(document.activeElement && document.activeElement.closest("#b3List select, #b3Jlc select"));
+    finally { b.disabled = false; b.textContent = "새로 확인"; B3.busy = null; } })(); return B3.busy; }
+async function b3Open() { if (!B3.jlc) { B3.jlc = 1; setTimeout(() => jlcBox().catch(() => {}), 600); } const ok = await b3Load(); if (ok && Date.now() - (B3.info.at || 0) > 10 * 60e3) b3Sync(); }
+const b3Seen = () => !$('[data-panel="p3b"]').hidden && !document.hidden && $("#idet").hidden && !(document.activeElement && document.activeElement.closest("#b3List select, #b3List input, #b3Jlc select, #b3ShopF input"));
 setInterval(() => { if (b3Seen() && !B3.busy) b3Open(); }, 180e3);
 document.addEventListener("visibilitychange", () => { if (B3.on && b3Seen() && !B3.busy) b3Open(); });
 async function b3Put(l, body) { const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: l.id, ...body }) }), j = await r.json().catch(() => ({}));
   if (j.lead) { Object.assign(l, j.lead); b3Msg(""); } else b3Msg("저장하지 못했습니다. 다시 눌러 주세요."); drawInbox(); return !!j.lead; }
 $("#b3Sync").addEventListener("click", b3Sync);
-$("#b3Steps").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; B3.f = B3.f === b.dataset.s ? "" : b.dataset.s; b3Draw(); const n = $(`#b3Steps [data-s="${b.dataset.s}"]`); if (n) n.focus({ preventScroll: true }); });
-$("#b3Todo").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if ("more" in b.dataset) { B3.all = !B3.all; b3Draw(); } else openLead(b.dataset.id); });
-$("#b3List").addEventListener("change", async (e) => { const s = e.target.closest("[data-b3md]"); if (!s) return; const l = LEADS.find((x) => x.id === s.closest("[data-id]").dataset.id); if (!l) return; const v = s.value; s.blur(); await b3Put(l, { md: v }); });
-$("#b3List").addEventListener("click", async (e) => { const b = e.target.closest("[data-b3]"); if (!b) return; const id = b.closest("[data-id]").dataset.id, l = LEADS.find((x) => x.id === id), k = b.dataset.b3; if (!l) return;
+$("#b3Steps").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; B3.f = b.dataset.s; $("#b3Q").value = ""; b3Draw(); const n = $(`#b3Steps [data-s="${b.dataset.s}"]`); if (n) n.focus({ preventScroll: true }); });
+$("#b3Q").addEventListener("input", b3Draw);
+$("#b3List").addEventListener("change", async (e) => { const u = e.target.closest("[data-b3sub]");
+  if (u) { const l = LEADS.find((x) => x.id === u.closest("[data-id]").dataset.id), k = u.dataset.b3sub; if (!l || (k === "due" && u.value && u.value < "2026")) return; const v = u.value; u.blur(); return b3Put(l, { sub: k === "v" ? (v ? { v, st: l.status === "making" ? "make" : "send", due: "" } : null) : { ...l.sub, [k]: v } }); }
+  const s = e.target.closest("[data-b3md]"); if (!s) return; const l = LEADS.find((x) => x.id === s.closest("[data-id]").dataset.id); if (!l) return; const v = s.value; s.blur(); await b3Put(l, { md: v }); });
+$("#b3List").addEventListener("click", async (e) => { const b = e.target.closest("[data-b3]"); if (!b) { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("select, input, a, button") && !String(getSelection())) openLead(tr.dataset.id); return; } const id = b.closest("[data-id]").dataset.id, l = LEADS.find((x) => x.id === id), k = b.dataset.b3; if (!l) return;
   if (k === "open") return openLead(id);
   const amt = l.amount || (l.q && l.q.total) || 0;
   if (k === "bank" && !confirm(`${l.name || "이 손님"}${amt ? ` ${won(amt)}원` : ""} 입금을 통장에서 확인하셨나요?\n\n'확인'을 누르면 결제 완료로 바뀌고, 손님 견적서에도 '계좌이체 결제 완료'로 보입니다.`)) return;
   if (k === "unbank" && !confirm("입금 확인을 되돌릴까요? 손님 견적서도 결제 전으로 돌아갑니다.")) return;
   b.disabled = true; if (B3.busy) await B3.busy;
   const c = LEADS.find((x) => x.id === id) || l;
+  if (k === "mdgo") return b3Put(c, { md: "doing" });
+  if (k === "got") return b3Put(c, { sub: { ...c.sub, st: "got" } });
+  if (k === "give") return b3Put(c, { sub: { ...(c.sub || { v: b3Def(c).name, due: "" }), st: "make" } });
   if (k === "make") return b3Put(c, { status: "making" });
   const j = await b3Post({ op: k, id }); await b3Load(); if (j.error) b3Msg(j.error); });
 $("#b3Jlc").addEventListener("click", async (e) => { const b = e.target.closest("[data-link]"); if (!b) return; const tr = b.closest("tr"), id = tr.querySelector("select").value, l = LEADS.find((x) => x.id === id); if (!l) { b3Msg("먼저 손님을 골라 주세요."); return; }
   if (!confirm(`JLC 주문 ${tr.dataset.no} 을(를) ${l.name || "이 손님"} 의뢰에 이을까요? JLC 금액은 장부 매입에도 적힙니다.`)) return;
   b.disabled = true; if (await b3Put(l, { ext: { ...(l.ext || {}), v: "JLC", no: tr.dataset.no } })) b3Sync(); });
+async function b3Shop(b) { const j = await b3Post({ op: "shop", ...b }); if (j.shops) { B3.info.shops = j.shops; b3Msg(""); b3Draw(); } else b3Msg(j.error || "저장하지 못했습니다."); return !!j.shops; }
+$("#b3ShopF").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; if (await b3Shop({ name: f.name.value, fdm: f.fdm.checked })) f.reset(); });
+$("#b3Shops").addEventListener("click", (e) => { const b = e.target.closest("[data-n]"); if (b && confirm(`${b.dataset.n} 을(를) 목록에서 뺄까요? 이미 맡긴 일의 기록은 남습니다.`)) b3Shop({ name: b.dataset.n, del: 1 }); });
 document.querySelector('[data-tab="p3b"]').addEventListener("click", b3Open);
 let ICAT = (() => { try { return localStorage.getItem("ut-icat") || "all"; } catch (e) { return "all"; } })();
 function drawInbox() {
@@ -1749,7 +1810,7 @@ function drawInbox() {
   const byNo = qn ? LEADS.filter((l) => l.no === qn) : [], q = qn && byNo.length ? "" : q0;
   const rows = byNo.length ? byNo : pool.filter((l) => (!fl || (fl === "stale" ? stale(l) : fl === "need" ? needAns(l) : l.status === fl)) && (!q || [l.name, l.phone, l.email, l.message, l.page, l.no].join(" ").toLowerCase().includes(q)));
   $("#icnt").textContent = `${rows.length}건`;
-  $("#iSum").innerHTML = `<div><small>답장 필요</small><b class="${pool.some(needAns) ? "bad" : ""}">${pool.filter(needAns).length}</b></div><div><small>견적 보냄</small><b>${c("quoted")}</b></div><div><small>주문 확정 · 제작 중</small><b>${c("accepted") + c("making")}</b></div><div><small>완료 금액 합계</small><b class="good">${won(pool.filter((l) => l.status === "done").reduce((s, l) => s + (+l.amount || 0), 0))}원</b></div>`;
+  for (const o of $("#ifl").options) { const n = !o.value ? pool.length : o.value === "need" ? pool.filter(needAns).length : o.value === "stale" ? pool.filter((l) => stale(l)).length : c(o.value); o.textContent = (o.dataset.t = o.dataset.t || o.textContent) + (n ? ` ${n}` : ""); }
   $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"${needAns(l) ? ' class="is-new"' : ""}><td>${tKST(l.at)}${l.no ? `<br><span class="muted">${esc(l.no)}</span>` : ""}</td><td><span class="ctag ctag--${l._c}">${LCAT_N[l._c]}</span></td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc((l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${needAns(l) ? "sale" : "cost"}">${stName(l)}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${q || fl ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
 }
 $("#icat").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (!b) return; ICAT = b.dataset.c; try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} drawInbox(); });
@@ -1930,7 +1991,7 @@ async function dash() {
   const leads = inM.length, quoted = inM.filter((l) => l.qdoc || has(l, ["quoted", "accepted", "paid", "making", "shipped", "done"])).length;
   const won2 = inM.filter((l) => has(l, ["accepted", "paid", "making", "shipped", "done"])).length, paidN = inM.filter((l) => has(l, ["paid", "making", "shipped", "done"])).length;
   const sales = DB.rows.filter((r) => r.kind === "sale" && r.date.startsWith(m)).reduce((s, r) => s + r.supply + r.vat, 0);
-  $("#dSum").innerHTML = `<div><small>문의</small><b>${won(leads)}건</b></div><div><small>견적 보냄</small><b>${won(quoted)}건</b></div><div><small>주문 확정</small><b>${won(won2)}건</b></div>${LEDGER ? `<div><small>매출 (부가세 포함, 장부)</small><b class="good">${won(sales)}원</b></div>` : ""}`;
+
   const steps = [["무료 도구에서 파일 연 수", T.open], ["견적 버튼 누름", T.quote], ["문의", Math.max(leads, T.lead)], ["견적 보냄", quoted], ["주문 확정", won2], ["결제 · 제작 이후", paidN]], top = Math.max(1, ...steps.map((x) => x[1]));
   $("#dFunnel").innerHTML = steps.map(([k, v], i) => `<div style="display:grid;grid-template-columns:170px 1fr 90px;gap:10px;align-items:center;margin:6px 0"><span>${k}</span><span style="background:#e9f0ff;height:22px;position:relative"><span style="position:absolute;inset:0 auto 0 0;width:${Math.max(1, v / top * 100)}%;background:#1747e6"></span></span><b class="n">${won(v)}${i ? `<small class="muted"> ${steps[i - 1][1] ? Math.round(v / steps[i - 1][1] * 100) + "%" : ""}</small>` : ""}</b></div>`).join("");
   const tn = (p) => TOOLN[p] || p;
@@ -1945,6 +2006,8 @@ async function dash() {
   { const nw = LEADS.filter(needAns), cats = LCAT.filter(([k]) => k !== "all").map(([k, n]) => [k, n, nw.filter((l) => leadCat(l) === k).length]).filter((x) => x[2]);
     $("#dNewCat").innerHTML = cats.map(([k, n, v]) => `<button type="button" class="ctag ctag--${k}" data-gocat="${k}">${n} 답장 필요 ${v}</button>`).join(""); }
   if (typeof perf === "function") perf();
+}
+async function jlcBox() { // JLC 외주 합계 · 선불 잔액 (3D 업무 현황 → JLC 주문)
   if (ME.owner) fetch("/api/admin/jlc/balance", { credentials: "same-origin" }).then((r) => r.json()).then((b) => { // JLC 선불 잔액
     const el = $("#dJlcBal"); if (!el) return;
     el.innerHTML = b.ok ? `JLC 선불 잔액 <b class="${b.balance < 20 ? "bad" : "good"}">$${b.balance.toFixed(2)}</b>${b.frozen ? ` · 묶인 금액 $${b.frozen.toFixed(2)}` : ""}${b.active ? "" : ' · <span class="bad">JPay 계정이 아직 켜지지 않았습니다</span>'}${b.balance < 20 ? " — 잔액이 적습니다. 외주 주문 전에 충전해 주세요." : ""}` : "JLC 잔액을 불러오지 못했습니다.";
@@ -2099,12 +2162,6 @@ $("#qdig").addEventListener("click", async () => {
   const j = await (await fetch("/api/admin/qdigest", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
   $("#qdigMsg").textContent = j.ok ? `보냈습니다 — ${j.label} ${j.n}건, 연락처 ${j.lead}건.${j.alert ? " 사장님 알림을 확인해 주세요." : ""}${j.mail ? " 메일도 보냈습니다." : ""}` : j.why === "nokey" ? "사장님 알림(텔레그램 · 문자)이 설정되지 않았습니다." : `보내지 못했습니다 (${j.why || "알림 실패"})`;
 });
-$("#jord").addEventListener("click", async () => {
-  $("#jordMsg").textContent = "불러오는 중…";
-  const j = await (await fetch("/api/admin/jlc/orders", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json().catch(() => ({}));
-  $("#jordMsg").textContent = j.error === "keys" ? "JLC 열쇠가 없습니다." : `JLC 응답 ${j.status || "-"}` + (j.status === 403 ? " (3D 권한 심사 중)" : "") + (j.trace ? ` · 추적 번호 ${j.trace}` : "");
-  $("#jordOut").hidden = false; $("#jordOut").textContent = JSON.stringify(j.data ?? j, null, 2);
-});
 document.querySelectorAll("[data-tab=quote]").forEach((b) => b.addEventListener("click", () => qload()));
 // ── PCB · 부품 견적 (JLC, 사장님만) ─────────────────────────
 const rawBox = (o, t = "받은 답 그대로") => `<details style="margin-top:6px"><summary class="muted">${t}</summary><pre style="max-height:300px;overflow:auto;background:#f4f5f7;padding:10px;font-size:12px;white-space:pre-wrap">${esc(JSON.stringify(o, null, 2))}</pre></details>`;
@@ -2215,7 +2272,7 @@ function adsai() { if (!ME.owner || $("#adsaiBox").childElementCount) return; co
     </ol></details>`;
   const f = $("#adsaiBox .adsai-frame"); f.addEventListener("load", () => { const w = $("#adsaiBox .adsai-wait"); if (w) w.remove(); }, { once: true }); }
 document.querySelectorAll("[data-tab=adsai]").forEach((b) => b.addEventListener("click", adsai));
-function tab(k) { const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = [...cur.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = pn && pn.querySelector("h2"); if (h && h.textContent.trim() === t) h.classList.add("dup"); } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); window.scrollTo(0, 0); if (typeof jumpBar === "function") jumpBar(k); }
+function tab(k) { const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = [...cur.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = null; } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); window.scrollTo(0, 0); if (typeof subTabs === "function") subTabs(k); }
 $$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
 $("#passOn").addEventListener("click", () => setPass(true)); $("#passOff").addEventListener("click", () => setPass(false));
 // ── 모델 보관함 (사장님 계정만) ─────────────────────────────
@@ -2403,16 +2460,16 @@ async function ckDraw() {
   const L = [
     [!!SH.pay, "카드 결제", SH.pay ? "토스 결제 열쇠가 있습니다." : "Cloudflare → Pages urteam-homepage → Settings → Variables and Secrets 에 TOSS_CLIENT_KEY · TOSS_SECRET_KEY 를 Secret 으로 넣고 다시 배포하세요.", true],
     [SH.seenAt && now - SH.seenAt < 30 * 864e5, "쇼핑몰 주소 shop.ur-team.com", SH.seenAt ? `연결됨 — 마지막으로 손님이 들어온 때 ${day(SH.seenAt)}` : "아직 이 주소로 들어온 기록이 없습니다. Cloudflare → Pages urteam-homepage → Custom domains → 'Set up a custom domain' 에 shop.ur-team.com 을 넣으세요.", true],
-    [sell.length > 0, "판매 중인 상품", sell.length ? `${sell.length}개 판매 중` : "아래 '상품 · 가격 · 재고' 표에서 판매가를 넣고 '판매'에 체크한 뒤 저장하세요.", true],
+    [sell.length > 0, "판매 중인 상품", sell.length ? `${sell.length}개 판매 중` : "'상품' 탭에서 판매가를 넣고 '판매'에 체크한 뒤 저장하세요.", true],
     [!!(META && META.mailOrder), "통신판매업 신고번호", META && META.mailOrder ? "쇼핑몰 아래쪽 사업자 정보에 보입니다." : "구청(정부24)에서 통신판매업 신고를 하고 번호를 알려 주시면 넣어 드립니다. 네이버 쇼핑 입점 · 구글 머천트에도 필요합니다.", true],
     [sell.length > 0 && !noCost.length, "판매 상품의 원가표", !sell.length ? "판매 중인 상품이 생기면 확인합니다." : noCost.length ? `원가표 없는 판매 상품 ${noCost.length}개: ${noCost.slice(0, 4).map((p) => p.name).join(", ")}${noCost.length > 4 ? " …" : ""} — 설정 · 백업 탭 '브랜드 제품 원가표'에서 만드세요. (없으면 매출 보고의 남는 돈이 부풀려집니다)` : "모두 있습니다.", false],
     [!!(SH.tg || SH.osms), "사장님 알림 받을 곳 (텔레그램 또는 문자)", SH.tg ? "텔레그램으로 사장님께 주문 · 고장 · 마감 알림이 갑니다." : SH.osms ? "문자로 사장님께 알림이 갑니다." : "텔레그램 봇을 만들어 Secret TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID 를 넣으세요. 없으면 새 주문 · 결제 실패 · 세금 마감 알림을 받을 곳이 없습니다.", true],
     [!!SH.sms, "손님 문자", SH.sms ? `문자 열쇠가 있습니다 (${SH.smsVia}). 알림톡이 안 되면 문자로 갑니다.` : "알림톡이 실패할 때 대신 보낼 문자입니다. 네이버 SENS 면 Secret SENS_SMS_ID · SENS_FROM 을 더 넣으세요(선택).", false],
-    [!!SH.kakao && codes === nT, "카카오 알림톡", !SH.kakao ? "네이버 SENS 알림톡 열쇠(NCP_ACCESS_KEY · NCP_SECRET_KEY · SENS_KAKAO_ID · SENS_KAKAO_CH)가 없습니다. 아래 '손님 알림' 카드의 순서대로 넣으세요." : `템플릿 코드 ${codes} / ${nT}개 — 아래 '손님 알림' 카드에 승인받은 코드를 넣으세요. 없는 것은 문자로 갑니다.`, false],
+    [!!SH.kakao && codes === nT, "카카오 알림톡", !SH.kakao ? "네이버 SENS 알림톡 열쇠(NCP_ACCESS_KEY · NCP_SECRET_KEY · SENS_KAKAO_ID · SENS_KAKAO_CH)가 없습니다. '제작, 배송'의 '손님 알림' 순서대로 넣으세요." : `템플릿 코드 ${codes} / ${nT}개 — 아래 '손님 알림' 카드에 승인받은 코드를 넣으세요. 없는 것은 문자로 갑니다.`, false],
     [!!SH.trk, "배송 조회 (우체국택배)", SH.trk ? "배송 상황을 자동으로 받아 옵니다." : "공공데이터포털에서 '우체국 국내우편물 종적조회'를 활용 신청해 받은 일반 인증키를 Secret EPOST_KEY 로 넣으면, 송장 번호로 배송 상황을 받아 오고 도착하면 '완료' + 알림까지 저절로 됩니다(선택).", false],
     [SH.autoAt && now - SH.autoAt < 26 * 3600e3, "자동으로 도는 일 (정기 작업)", SH.autoAt ? `마지막으로 돈 때 ${tKST(SH.autoAt)}` : "아직 돈 기록이 없습니다. GitHub → Actions 의 'tools-sub-renew' · 'shop-track' 이 켜져 있는지 확인하세요.", true],
     [!(SH.fail && SH.fail.n), "오늘 결제 실패", SH.fail && SH.fail.n ? `${SH.fail.n}번 (${Object.entries(SH.fail.c || {}).map(([a, b]) => a + " " + b + "번").join(", ")}) — 마지막 안내: ${SH.fail.m || "-"}. 하루 3번이 되면 휴대폰으로 알려 드립니다.` : "오늘은 결제 실패가 없습니다. (손님이 스스로 결제창을 닫은 것은 세지 않음)", false],
-    [(SH.mats || []).length > 0, "부자재 등록", (SH.mats || []).length ? `${SH.mats.length}종 — 결제마다 저절로 빠집니다.` : "포장 상자 · 핀 등을 아래 '부자재 · 다시 주문'에 넣으면 떨어지기 전에 알려 드립니다(선택).", false],
+    [(SH.mats || []).length > 0, "부자재 등록", (SH.mats || []).length ? `${SH.mats.length}종 — 결제마다 저절로 빠집니다.` : "포장 상자 · 핀 등을 '제작, 배송'의 '부자재'에 넣으면 떨어지기 전에 알려 드립니다(선택).", false],
   ];
   const must = L.filter((x) => x[3]), okN = must.filter((x) => x[0]).length;
   $("#ckSum").textContent = `꼭 필요한 것 ${okN} / ${must.length}`; $("#ckSum").className = okN === must.length ? "good" : "bad";
@@ -2995,7 +3052,7 @@ function spRow(p, kFee, sub, kids, br) { const c = shCost(p);
     <td class="c" data-l="판매"><label class="sp-sw"><input type="checkbox" class="spa"${p.active ? " checked" : ""}><span></span><b class="sr">판매</b></label></td>
     <td class="n" data-l="남는 돈">${mg ? `<span class="sp-mg" title="${esc(mgT)}"><span class="sp-pill ${mg.left < 0 || mg.rate < 15 ? "r" : mg.rate < 30 ? "a" : "g"}">${mg.rate.toFixed(1)}%</span><span>${won(mg.left)}원</span></span>${loss ? `<small class="sp-loss">손해, 최소 ${won(ck.min)}원</small>` : ""}` : c || kr ? '<span class="muted">-</span>' : ""}${c || kr ? `<small class="sp-tip sp-cost" title="${esc(costT)}">원가 ${won(u)}원${kr && (!kiParts || ki.plate == null) ? " (어림)" : ""}</small>` : '<small class="muted">원가 모름</small>'}</td>
     <td class="n" data-l="제안가">${kr ? `<span class="sp-sg"${kr.note ? ` title="${esc(kr.note)}"` : ""}><b>${won(kSale)}원</b>${d ? `<small class="${d > 0 ? "up" : "dn"}">${d > 0 ? "+" : "−"}${won(Math.abs(d))}</small>` : ""}${kSale !== p.price ? `<button type="button" class="sp-link" data-kitset="${kSale}" title="참고 값이에요. 누르면 판매가 칸에 적히기만 하고, 저장을 눌러야 바뀝니다">적용</button>` : '<small class="muted">같음</small>'}</span>` : '<span class="muted">-</span>'}</td>
-    <td class="sp-act"><button class="btn sm pri" type="button" data-psave>저장</button></td></tr>`; }
+    <td class="sp-act"><button class="sp-more" type="button" data-spmore aria-expanded="false" aria-label="${esc(nm)} 재고, 원가 더 보기">재고, 원가 보기</button><button class="btn sm pri" type="button" data-psave>저장</button></td></tr>`; }
 function spDraw() { if (!$("#spRows")) return; const br = $("#shBrand").value, q = ($("#spQ").value || "").trim().toLowerCase(), kFee = +rpLS("rp-fee") || 3.3, keep = {};
   document.querySelectorAll("#spRows tr.is-dirty").forEach((tr) => { keep[tr.dataset.sku] = [tr.querySelector(".spp").value, tr.querySelector(".sps").value, tr.querySelector(".spa").checked, tr.querySelector(".spm").checked, tr.querySelector(".spn") ? tr.querySelector(".spn").value : ""]; });
   document.querySelectorAll("[data-spb]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.spb === br)));
@@ -3028,6 +3085,7 @@ async function spSave(tr) { const b = tr.querySelector("[data-psave]"), price = 
   tr.dataset.o = spVals(tr); spMark(tr); spBar();
   return L && (L.sent || L.fail || L.off) ? `${L.kind === "restock" ? "재입고" : "출시"} 알림 ${L.sent}명 보냄${L.fail ? ` (${L.fail}명 실패)` : ""}${L.off ? ` (문자 열쇠 없어 ${L.off}명 못 보냄)` : ""}` : true; }
 $("#spRows").addEventListener("click", async (e) => {
+  const mo = e.target.closest("[data-spmore]"); if (mo) { const on = mo.closest("tr").classList.toggle("is-more"); mo.setAttribute("aria-expanded", String(on)); mo.textContent = on ? "접기" : "재고, 원가 보기"; return; }
   const f = e.target.closest("[data-fold]"); if (f) { const g = f.dataset.fold, open = SPX.has(g); open ? SPX.delete(g) : SPX.add(g); f.setAttribute("aria-expanded", String(open));
     document.querySelectorAll(`#spRows tr.sp-sub[data-g="${CSS.escape(g)}"]`).forEach((tr) => { tr.hidden = !open; }); return; }
   const k = e.target.closest("[data-kitset]"); if (k) { const tr = k.closest("tr[data-sku]"), i = tr.querySelector(".spp"); i.value = spFmt(+k.dataset.kitset); spMark(tr); spBar(); i.focus(); return; }
@@ -3291,27 +3349,54 @@ tagBtns(document);
 new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) tagBtns(n.matches(".btn") ? n.parentNode : n); }).observe(document.body, { childList: true, subtree: true });
 
 // ── 쇼핑몰 탭 묶음: 펼쳐 둔 것은 이 기기에 기억 ──
-document.querySelectorAll("details.shg").forEach((d) => { const k = "shg-" + d.dataset.shg; try { d.open = localStorage.getItem(k) === "1"; } catch {}
-  d.addEventListener("toggle", () => { try { localStorage.setItem(k, d.open ? "1" : "0"); } catch {} }); });
-// ── 카드가 5개 넘는 탭에는 맨 위에 '바로가기' 줄 (보이는 카드 제목으로 만든다) ──
-function jumpBar(k) {
-  const P = document.querySelector(`[data-panel="${k}"]`); if (!P) return;
-  P.querySelector(":scope > .jump")?.remove();
-  const cards = [...P.querySelectorAll(":scope > .card, :scope > div > .card")].filter((c) => !c.hidden && c.offsetParent && c.querySelector("h2") && c.querySelector("h2").textContent.trim() && !c.querySelector("h2").classList.contains("dup"));
-  if (cards.length < 5) return;
-  const nav = document.createElement("nav"); nav.className = "jump"; nav.setAttribute("aria-label", "이 화면 바로가기");
-  nav.innerHTML = cards.map((c, i) => `<button type="button" data-j="${i}">${c.querySelector("h2").textContent.trim().replace(/\s*\(.*?\)\s*$/, "").replace(/[&<>]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[x]))}</button>`).join("");
-  nav.addEventListener("click", (e) => { const b = e.target.closest("[data-j]"); if (b) cards[+b.dataset.j].scrollIntoView({ behavior: "smooth", block: "start" }); });
-  P.prepend(nav);
-  if ("IntersectionObserver" in window) { const io = new IntersectionObserver((es) => { for (const en of es) if (en.isIntersecting) { const i = cards.indexOf(en.target); nav.querySelectorAll("button").forEach((b) => b.setAttribute("aria-current", String(+b.dataset.j === i))); const cb = nav.querySelector(`[data-j="${i}"]`); if (cb) nav.scrollLeft = cb.offsetLeft - 40; } }, { rootMargin: "-20% 0px -70% 0px" }); cards.forEach((c) => io.observe(c)); }
+document.querySelectorAll("details.shg").forEach((d) => { d.open = true; }); // 묶음은 작은 탭이 대신한다
+// ── 작은 탭: 한 메뉴 안의 카드를 쌓아 두지 않고 하나씩 보여 준다 (고른 탭은 이 기기에 기억) ──
+// [이름, 카드(번호 또는 제목 앞머리)…] — 안 적힌 카드는 제목으로 저절로 탭이 된다. 끝에 배열이 있으면 그 안에서 한 번 더 나눈다(배열에 적은 것끼리는 묶음)
+const SUBS = {
+  dash: [["오늘", ["#dTodoCard", "#pfCard"]], ["손님 흐름", ["손님 흐름"]]],
+  p3b: [["업무", [".b3top"]], ["JLC 주문", ["#b3JlcCard"]], ["맡기는 곳", ["#b3ShopCard"]], ["도움말", ["#b3HelpCard"]]],
+  inbox: [["문의", [":first"]], ["3D 후기", ["3D 의뢰 후기"]], ["입금 안내", ["입금 안내"]]],
+  quote: [["설정", ["즉시 견적 설정"]], ["견적 기록", ["즉시 견적 기록"]], ["PCB · 부품", ["#pcbCard"]]],
+  subs: [["3D 도구 구독", ["3D 도구 구독"]], ["출력소 입점", ["출력소 입점"]]],
+  list: [["장부", [":first"]], ["명세서 넣기", ["#impCard"]]],
+  tax: [["예상 세금", [":first"]], ["신고 자료", ["신고할 때"]], ["토스 대조", ["토스"]]],
+  shop: [["주문", [":first", "#tdCard", "#mkCard"]], ["상품", ["#spCard"]], ["제작, 배송", ["details[data-shg=make] .card"], [["택배 보내기", ["#epCard", "송장 한꺼번에"]], ["공장 자동 주문", ["#jkCard"]], ["부자재", ["#mtCard", "#byCard"]], ["원가 기록", ["#kpCard", "#kaCard"]]]], ["색상, 할인", ["details[data-shg=deco] .card"], []], ["홍보, 손님", ["details[data-shg=promo] .card"], [["구글, 네이버 노출", ["#gmcCard", "구글 쇼핑 (", "네이버 쇼핑"]], ["손님 명단", ["#nlCard", "#cuCard"]]]], ["보고, 점검", ["details[data-shg=report] .card"], []]],
+  vault: [["원가표", ["#pcCard"]], ["모델 파일", ["모델 보관함", "보관된 파일"]], ["아카이브 · 작가", ["모델 아카이브", "작가 입점"]]],
+  set: [["계정", ["#pwCard", "#usersCard", "#passCard"]], ["알림 · 메일", ["#alertCard", "#lkCard", "#mlCard"]], ["단가 · AI 3D", ["#priceCard", "#aiCard"]], ["백업", ["#bkCard", "#abCard"]], ["JLC 연결", ["#jlcCard"]]],
+};
+const h2Of = (c) => { const h = c.querySelector("h2"); if (!h) return ""; const k = h.cloneNode(true); k.querySelectorAll("button, .sp-cnt").forEach((x) => x.remove()); return k.textContent.trim(); };
+const subMem = (k, v) => { try { if (v == null) return localStorage.getItem("sub-" + k) || ""; localStorage.setItem("sub-" + k, v); } catch (e) {} return ""; };
+const subNow = {};
+function subTabs(k, pick, pick2) {
+  const P = document.querySelector(`section[data-panel="${k}"]`), box = document.getElementById("subnav"); if (!P || P.hidden) return; box.innerHTML = "";
+  const cards = [...P.querySelectorAll(".card")].filter((c) => !c.parentElement.closest(".card")), left = new Set(cards), G = [];
+  for (const [name, sel, two] of SUBS[k] || []) { const cs = [...new Set(sel.flatMap((q) => (q === ":first" ? [cards[0]] : /^[#.]|^details/.test(q) ? [...P.querySelectorAll(q)] : cards.filter((c) => h2Of(c).startsWith(q)))))].filter((c) => left.has(c));
+    cs.forEach((c) => left.delete(c)); G.push({ name, cs, two }); }
+  for (const c of left) if (SUBS[k]) G.push({ name: h2Of(c) || "그 밖", cs: [c] });
+  const S = G.map((g) => ({ ...g, cs: g.cs.filter((c) => !c.hidden) })).filter((g) => g.cs.length); if (!S.length) return;
+  const chips = (list, on, cls, go) => { const n = document.createElement("div"); n.className = cls; n.setAttribute("role", "group"); n.setAttribute("aria-label", cls === "sub2" ? "더 나누어 보기" : "이 메뉴 안에서 나누어 보기");
+    for (const t of list) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-pressed", String(t === on)); if (t === on) requestAnimationFrame(() => { n.scrollLeft = b.offsetLeft - n.offsetLeft - 40; }); b.addEventListener("click", () => { go(t); const f = [...box.querySelectorAll("." + cls + " button")].find((x) => x.textContent === t); if (f) f.focus({ preventScroll: true }); }); n.append(b); } box.append(n); };
+  const cur = S.find((g) => g.name === (pick || subNow[k] || subMem(k))) || S[0]; subNow[k] = cur.name; if (pick) subMem(k, cur.name);
+  if (S.length > 1) chips(S.map((g) => g.name), cur.name, "sub1", (t) => { subTabs(k, t); scrollTo(0, 0); });
+  let show = cur.cs;
+  if (cur.two && cur.cs.length > 1) { const nm = (c) => h2Of(c).replace(/\s*\(.*?\)\s*/g, "").trim(), key = k + "/" + cur.name, G2 = [];
+    for (const c of cur.cs) { const d = cur.two.find(([, sel]) => sel.some((q) => (q[0] === "#" ? c.matches(q) : h2Of(c).startsWith(q)))), n = d ? d[0] : nm(c), g = G2.find((x) => x.n === n); if (g) g.cs.push(c); else G2.push({ n, cs: [c] }); }
+    const g2 = G2.find((g) => g.n === (pick2 || subNow[key] || subMem(key))) || G2[0]; subNow[key] = g2.n; if (pick2) subMem(key, g2.n);
+    chips(G2.map((g) => g.n), g2.n, "sub2", (t) => { subTabs(k, cur.name, t); scrollTo(0, 0); }); show = g2.cs; }
+  for (const c of cards) c.classList.toggle("suboff", !show.includes(c));
+  for (const d of P.querySelectorAll("details.shg")) d.classList.toggle("suboff", !show.some((c) => d.contains(c)));
+  P.dataset.sub = S.indexOf(cur); if (pick) dispatchEvent(new Event("resize")); // 숨어 있던 그래프 다시 그리기
+  for (const c of cards) { const h = c.querySelector("h2"), t = h2Of(c).replace(/\s*\(.*?\)\s*/g, "").trim(); if (h) h.classList.toggle("dup", show.length === 1 && (S.length === 1 || cur.two || t === cur.name || t === document.getElementById("pageTitle").textContent.trim())); }
 }
-// ── 긴 설명 글(150자 넘음)은 두 줄만 보이고 '자세히 보기'로 펼친다 ──
-for (const p of document.querySelectorAll("section[data-panel] .card p.muted:not([id]):not([role])")) {
-  if (p.textContent.trim().length < 150) continue;
-  p.classList.add("clamp"); const b = document.createElement("button"); b.type = "button"; b.className = "morebtn"; b.textContent = "자세히 보기"; b.setAttribute("aria-expanded", "false");
-  b.addEventListener("click", () => { const open = p.classList.toggle("clamp"); b.textContent = open ? "자세히 보기" : "접기"; b.setAttribute("aria-expanded", String(!open)); });
-  p.after(b);
-}
+{ let t = 0; const mo = new MutationObserver((ms) => { if (ms.some((m) => m.target.matches && m.target.matches("section[data-panel] .card, #pageTitle"))) { clearTimeout(t); t = setTimeout(() => { const P = [...document.querySelectorAll("section[data-panel]")].find((x) => !x.hidden); if (P) subTabs(P.dataset.panel); }, 30); } }); // 권한에 따라 늦게 나타나는 카드
+  mo.observe(document.querySelector("main"), { subtree: true, attributes: true, attributeFilter: ["hidden"] }); }
+// ── 설명 글은 제목 옆 물음표 안으로 (누르면 펼쳐짐). 제목 없는 긴 글은 한 줄만 ──
+for (const c of document.querySelectorAll("section[data-panel] .card")) { if (c.parentElement.closest(".card")) continue;
+  const h = c.querySelector("h2"), ps = [...c.querySelectorAll("p.muted:not([id]):not([role])")].filter((p) => p.textContent.trim().length > 40 && !p.closest("details:not(.shg), form") && !p.querySelector("button, input, a.btn")), top = h && ps.find((p) => p.parentElement === c || p.parentElement === h.parentElement);
+  if (top) { const b = document.createElement("button"); b.type = "button"; b.className = "qh"; b.textContent = "?"; b.setAttribute("aria-label", "설명 보기"); b.setAttribute("aria-expanded", "false"); top.hidden = true; top.classList.add("qh__p");
+    b.addEventListener("click", () => { top.hidden = !top.hidden; b.setAttribute("aria-expanded", String(!top.hidden)); }); h.append(b); }
+  for (const p of ps) { if (p === top || p.textContent.trim().length < 90) continue; p.classList.add("clamp"); const b = document.createElement("button"); b.type = "button"; b.className = "morebtn"; b.textContent = "더 보기"; b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", () => { const open = p.classList.toggle("clamp"); b.textContent = open ? "더 보기" : "접기"; b.setAttribute("aria-expanded", String(!open)); }); p.after(b); } }
 // ── 아래로 많이 내려가면 '맨 위로' 단추 ──
 { const t = document.createElement("button"); t.type = "button"; t.className = "totop"; t.setAttribute("aria-label", "맨 위로"); t.textContent = "↑"; t.hidden = true; t.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" })); document.body.appendChild(t);
   addEventListener("scroll", () => { t.hidden = scrollY < 1200; }, { passive: true }); }
