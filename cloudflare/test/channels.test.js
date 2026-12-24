@@ -207,3 +207,25 @@ test("구매 추적 점검: 고칠 수 있는 고객만 할 일로, 플레이스
   assert.deepEqual([why("식당"), why("골프"), why("학원")], ["네이버 플레이스라 매출 못 봄", "매출 기록 없음", "마진 확인 전"]);
   assert.match(todoItems(rows).join(" "), /고칠 수 있는 광고주 2곳/);
 });
+
+test("전화 · 예약 건수: 광고비가 1일부터 다 쌓인 달만 받고, 넣은 날까지의 광고비로 1건당 비용을 고정", async () => {
+  const A = await import("../src/ads.js");
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const hist = async (from, to, cost) => { for (let d = Date.parse(from); d <= Date.parse(to); d += 86400000) await D.run(e.DB, "INSERT INTO ads_history (customer_id, date, cost) VALUES ('1', ?, ?)", new Date(d).toISOString().slice(0, 10), cost); };
+  await hist("2026-11-17", "2026-12-23", 1000);
+  const at = Date.parse("2026-12-24T03:00:00Z");
+  const a = await A.callMonths(e.DB, "1", at);
+  assert.deepEqual(a.open.map((x) => [x.month, x.cost, x.through, x.done]), [["2026-12", 23000, "2026-12-23", false]], "11월은 17일부터라 뺌");
+  assert.match((await A.saveCalls(e.DB, "1", "2026-11", "5", at)).error, /넣을 수 없/);
+  assert.match((await A.saveCalls(e.DB, "1", "2026-12", "-3", at)).error, /숫자/);
+  assert.equal((await A.saveCalls(e.DB, "1", "2026-12", "10건", at)).n, 10);
+  await hist("2026-12-24", "2026-12-31", 1000);
+  await hist("2027-01-01", "2027-01-02", 500);
+  const b = await A.callMonths(e.DB, "1", Date.parse("2027-01-03T03:00:00Z"));
+  assert.deepEqual(b.open.map((x) => x.month), ["2027-01", "2026-12"]);
+  assert.deepEqual(b.open[1].saved, { n: 10, cost: 23000, through: "2026-12-23" }, "광고비가 더 쌓여도 넣은 날 기준 그대로");
+  assert.equal(b.open[1].done, true);
+  assert.equal((await A.callMonths(e.DB, "1", Date.parse("2027-02-02T03:00:00Z"))).past[0].month, "2026-12");
+  await A.saveCalls(e.DB, "1", "2026-12", "", Date.parse("2027-01-03T03:00:00Z"));
+  assert.equal((await A.callMonths(e.DB, "1", Date.parse("2027-01-03T03:00:00Z"))).open[1].saved, null, "비우면 지움");
+});

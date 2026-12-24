@@ -329,9 +329,10 @@ export async function adsDashboard(ctx) {
   }
   // 본 횟수 기록(쓰기)은 읽기와 상관없어 함께 보낸다(예전엔 다 읽은 뒤 따로 한 번 더 기다렸다)
   const viewP = isOperator(ctx) ? null : A.recordView(ctx.db, c.customer_id).catch(() => {});
-  const [report, coupang, actions, months, experiment, leads, weekly] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
+  const [report, coupang, actions, months, experiment, leads, weekly, calls] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
     A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id),
-    c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => [])]);
+    c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => []),
+    A.clientPlatform(c) ? A.callMonths(ctx.db, c.customer_id).catch(() => null) : null]);
   const title = `${c.name} 광고 리포트`;
   if (viewP) await viewP;
   if (report) { delete report.diagnostics; report.tracking = A.honestTracking(report.tracking); } // 운영사용 점검 메모는 고객에게 보내지 않는다
@@ -365,7 +366,7 @@ export async function adsDashboard(ctx) {
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
   const body = `<div class="ads ads-app"><div class="container">${note}
-    <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), experiment: experiment ? A.experimentLine(experiment) : "",
+    <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), calls, experiment: experiment ? A.experimentLine(experiment) : "",
       ...leadData(c, leads, weekly) })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
@@ -773,6 +774,15 @@ export async function adsMarkAction(ctx) {
     by: operator ? "operator" : "client" }, report, coupang);
   if (r.error) return json({ error: r.error }, 400, NOSTORE);
   return json({ ok: true, id: r.id }, 200, NOSTORE);
+}
+// 플레이스 · 블로그 광고 고객이 넣는 이 달 전화 · 예약 건수, 사장님(링크) · 운영사 둘 다
+export async function adsClientCalls(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  if (!(await A.takeQuota(ctx.db, "calls:" + c.customer_id, 30))) return json({ error: "오늘은 더 저장할 수 없습니다. 내일 다시 해 주세요." }, 429, NOSTORE);
+  const r = await A.saveCalls(ctx.db, c.customer_id, ctx.form.get("month"), ctx.form.get("n"));
+  return r.error ? json({ error: r.error }, 400, NOSTORE) : json(r, 200, NOSTORE);
 }
 // 문의 하나에 '계약됨(금액) · 계약 안 됨' 표시, 사장님(링크) · 운영사 둘 다
 export async function adsMarkLead(ctx) {

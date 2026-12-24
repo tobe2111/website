@@ -1170,6 +1170,15 @@ CREATE TABLE IF NOT EXISTS ads_track (
   PRIMARY KEY (customer_id, day, vid, type)
 );
 CREATE INDEX IF NOT EXISTS idx_ads_track_vid ON ads_track(customer_id, vid, day);
+-- 사장님이 직접 넣은 전화 · 예약 건수 (플레이스 · 블로그 광고는 자동으로 셀 수 없음). cost · through 는 넣은 날까지의 광고비
+CREATE TABLE IF NOT EXISTS ads_calls (
+  customer_id TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  n           INTEGER NOT NULL DEFAULT 0,
+  cost        INTEGER NOT NULL DEFAULT 0,
+  through     TEXT NOT NULL DEFAULT '',
+  updated_at  TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (customer_id, month));
 -- 월말 결산 보고서 (고객 · 달마다 한 벌)
 CREATE TABLE IF NOT EXISTS ads_monthly (
   customer_id TEXT NOT NULL,
@@ -2154,6 +2163,14 @@ async function migrateColumns(db) {
   started_at    TEXT NOT NULL,
   snapshot_json TEXT NOT NULL DEFAULT '{}',
   status        TEXT NOT NULL DEFAULT 'running')`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_calls (
+  customer_id TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  n           INTEGER NOT NULL DEFAULT 0,
+  cost        INTEGER NOT NULL DEFAULT 0,
+  through     TEXT NOT NULL DEFAULT '',
+  updated_at  TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (customer_id, month))`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_monthly (
   customer_id TEXT NOT NULL,
   month       TEXT NOT NULL,
