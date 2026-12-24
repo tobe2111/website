@@ -85,7 +85,7 @@
     <p class="lead">STL은 1987년 3D Systems가 광조형 프린터용으로 만든 형식으로, 지금도 3D프린팅에서 가장 널리 주고받는 파일입니다. 물체의 겉면을 작은 삼각형으로만 적기 때문에 구조가 단순하고, 거의 모든 슬라이서와 CAD 프로그램이 읽고 씁니다.</p>
     <div class="tl__fmt"><table>
       <thead><tr><th scope="col">항목</th><th scope="col">STL</th></tr></thead>
-      <tbody><tr><th scope="row">담는 것</th><td>겉면을 이루는 삼각형의 꼭짓점 좌표와 면 방향</td></tr><tr><th scope="row">저장 방식</th><td>이진(작고 빠름)과 문자(사람이 읽을 수 있지만 4~5배 큼) 두 가지</td></tr><tr><th scope="row">색 · 재질</th><td>표준에는 없음</td></tr><tr><th scope="row">단위</th><td>적는 칸이 없음. 슬라이서는 보통 mm로 읽음</td></tr><tr><th scope="row">여러 부품</th><td>이진 STL은 한 덩어리. 문자 STL은 solid를 여러 개 둘 수 있음</td></tr><tr><th scope="row">파일 크기</th><td>삼각형 하나에 50바이트(이진). 곡면이 많으면 수십~수백 MB</td></tr></tbody>
+      <tbody><tr><th scope="row">담는 것</th><td>겉면을 이루는 삼각형의 꼭짓점 좌표와 면 방향</td></tr><tr><th scope="row">저장 방식</th><td>이진(작고 빠름)과 문자(사람이 읽을 수 있지만 3배 넘게 큼) 두 가지</td></tr><tr><th scope="row">색 · 재질</th><td>표준에는 없음</td></tr><tr><th scope="row">단위</th><td>적는 칸이 없음. 슬라이서는 보통 mm로 읽음</td></tr><tr><th scope="row">여러 부품</th><td>이진 STL은 한 덩어리. 문자 STL은 solid를 여러 개 둘 수 있음</td></tr><tr><th scope="row">파일 크기</th><td>삼각형 하나에 50바이트(이진). 곡면이 많으면 수십~수백 MB</td></tr></tbody>
     </table></div>
     <h3 class="tl__h3">예를 들면</h3>
     <ul class="tl__notes"><li>출력 업체에 50 mm 크기 부품을 보냈는데 2 mm로 접수되었다면, inch로 설계한 STL을 mm로 읽은 경우일 수 있습니다. 이 뷰어에서 열어 가장 긴 변을 먼저 확인하면 이런 일을 막을 수 있습니다.</li></ul>
@@ -111,7 +111,7 @@
     <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
     <div class="acc">
       <details open><summary><span class="l">Q1</span>STL 파일은 어떤 프로그램으로 여나요?</summary><div class="acc__body"><p>이 페이지처럼 브라우저에서 바로 열거나, 슬라이서(Cura · PrusaSlicer · Bambu Studio), Blender 같은 프로그램으로 엽니다. 설치 없이 크기와 부피까지 보려면 이 페이지가 가장 간단합니다. STL 파일을 받으면 열어서 크기와 열린 모서리를 먼저 보는 습관이 좋습니다. 윈도우의 3D 뷰어 앱은 2026년 7월 스토어에서 내려갔습니다. 대신 쓸 방법은 <a href="/blog/2026-12-22-windows-3d-viewer-alternative/">윈도우 3D 뷰어 종료 안내</a>에 있습니다.</p></div></details>
-      <details><summary><span class="l">Q2</span>이진 STL과 문자(ASCII) STL은 무엇이 다른가요?</summary><div class="acc__body"><p>담는 모양은 같습니다. 이진은 숫자를 컴퓨터용으로 적어 작고 빠르며, 문자는 글자로 적어 메모장으로도 열리지만 4~5배 큽니다. 둘 다 이 뷰어에서 열립니다. 모델 공유 사이트 파일은 대부분 이진 STL입니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>이진 STL과 문자(ASCII) STL은 무엇이 다른가요?</summary><div class="acc__body"><p>담는 모양은 같습니다. 이진은 숫자를 컴퓨터용으로 적어 작고 빠르며, 문자는 글자로 적어 메모장으로도 열리지만 3배 넘게 큽니다. 둘 다 이 뷰어에서 열립니다. 모델 공유 사이트 파일은 대부분 이진 STL입니다.</p></div></details>
       <details><summary><span class="l">Q3</span>STL을 열었더니 크기가 0.04 mm처럼 이상해요.</summary><div class="acc__body"><p>STL에는 단위가 적히지 않아 만든 프로그램과 다른 단위로 읽힌 경우입니다. '원본 단위'에서 inch · cm · m를 골라 보면 제 크기가 나옵니다. 단위를 바꾼 뒤에는 모델 정보의 크기가 맞는지 다시 확인하세요.</p></div></details>
       <details><summary><span class="l">Q4</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 출력 견적을 볼 때만 금액을 계산하려고 그 모델이 전송됩니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
       <details><summary><span class="l">Q5</span>무료인가요? 용량 제한이 있나요?</summary><div class="acc__body"><p>회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 용량 제한은 따로 없지만, 브라우저 메모리 안에서 처리하므로 수백 MB를 넘는 파일은 컴퓨터 사양에 따라 느리거나 멈출 수 있습니다.</p></div></details>
