@@ -21,13 +21,13 @@ const SIDE = adsSide("channels");
 
 // 한 매체 칸: {cost, sales, profit|null, tracked, why, alert, at, days, link}
 // known: 마진율을 사람이 넣었는지. 모르면 이익 · 손해를 말하지 않는다 (기본 마진으로 계산한 손해를 사실처럼 보이지 않게)
-function cellOf(rep, link, known = true, now = Date.now()) {
+function cellOf(rep, link, known = true, now = Date.now(), noSales = "매출 기록 없음") {
   if (!rep || !rep.totals) return null;
-  const t = rep.totals, tracked = rep.mode === "profit", al = Array.isArray(rep.alerts) ? rep.alerts.filter(Boolean) : [];
+  const t = rep.totals, prof = rep.mode === "profit", tracked = prof || Number(t.sales) > 0, al = Array.isArray(rep.alerts) ? rep.alerts.filter(Boolean) : [];
   const fresh = now - Date.parse(rep.generatedAt || "") < 2 * DAY;      // 오래된 리포트의 잔액 · 멈춤은 지금과 다름
   const bal = al.find((x) => x.type === "balance" && Number.isFinite(Number(x.daysLeft)));
-  return { cost: Number(t.cost) || 0, sales: Number(t.sales) || 0, tracked, profit: tracked && known ? Number(t.profit) || 0 : null,
-    why: !tracked ? "매출 기록 없음" : known ? "" : "마진 확인 전",
+  return { cost: Number(t.cost) || 0, sales: Number(t.sales) || 0, tracked, profit: prof && known ? Number(t.profit) || 0 : null,
+    why: !tracked ? noSales : !known ? "마진 확인 전" : prof ? "" : "판매가 적어 계산 전",
     alert: !fresh ? null : al.some((x) => x.type === "stopped") ? { type: "stopped" } : bal ? { type: "balance", days: Number(bal.daysLeft) } : null,
     at: rep.generatedAt || "", days: Number((rep.period || {}).days) || 0, link,
     // 승인해 바꾼 뒤 나빠진 변경 (되돌린 것은 다음 리포트에서 빠진다)
@@ -69,7 +69,8 @@ export async function channelRows(db, now = Date.now()) {
     const ch = (rep && rep.channels) || {}, known = Number(c.margin_confirmed) === 1, link = `/super/ads#c-${c.customer_id}`;
     let google = gCell;
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
-    const naver = cellOf(rep, link, known, now);
+    const track = A.trackState(c, now), naver = cellOf(rep, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
+    if (naver) naver.track = track.key;
     let meta = mCell;
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     if (!naver && !google && !meta) return null;
@@ -153,8 +154,10 @@ export function todoItems(rows) {
   if (pend.length) out.push(`<b>승인 기다리는 제안 ${pend.reduce((s, r) => s + r.pending, 0)}건</b>: ${names(pend)}`);
   const loss = rows.filter((r) => r.profit != null && r.profit < 0);
   if (loss.length) out.push(`<b>광고로 손해 보는 광고주 ${loss.length}곳</b>: ${names(loss)}`);
-  const ask = rows.filter((r) => [r.naver, r.google, r.meta].some((c) => c && c.tracked && c.profit == null && c.cost > 0));
-  if (ask.length) out.push(`<b>마진율을 물어볼 광고주 ${ask.length}곳</b>: 매출은 잡히는데 마진율을 몰라 남는 돈을 계산하지 못합니다. ${names(ask, cellBy((c) => c.tracked && c.profit == null))}`);
+  const ask = rows.filter((r) => [r.naver, r.google, r.meta].some((c) => c && c.why === "마진 확인 전" && c.cost > 0));
+  if (ask.length) out.push(`<b>마진율을 물어볼 광고주 ${ask.length}곳</b>: 매출은 잡히는데 마진율을 몰라 남는 돈을 계산하지 못합니다. ${names(ask, cellBy((c) => c.why === "마진 확인 전"))}`);
+  const fixT = rows.filter((r) => r.naver && r.naver.cost > 0 && ["install", "silent"].includes(r.naver.track));
+  if (fixT.length) out.push(`<b>매출이 안 잡히는데 고칠 수 있는 광고주 ${fixT.length}곳</b>: ${names(fixT, (r) => `/super/track?naver=${r.client}`)}`);
   const stale = rows.filter((r) => r.stale);
   if (stale.length) out.push(`<b>분석이 사흘 넘게 멈춘 광고주 ${stale.length}곳</b>: 자동 실행을 확인해 주세요. ${names(stale)}`);
   return out;

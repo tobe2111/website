@@ -135,7 +135,7 @@ const FIX = {
   metaPixelBuilder: (n) => `${n} 관리자 화면의 마케팅(외부 서비스) 연동 칸에 메타 픽셀 번호(숫자)만 넣으면 됩니다.`,
   metaBuy: "결제 완료 페이지에서 Purchase(구매) 이벤트가 금액과 함께 나가야 합니다. 이벤트 관리자에서 '전환 API'도 함께 켜면 아이폰 등에서 빠지는 구매가 줄어듭니다.",
   naverWcs: "네이버 광고 → 도구 → 프리미엄 로그분석에서 사용 신청 후 받은 '공통 스크립트'를 홈페이지 모든 페이지 맨 아래에 붙입니다.",
-  naverBuy: "결제 완료 페이지에 '전환 스크립트'(구매)를 붙입니다. 업체에 그대로 보낼 수 있는 쉬운 안내: /ads/guide/tracking",
+  naverBuy: "결제 완료 페이지에 '전환 스크립트'(구매)를 붙입니다. 업체에 그대로 보낼 수 있는 쉬운 안내: https://ads.ur-team.com/ads/guide/tracking",
   smartstore: "스마트스토어는 네이버 광고 구매가 자동으로 잡힙니다. 대신 구글 태그 · 메타 픽셀은 마음대로 붙일 수 없어 그 두 매체의 구매는 정확히 못 잽니다.",
 };
 
@@ -143,7 +143,8 @@ const row = (label, ok, note = "", fix = "") => ({ label, ok, note, fix: ok === 
 
 // 점검표: scan(첫 화면) · google(구글 리포트) · naver(네이버 리포트) · meta(메타 리포트)를 합쳐 매체별 줄을 만든다.
 // ok: true(됨) · false(안 됨, 고칠 것) · null(확인할 자료가 없음)
-export function checklist({ scan = null, google = null, naver = null, meta = null } = {}) {
+// only: 볼 매체만 (예: ["naver"]). 광고를 하지 않는 매체의 태그까지 "고칠 것"으로 세지 않게
+export function checklist({ scan = null, google = null, naver = null, meta = null, only = null } = {}) {
   const b = scan && scan.builder;
   const store = b && b.key === "smartstore";
   const out = [];
@@ -189,6 +190,15 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
       (meta && meta.mode ? (meta.mode === "profit" ? "리포트가 구매로 판단 중" : "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)") : meta ? "메타 리포트가 아직 없습니다" : "메타 계정을 고르지 않았습니다") + buyNote(m, "구매(Purchase)"), FIX.metaBuy),
   ] });
 
-  const todo = out.reduce((n, s) => n + s.rows.filter((r) => r.ok === false).length, 0);
-  return { sections: out, todo, builder: b };
+  const shown = only && only.length ? out.filter((s) => only.includes(s.key)) : out;
+  const todo = shown.reduce((n, s) => n + s.rows.filter((r) => r.ok === false).length, 0);
+  return { sections: shown, todo, builder: b };
 }
+
+// 고객에게 보낼 문구: 홈페이지에 네이버 확인 코드가 없을 때
+export const trackAsk = (name) => `[유어팀 광고 리포트] ${name || ""} 사장님, 네이버 광고를 보고 온 손님이 실제로 주문 · 문의했는지 아직 셀 수 없는 상태입니다. 홈페이지에 네이버 확인 코드가 없어서입니다.
+
+홈페이지를 만든 업체에 아래 안내를 그대로 보내 주세요.
+https://ads.ur-team.com/ads/guide/tracking
+
+직접 고치기 어려운 홈페이지라면 이 메시지에 답장 주세요. 다른 방법을 알려 드리겠습니다.`;
