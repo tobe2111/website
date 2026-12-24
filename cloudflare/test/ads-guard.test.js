@@ -482,9 +482,18 @@ test("광고 계정 전용 네이버 키: 잠가 저장 · 다른 비밀로는 �
 });
 
 test("준비 상태: 고객마다 어디서 막혔는지", () => {
-  const blank = A.readinessOf({ margin: 25 });
+  const blank = A.readinessOf({ margin: 25, managed: 0 });
   assert.equal(blank.done, 0);
-  assert.equal(blank.total, 7);
+  assert.equal(blank.total, 6);
+  // 메일을 일부러 꺼 둔 고객: 메일은 할 일이 아님 · 멈추면 알려 줌 · 시작 전후 비교는 자동 운영을 켠 날부터
+  const quiet = { naver_creds: "v2.x", margin: 30, margin_confirmed: 1, enabled: 0, managed: 1, last_at: "2026-11-30", last_mode: "profit", last_tracking: JSON.stringify({ status: "ok" }), autopilot: 1 };
+  assert.deepEqual(A.readinessOf(quiet).steps.filter((s) => !s.ok), []);
+  const at = Date.parse("2026-12-10T00:00:00Z");
+  assert.ok(A.risksOf(quiet, null, at, "2026-12-10").some((x) => x.key === "stale"));
+  assert.ok(!A.risksOf({ ...quiet, managed: 0 }, null, at, "2026-12-10").some((x) => x.key === "stale"));
+  assert.equal(A.clientOut({ ...quiet, autopilot_on_at: "2026-12-05" }).startedAt, "2026-12-05");
+  assert.equal(A.clientOut({ ...quiet, autopilot_on_at: "2026-12-05", started_at: "2026-10-01" }).startedAt, "2026-10-01");
+  assert.equal(A.clientOut({ ...quiet, autopilot: 0, autopilot_on_at: "2026-12-05" }).startedAt, "");
   const ready = A.readinessOf({ naver_creds: "v2.x", margin: 30, margin_confirmed: 1, email: "a@b.c", enabled: 1, last_at: "2026-11-30", last_mode: "profit",
     last_tracking: JSON.stringify({ status: "ok" }), autopilot: 1 });
   assert.equal(ready.done, 7);
