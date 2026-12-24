@@ -2381,6 +2381,7 @@ a.prod:hover b { color: var(--accent); }
 .tl__info div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
 .tl__info dt { color: var(--muted); }
 .tl__info dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.tl__golink { padding: 6px 0; margin: -6px 0; border: 0; background: none; color: var(--accent, #b93c0b); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .tl__info.is-bad div:last-child dd { color: #a32020; }
 .tl__form { display: grid; gap: 10px; margin-top: 8px; }
 .tl__form label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }

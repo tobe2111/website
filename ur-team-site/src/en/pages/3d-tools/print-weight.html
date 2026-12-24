@@ -77,6 +77,24 @@
 </section>
 <script defer src="/assets/js/tool-gate.js"></script>
 <script defer src="/assets/js/p3-tools.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How print weight is calculated</h2>
+    <p class="lead">A filament print is not solid. The outer walls are solid and the inside is only partly filled (infill), so volume alone does not give the weight.</p>
+    <ol class="tl__steps">
+      <li>Surface area × wall thickness (number of walls × 0.42 mm) gives the volume of the walls.</li>
+      <li>The remaining inner volume is multiplied by the infill percentage, for example 15%.</li>
+      <li>The two volumes are added and multiplied by the density of the material (PLA is 1.24 g/cm³).</li>
+      <li>Filament length is the material volume divided by the cross-section of the filament. Resin is calculated as a hollow print with 2 mm walls.</li>
+    </ol>
+    <h3 class="tl__h3" id="examples">How many grams does a print use? (PLA cube examples)</h3>
+    <p>These values come from this calculator with PLA and 3 walls. Going from a 5 cm cube to a 10 cm cube makes the print about 6.2 times heavier, so a small cut in size saves a lot of material.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table><thead><tr><th scope="col">Cube size</th><th scope="col">15% infill</th><th scope="col">30% infill</th><th scope="col">100% solid</th></tr></thead><tbody><tr><th scope="row">2 cm</th><td>4.7 g</td><td>5.6 g</td><td>9.9 g</td></tr><tr><th scope="row">3 cm</th><td>12.2 g</td><td>15.9 g</td><td>33.5 g</td></tr><tr><th scope="row">5 cm</th><td>43.2 g</td><td>62.9 g</td><td>155 g</td></tr><tr><th scope="row">8 cm</th><td>146 g</td><td>232 g</td><td>635 g</td></tr><tr><th scope="row">10 cm</th><td>266 g</td><td>438 g</td><td>1,240 g</td></tr></tbody></table></div></div>
+    <h3 class="tl__h3">Filament density and length of a 1 kg spool</h3>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table><thead><tr><th scope="col">Material</th><th scope="col">Density</th><th scope="col">1 kg at 1.75 mm</th></tr></thead><tbody><tr><th scope="row">PLA</th><td>1.24 g/cm³</td><td>about 335 m</td></tr><tr><th scope="row">PETG</th><td>1.27 g/cm³</td><td>about 327 m</td></tr><tr><th scope="row">ABS</th><td>1.04 g/cm³</td><td>about 400 m</td></tr><tr><th scope="row">ASA</th><td>1.07 g/cm³</td><td>about 389 m</td></tr><tr><th scope="row">TPU</th><td>1.21 g/cm³</td><td>about 344 m</td></tr></tbody></table></div></div>
+    <p class="tl__small" style="margin-top:12px">Supports, brims and rafts are not included. They usually add 10–30%, depending on print orientation.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
@@ -88,6 +106,7 @@
       <details><summary><span class="l">Q5</span>Is the 3D printing price based on weight?</summary><div class="acc__body"><p>Sometimes. Online quotes depend on size, material and quantity. Quotes we prepare by hand are sometimes based on the weight of material used (in grams). Use this calculator for a rough weight, then send us the file for the exact weight including supports and the price.</p></div></details>
       <details><summary><span class="l">Q6</span>What infill percentage should I use?</summary><div class="acc__body"><p>We suggest 10–15% for displays and mock-ups, 20–30% for things that are handled often, and 40% or more for parts that carry load. 100% is heavy and slow, so use it only when you need it.</p></div></details>
       <details><summary><span class="l">Q7</span>Why is the real print heavier than the estimate?</summary><div class="acc__body"><p>Supports, the bed adhesion layer, print orientation and each slicer's infill pattern add material. Real prints usually come out 10–30% heavier than the estimate.</p></div></details>
+      <details><summary><span class="l">Q8</span>How many prints can I get from 1 kg of filament?</summary><div class="acc__body"><p>A 5 cm PLA cube at 15% infill weighs about 43 g and uses about 14 m of filament. Allowing 10–30% extra for supports and brims, a 1 kg spool makes roughly 17 to 21 of them. For your own model, open the file and divide 1,000 by the weight shown.</p></div></details>
     </div>
   </div>
 </section>

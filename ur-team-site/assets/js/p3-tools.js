@@ -1728,10 +1728,14 @@
     const off = QS.jlc && !QS.own; // 유어팀 장비 가격을 꺼 두면 그 단가로 금액을 어림하지 않는다 (즉시 견적과 어긋난다)
     const rate = off ? 0 : +PRICE[m] || 0, price = rate ? Math.max(+PRICE.min || 0, Math.round(g * qty * rate / 100) * 100) : 0;
     if (price) rows.push([EN ? "Estimated price" : "예상 금액", `${EN ? "about ₩" : "약 "}${fmt(price, 0)}${EN ? "" : "원"}`]);
-    else if (off) rows.push([EN ? "Price" : "금액", EN ? "See the instant quote by material" : "소재별 즉시 견적에서 확인"]);
+    else if (off) rows.push([EN ? "Price" : "금액", EN ? "See prices by material" : "소재별 금액 바로 보기", 1]);
     lastCalc = { g: g * qty, one: g, mat: MAT[m][1], qty, price, min: price > 0 && price === (+PRICE.min || 0) };
     out.textContent = "";
-    for (const [a, b] of rows) { const r2 = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r2.append(dt, dd); out.appendChild(r2); }
+    for (const [a, b, go] of rows) {
+      const r2 = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a;
+      if (go) { r2.dataset.go = ""; const bt = d.createElement("button"); bt.type = "button"; bt.className = "tl__golink"; bt.textContent = b; bt.addEventListener("click", () => openQuote()); dd.appendChild(bt); } else dd.textContent = b; // 금액은 누르면 바로 견적 창
+      r2.append(dt, dd); out.appendChild(r2);
+    }
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${pf.item || baseName} · ${MAT[m][1]} ${EN ? "about" : "약"} ${fmt(g * qty, 0)} g${qty > 1 ? ` (${qty}${EN ? " pcs" : "개"})` : ""}`; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
   }
   root.querySelectorAll("[data-mat],[data-fill],[data-walls],[data-qty],[data-dia]").forEach((x) => x.addEventListener("input", calc));
@@ -1776,15 +1780,16 @@
   function showResult(k, h, node, p, cta, fix) {
     const dlg = $("[data-result]"); if (!dlg || !dlg.showModal) return;
     $("[data-result-k]").textContent = k; $("[data-result-h]").textContent = h; $("[data-result-p]").textContent = p; $("[data-result-cta]").textContent = cta;
-    const body = $("[data-result-body]"); body.textContent = ""; if (node) body.appendChild(node.cloneNode(true));
+    const body = $("[data-result-body]"); body.textContent = ""; if (node) { const cp = node.cloneNode(true); cp.removeAttribute("data-calc-out"); body.appendChild(cp); } // 표시를 떼지 않으면 그 뒤 계산이 화면 대신 이 창에 적힌다
     if (fix) { const fx = d.createElement("button"); fx.type = "button"; fx.className = "btn btn--blue tl__fix"; fx.textContent = EN ? "Repair automatically" : "자동으로 고치기"; fx.addEventListener("click", () => { $("[data-result]").close(); runRepair(); }); body.appendChild(fx); }
     if (offerT) clearTimeout(offerT); const off = $("[data-offer]"); if (off?.open) off.close();
     if (!dlg.open) dlg.showModal();
   }
   function resultCalc() {
     if (!info || !lastCalc) return;
-    showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${gram(lastCalc.g)} of ${lastCalc.mat}` : `${lastCalc.mat} ${lastCalc.g < 0.1 ? "" : "약 "}${gram(lastCalc.g)}`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), $("[data-calc-out]"),
-      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : (lastCalc.min ? "아주 작은 모델이라 최소 금액이 적용되었습니다. " : "") + (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. 상세한 견적은 문의 부탁드립니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
+    const list = $("[data-calc-out]").cloneNode(true); list.querySelector("[data-go]")?.remove(); // 창에는 아래 큰 단추가 있어 금액 줄을 겹쳐 두지 않는다
+    showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${gram(lastCalc.g)} of ${lastCalc.mat}` : `${lastCalc.mat} ${lastCalc.g < 0.1 ? "" : "약 "}${gram(lastCalc.g)}`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), list,
+      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. " + (QS.jlc ? "The button below shows what this model costs in each material, shipping included." : "Send the file and we will review it before quoting.") : (lastCalc.min ? "아주 작은 모델이라 최소 금액이 적용되었습니다. " : "") + (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. 상세한 견적은 문의 부탁드립니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. " + (QS.jlc ? "아래 단추를 누르면 이 모델을 맡겼을 때의 금액이 소재별로 바로 나옵니다. 배송비까지 넣은 금액입니다." : "파일을 보내 주시면 출력 전에 검토하고 견적을 드립니다."),
       QS.jlc ? (EN ? "See prices by material" : "소재별 금액 바로 보기") : EN ? "Get a print quote" : "이 무게로 출력 견적 받기");
   }
   if ($("[data-calc]")) $("[data-result-cta]")?.addEventListener("click", (e) => { if (!QS.jlc) return; e.preventDefault(); e.stopImmediatePropagation(); $("[data-result]").close(); openQuote(); }, true);
