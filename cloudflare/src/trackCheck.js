@@ -132,6 +132,7 @@ const FIX = {
   googleTagBuilder: (n) => `${n} 관리자 화면의 마케팅(외부 서비스) 연동 칸에 구글 광고 태그 번호(AW- 로 시작)를 넣으면 됩니다. 메뉴 이름은 빌더마다 조금 다릅니다.`,
   googleConv: "구글 광고 → 목표 → 전환 요약 → [+ 새 전환 액션] → 웹사이트 → 목표 종류를 '구매'로 골라 만듭니다. GA4 를 쓰면 GA4 의 purchase 를 가져와도 됩니다.",
   googleSilent: "결제 완료(주문 완료) 페이지에서 '구매' 신호가 금액과 함께 나가야 합니다. 빌더라면 연동 칸에서 구매 전환을 켜고, 직접 만든 홈페이지면 개발자에게 '결제 완료 페이지에 구글 광고 구매 이벤트(금액 포함)'를 부탁하세요.",
+  googleSilentTag: "광고 클릭은 많은데 페이지 조회조차 0건이라 홈페이지의 구글 태그가 작동하지 않는 것 같습니다. 신청이 들어와도 0건으로 셉니다. 홈페이지와 광고를 누르면 도착하는 페이지에 구글 태그가 붙어 있는지 먼저 확인하세요.",
   googleLead: "실제로 들어온 신청이 있었는지 먼저 확인하세요. 있었는데 0건이면 신청 완료 화면에서 구글로 가는 신호가 빠진 것입니다. 구글 광고 → 목표 → 전환 요약에서 문의 전환의 상태를 확인해 주세요. 쇼핑몰이라면 '구매' 전환을 따로 만들어야 합니다.",
   metaPixel: "메타 이벤트 관리자 → [데이터 소스 연결] → 웹에서 픽셀을 만들고, 기본 코드를 홈페이지 모든 페이지의 머리(head)에 붙입니다.",
   metaPixelBuilder: (n) => `${n} 관리자 화면의 마케팅(외부 서비스) 연동 칸에 메타 픽셀 번호(숫자)만 넣으면 됩니다.`,
@@ -155,6 +156,9 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
   const g = scan && scan.google;
   const conv = google && google.conversionSetup;
   const lead = leadConv(conv);
+  // 클릭은 많은데 '페이지 조회'까지 0건이면 신청이 없는 게 아니라 태그가 조용한 것 (googleads/places.py 의 기준과 같음)
+  const on = ((conv && conv.actions) || []).filter((a) => a && a.on);
+  const silent = Number(google && google.totals && google.totals.clk) >= 1000 && on.some((a) => a.kind === "페이지 방문") && on.every((a) => a.recent === 0);
   const inBox = (x) => (x && x.via === "gtm" ? " (태그 관리자 안)" : "");
   const boxRead = g && Array.isArray(g.boxes) && g.boxes.length > 0;
   const gTagNote = !g ? "홈페이지를 읽지 못했습니다" : g.tag ? ([...g.ads, ...g.ga4].join(" · ") || "구글 태그 있음") + inBox(g)
@@ -166,7 +170,7 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
       store ? FIX.smartstore : b ? FIX.googleTagBuilder(b.name) : FIX.googleTag),
     ...(lead ? [
       row("구글 광고에 문의 전환이 있음", true, `${lead.acts.map((a) => a.name).filter(Boolean).slice(0, 3).join(" · ") || "문의 전환"} (상담 · 신청을 받는 곳이면 이것으로 충분합니다)`),
-      row("최근 30일 문의가 잡힘", lead.recent == null ? null : lead.recent > 0, lead.recent == null ? "건수를 읽지 못했습니다" : `최근 30일 ${lead.recent}건`, FIX.googleLead),
+      row("최근 30일 문의가 잡힘", lead.recent == null ? null : lead.recent > 0, lead.recent == null ? "건수를 읽지 못했습니다" : `최근 30일 ${lead.recent}건${silent ? " · 페이지 조회까지 모두 0건" : ""}`, silent ? FIX.googleSilentTag : FIX.googleLead),
     ] : [
     row("구글 광고에 '구매' 전환이 있음", conv ? conv.purchase > 0 : null,
       conv ? (conv.purchase > 0 ? `구매 전환 ${conv.purchase}개` : conv.title) : google ? "리포트에 전환 설정이 없습니다 (다음 아침 자동 분석부터 채워짐)" : "구글 계정을 고르지 않았습니다", FIX.googleConv),
