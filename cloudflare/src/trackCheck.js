@@ -8,7 +8,7 @@
 // 결제 완료 페이지는 주문을 해야 열려 직접 볼 수 없다. 그래서 '구매가 잡히는지'는 ②로만 판단한다.
 import { checkWebhookUrl } from "./apiv1.js";
 import { effTracked } from "./ads.js";
-import { leadConv } from "./util.js";
+import { KAKAO_CHAT, leadConv } from "./util.js";
 
 const MAX_HTML = 1_500_000;
 const HOPS = 4;
@@ -181,6 +181,8 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
     ]),
   ] });
 
+  out[0].ask = store ? null : { tag: !!g && !g.tag && !(g.gtm && !boxRead), silent, kind: lead ? "lead" : "buy", signal: lead ? lead.recent === 0 : !!conv && conv.status === "silent" };
+
   // 네이버
   const nv = scan && scan.naver;
   const pages = naver && naver.tracking && Array.isArray(naver.tracking.pages) ? naver.tracking.pages : [];
@@ -202,6 +204,8 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
       (meta && meta.mode ? (meta.mode === "profit" ? "리포트가 구매로 판단 중" : "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)") : meta ? "메타 리포트가 아직 없습니다" : "메타 계정을 고르지 않았습니다") + buyNote(m, "구매(Purchase)"), FIX.metaBuy),
   ] });
 
+  out[2].ask = store ? null : { tag: !!m && !m.pixel, silent: false, kind: "buy", signal: !!m && m.pixel && !!meta && meta.mode === "efficiency" };
+
   const shown = only && only.length ? out.filter((s) => only.includes(s.key)) : out;
   const todo = shown.reduce((n, s) => n + s.rows.filter((r) => r.ok === false).length, 0);
   return { sections: shown, todo, builder: b };
@@ -213,4 +217,29 @@ export const trackAsk = (name) => `[유어팀 광고 리포트] ${name || ""} �
 홈페이지를 만든 업체에 아래 안내를 그대로 보내 주세요.
 https://ads.ur-team.com/ads/guide/tracking
 
-직접 고치기 어려운 홈페이지라면 이 메시지에 답장 주세요. 다른 방법을 알려 드리겠습니다.`;
+직접 고치기 어려운 홈페이지라면 이 메시지에 답장 주세요. 다른 방법을 알려 드리겠습니다.
+
+카카오톡 채팅: ${KAKAO_CHAT}`;
+
+// 구글 · 메타: 점검에서 나온 문제만 골라, 고객이 홈페이지 업체에 그대로 넘길 수 있는 문구. 부탁할 것이 없으면 ""
+// 구글 · 메타 계정 안에서 우리가 할 일(전환 만들기)은 고객에게 부탁하지 않는다.
+export function fixAsk(sec, { name = "", url = "" } = {}) {
+  const a = sec && sec.ask;
+  if (!a || !(a.tag || a.silent || a.signal)) return "";
+  const meta = sec.key === "meta", m = meta ? "메타(인스타그램 · 페이스북)" : "구글", code = meta ? "메타 픽셀을" : "구글 태그를";
+  const steps = [];
+  if (a.tag) steps.push(`홈페이지 모든 페이지에 ${code} 붙여 주세요. 지금은 보이지 않습니다.`);
+  else if (a.silent) steps.push(`구글 태그가 홈페이지에서 제대로 켜지는지 확인해 주세요. 광고를 누른 손님은 많은데 페이지를 본 기록이 0건입니다.`);
+  if (a.signal || a.tag || a.silent) steps.push(a.kind === "lead"
+    ? "상담 · 신청을 마친 화면에서 '신청 완료' 신호가 구글로 가게 해 주세요."
+    : `신청이나 결제를 마친 화면에서 '완료' 신호가 ${meta ? "메타" : "구글"}로 가게 해 주세요. 쇼핑몰이면 결제 금액도 함께 보내 주세요.`);
+  const page = String(url || "").length > 120 ? String(url).split(/[?#]/)[0].slice(0, 200) : String(url || "");
+  const real = a.kind === "lead" && a.signal && !a.tag ? "\n\n그리고 최근 한 달 동안 홈페이지로 들어온 신청이 몇 건이었는지도 알려 주세요. 실제 건수와 비교해 보겠습니다." : "";
+  return `[유어팀 광고 리포트] ${name ? `${name} 담당자님, ` : ""}${m} 광고를 보고 온 손님의 ${a.kind === "lead" && !a.tag && !a.silent ? "신청이 최근 한 달 동안 한 건도 잡히지 않았습니다. 정말 없었는지, 신호가 빠진 것인지 확인이 필요합니다." : "신청 · 구매를 아직 셀 수 없는 상태로 보입니다."} 홈페이지를 만든 업체에 아래 내용을 그대로 보내 주세요.
+
+${page ? `확인할 페이지: ${page}\n` : ""}${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}
+
+붙일 코드와 번호는 이 메시지에 답장 주시면 보내 드리겠습니다.${real}
+
+카카오톡 채팅: ${KAKAO_CHAT}`;
+}

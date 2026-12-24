@@ -4,7 +4,7 @@
 // 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
 // 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
-import { esc, kstStamp } from "./util.js";
+import { esc, KAKAO_CHAT, kstStamp } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, json, back } from "./http.js";
 import * as D from "./db.js";
@@ -222,7 +222,7 @@ export function effectsBlock(report, undo = null) {
 
 // 이상 신호: 그날 바로 알아야 하는 일 (어제 광고비 급증 · 광고 멈춤). 분석이 report.alerts 로 보냄
 // 며칠째 멈춘 구글 · 메타 광고를 고객에게 물어볼 때 붙여 넣을 문구. 일부러 끈 것일 수 있어 묻는 말로, 까닭은 매체가 알려 준 것만
-export const KAKAO_CHAT = "https://pf.kakao.com/_AITdn/chat";
+export { KAKAO_CHAT };
 export function stopAsk(kind, name, al) {
   const m = kind === "meta" ? "메타(인스타그램 · 페이스북)" : "구글", n = Number(al.days) || 1;
   const how = al.why ? `${m}에서 확인되는 까닭은 '${String(al.why)}'입니다.` : `결제 수단에 문제가 있거나, 광고가 검토에서 거절됐거나, ${kind === "meta" ? "광고세트가 꺼진" : "캠페인이 꺼졌거나 끝난"} 것일 수 있습니다.`;
@@ -571,9 +571,11 @@ export async function superTrack(ctx) {
       <label>네이버 고객 <select name="naver"><option value="">고르지 않음</option>${opt(nClients, nid, (c) => String(c.customer_id), (c) => c.name || String(c.customer_id))}</select></label>
       <label>메타 계정 <select name="meta"><option value="">고르지 않음</option>${opt(mAccounts, mid, (a) => a.account_id, (a) => a.name || a.account_id)}</select></label>
       <label>&nbsp;<button class="btn btn-primary btn-sm">점검</button></label></form>`;
+  const askOf = (s) => T.fixAsk(s, { name: (s.key === "meta" ? ma && ma.name : ga && ga.name) || (nc && nc.name) || "", url: siteUrl });
+  const askBtn = (s) => { const q = askOf(s); return q ? `<p><button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(q)}">고객에게 보낼 문구 복사</button></p>` : ""; };
   const sections = res.sections.map((s) => `<h3 class="ads-h3">${esc(s.name)}</h3><div class="table-scroll"><table class="ads-table"><tbody>
     ${s.rows.map((r) => { const [cls, txt] = MARK[String(r.ok)]; return `<tr><td class="ads-l"><b>${esc(r.label)}</b><span class="ads-sub2">${esc(r.note)}</span>${r.fix ? `<span class="ads-sub2">고치는 법: ${esc(r.fix)}</span>` : ""}</td><td><span class="badge ${cls}">${txt}</span></td></tr>`; }).join("")}
-    </tbody></table></div>`).join("");
+    </tbody></table></div>${askBtn(s)}`).join("");
   const result = !ran ? `<p class="empty">홈페이지 주소를 넣거나 광고 계정을 고른 뒤 <b>점검</b>을 누르세요.</p>`
     : `${siteErr ? `<p class="honest-line">${esc(siteErr)}</p>` : siteUrl ? `<p class="ads-small">읽은 페이지: ${esc(siteUrl)}${scan && scan.google.boxes && scan.google.boxes.length ? ` · 태그 관리자 ${esc(scan.google.boxes.join(", "))} 안쪽까지 읽음` : ""}${res.builder ? ` · 만든 곳: <b>${esc(res.builder.name)}</b>` : ""}</p>${scan && scan.google.failed && scan.google.failed.length ? `<p class="honest-line">${esc(scan.google.failed.join(" "))}</p>` : ""}` : ""}
       ${land ? `<p class="ads-small">구글 광고를 누르면 열리는 주소를 자동으로 가져왔습니다. 다른 페이지를 보려면 위에 주소를 바꿔 넣으세요.</p>` : ""}

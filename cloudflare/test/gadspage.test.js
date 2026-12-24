@@ -265,6 +265,7 @@ test("구매 추적 점검표: 계정을 고르면 리포트의 구매 전환 �
     const autoPage = await (await f("/super/track?gads=1234567890", { headers: { cookie: jar } })).text();
     assert.equal(seen[0], "https://shop.example.com/land?a=1");
     assert.match(autoPage, /자동으로 가져왔습니다/);
+    assert.match(autoPage, /고객에게 보낼 문구 복사/);
     assert.match(autoPage, /name="url" value="" placeholder="https:\/\/shop\.example\.com\/land/);
     const bad = await (await f("/super/track?url=https://192.168.0.1/", { headers: { cookie: jar } })).text();
     assert.match(bad, /내부망/);

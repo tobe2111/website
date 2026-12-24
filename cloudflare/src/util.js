@@ -374,3 +374,6 @@ export function leadConv(conv) {
   const known = acts.filter((a) => a.recent != null);
   return { acts, recent: known.length ? Math.round(known.reduce((s, a) => s + (Number(a.recent) || 0), 0) * 10) / 10 : null };
 }
+
+// 고객에게 보내는 문구에는 늘 붙인다
+export const KAKAO_CHAT = "https://pf.kakao.com/_AITdn/chat";
