@@ -1146,6 +1146,14 @@ export function askedLine(c, now = Date.now()) {
   return { text: `${stamp(c.asked_at)} 문구 복사 · ${seen ? `고객이 열어 봄 ${stamp(c.last_view_at)}` : again ? `${days}일째 안 열어 봄, 다시 부탁할 때` : "아직 안 열어 봄"}`, again };
 }
 // 광고가 며칠째 멈춘 고객에게 보낼 문구. 일부러 끈 것일 수도 있으니 묻는 말로, 까닭을 알 때만 까닭을 적는다
+// 곧 멈출 고객(잔액) · 심사에서 반려된 광고가 있는 고객에게 보낼 말
+export function balanceAsk(c, al, link) {
+  const d = Number(al.daysLeft) || 0;
+  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 광고 충전금(비즈머니)이 ${won(al.bizmoney)} 남았습니다.\n\n하루 평균 광고비가 ${won(al.avgCost)}이라 ${d < 1 ? "오늘 안에" : `${Math.max(1, Math.floor(d))}~${Math.floor(d) + 1}일 안에`} 광고가 멈출 수 있습니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요. '자동 충전'을 켜 두면 다시 걱정하지 않으셔도 됩니다.\n\n이미 충전하셨다면 이 메시지는 넘기셔도 됩니다.\n\n리포트 보기: ${link}`;
+}
+export function reviewAsk(c, link) {
+  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 심사에서 반려되어 나가지 않는 광고가 있습니다.\n\n네이버 광고시스템에서 해당 광고의 '반려 사유'를 확인해 주세요. 사유를 캡처해 답장 주시면 어떻게 고치면 되는지 함께 봐 드리겠습니다.\n\n리포트 보기: ${link}`;
+}
 export function stoppedAsk(c, days, link, alert = null) {
   const cause = alert && alert.type === "stopped" ? alert.cause : "";
   const how = cause === "balance" ? "비즈머니(광고 충전금)가 거의 남지 않아 멈춘 것으로 보입니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전하시면 다시 나갑니다."
@@ -1199,6 +1207,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   // 고객에게 줄 링크는 늘 공개 주소(ads.ur-team.com)로, 콘솔을 workers.dev 로 열어도 고객 링크가 내부 주소로 나가지 않게
   const origin = await publicOrigin(ctx);
   const on = clients.filter((c) => c.enabled);
+  const urgentP = A.urgentOf(db).catch(() => new Map());
   const wins = await winsP;
   // 문의 추적, 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
   const leadCounts = new Map();
@@ -1291,16 +1300,26 @@ export async function superAds(ctx, { issued = "" } = {}) {
     </form></section>` : "";
   // 광고가 멈춘 고객: 다른 무엇보다 먼저. 돈이 안 나가니 다른 표에서는 '조용한 고객'으로만 보인다
   const halted = clients.filter((c) => (wins.get(c.customer_id) || {}).stopped).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0));
-  const haltReps = await Promise.all(halted.slice(0, 20).map((c) => A.getReport(db, c.customer_id).catch(() => null)));
+  const urgent = await urgentP;
   const CAUSE = { balance: "비즈머니 부족", off: "켜진 광고 없음", unknown: "까닭 확인 필요" };
   const haltPanel = halted.length ? `<section class="panel panel-accent" id="ads-halted">
     <h2 class="panel-title">광고가 멈춘 고객 <span class="badge badge-no">${halted.length}곳</span></h2>
     <p class="panel-hint">${A.STOP_DAYS}일 이상 광고비가 0원입니다. 일부러 끈 것인지 먼저 물어보세요. '안내 문구 복사'를 눌러 카톡으로 보내면 됩니다.</p>
-    <ul class="ads-todo">${halted.map((c, i) => {
-      const r = haltReps[i], al = (r && Array.isArray(r.alerts) ? r.alerts : []).find((x) => x && x.type === "stopped") || null, days = wins.get(c.customer_id).stopped;
+    <ul class="ads-todo">${halted.map((c) => {
+      const al = (urgent.get(c.customer_id) || {}).stopped || null, days = wins.get(c.customer_id).stopped;
       return `<li><span class="ads-todo-k">${days}일째</span><div><b>${esc(c.name)}</b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)}${al && CAUSE[al.cause] ? ` · ${CAUSE[al.cause]}` : ""}</span></div>
       <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al))}">안내 문구 복사</button></li>`;
     }).join("")}</ul></section>` : "";
+  // 멈추기 전에: 잔액이 곧 떨어질 고객(적게 남은 순) · 심사에서 반려된 광고가 있는 고객
+  const byU = (k) => clients.filter((c) => (urgent.get(c.customer_id) || {})[k]).map((c) => ({ c, u: urgent.get(c.customer_id)[k], link: `${origin}/ads/r/${c.token}` }));
+  const low = byU("balance").filter((x) => !halted.includes(x.c)).sort((a, b) => Number(a.u.daysLeft) - Number(b.u.daysLeft)), rej = byU("review");
+  const soonRow = (k, x, sub, text) => `<li><span class="ads-todo-k">${esc(k)}</span><div><b>${esc(x.c.name)}</b><span class="ads-sub2">${esc(sub)}</span></div>
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(text)}">안내 문구 복사</button></li>`;
+  const soonPanel = low.length || rej.length ? `<section class="panel" id="ads-soon">
+    <h2 class="panel-title">미리 연락할 고객 <span class="badge badge-wait">${new Set([...low, ...rej].map((x) => x.c.customer_id)).size}곳</span></h2>
+    <p class="panel-hint">마지막 리포트 기준입니다. 그 뒤에 충전했거나 고친 고객도 다음 리포트까지는 보일 수 있습니다.</p>
+    <ul class="ads-todo">${low.map((x) => soonRow(Number(x.u.daysLeft) < 1 ? "오늘" : `${Math.floor(Number(x.u.daysLeft))}일 뒤`, x, `충전금 ${won(x.u.bizmoney)} 남음 · 하루 광고비 ${won(x.u.avgCost)}`, balanceAsk(x.c, x.u, x.link))).join("")}
+    ${rej.map((x) => soonRow("반려", x, String(x.u.title || "네이버 심사에서 반려된 광고가 있음"), reviewAsk(x.c, x.link))).join("")}</ul></section>` : "";
   // 오늘 손볼 곳, 고객마다 가장 급한 한 가지(높은 경고 · 끌 키워드 · 예산 옮기기 · 올릴 키워드). 광고비 큰 순서로 10곳
   const todoRows = [];
   const poolReps = await poolP;
@@ -1667,7 +1686,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${haltPanel}${stuckPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${haltPanel}${soonPanel}${stuckPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

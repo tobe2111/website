@@ -362,3 +362,18 @@ test("추가제목 · 추가설명: 네이버 공식 모양 그대로 · 빠진 
   const r = await A.autopilotRun(envKeys, env.DB, c, "copy", { fetchImpl }, "2026-12-01");
   assert.deepEqual(posted.map((x) => `${x.ownerId} ${x.type}`), ["grp-1 DESCRIPTION", "grp-1 DESCRIPTION_EXTRA", "grp-2 DESCRIPTION", "grp-2 HEADLINE", "grp-2 DESCRIPTION_EXTRA"], JSON.stringify(r));
 });
+
+test("미리 연락할 고객: 잔액이 곧 떨어질 곳 · 심사 반려를 리포트에서 골라 안내 문구까지", async () => {
+  const { balanceAsk, reviewAsk } = await import("../src/adsPages.js"), { makeEnv } = await import("./shim.js"), db = makeEnv().DB;
+  const put = (id, json, at = new Date().toISOString()) => db.prepare("INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,?)").bind(id, json, at).run();
+  const bal = { type: "balance", bizmoney: 84507, daysLeft: 0.34, avgCost: 246237 };
+  await put("1", JSON.stringify({ alerts: [bal], setupPlan: { items: [{ area: "광고 심사", status: "todo", title: "막힌 항목 2개" }] } }));
+  await put("2", JSON.stringify({ alerts: [bal] }), new Date(Date.now() - 5 * 86400000).toISOString());     // 오래된 잔액은 쓰지 않음
+  await put("3", "깨진 글"); await put("4", "{}");
+  const u = await A.urgentOf(db);
+  assert.equal(u.get("1").balance.bizmoney, 84507); assert.equal(u.get("1").review.title, "막힌 항목 2개");
+  assert.equal(u.has("2"), false); assert.equal(u.get("3").balance, null); assert.equal(u.get("4").review, null);
+  assert.match(balanceAsk({ name: "가게" }, bal, "L"), /84,507원 남았습니다.*오늘 안에.*충전/s);
+  assert.match(balanceAsk({ name: "가게" }, { ...bal, daysLeft: 2.2 }, "L"), /2~3일 안에/);
+  assert.match(reviewAsk({ name: "가게" }, "L"), /반려 사유/);
+});

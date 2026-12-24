@@ -155,6 +155,21 @@ export const isManaged = (c) => !!c && (c.managed == null || c.managed === "" ||
 export const listClients = (db) => D.all(db, "SELECT * FROM ads_clients ORDER BY enabled DESC, last_cost DESC, name");
 export const getClient = (db, id) => D.first(db, "SELECT * FROM ads_clients WHERE customer_id=?", String(id));
 export const getClientByToken = (db, token) => D.first(db, "SELECT * FROM ads_clients WHERE token=?", String(token));
+// 콘솔 '곧 멈출 고객 · 심사 반려'용: 리포트 전체(한 곳에 15만 자)를 읽지 않고 필요한 칸만 한 번에. {고객번호: {balance, stopped, review}}
+export async function urgentOf(db, now = Date.now()) {
+  const rows = await D.all(db, `SELECT customer_id, updated_at,
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.alerts') END AS alerts,
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.setupPlan.items') END AS setup FROM ads_reports`);
+  const list = (s) => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v.filter(Boolean) : []; } catch { return []; } };
+  const out = new Map();
+  for (const r of rows) {
+    if (!(now - Date.parse(r.updated_at) < 2 * DAY)) continue;      // 오래된 리포트의 잔액은 지금과 다름
+    const al = list(r.alerts), bal = al.find((a) => a.type === "balance" && Number.isFinite(Number(a.daysLeft)));
+    out.set(String(r.customer_id), { balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null,
+      review: list(r.setup).find((x) => x.area === "광고 심사" && x.status === "todo") || null });
+  }
+  return out;
+}
 export async function getReport(db, id) {
   const r = await D.first(db, "SELECT json, updated_at FROM ads_reports WHERE customer_id=?", String(id));
   if (!r) return null;
