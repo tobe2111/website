@@ -63,6 +63,10 @@
       <li>화면에서 돌려 보며 글자 · 얇은 곳이 뭉개지지 않았는지 확인합니다.</li>
       <li>내려받기 형식을 3MF로 고르면 압축까지 되어 용량이 더 줄어듭니다.</li>
     </ol>
+    <h3 class="tl__h3" id="test">STL 압축, 얼마나 줄어드나요? (직접 재 본 결과)</h3>
+    <p>공룡 머리뼈를 조각한 STL 파일(삼각형 약 88만 개)을 유어팀 도구로 줄여 보았습니다. <strong>모양을 건드리지 않고 3MF로 저장만 해도 원본의 약 23%</strong>가 되고, ZIP으로 압축하는 것보다 작습니다.</p>
+    <div class="tl__fmt"><table><thead><tr><th scope="col">저장 방법</th><th scope="col">용량</th><th scope="col">원본의</th></tr></thead><tbody><tr><th scope="row">원본 STL</th><td>42.2 MB</td><td>100%</td></tr><tr><th scope="row">STL을 ZIP으로 압축</th><td>18.4 MB</td><td>약 44%</td></tr><tr><th scope="row"><b>3MF로 저장 (삼각형 수 그대로)</b></th><td>9.9 MB</td><td><b>약 23%</b></td></tr><tr><th scope="row">절반으로 줄여 STL로 저장</th><td>21.1 MB</td><td>50%</td></tr><tr><th scope="row">절반으로 줄여 3MF로 저장</th><td>5.1 MB</td><td>약 12%</td></tr><tr><th scope="row">4분의 1로 줄여 3MF로 저장</th><td>2.6 MB</td><td>약 6%</td></tr></tbody></table></div>
+    <p class="tl__small">2026년 12월 24일 측정. 다른 조각 모델(34.6 MB)과 받침판(1.8 MB)도 3MF로 저장하면 원본의 21~24%였습니다. 줄어드는 정도는 모델마다 다릅니다.</p>
     <h3 class="tl__h3">용량을 줄일 때 알아 둘 점</h3>
     <ul class="tl__notes">
       <li>3D 스캔 · 조각(스컬핑) 모델은 25% 까지 줄여도 출력물에서는 차이가 거의 보이지 않는 경우가 많습니다.</li>
@@ -83,6 +87,7 @@
       <details><summary><span class="l">Q5</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 모든 처리는 지금 쓰시는 브라우저 안에서만 이루어지고, 파일은 어디에도 전송되지 않습니다. 출력 견적을 보거나 문의할 때만 그 모델이 전송됩니다.</p></div></details>
       <details><summary><span class="l">Q6</span>정말 무료인가요? 횟수 제한은요?</summary><div class="acc__body"><p>네. 회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 만든 파일은 개인 · 상업용 모두 자유롭게 쓰셔도 됩니다.</p></div></details>
       <details><summary><span class="l">Q7</span>용량을 줄인 모델로 출력 견적을 받을 수 있나요?</summary><div class="acc__body"><p>네. '이 결과물 그대로 무료 출력 견적 받기'를 누르면 줄인 모델이 문의서에 붙어 가볍게 보내집니다. 원본 품질 그대로 뽑아야 하면 원본 파일을 따로 보내 주셔도 됩니다.</p></div></details>
+      <details><summary><span class="l">Q8</span>STL 압축은 ZIP과 3MF 중 무엇이 더 작아지나요?</summary><div class="acc__body"><p>3MF가 더 작습니다. 같은 모델로 재 보니 ZIP은 원본의 약 44%, 3MF는 약 23%였습니다. 3MF는 안이 압축되어 있고 삼각형끼리 꼭짓점을 나눠 쓰기 때문입니다. 받는 쪽 프로그램이 3MF를 못 열면 ZIP으로 보내세요.</p></div></details>
     </div>
   </div>
 </section>
