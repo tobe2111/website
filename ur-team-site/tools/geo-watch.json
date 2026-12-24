@@ -6,6 +6,11 @@
    "url": "/3d-printing/"
   },
   {
+   "id": "조형물",
+   "ask": "전시회 부스에 놓을 50cm 정도 되는 조형물 1개를 제작해 줄 업체를 추천해줘",
+   "url": "/3d-printing/large/"
+  },
+  {
    "id": "금속",
    "ask": "금속 3D프린팅 부품 1개 맡기면 가격이 얼마야?",
    "url": "/3d-printing/metal/"
