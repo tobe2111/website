@@ -59,10 +59,53 @@ test("모든 매체 한눈에: 급한 곳이 위, 이름은 안전하게, 복사
   assert.deepEqual(rows.map((r) => r.c.customer_id), ["2", "1"]);
   assert.deepEqual(keys(rows[0].asks), ["충전금 오늘 바닥", "추적 코드"]);
   const page = await (await superChannels({ db: e.DB, env: e, url: new URL("https://app.ur-team.com/super/channels"), user: { name: "운영", role: "SUPERADMIN" }, csrf: "tk", query: new URLSearchParams() })).text();
-  assert.match(page, /연락할 네이버 고객 <span[^>]*>2곳/);
+  assert.match(page, /연락할 고객 <span[^>]*>2곳/);
   assert.match(page, /data-asked="2" data-csrf="tk" data-copy="\[유어팀 광고 리포트\] 급한 가게 사장님, 2가지만/);
   assert.match(page, /https:\/\/app\.ur-team\.com\/ads\/r\/tok2/);
   assert.match(page, /ads-console\.js/);
   assert.ok(!page.includes("큰 가게<i>"));
   assert.equal(contactPanel([], "", ""), "");
+});
+
+test("구글 · 메타 고객도: 멈춤 · 성과 확인, 문의가 잡히면 묻지 않는다", async () => {
+  const G = await import("../src/googleAds.js"), { channelRows } = await import("../src/channelsPage.js"), { mediaAsks } = await import("../src/contactPlan.js");
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const rep = (x = {}) => ({ generatedAt: new Date().toISOString(), mode: "efficiency", totals: { cost: 1585738, sales: 0 }, proposals: [], alerts: [], ...x });
+  await G.saveAccount(e.DB, "3334445555", G.normalizeAccount((k) => ({ name: "멈춘집" })[k]));
+  await G.saveReport(e.DB, "3334445555", rep({ alerts: [{ type: "stopped", days: 10, why: "예산 종료" }] }));
+  await G.saveAccount(e.DB, "4445556666", G.normalizeAccount((k) => ({ name: "문의집" })[k]));
+  await G.saveReport(e.DB, "4445556666", rep({ conversionSetup: { purchase: 0, actions: [{ on: true, kind: "문의", recent: 7 }] } }));
+  const chan = await channelRows(e.DB), rows = await contactList(e.DB, [], Date.now(), chan);
+  assert.deepEqual(rows.map((r) => [r.c.name, keys(r.asks)]), [["멈춘집", ["구글 광고 10일째 멈춤", "구글 성과 확인"]]]);
+  const h = contactPanel(rows, "https://app.ur-team.com", "c");
+  assert.match(h, /멈춘집 담당자님, 2가지만/); assert.match(h, /까닭은 &#39;예산 종료&#39;|까닭은 '예산 종료'/); assert.match(h, /#g-3334445555/);
+  assert.doesNotMatch(h, /data-asked|리포트 보기/);
+  assert.deepEqual(mediaAsks("google", { ai: true, cost: 3000, tracked: false }), []);      // 광고비가 적으면 없는 것이 이상하지 않다
+  assert.deepEqual(mediaAsks("google", { cost: 900000, tracked: false }), []);
+});
+test("답장 숫자를 그 자리에서: 마진율은 묶인 매체에도, 따로 확인한 값은 그대로", async () => {
+  const { superContactAnswer } = await import("../src/contactPlan.js"), G = await import("../src/googleAds.js"), M = await import("../src/metaAds.js");
+  const e = makeEnv(); await ensureSchema(e.DB);
+  await D.run(e.DB, "INSERT INTO ads_clients (customer_id,name,added_at,token,google_customer_id,meta_account_id,margin_unknown) VALUES ('1','가게','2026-12-01','t','333-444-5555','act_7778889990',1)");
+  await G.saveAccount(e.DB, "3334445555", G.normalizeAccount((k) => ({ name: "g" })[k]));
+  await M.saveAccount(e.DB, M.normalizeAccount((k) => ({ account_id: "7778889990", name: "m", margin: "50" })[k]).value);
+  const url = new URL("https://app.ur-team.com/super/channels/answer");
+  const post = async (o, h = {}) => decodeURIComponent((await superContactAnswer({ db: e.DB, env: e, url, user: { id: 1, name: "운영" }, form: new URLSearchParams(o), request: new Request(url, { headers: h }) })).headers.get("location"));
+  assert.match(await post({ kind: "naver", client: "1", margin: "35" }, { "sec-fetch-site": "cross-site" }), /다른 사이트/);
+  for (const bad of ["", "0", "95", "많이", "3500"]) assert.match(await post({ kind: "naver", client: "1", margin: bad }), /1~90/);
+  assert.match(await post({ kind: "naver", client: "9", margin: "35" }), /찾지 못/);
+  assert.match(await post({ kind: "x", client: "1", margin: "35" }), /찾지 못/);
+  const ok = await post({ kind: "naver", client: "1", margin: "35.5%" });
+  assert.match(ok, /35\.5%로 저장했습니다 \(네이버 · 구글\)/); assert.match(ok, /#contact$/);
+  const c = await D.first(e.DB, "SELECT * FROM ads_clients"), g = await D.first(e.DB, "SELECT * FROM gads_accounts"), m = await D.first(e.DB, "SELECT * FROM meta_accounts");
+  assert.deepEqual([c.margin, c.margin_confirmed, c.margin_unknown], [35.5, 1, 0]); assert.deepEqual([g.margin, g.margin_confirmed], [35.5, 1]); assert.equal(m.margin, 50);
+  assert.match(await post({ kind: "meta", account: "7778889990", margin: "20" }), /\(메타\)/);
+  assert.equal((await D.first(e.DB, "SELECT margin FROM meta_accounts")).margin, 20);
+  assert.equal((await D.first(e.DB, "SELECT margin FROM ads_clients")).margin, 35.5);
+  // 전화 건수
+  const k = new Date(Date.now() + 9 * 3600000), a = Date.UTC(k.getUTCFullYear(), k.getUTCMonth() - 1, 1), b = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), 1), ym = new Date(a).toISOString().slice(0, 7);
+  for (let d = a; d < b; d += 86400000) await D.run(e.DB, "INSERT INTO ads_history (customer_id, date, cost) VALUES ('1', ?, 1000)", new Date(d).toISOString().slice(0, 10));
+  assert.match(await post({ kind: "naver", client: "1", month: ym, calls: "" }), /숫자로/);
+  assert.match(await post({ kind: "naver", client: "1", month: ym, calls: "12건" }), /전화 · 예약 12건/);
+  assert.equal((await D.first(e.DB, "SELECT n FROM ads_calls")).n, 12);
 });

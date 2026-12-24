@@ -22,7 +22,7 @@ const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
 const audit = (ctx, action, detail) =>
   D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action, detail }).catch(() => {});
 
-function sameOrigin(ctx) {
+export function sameOrigin(ctx) {
   const o = ctx.request && ctx.request.headers.get("origin");
   const site = ctx.request && ctx.request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") return false;

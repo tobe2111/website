@@ -3,7 +3,7 @@
 // 네이버 리포트 안의 메타 · 구글 칸(revate naverads channels.attach)과 구글 AI 리포트(gads_reports)가 둘 다 있으면
 // 구글 AI 리포트를 쓴다 (구매 전환만 · 원가 반영이 더 정확).
 import { adsSide } from "./adsNav.js";
-import { esc, kstStamp } from "./util.js";
+import { esc, kstStamp, leadConv } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
@@ -30,7 +30,7 @@ function cellOf(rep, link, known = true, now = Date.now(), noSales = "매출 기
   const bal = al.find((x) => x.type === "balance" && Number.isFinite(Number(x.daysLeft)));
   return { cost: Number(t.cost) || 0, sales: Number(t.sales) || 0, tracked, profit: prof && known ? Number(t.profit) || 0 : null,
     why: !tracked ? noSales : !known ? "마진 확인 전" : prof ? "" : "판매가 적어 계산 전",
-    alert: !fresh ? null : al.some((x) => x.type === "stopped") ? { type: "stopped", days: Number(al.find((x) => x.type === "stopped").days) || 0 } : bal ? { type: "balance", days: Number(bal.daysLeft), gone: Number(bal.stoppedDays) || 0 } : null,
+    alert: !fresh ? null : al.some((x) => x.type === "stopped") ? { type: "stopped", days: Number(al.find((x) => x.type === "stopped").days) || 0, why: al.find((x) => x.type === "stopped").why || "" } : bal ? { type: "balance", days: Number(bal.daysLeft), gone: Number(bal.stoppedDays) || 0 } : null,
     at: rep.generatedAt || "", days: Number((rep.period || {}).days) || 0, link,
     // 승인해 바꾼 뒤 나빠진 변경 (되돌린 것은 다음 리포트에서 빠진다)
     worse: (Array.isArray(rep.effects) ? rep.effects : []).filter((e) => e && e.verdict === "나빠짐").length };
@@ -48,7 +48,7 @@ export async function channelRows(db, now = Date.now()) {
   const metaCell = async (a) => {
     const rep = await M.getReport(db, a.account_id);
     const c = cellOf(rep && !(rep.account && rep.account.demo) ? rep : null, `/super/meta#m-${a.account_id}`, Number(a.margin_confirmed) === 1, now);
-    if (c) { c.pending = M.planItems(rep).length; c.ai = true; }
+    if (c) { c.pending = M.planItems(rep).length; c.ai = true; if (!c.tracked && rep.leads && Number(rep.leads.count) > 0) { c.counted = Math.round(Number(rep.leads.count)); c.why = `문의 ${c.counted}건`; } }
     return c;
   };
   const gById = new Map(gAccounts.map((a) => [G.digits(a.customer_id), a]));
@@ -61,6 +61,9 @@ export async function channelRows(db, now = Date.now()) {
     const applied = await G.appliedProposalIds(db, a.customer_id, rep.generatedAt ? new Date(Date.parse(rep.generatedAt) - DAY).toISOString() : "");
     c.pending = (rep.proposals || []).filter((p) => !applied.has(p.id)).length;
     c.ai = true;
+    // 신청 · 문의로 성과를 보는 업체: 매출은 없어도 건수가 잡히면 추적은 되는 것
+    const lead = c.tracked ? null : leadConv(rep.conversionSetup);
+    if (lead && lead.recent > 0) { c.counted = lead.recent; c.why = `문의 · 신청 ${lead.recent}건`; }
     return c;
   };
   // 고객마다 리포트를 차례로 읽으면 고객 수만큼 기다림이 쌓인다(12곳이면 12번). 모두 한꺼번에 읽고, 순서는 그대로 둔다.
@@ -163,7 +166,7 @@ export function todoItems(rows) {
   if (loss.length) out.push(`<b>광고로 손해 보는 광고주 ${loss.length}곳</b>: ${names(loss)}`);
   const ask = rows.filter((r) => [r.naver, r.google, r.meta].some((c) => c && c.why === "마진 확인 전" && c.cost > 0));
   if (ask.length) out.push(`<b>마진율을 물어볼 광고주 ${ask.length}곳</b>: 매출은 잡히는데 마진율을 몰라 남는 돈을 계산하지 못합니다. ${names(ask, cellBy((c) => c.why === "마진 확인 전"))}`);
-  const noSale = (c) => c && c.ai && c.cost > 0 && !c.tracked;      // 구글 · 메타는 태그를 붙여 고칠 수 있음
+  const noSale = (c) => c && c.ai && c.cost > 0 && !c.tracked && !c.counted;      // 구글 · 메타는 태그를 붙여 고칠 수 있음
   const fixT = rows.filter((r) => (r.naver && r.naver.cost > 0 && ["install", "silent"].includes(r.naver.track)) || noSale(r.google) || noSale(r.meta));
   if (fixT.length) out.push(`<b>매출이 안 잡히는데 고칠 수 있는 광고주 ${fixT.length}곳</b>: ${names(fixT, trackLink)}`);
   const call = rows.filter((r) => r.naver && r.naver.askCalls);
@@ -200,7 +203,7 @@ export async function superChannels(ctx) {
   const { db, user, csrf, query } = ctx;
   const [rows, allClients] = await Promise.all([channelRows(db), A.listClients(db)]);
   const clients = allClients.slice(0, 300);
-  const [contacts, origin] = await Promise.all([contactList(db, clients).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
+  const [contacts, origin] = await Promise.all([contactList(db, clients, Date.now(), rows).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
   const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const cost = sum("cost"), tCost = sum("trackedCost"), tSales = sum("trackedSales"), trackedN = rows.filter((r) => r.trackedCost > 0).length;
