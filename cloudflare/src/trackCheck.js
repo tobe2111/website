@@ -8,7 +8,7 @@
 // 결제 완료 페이지는 주문을 해야 열려 직접 볼 수 없다. 그래서 '구매가 잡히는지'는 ②로만 판단한다.
 import { checkWebhookUrl } from "./apiv1.js";
 import { effTracked } from "./ads.js";
-import { KAKAO_CHAT, leadConv } from "./util.js";
+import { KAKAO_CHAT, leadConv, callName } from "./util.js";
 
 const MAX_HTML = 1_500_000;
 const HOPS = 4;
@@ -35,6 +35,8 @@ export async function fetchSite(raw, { fetchImpl = fetch, selfOrigin = "" } = {}
       try { url = new URL(loc, chk.url).toString(); } catch { return { error: "옮겨 가는 주소가 이상합니다." }; }
       continue;
     }
+    // 인증서(또는 중간 인증서)가 덜 설치된 서버: 컴퓨터에서는 열려도 일부 휴대폰 · 앱에서는 경고가 뜰 수 있다
+    if (r.status === 525 || r.status === 526) return { error: "홈페이지의 보안 인증서(https)가 제대로 설치되지 않은 것 같습니다. 일부 휴대폰에서 경고 화면이 뜰 수 있으니 홈페이지 업체에 확인을 부탁하세요." };
     if (!r.ok) return { error: `홈페이지가 열리지 않습니다 (응답 ${r.status}).` };
     const text = String(await r.text()).slice(0, MAX_HTML);
     return { url: chk.url, html: text };
@@ -212,7 +214,7 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
 }
 
 // 고객에게 보낼 문구: 홈페이지에 네이버 확인 코드가 없을 때
-export const trackAsk = (name) => `[유어팀 광고 리포트] ${name || ""} 사장님, 네이버 광고를 보고 온 손님이 실제로 주문 · 문의했는지 아직 셀 수 없는 상태입니다. 홈페이지에 네이버 확인 코드가 없어서입니다.
+export const trackAsk = (name) => `[유어팀 광고 리포트] ${callName(name)}, 네이버 광고를 보고 온 손님이 실제로 주문 · 문의했는지 아직 셀 수 없는 상태입니다. 홈페이지에 네이버 확인 코드가 없어서입니다.
 
 홈페이지를 만든 업체에 아래 안내를 그대로 보내 주세요.
 https://ads.ur-team.com/ads/guide/tracking
@@ -235,7 +237,7 @@ export function fixAsk(sec, { name = "", url = "" } = {}) {
     : `신청이나 결제를 마친 화면에서 '완료' 신호가 ${meta ? "메타" : "구글"}로 가게 해 주세요. 쇼핑몰이면 결제 금액도 함께 보내 주세요.`);
   const page = String(url || "").length > 120 ? String(url).split(/[?#]/)[0].slice(0, 200) : String(url || "");
   const real = a.kind === "lead" && a.signal && !a.tag ? "\n\n그리고 최근 한 달 동안 홈페이지로 들어온 신청이 몇 건이었는지도 알려 주세요. 실제 건수와 비교해 보겠습니다." : "";
-  return `[유어팀 광고 리포트] ${name ? `${name} 담당자님, ` : ""}${m} 광고를 보고 온 손님의 ${a.kind === "lead" && !a.tag && !a.silent ? "신청이 최근 한 달 동안 한 건도 잡히지 않았습니다. 정말 없었는지, 신호가 빠진 것인지 확인이 필요합니다." : "신청 · 구매를 아직 셀 수 없는 상태로 보입니다."} 홈페이지를 만든 업체에 아래 내용을 그대로 보내 주세요.
+  return `[유어팀 광고 리포트] ${callName(name, "담당자님")}, ${m} 광고를 보고 온 손님의 ${a.kind === "lead" && !a.tag && !a.silent ? "신청이 최근 한 달 동안 한 건도 잡히지 않았습니다. 정말 없었는지, 신호가 빠진 것인지 확인이 필요합니다." : "신청 · 구매를 아직 셀 수 없는 상태로 보입니다."} 홈페이지를 만든 업체에 아래 내용을 그대로 보내 주세요.
 
 ${page ? `확인할 페이지: ${page}\n` : ""}${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}
 

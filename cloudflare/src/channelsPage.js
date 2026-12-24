@@ -62,6 +62,7 @@ export async function channelRows(db, now = Date.now()) {
     c.pending = (rep.proposals || []).filter((p) => !applied.has(p.id)).length;
     c.ai = true;
     // 신청 · 문의로 성과를 보는 업체: 매출은 없어도 건수가 잡히면 추적은 되는 것
+    if (!c.tracked && (rep.insights || []).some((x) => x && x.type === "tag_silent")) c.silent = Number(rep.totals.clk) || 0;
     const lead = c.tracked ? null : leadConv(rep.conversionSetup);
     if (lead && lead.recent > 0) { c.counted = lead.recent; c.why = `문의 · 신청 ${lead.recent}건`; }
     return c;
@@ -78,6 +79,7 @@ export async function channelRows(db, now = Date.now()) {
     let google = gCell;
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     const track = A.trackState(c, now), naver = cellOf(rep, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
+    if (naver && naver.why === "마진 확인 전" && c.margin_unknown) naver.why = "마진율 모름으로 표시됨";      // 이미 모른다고 한 고객에게 또 묻지 않는다
     if (naver) { naver.track = track.key; naver.askCalls = track.key === "platform" && naver.cost > 0 && !called.has(String(c.customer_id)); }
     let meta = mCell;
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
