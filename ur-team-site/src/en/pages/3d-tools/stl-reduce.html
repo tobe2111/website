@@ -63,6 +63,10 @@
       <li>Rotate the model on screen and check that text and thin areas are not blurred.</li>
       <li>Choose 3MF as the download format to compress it and make the file even smaller.</li>
     </ol>
+    <h3 class="tl__h3" id="test">STL file compressor test: how much smaller does it get?</h3>
+    <p>We ran a sculpted dinosaur skull (about 880,000 triangles) through UrTeam's free tools. <strong>Saving it as 3MF, with the triangle count unchanged, brought the file down to about 23% of the original</strong>, smaller than zipping the STL.</p>
+    <div class="p3-cmp p3-cmp--fit" style="margin-top:12px"><div class="p3-cmp__scroll"><table><thead><tr><th scope="col">How it was saved</th><th scope="col">Size</th><th scope="col">Of original</th></tr></thead><tbody><tr><th scope="row">Original STL</th><td>42.2 MB</td><td>100%</td></tr><tr><th scope="row">STL compressed as ZIP</th><td>18.4 MB</td><td>about 44%</td></tr><tr><th scope="row"><b>Saved as 3MF (same triangle count)</b></th><td>9.9 MB</td><td><b>about 23%</b></td></tr><tr><th scope="row">Reduced to half, saved as STL</th><td>21.1 MB</td><td>50%</td></tr><tr><th scope="row">Reduced to half, saved as 3MF</th><td>5.1 MB</td><td>about 12%</td></tr><tr><th scope="row">Reduced to a quarter, saved as 3MF</th><td>2.6 MB</td><td>about 6%</td></tr></tbody></table></div></div>
+    <p class="tl__small">Measured on December 24, 2026. Another sculpted model (34.6 MB) and a display base (1.8 MB) also came out at 21 to 24% as 3MF. Results vary by model.</p>
     <h3 class="tl__h3">Good to know</h3>
     <ul class="tl__notes">
       <li>3D scans and sculpted models often show almost no difference in the print even at 25%.</li>
@@ -83,6 +87,7 @@
       <details><summary><span class="l">Q5</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. The model is sent only when you ask to see a print quote.</p></div></details>
       <details><summary><span class="l">Q6</span>Is it free? Is there a limit?</summary><div class="acc__body"><p>Yes. It is free with no sign-up, no payment and no usage limit. You may use the files you make for personal or commercial projects.</p></div></details>
       <details><summary><span class="l">Q7</span>Can I get a print quote with the reduced model?</summary><div class="acc__body"><p>Yes. Press “Get a free print quote for this result” and the reduced, lighter model is attached to the quote form. If the print must match the original quality, you can send the original file separately.</p></div></details>
+      <details><summary><span class="l">Q8</span>Is ZIP or 3MF better for compressing an STL file?</summary><div class="acc__body"><p>3MF is smaller. With the same model, ZIP came out at about 44% of the original and 3MF at about 23%. A 3MF file is compressed inside, and its triangles share vertices. If the other side cannot open 3MF, send a ZIP.</p></div></details>
     </div>
   </div>
 </section>
