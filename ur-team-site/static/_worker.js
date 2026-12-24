@@ -1623,6 +1623,8 @@ async function p3Instant(req, env, url) {
     const gr = raw[lines.indexOf(x)].geo, G = gr && typeof gr === "object" ? { s: (Array.isArray(gr.s) ? gr.s : []).slice(0, 3).map((v) => Math.max(0, Math.min(1e5, +v || 0))), v: Math.max(0, +gr.v || 0), g: Math.max(0, +gr.g || 0), open: Math.max(0, Math.min(1e7, Math.round(+gr.open || 0))) } : null;
     pcheck.push({ item: x.item.slice(0, 80), geo: G && G.s.length === 3 ? G : null, fab: c ? (c.ok ? 1 : 0) : -1 }); } // 손님에게 보여 줄 '출력 전 파일 점검' (공장 응답 글은 싣지 않음)
   if (checks.length) { lead.check = { ok: !lead.checkBad, n: checks.length }; lead.notes = `[자동 파일 검사]\n${checks.join("\n")}`; }
+  const slim = raw.map((r, k) => (+r.slim > 0 ? k + 1 : 0)).filter(Boolean); // 30MB 가 넘어 용량을 줄인 사본으로 견적을 낸 줄
+  if (slim.length) lead.notes = `${lead.notes ? lead.notes + "\n" : ""}[큰 파일] ${lines.length > 1 ? slim.join(", ") + "번 모델은 " : ""}용량을 줄인 사본으로 견적을 냈습니다. 공장에 맡기기 전에 원본 파일로 확인하세요.`;
   lead.files = [];
   for (let k = 0; k < Math.min(10, lines.length); k++) { // 모델 파일: 첫 번째는 leadfile:<id>, 다음부터 leadfile:<id>-2 …
     const file = f.get(k ? "file" + k : "file") || (k === 0 ? f.get("file0") : null);
