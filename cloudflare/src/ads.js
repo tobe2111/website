@@ -1171,6 +1171,14 @@ export const canClientDelete = (a, now = Date.now()) => Number(a.applied) !== 1 
 // 효과: 조치한 날 이후의 기간만으로 된 리포트(최신 리포트의 시작일 ≥ 조치한 날)가 생겨야 잰다.
 // 그 리포트에 항목이 없으면(꺼서 사라짐) 광고비 · 이익을 0 으로 본다.
 export const UNDO_MIN_DROP = 3000, UNDO_DROP_SHARE = 0.5;
+// 비싸고 드물게 팔리는 상품은 구매 한 건만 우연히 빠져도 하루 3,000원을 넘김 → 줄어든 이익이 '구매 4건어치'도 넘어야 역효과로 봄.
+// 싼 상품은 3,000원이 더 커서 지금과 같음. 근거: revate SIMULATION.md '자동 되돌리기 기준 다시 재기 (12-24)'
+export const UNDO_MIN_SALES = 4;
+export function profitPerSale(report) {
+  const t = (report && report.totals) || {};
+  const conv = Number(t.conv) || 0;
+  return conv > 0 ? Math.max(0, ((Number(t.profit) || 0) + (Number(t.cost) || 0)) / conv) : 0;      // 광고비를 빼기 전 구매 한 건의 이익
+}
 export const UNDO_MIN_CLICKS = 20, UNDO_CPC_RISE = 1.3;   // 매출 모르는 항목: 조치 전 클릭이 이만큼은 있어야 · 클릭 단가가 이 배수 넘게 오르면 역효과
 export function actionEffect(a, report, coupang, today = kstToday()) {
   let before = {};
@@ -1214,8 +1222,29 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
     return out;
   }
   const drop = (Number(b.profit) || 0) - (Number(after.profit) || 0);
-  out.worse = drop > Math.max(UNDO_MIN_DROP, Math.abs(Number(b.profit) || 0) * UNDO_DROP_SHARE);
+  const oneSale = a.platform === "coupang" ? 0 : profitPerSale(report) / (Number(p.days) || win);
+  out.worse = drop > Math.max(UNDO_MIN_DROP, UNDO_MIN_SALES * oneSale, Math.abs(Number(b.profit) || 0) * UNDO_DROP_SHARE);
   return out;
+}
+// 계정 전체 매출이 함께 줄었으면(비수기 · 수요 감소) 그만큼은 이 조치 탓이 아님: 다른 항목의 매출이 줄어든 비율을 빼고도 역효과인지.
+// 12-24: 실제 계정에서 아무 조치도 안 한 날로 재 보니 60일 안에 35%가 '역효과'로 보였음. 앞뒤 일별 기록이 모자라면 예전처럼 판단(true)
+export const UNDO_TREND_FLOOR = 0.2;
+export async function worseThanAccount(db, cid, a, effect, report) {
+  let b = {};
+  try { b = JSON.parse(a.before_json || "{}") || {}; } catch {}
+  const p = periodOf("naver", report, null);
+  if (effect.basis === "activity" || !b.since || !b.until || !p || !p.since || !p.until || !(Number(b.sales) > 0)) return true;
+  const sum = (x, y) => D.first(db, "SELECT COUNT(*) AS n, SUM(conv) AS conv, SUM(sales) AS sales FROM ads_history WHERE customer_id=? AND date>=? AND date<=?", String(cid), x, y);
+  const [h0, h1] = [await sum(b.since, b.until), await sum(p.since, p.until)];
+  if (!h0 || !h1 || Number(h0.n) < 20 || Number(h1.n) < 20) return true;
+  const after = effect.after || {}, pre = effect.before || {};
+  const others0 = Number(h0.sales) / h0.n - (Number(pre.sales) || 0), others1 = Number(h1.sales) / h1.n - (Number(after.sales) || 0);
+  const oneSale = Number(h0.conv) > 0 ? Number(h0.sales) / Number(h0.conv) : 0;
+  if (!(oneSale > 0) || others0 * h0.n < 5 * oneSale) return true;          // 견줄 다른 매출이 구매 5건도 안 됨
+  const f = Math.min(1, Math.max(UNDO_TREND_FLOOR, others1 / others0));
+  const gross = (Number(pre.profit) || 0) + (Number(pre.cost) || 0);          // 광고비를 빼기 전 하루 이익
+  const drop = gross * f - (Number(pre.cost) || 0) - (Number(after.profit) || 0);
+  return drop > Math.max(UNDO_MIN_DROP, Math.abs(Number(pre.profit) || 0) * UNDO_DROP_SHARE);
 }
 // 되돌리기 기한: 효과는 조치 뒤 한 기간(보통 28일)이 다 찬 리포트가 와야 재므로, 결과를 보고 되돌릴 시간을 남긴다
 export const UNDO_DAYS = 60;
@@ -2189,6 +2218,10 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       if (controlUnder(report, { adgroupId: iid.startsWith("grp-") ? iid : (ap0.adgroupId || ""), campaignId: iid.startsWith("cmp-") ? iid : "" })) continue;
       const [first] = actionsWithEffect([chain[0]], report, null);
       if (!first || !first.effect || first.effect.measuring || !first.effect.worse) continue;
+      if (!(await worseThanAccount(db, client.customer_id, chain[0], first.effect, report))) {
+        skipped.push({ name: chain[0].item_name, reason: "이익이 줄었지만 계정 전체가 함께 줄어 이 조치 탓이 아님, 되돌릴 것이 지금은 없음" });
+        continue;
+      }
       // 되돌리면 광고비가 늘어나는 경우(낮춘 입찰가 · 끈 광고를 되살림)도 광고비 한도 · 최고 입찰가를 똑같이 지킴
       let apL = {};
       try { apL = JSON.parse(chain[chain.length - 1].apply_json || "{}") || {}; } catch {}
