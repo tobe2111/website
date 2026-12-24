@@ -587,7 +587,7 @@ test("대시보드 조회 수: 고객이 열면 세고, 운영사가 미리 보�
 test("위험 표시: 오래된 리포트 · 손해 · 이상 신호 · 추적 없음 · 이탈 위험", () => {
   const now = Date.parse("2026-11-30T00:00:00Z");
   const old = new Date(now - 40 * 86400000).toISOString();
-  const c = { enabled: 1, email: "", added_at: old, last_view_at: "", last_at: new Date(now - 3 * 86400000).toISOString(), last_mode: "profit", last_profit: -1, last_alerts: 2 };
+  const c = { enabled: 1, email: "", added_at: old, last_view_at: "", last_at: new Date(now - 3 * 86400000).toISOString(), last_mode: "profit", margin_confirmed: 1, last_profit: -1, last_alerts: 2 };
   const r = A.risksOf(c, { recent: 100, prev: 1000, first: "2026-10-01" }, now, "2026-11-30");
   assert.deepEqual(r.map((x) => x.key), ["stale", "loss", "alerts", "churn"]);
   assert.equal(r.find((x) => x.key === "churn").why.length, 3);

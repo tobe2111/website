@@ -377,3 +377,17 @@ test("미리 연락할 고객: 잔액이 곧 떨어질 곳 · 심사 반려를 �
   assert.match(balanceAsk({ name: "가게" }, { ...bal, daysLeft: 2.2 }, "L"), /2~3일 안에/);
   assert.match(reviewAsk({ name: "가게" }, "L"), /반려 사유/);
 });
+
+test("콘솔: 마진율을 모르는 고객의 임시 손익은 '손해 중'으로 치지 않고, 빈칸 마진은 확인 처리하지 않음", async () => {
+  const c = { last_at: new Date().toISOString(), last_mode: "profit", last_cost: 100, last_profit: -50 };
+  const has = (x, k) => A.risksOf({ ...c, ...x }).some((r) => r.key === k);
+  assert.equal(has({}, "loss"), false); assert.equal(has({ margin_confirmed: 1 }, "loss"), true);
+  assert.equal(has({ last_mode: "efficiency", last_cost: 0 }, "notrack"), false);      // 광고를 안 하는 곳에 추적 설치를 권하지 않음
+  const { makeEnv } = await import("./shim.js"), db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "9101", name: "빈칸" }, { id: "9102", name: "적음" }]);
+  const form = new URLSearchParams([["id", "9101"], ["id", "9102"], ["confirmed", "1"], ["email_9101", "a@example.com"], ["on_9101", "1"], ["margin_9101", ""],
+    ["email_9102", "b@example.com"], ["on_9102", "1"], ["margin_9102", "40"]]);
+  await A.superAdsQuickStart({ db, form, env: {}, user: { id: 1, email: "s@e.kr" }, req: new Request("http://localhost/"), query: new URLSearchParams() });
+  const a = await A.getClient(db, "9101"), b = await A.getClient(db, "9102");
+  assert.deepEqual([a.enabled, a.margin_confirmed, b.margin, b.margin_confirmed], [1, 0, 40, 1]);
+});

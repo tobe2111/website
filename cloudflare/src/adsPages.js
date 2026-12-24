@@ -1261,7 +1261,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
   const sum = (k) => on.reduce((a, c) => a + (Number(c[k]) || 0), 0);
   const kpi = (k, v, u = "") => `<div class="kpi"><span class="kpi-k">${esc(k)}</span><b class="kpi-v">${v}${u ? `<small class="ads-kpi-unit">${esc(u)}</small>` : ""}</b></div>`;
-  const profit = sum("last_profit");
+  const profit = on.filter(A.marginKnown).reduce((a, c) => a + (Number(c.last_profit) || 0), 0);      // 기본 마진 25%로 낸 임시값은 더하지 않음
 
   // 켜면 좋은데 꺼져 있는 것: 설정 안쪽에 묻혀 며칠씩 그대로 남던 일 (투모로우 12-07~12 확장 운영 꺼짐 · 제외 키워드 잠김)
   const verified = await verifiedP;
@@ -1289,12 +1289,12 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <form method="post" action="/super/ads/quick-start" class="ads-quick">
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
       <div class="ads-quick-head" aria-hidden="true"><span>고객 · 최근 28일 광고비</span><span>받을 메일</span><span>마진율 %</span><span>발송</span></div>
-      ${qs.map((c) => `<div class="ads-quick-row"><input type="hidden" name="id" value="${esc(c.customer_id)}" />
+      ${qs.map((c, i) => `${i === 3 ? `<details class="ads-help"><summary>나머지 ${qs.length - 3}곳 더 보기</summary>` : ""}<div class="ads-quick-row"><input type="hidden" name="id" value="${esc(c.customer_id)}" />
         <div class="ads-quick-name"><b>${esc(c.name)}</b><span class="ads-muted ads-small">${won(c.last_cost)}${c.last_mode === "efficiency" ? (A.clientTracked(c) ? " · 클릭 효율로 판단" : A.clientPlatform(c) ? ` · 광고가 ${A.clientPlatform(c)}로 감` : " · 전환 추적 없음") : ""}</span>
           <span class="ads-quick-ask">${askButton(c, `${origin}/ads/r/${c.token}`, csrf)}<span class="ads-small ${askedLine(c).again ? "ads-down" : "ads-muted"}" data-asked-line="${esc(c.customer_id)}">${esc(askedLine(c).text)}</span></span></div>
         <label><span class="sr-only">${esc(c.name)} 받을 메일</span><input type="text" name="email_${esc(c.customer_id)}" value="${esc(c.email)}" placeholder="ceo@example.com" autocomplete="off" /></label>
-        <label><span class="sr-only">${esc(c.name)} 마진율</span><input type="number" name="margin_${esc(c.customer_id)}" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
-        <label class="ads-check"><input type="checkbox" name="on_${esc(c.customer_id)}" value="1" /> 켜기</label></div>`).join("")}
+        <label><span class="sr-only">${esc(c.name)} 마진율</span><input type="number" name="margin_${esc(c.customer_id)}" value="${c.margin_confirmed ? esc(c.margin) : ""}" placeholder="모름" min="1" max="100" step="0.5" inputmode="decimal" /></label>
+        <label class="ads-check"><input type="checkbox" name="on_${esc(c.customer_id)}" value="1" /> 켜기</label></div>`).join("")}${qs.length > 3 ? "</details>" : ""}
       <div class="ads-client-toggles"><label class="ads-check"><input type="checkbox" name="confirmed" value="1" /> 적은 마진율은 고객에게 확인한 값입니다</label>
         <button class="btn btn-primary btn-sm">한 번에 저장</button></div>
     </form></section>` : "";
@@ -1323,12 +1323,14 @@ export async function superAds(ctx, { issued = "" } = {}) {
   // 오늘 손볼 곳, 고객마다 가장 급한 한 가지(높은 경고 · 끌 키워드 · 예산 옮기기 · 올릴 키워드). 광고비 큰 순서로 10곳
   const todoRows = [];
   const poolReps = await poolP;
+  const contact = new Set([...halted, ...low.map((x) => x.c)].map((c) => c.customer_id));      // 위 두 칸에 이미 나온 고객
   for (const [pi, c] of pool.entries()) {
+    if (halted.includes(c)) continue;                       // 멈춘 광고는 다시 켜는 것이 먼저
     const r = poolReps[pi];
     if (!r) continue;
     const its = (Array.isArray(r.items) ? r.items : []).filter((i) => i && Number(i.cost) > 0);
     const top = (v, k) => its.filter((i) => i.verdict === v).sort((x, y) => (Number(y[k]) || 0) - (Number(x[k]) || 0))[0];
-    const hi = (Array.isArray(r.alerts) ? r.alerts : []).find((x) => x && x.level === "높음");
+    const hi = (Array.isArray(r.alerts) ? r.alerts : []).find((x) => x && x.level === "높음" && !contact.has(c.customer_id));
     const stop = top("중단 검토", "cost"), shift = Array.isArray(r.budgetShift) ? r.budgetShift[0] : null, up = top("증액", "profit");
     const what = hi ? ["경고", hi.title] : stop ? ["끄기", `'${stop.name}' 광고 끄기 검토, 광고비 ${won(stop.cost)}`]
       : shift ? ["예산", `'${shift.from}' → '${shift.to}' 하루 ${won(shift.amount)}`] : up ? ["올리기", `'${up.name}' 입찰가 올리기`] : null;
@@ -1424,8 +1426,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
     const link = `${origin}/ads/r/${c.token}`;
     const last = c.last_at
       ? `<div class="ads-cm"><span>최근 28일 광고비</span><b>${won(c.last_cost)}</b></div>
-         <div class="ads-cm"><span>실제 이익</span><b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b></div>
-         <div class="ads-cm"><span>전환매출</span><b>${won(c.last_sales)}</b></div>
+         ${c.last_mode === "profit" ? `<div class="ads-cm"><span>실제 이익</span>${A.marginKnown(c) ? `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>` : "<b>마진 확인 전</b>"}</div>` : ""}
+         ${c.last_mode === "profit" || Number(c.last_sales) > 0 ? `<div class="ads-cm"><span>전환매출</span><b>${won(c.last_sales)}</b></div>` : ""}
          <div class="ads-cm-at">${c.last_alerts ? `<span class="badge badge-no">경고 ${Number(c.last_alerts)}건</span> ` : ""}<span class="ads-muted">${esc(String(c.last_at).replace("T", " ").slice(0, 16))} 기준</span></div>`
       : `<span class="ads-muted">아직 리포트 없음</span>`;
     const search = `${c.name} ${c.naver_name} ${c.login_id} ${c.customer_id} ${c.manager || ""}`.toLowerCase();
@@ -1567,7 +1569,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   };
 
   const board = clients.length ? (() => {
-    const today = clients.filter((c) => risk.get(c.customer_id).length)
+    const today = clients.filter((c) => risk.get(c.customer_id).length && !contact.has(c.customer_id))
       .sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id)) || b.last_cost - a.last_cost).slice(0, 5);
     const planCell = (c) => Number(c.last_plan_n) > 0
       ? `${Number(c.last_plan) > 0 ? `<b>한 달 약 ${won(c.last_plan)}</b>` : ""}<span class="ads-sub2">할 일 ${Number(c.last_plan_n)}개${c.autopilot ? " · 자동 운영 중" : ""}</span>` : "-";
@@ -1579,7 +1581,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${A.isManaged(c) ? "AI 관리" : "관리 꺼짐"} · ${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
       <td>${esc(c.manager || "-")}</td><td class="ads-l">${riskBadges(c) || '<span class="ads-muted">-</span>'}</td>
       <td>${c.last_at ? won(c.last_cost) : "-"}</td>
-      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">' + (A.clientTracked(c) ? "효율 기준" : A.clientPlatform(c) ? `${esc(A.clientPlatform(c))} 광고` : "추적 없음") + "</span>" : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
+      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">' + (A.clientTracked(c) ? "효율 기준" : A.clientPlatform(c) ? `${esc(A.clientPlatform(c))} 광고` : "추적 없음") + "</span>" : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : !A.marginKnown(c) ? '<span class="ads-muted">마진 확인 전</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
       <td>${planCell(c)}</td>
       <td>${c.coupang_at ? `<b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b>` : "-"}</td>
       <td>${c.last_at ? esc(stamp(c.last_at)) : "-"}</td><td>${Number(c.view_count) || 0}회${c.last_view_at ? `<span class="ads-sub2">${esc(stamp(c.last_view_at))}</span>` : ""}</td></tr>`;
@@ -1592,7 +1594,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <p class="ads-small ads-muted">자동 운영이 꺼져 있어 아무도 안 하고 있는 '지금 할 일'의 효과입니다. 고객을 열어 <b>자동 운영</b>을 켜면 다음 날부터 안전장치 안에서 알아서 합니다.</p>
         <ol>${idle.slice(0, 5).map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> 한 달 약 ${won(c.last_plan)} · 할 일 ${Number(c.last_plan_n)}개</li>`).join("")}</ol></div>` : ""}
       ${today.length ? `<div class="ads-today"><b>오늘 챙길 고객</b><ol>${today.map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> ${riskBadges(c)}</li>`).join("")}</ol></div>`
-        : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
+        : `<p class="panel-hint">${contact.size ? "위에서 연락할 고객 말고는 " : "지금 "}챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
       <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>할 일 효과</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
       <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
       <details class="ads-help ads-small"><summary>표시 뜻</summary>      <p>메일 주소 틀림: 받은 사람이 자기 메일이 아니라고 함, 주소 확인과 링크 재발급 필요. 고객이 메일 끔: 메일의 '그만 받기'를 누름. 되돌리기 요청: 고객이 자동 운영이 바꾼 것을 되돌리려 했지만 광고비 한도에 막힘, 연락 필요. 고객이 되돌림: 최근 14일에 3번 이상 직접 되돌림. 이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p></details>
@@ -1629,6 +1631,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <span class="ads-small ads-muted">새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.</span></div>
     </form></details>`;
 
+  // 리포트는 있는데 28일 동안 광고비가 0원인 곳은 접어 둠 (새로 넣어 아직 리포트가 없는 고객은 그대로 보임)
+  const resting = (c) => !!c.last_at && !(Number(c.last_cost) > 0) && !c.enabled && clients.length > 5;
   const listPanel = `<section class="panel" id="clients">
     <div class="ads-row"><h2 class="panel-title">고객사 <span class="badge badge-muted">${clients.length}곳</span></h2>
       <div class="ads-row ads-list-ctl">
@@ -1641,7 +1645,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <label class="ads-small">시험용 한 번에 켜기, 받을 메일이 빈 고객은 <input type="email" name="email" required placeholder="내 메일" autocomplete="email" /></label>
       <button class="btn btn-ghost btn-xs">메일 빈 ${clients.filter((c) => !c.enabled && !String(c.email || "").trim()).length}곳 켜기</button></form>` : ""}
     ${addPanel}
-    ${clients.length ? `<div class="ads-clients">${clients.map(row).join("")}</div>`
+    ${clients.length ? `<div class="ads-clients">${clients.filter((c) => !resting(c)).map(row).join("")}</div>${clients.some(resting) ? `<details class="ads-help" data-idle-fold><summary>광고비가 없는 고객 ${clients.filter(resting).length}곳</summary><div class="ads-clients">${clients.filter(resting).map(row).join("")}</div></details>` : ""}`
       : `<p class="empty">아직 고객이 없습니다. 위 <b>고객 추가</b>로 넣거나, 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 들어옵니다.</p>`}
     <details class="ads-help ads-small"><summary>용어 · 쿠팡 · 발송 주기 도움말</summary>
       <p><b>마진율</b>: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · <b>자연구매</b>: 광고가 없어도 샀을 구매 비율 · <b>최소 클릭</b>: 이보다 적으면 '판단 보류'</p>
@@ -1681,8 +1685,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <div class="kpi-sec"><div class="kpi-grid">
         ${kpi("전체 고객", clients.length, "곳")}
         ${kpi("발송 켜짐", on.length, "곳")}
-        ${kpi("발송 고객 28일 광고비", Math.round(sum("last_cost")).toLocaleString("ko-KR"), "원")}
-        ${kpi("발송 고객 28일 실제 이익", Math.round(profit).toLocaleString("ko-KR"), "원")}
+        ${on.length ? kpi("발송 고객 28일 광고비", Math.round(sum("last_cost")).toLocaleString("ko-KR"), "원") + kpi("발송 고객 28일 실제 이익", Math.round(profit).toLocaleString("ko-KR"), "원")
+          : kpi("전체 고객 28일 광고비", Math.round(clients.reduce((a, c) => a + (Number(c.last_cost) || 0), 0)).toLocaleString("ko-KR"), "원") + kpi("연락할 고객 (멈춤 · 충전)", contact.size, "곳")}
       </div></div>
       ${keyRisk}
       ${keyPanel}
