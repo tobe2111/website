@@ -1350,3 +1350,23 @@ test("시험 등록한 키워드가 네이버 검수에서 반려되면: 끄고 
   assert.equal(new Set(posted).size, posted.length, posted.join());
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("되돌리기: 비싼 상품은 구매 4건어치 넘게 줄어야 역효과 · 계정 전체가 함께 줄었으면 조치 탓이 아님 (12-24)", async () => {
+  const day = (n) => new Date(Date.parse("2026-12-20T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  const row = { id: 1, platform: "naver", item_id: "nkw-z", item_name: "Z", op: "bid_down", done_at: "2026-12-20T01:00:00.000Z", applied: 1, undone_at: "",
+    before_json: JSON.stringify({ cost: 280000, sales: 1400000, profit: 280000, days: 28, since: day(-28), until: day(-1), perDay: { cost: 10000, sales: 50000, profit: 10000 } }) };
+  const rep = (profit, sales, totals) => ({ period: { since: day(1), until: day(28), days: 28 }, totals, items: [{ id: "nkw-z", cost: 280000, clk: 100, sales, profit }] });
+  const worse = (r) => A.actionEffect(row, r, null, day(30));
+  // 하루 1만 → 3천원으로 줄었음. 구매 한 건의 이익이 1만원이면 역효과, 7만원이면(4건 = 하루 1만원) 우연일 수 있음
+  assert.equal(worse(rep(84000, 910000, { cost: 1000000, profit: 1000000, conv: 200 })).worse, true);
+  assert.equal(worse(rep(84000, 910000, { cost: 1000000, profit: 1100000, conv: 30 })).worse, false);
+  // 계정 전체 매출: 그대로면 되돌림, 다른 항목도 절반 아래로 줄었으면 되돌리지 않음
+  const db = makeEnv().DB, bad = rep(-140000, 350000, { cost: 1000000, profit: 1000000, conv: 200 });
+  const fill = async (cid, after) => { for (let i = -28; i <= 28; i++) if (i) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES (?,?,?,?,?,?,?)", cid, day(i), 50000, 50000, 100, 5, i < 0 ? 250000 : after); };
+  await fill("9101", 212500); await fill("9102", 92500);
+  const e = worse(bad);
+  assert.equal(e.worse, true);
+  assert.equal(await A.worseThanAccount(db, "9101", row, e, bad), true);
+  assert.equal(await A.worseThanAccount(db, "9102", row, e, bad), false);
+  assert.equal(await A.worseThanAccount(db, "9103", row, e, bad), true);      // 일별 기록이 없으면 예전 기준
+});
