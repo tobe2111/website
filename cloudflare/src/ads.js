@@ -1826,7 +1826,7 @@ export function marginGate(client, report, task) {
   return "";
 }
 // 네이버 검수에서 반려됐는가 (엔진 optimize.review_block 과 같은 기준: 값 이름은 네이버가 바꿀 수 있어 넓게)
-const isRejected = (x) => /REJECT/i.test(`${(x && x.inspectStatus) || ""} ${(x && x.statusReason) || ""}`);
+const isRejected = (x) => /REJECT|(^|\s)(AD|KEYWORD|AD_EXTENSION)_DISAPPROVED/i.test(`${(x && x.inspectStatus) || ""} ${(x && x.statusReason) || ""}`);
 // 반응형 광고는 제목마다 따로 검수함: 광고는 살아 있어도 새로 넣은 제목이 모두 반려됐으면 예전과 같은 제목만 나가니 시험이 아님.
 // fresh = 등록할 때 새로 넣은 제목들. 하나라도 살아 있거나, 목록에서 찾지 못하면(모르면) 반려로 보지 않음
 export function newTextsRejected(ad, fresh) {
