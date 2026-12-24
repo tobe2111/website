@@ -108,6 +108,18 @@ test("네이버 고객에서 구매 추적 점검으로: 묶인 구글 · 메타
   assert.equal(trackUrl({ customer_id: "222" }), "/super/track?naver=222");
 });
 
+test("구글도 며칠째 멈췄는지 · 매출이 안 잡히면 점검표로", async () => {
+  const { todoItems, superChannels } = await import("../src/channelsPage.js");
+  const e = makeEnv();
+  await G.saveAccount(e.DB, "3334445555", G.normalizeAccount((k) => ({ name: "멈춘집" })[k]));
+  await G.saveReport(e.DB, "3334445555", { generatedAt: new Date().toISOString(), mode: "efficiency", totals: { cost: 1585738, sales: 0, profit: 0 }, proposals: [], alerts: [{ type: "stopped", days: 10 }] });
+  const t = todoItems(await channelRows(e.DB)).join("\n");
+  assert.match(t, /광고가 멈춘 광고주 1곳/);
+  assert.match(t, /매출이 안 잡히는데 고칠 수 있는 광고주 1곳.*\/super\/track\?gads=3334445555/);
+  const page = await (await superChannels({ db: e.DB, user: { name: "운영", role: "SUPERADMIN" }, csrf: "c", query: new URLSearchParams() })).text();
+  assert.match(page, /광고 10일째 멈춤/);
+});
+
 test("오늘 할 일: 나빠진 변경부터, 승인 대기 · 손해 · 멈춘 분석", async () => {
   const { todoItems } = await import("../src/channelsPage.js");
   const cell = (o) => ({ cost: 1, sales: 1, profit: 1, at, link: "/super/gads#g-1", pending: 0, worse: 0, ...o });

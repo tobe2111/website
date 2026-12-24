@@ -221,11 +221,20 @@ export function effectsBlock(report, undo = null) {
 }
 
 // 이상 신호: 그날 바로 알아야 하는 일 (어제 광고비 급증 · 광고 멈춤). 분석이 report.alerts 로 보냄
-export function alertsBlock(report) {
+// 며칠째 멈춘 구글 · 메타 광고를 고객에게 물어볼 때 붙여 넣을 문구. 일부러 끈 것일 수 있어 묻는 말로, 까닭은 매체가 알려 준 것만
+export const KAKAO_CHAT = "https://pf.kakao.com/_AITdn/chat";
+export function stopAsk(kind, name, al) {
+  const m = kind === "meta" ? "메타(인스타그램 · 페이스북)" : "구글", n = Number(al.days) || 1;
+  const how = al.why ? `${m}에서 확인되는 까닭은 '${String(al.why)}'입니다.` : `결제 수단에 문제가 있거나, 광고가 검토에서 거절됐거나, ${kind === "meta" ? "광고세트가 꺼진" : "캠페인이 꺼졌거나 끝난"} 것일 수 있습니다.`;
+  return `[유어팀 광고 리포트] ${name ? `${name} 담당자님, ` : ""}${m} 광고가 ${n > 1 ? `${n}일째` : "어제"} 나가지 않${n > 1 ? "고 있습니다" : "았습니다"}.\n\n${how}\n\n일부러 멈추신 거라면 그대로 두셔도 됩니다. 아니라면 답장 주세요, 함께 확인해 드리겠습니다.\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
+}
+
+export function alertsBlock(report, kind = "", name = "") {
+  const fresh = Date.now() - Date.parse((report && report.generatedAt) || "") < 2 * 86400000 && !(report.account && report.account.demo);   // 오래된 리포트로 '지금 멈췄다'고 묻지 않게
   const al = Array.isArray(report && report.alerts) ? report.alerts : [];
   if (!al.length) return "";
   const held = Number(report.heldGrow) || 0;
-  return `<div class="ads-alerts" role="alert">${al.map((x) => `<div class="ads-alert${x.level === "주의" ? " is-warn" : ""}"><b>${esc(x.title)}</b><p>${esc(x.detail)}</p></div>`).join("")}
+  return `<div class="ads-alerts" role="alert">${al.map((x) => `<div class="ads-alert${x.level === "주의" ? " is-warn" : ""}"><b>${esc(x.title)}</b><p>${esc(x.detail)}</p>${kind && fresh && x.type === "stopped" ? `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(stopAsk(kind, name, x))}">고객에게 물어볼 문구 복사</button>` : ""}</div>`).join("")}
     ${held ? `<p class="ads-small ads-muted">그래서 늘리는 제안 ${held}건은 이번에 내지 않았습니다. 원인을 확인하면 다음 리포트에서 다시 판단합니다.</p>` : ""}</div>`;
 }
 
@@ -261,7 +270,7 @@ function reportBlock(a, report, applied, undo = null) {
   // 리포트 요약 줄: 앞의 '- ' 를 떼고 목록으로. 위 숫자 칸과 같은 말(광고비 · 남은 돈)은 두 번 쓰지 않는다
   const comment = (report.comment || []).map((l) => String(l || "").replace(/^\s*[-·•]\s*/, "").trim())
     .filter((l) => l && !/^최근 \d+일 .*광고비.*인정 매출|^실제로 남은 돈/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
-  const alerts = alertsBlock(report);
+  const alerts = alertsBlock(report, "google", a.name);
   return `${alerts}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
     <div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${won(t.cost)}</b></div>
@@ -352,7 +361,7 @@ export async function superGads(ctx) {
         구글 자동 입찰 캠페인은 입찰가 대신 목표 광고 수익률 · 예산으로 조정하고, 여러 캠페인이 함께 쓰는 예산 · 입찰 전략은 건드리지 않습니다.</p>
     </div></div></div></section>`;
   return html(layout({ title: "구글 광고", console: "super", user, body, csrf, head: CSS(),
-    scripts: `<script src="${assetUrl("/js/gads.js")}" defer></script>` }), 200, NOSTORE);
+    scripts: `<script src="${assetUrl("/js/gads.js")}" defer></script><script src="${assetUrl("/js/ads-console.js")}" defer></script>` }), 200, NOSTORE);
 }
 
 export async function superGadsAdd(ctx) {

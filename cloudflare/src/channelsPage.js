@@ -28,7 +28,7 @@ function cellOf(rep, link, known = true, now = Date.now(), noSales = "매출 기
   const bal = al.find((x) => x.type === "balance" && Number.isFinite(Number(x.daysLeft)));
   return { cost: Number(t.cost) || 0, sales: Number(t.sales) || 0, tracked, profit: prof && known ? Number(t.profit) || 0 : null,
     why: !tracked ? noSales : !known ? "마진 확인 전" : prof ? "" : "판매가 적어 계산 전",
-    alert: !fresh ? null : al.some((x) => x.type === "stopped") ? { type: "stopped" } : bal ? { type: "balance", days: Number(bal.daysLeft), gone: Number(bal.stoppedDays) || 0 } : null,
+    alert: !fresh ? null : al.some((x) => x.type === "stopped") ? { type: "stopped", days: Number(al.find((x) => x.type === "stopped").days) || 0 } : bal ? { type: "balance", days: Number(bal.daysLeft), gone: Number(bal.stoppedDays) || 0 } : null,
     at: rep.generatedAt || "", days: Number((rep.period || {}).days) || 0, link,
     // 승인해 바꾼 뒤 나빠진 변경 (되돌린 것은 다음 리포트에서 빠진다)
     worse: (Array.isArray(rep.effects) ? rep.effects : []).filter((e) => e && e.verdict === "나빠짐").length };
@@ -105,7 +105,7 @@ export async function channelRows(db, now = Date.now()) {
 function cellHtml(c, label = "") {
   const l = label ? ` data-l="${label}"` : "";
   if (!c) return `<td class="ads-muted ch-empty"${l}>-</td>`;
-  const al = !c.alert ? "" : ` · <b class="ch-loss">${c.alert.type === "stopped" ? "광고 멈춤" : c.alert.gone ? "충전금 바닥, 멈춤" : c.alert.days < 1 ? "충전금 오늘 바닥" : `충전금 ${Math.floor(c.alert.days)}일치`}</b>`;
+  const al = !c.alert ? "" : ` · <b class="ch-loss">${c.alert.type === "stopped" ? (c.alert.days > 1 ? `광고 ${c.alert.days}일째 멈춤` : "광고 멈춤") : c.alert.gone ? "충전금 바닥, 멈춤" : c.alert.days < 1 ? "충전금 오늘 바닥" : `충전금 ${Math.floor(c.alert.days)}일치`}</b>`;
   const p = c.profit == null ? `<span class="ads-muted">${esc(c.why || "이익 계산 전")}</span>`
     : `<span class="${c.profit < 0 ? "ch-loss" : "ch-gain"}">${won(c.profit)}</span>`;
   return `<td${l}><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${al}${c.pending ? ` · 제안 ${c.pending}건` : ""}${c.worse ? ` · <b class="ch-loss">나빠짐 ${c.worse}건</b>` : ""}</span></td>`;
@@ -139,6 +139,8 @@ export async function superChannelsLink(ctx) {
 
 // 오늘 할 일: 표를 다 훑지 않아도 손댈 곳이 먼저 보이게. 급한 것(나빠진 변경)부터.
 const firstLink = (r) => { const c = [r.google, r.meta, r.naver].find((x) => x && (x.worse || x.pending)) || r.naver || r.google || r.meta; return c ? c.link : "/super/channels"; };
+const trackLink = (r) => (r.client && !(r.google && r.google.ai && r.google.cost > 0 && !r.google.tracked) ? `/super/track?naver=${r.client}`
+  : r.google ? `/super/track?gads=${String(r.google.link).split("#g-")[1] || ""}` : firstLink(r));
 export function todoItems(rows) {
   const names = (list, link = firstLink) => list.slice(0, 4).map((r) => `<a href="${esc(link(r))}">${esc(r.name)}</a>`).join(", ") + (list.length > 4 ? ` 외 ${list.length - 4}곳` : "");
   const cellBy = (f) => (r) => ([r.naver, r.google, r.meta].find((c) => c && f(c)) || { link: firstLink(r) }).link;
@@ -156,8 +158,9 @@ export function todoItems(rows) {
   if (loss.length) out.push(`<b>광고로 손해 보는 광고주 ${loss.length}곳</b>: ${names(loss)}`);
   const ask = rows.filter((r) => [r.naver, r.google, r.meta].some((c) => c && c.why === "마진 확인 전" && c.cost > 0));
   if (ask.length) out.push(`<b>마진율을 물어볼 광고주 ${ask.length}곳</b>: 매출은 잡히는데 마진율을 몰라 남는 돈을 계산하지 못합니다. ${names(ask, cellBy((c) => c.why === "마진 확인 전"))}`);
-  const fixT = rows.filter((r) => r.naver && r.naver.cost > 0 && ["install", "silent"].includes(r.naver.track));
-  if (fixT.length) out.push(`<b>매출이 안 잡히는데 고칠 수 있는 광고주 ${fixT.length}곳</b>: ${names(fixT, (r) => `/super/track?naver=${r.client}`)}`);
+  const noSale = (c) => c && c.ai && c.cost > 0 && !c.tracked;      // 구글 · 메타는 태그를 붙여 고칠 수 있음
+  const fixT = rows.filter((r) => (r.naver && r.naver.cost > 0 && ["install", "silent"].includes(r.naver.track)) || noSale(r.google) || noSale(r.meta));
+  if (fixT.length) out.push(`<b>매출이 안 잡히는데 고칠 수 있는 광고주 ${fixT.length}곳</b>: ${names(fixT, trackLink)}`);
   const stale = rows.filter((r) => r.stale);
   if (stale.length) out.push(`<b>분석이 사흘 넘게 멈춘 광고주 ${stale.length}곳</b>: 자동 실행을 확인해 주세요. ${names(stale)}`);
   return out;
