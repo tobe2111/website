@@ -436,7 +436,8 @@ const marginText = (rules) => rules.map((r) => `${r.match}=${r.margin}`).join(",
 export function normalizeAccount(get, prev = {}) {
   return {
     name: cap(str(get("name")), 100) || prev.name || "",
-    margin: Math.round(clamp(get("margin"), 1, 100, prev.margin ?? 25) * 10) / 10,
+    margin: str(get("margin")) !== "" ? Math.round(clamp(get("margin"), 1, 100, prev.margin ?? 25) * 10) / 10 : get("margin") == null ? prev.margin ?? 25 : 25,
+    marginConfirmed: get("margin") == null ? Number(prev.margin_confirmed) === 1 : str(get("margin")) !== "",      // 빈칸 = 모름
     organic: Math.round(clamp(get("organic"), 0, 90, prev.organic ?? 0) * 10) / 10,
     minClicks: Math.round(clamp(get("min_clicks"), 1, 100000, prev.min_clicks ?? 30)),
     vat: on(get("vat")),
@@ -454,14 +455,14 @@ export function normalizeAccount(get, prev = {}) {
 }
 export async function saveAccount(db, cid, s) {
   const id = digits(cid);
-  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, report_email, margin_rules, auto_apply, setup_brief, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, report_email, margin_rules, auto_apply, setup_brief, margin_confirmed, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
     ON CONFLICT(customer_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
       vat=excluded.vat, refund_rate=excluded.refund_rate, conv_basis=excluded.conv_basis, brand_terms=excluded.brand_terms,
       max_daily_cost=excluded.max_daily_cost, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email,
-      margin_rules=excluded.margin_rules, auto_apply=excluded.auto_apply, setup_brief=excluded.setup_brief, updated_at=datetime('now')`,
+      margin_rules=excluded.margin_rules, auto_apply=excluded.auto_apply, setup_brief=excluded.setup_brief, margin_confirmed=excluded.margin_confirmed, updated_at=datetime('now')`,
   id, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.refundRate, s.convBasis, s.brandTerms, s.maxDailyCost, s.managed ? 1 : 0, s.memo, s.reportEmail || "",
-  s.marginRules || "", s.autoApply ? 1 : 0, s.setupBrief || "");
+  s.marginRules || "", s.autoApply ? 1 : 0, s.setupBrief || "", s.marginConfirmed ? 1 : 0);
 }
 export async function deleteAccount(db, cid) {
   const id = digits(cid);
@@ -470,7 +471,7 @@ export async function deleteAccount(db, cid) {
 }
 // 자동 실행이 분석에 쓰는 설정 (naverads Settings.from_dict 와 같은 이름)
 export function settingsOut(a) {
-  return { margin: Number(a.margin), organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
+  return { margin: Number(a.margin), marginConfirmed: Number(a.margin_confirmed) === 1, organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
     refundRate: Number(a.refund_rate) || 0, convBasis: a.conv_basis || "purchase",
     brandTerms: str(a.brand_terms) ? str(a.brand_terms).split(/\s*,\s*/).filter(Boolean) : [],
     marginRules: parseMarginRules(a.margin_rules), setup: parseSetupBrief(a.setup_brief) };
@@ -865,15 +866,27 @@ export async function connectClient(env, cid, opts = {}) {
 export const GADS_WATCH_KEY = "gads_watch";
 const WATCH_AT = 9 * 60 + 30;          // 09:30 KST, 07:40 자동 실행이 끝나고도 넉넉히
 const STALE_HOURS = 30;
+// 관리자 계정에 이미 연결돼 있는데 콘솔에 아직 추가하지 않은 광고주 (테스트 · 중지 계정 빼고). 화면이 목록으로 보여 준다
+export async function findClients(env, db, opts = {}) {
+  if (!googleAdsReady(env) || !digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID)) return [];
+  const r = await checkConnection(env, db, opts);
+  if (!r.ok) throw new Error((r.steps.find((s) => !s.ok) || {}).text || "광고주 목록을 읽지 못했습니다.");
+  return newClients(r.children);
+}
+export const newClients = (children) => (children || []).filter((c) => !c.registered && !c.test && c.enabled).slice(0, 50).map((c) => ({ id: c.id, name: c.name }));
 export async function watchGads(env, now = Date.now(), send = null, opts = {}) {
   const db = env.DB;
   const t = new Date(now + 9 * 3600 * 1000), today = t.toISOString().slice(0, 10);
   if (t.getUTCHours() * 60 + t.getUTCMinutes() < WATCH_AT) return { skipped: "early" };
   let prev = null;
   try { prev = JSON.parse((await D.getSetting(db, GADS_WATCH_KEY)) || "null"); } catch {}
-  if (prev && prev.date === today) return { skipped: "done" };
+  if (prev && prev.date === today && prev.found) return { skipped: "done" };
   const accounts = (await listAccounts(db)).filter((a) => a.managed);
-  const out = { date: today, at: new Date(now).toISOString(), accounts: accounts.length, problems: [] };
+  const out = { date: today, at: new Date(now).toISOString(), accounts: accounts.length, problems: [], found: [] };
+  try {
+    const { withStoredKeys } = await import("./keys.js");
+    out.found = await findClients(await withStoredKeys(env, db, db), db, opts);
+  } catch (e) { out.findError = hintOf(e); }      // 못 찾아도 아래 점검은 그대로
   if (accounts.length) {
     const { withStoredKeys } = await import("./keys.js");
     const env2 = await withStoredKeys(env, db, db).catch(() => env);
@@ -924,6 +937,7 @@ const mesc = (x) => String(x ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", 
 export async function weeklyMail(db, account, report, now = Date.now()) {
   const name = account.name || dashed(account.customer_id);
   const t = report.totals || {}, prof = report.mode === "profit";
+  const known = Number(account.margin_confirmed) === 1;      // 마진율을 모르면 남은 돈을 말하지 않음
   const since = new Date(now - 7 * DAY).toISOString();
   const acts = await D.all(db, "SELECT * FROM gads_actions WHERE customer_id=? AND status='applied' AND done_at > ? ORDER BY id DESC LIMIT 20", digits(account.customer_id), since);
   const eff = Array.isArray(report.effects) ? report.effects : [];
@@ -932,13 +946,13 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
   const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
     ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, mwon(t.cost))}
-    ${prof ? row("광고로 생긴 매출", mwon(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) + row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", mwon(t.profit)) : ""}</table>`;
+    ${prof ? row("광고로 생긴 매출", mwon(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", mwon(t.profit)) : ""}</table>`;
   const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
     `<li style="margin:3px 0">${mesc(OPS[x.op] || x.op)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(show(UNIT[x.op], x.before_v))} → ${mesc(show(UNIT[x.op], x.after_v))})</span></li>`).join("")}</ul>`
     : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. 데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다.</p>`;
   const good = eff.filter((e) => e.verdict === "좋아짐").slice(0, 3);
   const effLine = eff.length ? `<p style="margin:6px 0">그동안 바꾼 것 ${eff.length}건을 바꾸기 전과 비교했더니 <b>${Number(sm.better) || 0}건이 좋아졌습니다</b>.`
-    + (Number(sm.profitGain) > 0 ? ` 남는 돈이 바꾸기 전보다 <b>${mwon(sm.profitGain)}</b> 늘었고,` : "")
+    + (known && Number(sm.profitGain) > 0 ? ` 남는 돈이 바꾸기 전보다 <b>${mwon(sm.profitGain)}</b> 늘었고,` : "")
     + (Number(sm.negSaved) > 0 ? ` 돈만 쓰던 검색어를 막아 <b>${mwon(sm.negSaved)}</b>을 아꼈습니다.` : "") + `</p>`
     + (good.length ? `<ul style="padding-left:18px;margin:6px 0">${good.map((e) => `<li style="margin:3px 0">${mesc(e.label)} · ${mesc(e.name)}: 광고비 ${mwon((e.before || {}).cost)} → ${mwon((e.after || {}).cost)}</li>`).join("")}</ul>` : "")
     + `<p style="margin:6px 0;font-size:12px;color:#86868b">바꾼 날 앞뒤를 같은 날수로 견준 값이라 계절 · 경쟁 영향도 섞여 있습니다.</p>` : "";

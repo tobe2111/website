@@ -507,3 +507,23 @@ test("처음 세팅안: 요청 칸 저장 · 자동 실행에 넘김 · 구글�
   await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", setup_business: "" })[k], await acct()));
   assert.equal((await acct()).setup_brief, "");
 });
+
+test("찾은 광고주: 등록 · 테스트 · 중지 계정은 빼고, 옛 점검 기록이면 같은 날에도 한 번 더 찾음 · 마진 빈칸은 '모름'", async () => {
+  const { setSetting } = await import("../src/db.js");
+  G.forgetTokens();
+  const j = (data) => ({ ok: true, status: 200, json: async () => data });
+  const fetchImpl = async (u) => String(u).includes("oauth2") ? j({ access_token: "a", expires_in: 3600 }) : String(u).endsWith("listAccessibleCustomers") ? j({ resourceNames: [] })
+    : j({ results: [["1234567890", "가상몰"], ["2223334444", "새 곳"], ["3334445555", "시험", true], ["4445556666", "중지", false, "CANCELED"]]
+      .map(([id, descriptiveName, testAccount = false, status = "ENABLED"]) => ({ customerClient: { id, descriptiveName, testAccount, status } })) });
+  await setSetting(env.DB, G.GADS_WATCH_KEY, JSON.stringify({ date: "2026-12-20", problems: [] }));
+  const r = await G.watchGads({ ...keys, DB: env.DB }, Date.parse("2026-12-20T03:00:00Z"), async () => ({ sent: true }), { fetchImpl });
+  assert.deepEqual(r.found, [{ id: "2223334444", name: "새 곳" }]);
+  const blank = G.normalizeAccount((k) => ({ margin: "" })[k]);
+  assert.deepEqual([blank.margin, blank.marginConfirmed], [25, false]);
+  assert.equal(G.normalizeAccount((k) => ({ margin: "40" })[k]).marginConfirmed, true);
+  await G.saveAccount(env.DB, "2223334444", blank);
+  const a = await G.getAccount(env.DB, "2223334444");
+  assert.equal(G.settingsOut(a).marginConfirmed, false);
+  assert.doesNotMatch((await G.weeklyMail(env.DB, a, { ...report(), mode: "profit", totals: { cost: 1, sales: 2, profit: 3 } })).html, /광고로 남은 돈/);
+  await G.deleteAccount(env.DB, "2223334444");
+});

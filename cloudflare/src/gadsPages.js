@@ -51,7 +51,7 @@ function settingsForm(a, csrf) {
     <div class="form-two">
       ${a ? "" : `<label>구글 고객 ID <small>광고 계정 오른쪽 위 10자리</small><input type="text" name="customer_id" required inputmode="numeric" placeholder="123-456-7890" pattern="\\d{3}-?\\d{3}-?\\d{4}" /></label>`}
       <label>이름<input type="text" name="name" value="${v("name", "")}" maxlength="100" placeholder="고객사 이름" /></label>
-      <label>마진율 % <small>판매가에서 원가·배송·수수료 뺀 비율</small><input type="number" name="margin" value="${v("margin", 25)}" min="1" max="100" step="0.1" /></label>
+      <label>마진율 % <small>판매가에서 원가·배송·수수료 뺀 비율</small><input type="number" name="margin" value="${a && Number(a.margin_confirmed) === 1 ? esc(a.margin) : ""}" min="1" max="100" step="0.1" placeholder="모르면 비워 두기" /></label>
       <label>자연구매 % <small>광고 없어도 샀을 구매</small><input type="number" name="organic" value="${v("organic", 0)}" min="0" max="90" step="0.1" /></label>
       <label>최소 클릭 <small>이보다 적으면 판단 보류</small><input type="number" name="min_clicks" value="${v("min_clicks", 30)}" min="1" max="100000" /></label>
       <label>반품·취소 %<input type="number" name="refund_rate" value="${v("refund_rate", 0)}" min="0" max="80" step="0.1" /></label>
@@ -242,9 +242,9 @@ export function setupBlock(a, report, csrf, made = false) {
 
 function reportBlock(a, report, applied, undo = null) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>구글 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
-  const t = report.totals || {}, prof = report.mode === "profit";
+  const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
   const camps = (report.campaigns || []).slice(0, 12).map((c) => `<tr><td>${esc(c.name)}<span class="ads-sub2">${esc(c.channelKo || "")} · ${esc(c.biddingKo || "")}</span></td>
-    <td>${won(c.cost)}</td><td>${prof ? pct(c.realRoas) : "-"}</td><td>${prof ? won(c.profit) : "-"}</td>
+    <td>${won(c.cost)}</td><td>${prof ? pct(c.realRoas) : "-"}</td><td>${prof && known ? won(c.profit) : "-"}</td>
     <td class="ads-l"><span class="ads-v ${VCLASS[c.verdict] || "v-wait"}">${esc(c.verdict)}</span>${c.note ? `<span class="ads-sub2">${esc(c.note)}</span>` : ""}</td></tr>`).join("");
   // 리포트 요약 줄: 앞의 '- ' 를 떼고 목록으로. 위 숫자 칸과 같은 말(광고비 · 남은 돈)은 두 번 쓰지 않는다
   const comment = (report.comment || []).map((l) => String(l || "").replace(/^\s*[-·•]\s*/, "").trim())
@@ -254,9 +254,10 @@ function reportBlock(a, report, applied, undo = null) {
     <div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${won(t.cost)}</b></div>
       <div class="kpi"><span class="kpi-k">인정 매출</span><b class="kpi-v">${prof ? won(t.sales) : "-"}</b></div>
-      <div class="kpi"><span class="kpi-k">실제 ROAS · 손익분기 ${pct(report.breakEvenRoas)}</span><b class="kpi-v">${prof ? pct(t.realRoas) : "-"}</b></div>
-      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${prof ? won(t.profit) : "-"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 ROAS${known ? ` · 손익분기 ${pct(report.breakEvenRoas)}` : ""}</span><b class="kpi-v">${prof ? pct(t.realRoas) : "-"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${!prof ? "-" : known ? won(t.profit) : "마진 확인 전"}</b></div>
     </div>
+    ${prof && !known ? `<p class="honest-line">마진율을 아직 넣지 않아 <b>마진율이 15%든 60%든 결론이 같은 제안만</b> 보여 줍니다.${held ? ` 미뤄 둔 제안이 ${held}건 있습니다.` : ""} 아래 '계정 설정'에 마진율을 넣으면 다음 분석부터 모두 나옵니다. 캠페인 판정과 적용 효과의 이익은 25%로 가정한 참고값입니다.</p>` : ""}
     ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
     ${insightsBlock(report.insights)}
     ${undo ? setupBlock(a, report, undo.csrf, (undo.actions || []).some((x) => x.op === "setup" && x.proposal_id === `setup:${report.generatedAt}`)) : ""}
@@ -304,7 +305,7 @@ export async function superGads(ctx) {
   const prep = [
     [!missing.length, "구글 열쇠 넣기", `<a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")} 를 넣습니다. 받는 법은 revate 저장소 <code>googleads/README.md</code>.`],
     [!!G.digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID), "관리자 계정 번호 넣기", "열쇠 칸에 <code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>(관리자 계정 10자리)를 넣으면 연결된 광고주를 골라 추가할 수 있습니다."],
-    [accounts.length > 0, "광고 계정 추가", "아래 '구글 계정 추가'에 고객 ID 와 마진율을 넣습니다."],
+    [accounts.length > 0, "광고 계정 추가", "아래 목록에서 고르거나 '구글 계정 추가'에 고객 ID 를 넣습니다. 마진율은 나중에 넣어도 됩니다."],
     [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동 실행 뒤에 제안이 올라옵니다."],
   ];
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">구글 연결 ${prepBadge(prep)}</h2>
@@ -313,8 +314,17 @@ export async function superGads(ctx) {
       <span class="ads-small ads-muted">로그인과 연결된 광고주 목록을 읽기만 해서 확인</span></div>
     <div data-gads-check-out aria-live="polite"></div>
   </section>`;
-  const addPanel = `<details class="panel panel-fold" id="gads-add"${accounts.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
-    <p class="panel-hint">광고주의 <b>고객 ID</b>(광고 계정 오른쪽 위 10자리)와 마진율만 넣으면 됩니다. 관리자 계정(MCC)에 아직 없는 계정이면 <b>연결 초대를 자동으로 보내고</b>, 광고주가 수락하면 다음 아침 자동 실행부터 분석해 제안을 올립니다. 이미 연결된 계정은 위 <b>연결 확인</b>을 눌러 목록에서 골라 채울 수 있습니다.</p>
+  // 관리자 계정에 이미 연결된 광고주: 매일 아침 찾아 둔 목록에서 골라 한 번에 추가 (번호를 손으로 치지 않게)
+  const have = new Set(accounts.map((a) => G.digits(a.customer_id)));
+  const found = ((watch && Array.isArray(watch.found) && watch.found) || []).filter((c) => c && G.validCid(c.id) && !have.has(c.id));
+  const foundPanel = found.length ? `<section class="panel" id="gads-found"><h2 class="panel-title">아직 추가하지 않은 광고주 <span class="badge badge-wait">${found.length}곳</span></h2>
+    <p class="panel-hint">관리자 계정에 이미 연결된 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
+    <form method="post" action="${HERE}/found"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
+      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b><span class="ads-sub2">${esc(G.dashed(c.id))}</span></span></label>
+        <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="100" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
+      <div class="ads-row"><button class="btn btn-primary btn-sm">고른 광고주 추가</button></div></form></section>` : "";
+  const addPanel = `<details class="panel panel-fold" id="gads-add"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
+    <p class="panel-hint">광고주의 <b>고객 ID</b>(광고 계정 오른쪽 위 10자리)만 넣으면 됩니다. 마진율은 알면 넣고 모르면 비워 두세요. 관리자 계정(MCC)에 아직 없는 계정이면 <b>연결 초대를 자동으로 보내고</b>, 광고주가 수락하면 다음 아침 자동 실행부터 분석해 제안을 올립니다. 이미 연결된 계정은 위 <b>연결 확인</b>을 눌러 목록에서 골라 채울 수 있습니다.</p>
     ${settingsForm(null, csrf)}</details>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">구글 광고</h1>
@@ -322,6 +332,7 @@ export async function superGads(ctx) {
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     <div class="console-grid">${side("gads")}<div class="console-main">
       ${keyPanel}
+      ${foundPanel}
       ${addPanel}
       ${blocks.join("") || `<p class="empty">아직 등록한 구글 계정이 없습니다. 위 <b>구글 계정 추가</b>로 넣어 주세요.</p>`}
       <p class="honest-line">자동으로 바꾸지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다.
@@ -344,6 +355,23 @@ export async function superGadsAdd(ctx) {
     .catch((e) => ({ state: "FAILED", text: `연결 초대를 보내지 못했습니다: ${G.hintOf(e)}` }));
   await audit(ctx, "구글광고계정추가", `고객 ID ${G.dashed(cid)} · 연결 ${link.state}`);
   return back(`${HERE}#g-${cid}`, `추가했습니다. ${link.text}`, link.state === "FAILED");
+}
+
+// 찾아 둔 광고주를 골라 한 번에 추가. 목록에 있던 번호만 받는다 (이미 연결된 계정이라 초대는 보내지 않음)
+export async function superGadsFound(ctx) {
+  const { db, form } = ctx;
+  let watch = null;
+  try { watch = JSON.parse((await D.getSetting(db, G.GADS_WATCH_KEY)) || "null"); } catch {}
+  const names = new Map(((watch && watch.found) || []).map((c) => [String(c.id), c.name]));
+  let n = 0;
+  for (const id of new Set(form.getAll("id").map(String))) {
+    if (!names.has(id) || await G.getAccount(db, id)) continue;
+    await G.saveAccount(db, id, G.normalizeAccount((k) => ({ name: names.get(id), margin: form.get(`margin_${id}`) || "" })[k]));
+    n++;
+  }
+  if (!n) return back(HERE, "추가할 광고주를 골라 주세요.", true);
+  await audit(ctx, "구글광고계정추가", `찾은 광고주 ${n}곳`);
+  return back(HERE, `${n}곳을 추가했습니다. 다음 아침부터 분석합니다.`);
 }
 
 // [연결 초대 보내기]: 등록해 둔 계정에 관리자 계정 연결 초대를 (다시) 보낸다
@@ -381,6 +409,11 @@ export async function superGadsCheck(ctx) {
   const { withStoredKeys } = await import("./keys.js");
   const env = await withStoredKeys(ctx.env, ctx.db, ctx.db);
   const r = await G.checkConnection(env, ctx.db).catch((e) => ({ ok: false, steps: [{ ok: false, text: G.hintOf(e) }], children: [] }));
+  if (r.ok) {      // 방금 읽은 목록으로 '아직 추가하지 않은 광고주'도 새로 고침
+    let w = null;
+    try { w = JSON.parse((await D.getSetting(ctx.db, G.GADS_WATCH_KEY)) || "null"); } catch {}
+    await D.setSetting(ctx.db, G.GADS_WATCH_KEY, JSON.stringify({ ...(w || { date: "", at: "", accounts: 0, problems: [] }), found: G.newClients(r.children) })).catch(() => {});
+  }
   return json(r, 200, NOSTORE);
 }
 

@@ -875,3 +875,6 @@
 
 /* 메일의 "자동 운영 켜기" 링크(#mode)로 왔을 때 머리글에 가리지 않게 */
 .ads-setsec{scroll-margin-top:80px}
+/* 준비 단계의 긴 열쇠 이름이 휴대폰에서 칸을 밀어내지 않게 */
+.ads-prep code{overflow-wrap:anywhere}
+.ads-prep li>div{min-width:0}

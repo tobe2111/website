@@ -48,6 +48,7 @@ export async function channelRows(db, now = Date.now()) {
     const rep = await G.getReport(db, a.customer_id);
     const c = cellOf(rep && !(rep.account && rep.account.demo) ? rep : null, `/super/gads#g-${G.digits(a.customer_id)}`);
     if (!c) return null;
+    if (Number(a.margin_confirmed) !== 1) c.profit = null;      // 마진율을 모르면 이익을 말하지 않음
     const applied = await G.appliedProposalIds(db, a.customer_id, rep.generatedAt ? new Date(Date.parse(rep.generatedAt) - DAY).toISOString() : "");
     c.pending = (rep.proposals || []).filter((p) => !applied.has(p.id)).length;
     c.ai = true;
