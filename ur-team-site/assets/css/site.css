@@ -4999,6 +4999,10 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 
 /* 견적 근거 (올린 파일 정보) */
 .tl__basis { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); }
+.tl__qfix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 14px; padding: 12px 14px; border-left: 3px solid #b3261e; background: #fdf3f2; }
+.tl__qfix p { flex: 1 1 260px; margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.tl__qfix b { display: block; color: var(--ink); }
+.tl__qfix button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--ink); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .tl__basis summary { cursor: pointer; font-size: 15px; font-weight: 700; }
 .tl__basis dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 12px 0 0; }
 .tl__basis dl > div { min-width: 0; }
