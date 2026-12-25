@@ -82,7 +82,7 @@
       if (r) r.focus({ preventScroll: true });
     });
   });
-  function vszOn(v) { $$("[data-vsz]").forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-vsz") === String(v) ? "true" : "false"); }); }
+  function vszOn(v) { $$("[data-vsz]:not([data-vsz=phone])").forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-vsz") === String(v) ? "true" : "false"); }); }
   $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); vszOn(b.getAttribute("data-sz")); }); });
   // 출시 알림 칸은 제목과 단추만 보이게 접어 둔다. 단추나 '출시 알림 받기' 링크를 누르면 펼쳐진다
   var folds = $$("form.nt").map(function (f) {
@@ -138,8 +138,12 @@
     if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { seen = es[es.length - 1].isIntersecting; tick(); }, { threshold: .4 }).observe(ul);
   });
   // 뷰어 바로 위 크기 단추: 100% 와 140% 는 구매 상자와 함께 바뀐다
+  var von = $('[data-vsz][aria-pressed="true"]'), vlast = von ? von.getAttribute("data-vsz") : "100";
   $$("[data-vsz]").forEach(function (b) { b.addEventListener("click", function () {
     var v = b.getAttribute("data-vsz"); if (!viewer) return;
+    var pb = $('[data-vsz="phone"]'), ph = function (on) { viewer.cmp(on); if (pb) pb.setAttribute("aria-pressed", on ? "true" : "false"); };
+    if (v === "phone") { var on = b.getAttribute("aria-pressed") !== "true"; if (on && $('[data-vsz="real"][aria-pressed="true"]')) $('[data-vsz="' + vlast + '"]').click(); ph(on); return; } // 휴대폰과 비교: 크기 단추와 따로 켜고 끈다
+    if (v === "real") ph(false); else vlast = v;
     if (v === "real") { viewer.real(+b.getAttribute("data-n") || 0, +b.getAttribute("data-realmm") || 0, b.getAttribute("data-lbl")); vszOn(v); return; }
     var s = $('[data-sz="' + v + '"]'); if (s) s.click(); else { viewer.len(+b.getAttribute("data-len")); vszOn(v); } }); });
 
@@ -319,14 +323,14 @@
       "in vec3 aP; in vec3 aN; in float aL; uniform mat4 uVP, uW; out vec3 vN; out vec3 vW; out vec3 vO; out float vL;\n" +
       "void main(){ vec4 w = uW * vec4(aP, 1.0); vN = mat3(uW) * aN; vW = w.xyz; vO = aP; vL = aL; gl_Position = uVP * w; }"));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float;\n" +
-      "in vec3 vN; in vec3 vW; in vec3 vO; in float vL; out vec4 o; uniform vec3 uBone, uEye; uniform float uAlpha; uniform int uPass, uFossil, uHide;\n" +
+      "in vec3 vN; in vec3 vW; in vec3 vO; in float vL; out vec4 o; uniform vec3 uBone, uEye; uniform float uAlpha, uS; uniform int uPass, uFossil, uHide;\n" +
       "bool is(float a){ return abs(vL - a) < .5; }\n" +
       "float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n" +
       "float nz(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }\n" +
       "void main(){\n" +
       " if (is(20.)) { float r = length(vO.xz); if (r > 1.) discard; o = vec4(0., 0., 0., .55 * pow(1. - r, 1.6)); return; }\n" +
       " bool bone = vL < 3.5; if (uHide == 1 && !bone) discard; if (uPass == 1 && !bone) discard; if (uPass == 0 && bone && uAlpha < .99) discard;\n" +
-      " vec3 n = normalize(vN); vec3 V = normalize(uEye - vW); if (dot(n, V) < 0.) n = -n;\n" +
+      " vec3 n = normalize(is(5.) ? cross(dFdx(vW), dFdy(vW)) : vN); vec3 V = normalize(uEye - vW); if (dot(n, V) < 0.) n = -n;\n" +
       " vec3 base = uBone; float gloss = .22, shin = 28.;\n" +
       " if (bone && uFossil == 1) { float m = nz(vO * .09) * .6 + nz(vO * .35) * .4; base = mix(vec3(.25,.15,.08), vec3(.62,.45,.28), m); }\n" +
       " if (is(4.)) { base = vec3(.74,.76,.80); gloss = .9; shin = 60.; }\n" +
@@ -334,7 +338,7 @@
       " else if (is(5.)) { base = vec3(.09,.09,.10); gloss = .12; }\n" +
       " else if (is(9.)) { base = vec3(.16,.16,.17); gloss = .5; shin = 40.; }\n" +
       " else if (is(10.)) { base = vec3(.02,.02,.03); gloss = 1.2; shin = 90.; }\n" +
-      " vec3 L1 = normalize(vec3(.45, .8, .55)), L2 = normalize(vec3(-.6, .3, -.4));\n" +
+      " vec3 L1 = normalize(vec3(.45, .8, .55)), L2 = normalize(vec3(-.6, .3, -.4)); L1.xz *= uS; L2.xz *= uS;\n" +
       " float df = max(dot(n, L1), 0.), fl = max(dot(n, L2), 0.), hemi = .5 + .5 * n.y;\n" +
       " float sp = pow(max(dot(n, normalize(L1 + V)), 0.), shin) * gloss, rim = pow(1. - max(dot(n, V), 0.), 3.) * .25;\n" +
       " vec3 c = base * (.20 + .18 * hemi + .70 * df + .18 * fl) + sp + rim * vec3(.9,.92,1.);\n" +
@@ -352,7 +356,7 @@
       return v;
     }
     // 모형: 사이트의 보기 전용 모형 형식 (점 개수 · 삼각형 개수 · 최솟값 · 눈금 + uint16 좌표 · 점마다 부위 번호 · uint16 삼각형)
-    var M = null, P = null, F = null, H = null, len0 = +box.getAttribute("data-len") || 0, RM = null, kC = 0, kT = 0;
+    var M = null, P = null, F = null, H = null, len0 = +box.getAttribute("data-len") || 0, RM = null, kC = 0, kT = 0, cmp = false;
     function build(buf) {
       var h = new DataView(buf), n = h.getUint32(0, true), m = h.getUint32(4, true), f = function (i) { return h.getFloat32(8 + i * 4, true); };
       var q = new Uint16Array(buf, 32, n * 3), lab8 = new Uint8Array(buf, 32 + n * 6, n), idx = new Uint16Array(buf, 32 + n * 7 + (n % 2), m * 3);
@@ -368,6 +372,17 @@
       for (i = 0; i < n; i++) if (lab[i] < 3.5) blo = Math.min(blo, pos[i * 3 + 1]);
       for (i = 0; i < n * 3; i += 3) for (k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], pos[i + k]); hi[k] = Math.max(hi[k], pos[i + k]); }
       M = { v: vao(pos, nrm, lab, idx), count: m * 3, lo: lo, hi: hi, native: Math.max(hi[0] - lo[0], hi[2] - lo[2]), blo: blo < 1e9 ? blo : lo[1] };
+      // 머리 방향: 파일마다 +z 또는 -z. 머리(0)가 없으면 꼬리(3)의 반대쪽. 처음 모습은 늘 머리가 왼쪽
+      var zs = [0, 0], zn = [0, 0], blz = [1e9, -1e9];
+      for (i = 0; i < n; i++) { if (lab[i] < 3.5) { blz[0] = Math.min(blz[0], pos[i * 3 + 2]); blz[1] = Math.max(blz[1], pos[i * 3 + 2]); } k = lab8[i] === 0 ? 0 : lab8[i] === 3 ? 1 : -1; if (k >= 0) { zs[k] += pos[i * 3 + 2]; zn[k]++; } }
+      var mid = (blz[0] + blz[1]) / 2; M.dir = zn[0] ? (zs[0] / zn[0] >= mid ? 1 : -1) : zn[1] ? (zs[1] / zn[1] >= mid ? -1 : 1) : 1;
+      yaw = Y0 = M.dir * (Math.PI / 2 - TURN);
+      // 화면에 맞출 때 쓰는 점: 고르게 뽑은 점 + 26방향 끝점
+      var pick = function (from, to) { var o = [], all = []; for (var i = 0; i < n; i++) if (lab[i] >= from && lab[i] < to) all.push(i); if (!all.length) return o;
+        var add = function (i) { o.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]); }, st = Math.max(1, Math.floor(all.length / 500)); for (i = 0; i < all.length; i += st) add(all[i]);
+        for (var a = -1; a < 2; a++) for (var b = -1; b < 2; b++) for (var c = -1; c < 2; c++) if (a || b || c) { var best = -1e9, bi = 0; all.forEach(function (i) { var v = a * pos[i * 3] + b * pos[i * 3 + 1] + c * pos[i * 3 + 2]; if (v > best) { best = v; bi = i; } }); add(bi); }
+        return o; };
+      M.bone = pick(0, 3.5); M.base = pick(3.5, 6);
       F = vao(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), new Float32Array(12), new Float32Array([20, 20, 20, 20]), new Uint16Array([0, 1, 2, 0, 2, 3]));
       phone(); person();
     }
@@ -400,9 +415,8 @@
       P = { v: vao(new Float32Array(pos), new Float32Array(nrm), new Float32Array(lab)), count: pos.length / 3 };
     }
     // 카메라
-    // 처음 보이는 모습: data-pose="돌림,높이,거리,흔들림" (티렉스 포효 = 첫 사진처럼 눈높이로 가까이). 흔들림이 있으면 한 바퀴 돌지 않고 그만큼만 천천히 좌우로 움직인다
-    var PO = (box.getAttribute("data-pose") || "").split(",").map(Number), fit = PO[2] || 1, sway = PO[3] || 0, swT = 0;
-    var yaw = PO[0] || 1.2, pitch = PO.length > 1 ? PO[1] : 0.32, dist = 0, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0;
+    // 처음 보이는 모습: 모든 모형이 머리 왼쪽 옆모습에서 머리 쪽으로 TURN 만큼 돌린 각도. 한 바퀴 돌지 않고 SWAY 만큼만 천천히 좌우로 움직인다
+    var TURN = 0.35, SWAY = 0.26, FOV = 0.62, Y0 = 1.2, swT = 0, yaw = 1.2, pitch = 0.14, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0, cam = null, goal = null, gKey = "";
     var col = [0.93, 0.92, 0.9], want = col.slice(), alpha = 1, alphaW = 1, fossil = 0;
     function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; }); }
     function kOf() { // 목표 배율: 키트 크기, 또는 실제 동물 크기
@@ -414,11 +428,28 @@
       var big = !!RM; if (big) lo[1] = M.blo * k;
       var ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], along = ext[2] >= ext[0] ? 2 : 0;
       var fw = big ? 260 : 40, fh = big ? 1700 : 146.6, gap = big ? Math.max(300, Math.max(ext[0], ext[2]) * 0.04) : 50;
-      var ph = along === 2 ? [(lo[0] + hi[0]) / 2, lo[1], hi[2] + gap + fw] : [hi[0] + gap + fw, lo[1], (lo[2] + hi[2]) / 2];
-      var cx = (lo[0] + Math.max(hi[0], along === 0 ? ph[0] + fw : 0)) / 2, cz = (lo[2] + Math.max(hi[2], along === 2 ? ph[2] + fw : 0)) / 2;
-      var R = Math.max(Math.hypot(ext[0], ext[2]) / 2 + fw * 1.5, ext[1], fh * 1.1);
-      return { k: k, lo: lo, hi: hi, ph: ph, along: along, big: big, fw: fw, c: [cx, lo[1] + Math.max(ext[1], fh) * 0.42, cz], R: R, floor: [cx, cz, R * 0.95] };
+      var ph = along === 2 ? [(lo[0] + hi[0]) / 2, lo[1], M.dir > 0 ? hi[2] + gap + fw : lo[2] - gap - fw] : [hi[0] + gap + fw, lo[1], (lo[2] + hi[2]) / 2];
+      var cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2;
+      return { k: k, lo: lo, hi: hi, ph: ph, along: along, big: big, fw: fw, fh: fh, c: [cx, (lo[1] + hi[1]) / 2, cz], floor: [cx, cz, Math.max(Math.hypot(ext[0], ext[2]) / 2 * 1.15, ext[1] * 0.6)] };
     }
+    // 카메라 자리: 골격과 받침판(비교할 때는 휴대폰, 사람까지)이 화면의 85%(가로) 또는 80%(세로)를 채우고, 좌우로 움직이는 동안에도 잘리지 않게
+    function fitCam(as) {
+      var S = SC, P0 = [], tf = Math.tan(FOV / 2), c = S.c.slice(), D = S.floor[2] * 4, sc = function (v) { P0.push([v[0] * S.k, v[1] * S.k, v[2] * S.k]); };
+      M.bone.forEach(sc); if (!S.big) M.base.forEach(sc);
+      if (S.big || cmp) [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) { [0, S.fh].forEach(function (y) { P0.push([S.ph[0] + (S.big ? a * 200 : a * 4), S.ph[1] + y, S.ph[2] + b * (S.big ? 200 : 36)]); }); }); });
+      var ax = function (y) { var z = [Math.cos(PT) * Math.sin(y), Math.sin(PT), Math.cos(PT) * Math.cos(y)], L = Math.hypot(z[0], z[2]), x = [z[2] / L, 0, -z[0] / L]; return [x, [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]], z]; };
+      var bb = function (A) { var o = [1e9, -1e9, 1e9, -1e9]; P0.forEach(function (p) { var r = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], dt = function (v) { return r[0] * v[0] + r[1] * v[1] + r[2] * v[2]; }, d = Math.max(D * 0.05, D - dt(A[2])), X = dt(A[0]) / (d * tf * as), Y = dt(A[1]) / (d * tf);
+        o[0] = Math.min(o[0], X); o[1] = Math.max(o[1], X); o[2] = Math.min(o[2], Y); o[3] = Math.max(o[3], Y); }); return o; };
+      var A0 = ax(Y0), AS = [ax(Y0 - SWAY), ax(Y0 + SWAY)];
+      for (var i = 0; i < 9; i++) {
+        var b = bb(A0), e = b.slice(); AS.forEach(function (A) { var q = bb(A); e = [Math.min(e[0], q[0]), Math.max(e[1], q[1]), Math.min(e[2], q[2]), Math.max(e[3], q[3])]; });
+        var mx = (e[0] + e[1]) / 2 * D * tf * as, my = ((e[2] + e[3]) / 2 + 0.01) * D * tf;
+        for (var k = 0; k < 3; k++) c[k] += A0[0][k] * mx + A0[1][k] * my;
+        D *= Math.max((b[1] - b[0]) / 1.7, (b[3] - b[2]) / 1.6, (e[1] - e[0]) / 1.86, (e[3] - e[2]) / 1.7);
+      }
+      return { c: c, D: D };
+    }
+    var PT = pitch;
     var SC = null;
     function mat(a, b) { var o = new Float32Array(16); for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { var s = 0; for (var k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
     function persp(fy, as, n, f) { var t = 1 / Math.tan(fy / 2); return new Float32Array([t / as, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); }
@@ -432,40 +463,44 @@
       if (kT && Math.abs(kC / kT - 1) > 0.002) { kC = reduce ? kT : Math.exp(Math.log(kC) + (Math.log(kT) - Math.log(kC)) * Math.min(1, dt / 160)); SC = scene(); if (Math.abs(kC / kT - 1) <= 0.002) { kC = kT; SC = scene(); lenTxt(); } }
       for (var i = 0; i < 3; i++) col[i] += (want[i] - col[i]) * Math.min(1, dt / 120);
       alpha += (alphaW - alpha) * Math.min(1, dt / 120);
-      if (!drag && !reduce && t > idle) { if (sway) { yaw += sway * (Math.sin(swT + dt * 0.0004) - Math.sin(swT)); swT += dt * 0.0004; } else yaw += dt * 0.00022; }
+      if (!drag && !reduce && t > idle) { yaw += SWAY * (Math.sin(swT + dt * 0.0004) - Math.sin(swT)); swT += dt * 0.0004; }
       var r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      var S = SC, as = w / h, fov = 0.62, base = S.R / Math.sin(fov / 2) * (as < 1 ? 1.15 / as : 0.92) * (S.big ? 1 : as < 1.4 ? Math.max(fit, 1.05) : fit), D = base * zoom;
-      var eye = [S.c[0] + D * Math.cos(pitch) * Math.sin(yaw), S.c[1] + D * Math.sin(pitch), S.c[2] + D * Math.cos(pitch) * Math.cos(yaw)];
-      var VP = mat(persp(fov, as, D * 0.05, D * 4), look(eye, S.c));
-      gl.uniform3fv(u("uEye"), eye); gl.uniform3fv(u("uBone"), col); gl.uniform1f(u("uAlpha"), alpha); gl.uniform1i(u("uFossil"), fossil);
+      var S = SC, as = w / h, key = S.k + "|" + S.big + "|" + cmp + "|" + as.toFixed(3);
+      if (key !== gKey) { gKey = key; goal = fitCam(as); if (!cam || reduce) cam = { c: goal.c.slice(), D: goal.D }; }
+      var ez = Math.min(1, dt / 160), camOn = Math.abs(cam.D / goal.D - 1) > 0.001 || Math.hypot(cam.c[0] - goal.c[0], cam.c[1] - goal.c[1], cam.c[2] - goal.c[2]) > goal.D * 0.001;
+      for (i = 0; i < 3; i++) cam.c[i] += (goal.c[i] - cam.c[i]) * ez; cam.D += (goal.D - cam.D) * ez;
+      var C = cam.c, D = cam.D * zoom;
+      var eye = [C[0] + D * Math.cos(pitch) * Math.sin(yaw), C[1] + D * Math.sin(pitch), C[2] + D * Math.cos(pitch) * Math.cos(yaw)];
+      var VP = mat(persp(FOV, as, D * 0.05, D * 4), look(eye, C));
+      gl.uniform3fv(u("uEye"), eye); gl.uniform3fv(u("uBone"), col); gl.uniform1f(u("uAlpha"), alpha); gl.uniform1f(u("uS"), M.dir); gl.uniform1i(u("uFossil"), fossil);
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       // 바닥 그림자
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       gl.uniformMatrix4fv(u("uVP"), false, VP); gl.uniformMatrix4fv(u("uW"), false, new Float32Array([S.floor[2], 0, 0, 0, 0, 1, 0, 0, 0, 0, S.floor[2], 0, S.floor[0], S.lo[1] - 0.6, S.floor[1], 1]));
       gl.uniform1i(u("uPass"), 0); gl.bindVertexArray(F); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-      var fr = S.big ? 420 : 75; // 휴대폰(사람) 발밑 그림자: 같은 바닥에 서 있게 보이도록
-      gl.uniformMatrix4fv(u("uW"), false, new Float32Array([fr, 0, 0, 0, 0, 1, 0, 0, 0, 0, fr, 0, S.ph[0], S.lo[1] - 0.4, S.ph[2], 1])); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      if (S.big || cmp) { var fr = S.big ? 420 : 75; // 휴대폰(사람) 발밑 그림자: 같은 바닥에 서 있게 보이도록
+      gl.uniformMatrix4fv(u("uW"), false, new Float32Array([fr, 0, 0, 0, 0, 1, 0, 0, 0, 0, fr, 0, S.ph[0], S.lo[1] - 0.4, S.ph[2], 1])); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0); }
       gl.depthMask(true); gl.disable(gl.BLEND);
       var MM = T(S.k, 0, 0, 0);
       gl.uniform1i(u("uHide"), S.big ? 1 : 0);
       gl.uniformMatrix4fv(u("uW"), false, MM); gl.bindVertexArray(M.v); gl.drawElements(gl.TRIANGLES, M.count, gl.UNSIGNED_SHORT, 0);
-      var rot = S.along === 2 ? new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, S.ph[0], S.ph[1], S.ph[2], 1]) : new Float32Array([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, S.ph[0], S.ph[1], S.ph[2], 1]);
+      var rot = S.along === 2 ? new Float32Array([M.dir, 0, 0, 0, 0, 1, 0, 0, 0, 0, M.dir, 0, S.ph[0], S.ph[1], S.ph[2], 1]) : new Float32Array([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, S.ph[0], S.ph[1], S.ph[2], 1]);
       gl.uniform1i(u("uHide"), 0);
       if (S.big) { gl.uniformMatrix4fv(u("uW"), false, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, S.ph[0], S.ph[1], S.ph[2], 1])); gl.bindVertexArray(H.v); gl.drawArrays(gl.TRIANGLES, 0, H.count); }
-      else { gl.uniformMatrix4fv(u("uW"), false, rot); gl.bindVertexArray(P.v); gl.drawArrays(gl.TRIANGLES, 0, P.count); }
+      else if (cmp) { gl.uniformMatrix4fv(u("uW"), false, rot); gl.bindVertexArray(P.v); gl.drawArrays(gl.TRIANGLES, 0, P.count); }
       if (alpha < 0.99) { // 투명 레진: 뼈를 반투명으로 나중에 (안쪽 핀이 비친다)
         gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1i(u("uPass"), 1);
         gl.uniform1i(u("uHide"), S.big ? 1 : 0); gl.uniformMatrix4fv(u("uW"), false, MM); gl.bindVertexArray(M.v); gl.drawElements(gl.TRIANGLES, M.count, gl.UNSIGNED_SHORT, 0);
         gl.uniform1i(u("uHide"), 0); gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1i(u("uPass"), 0);
       }
-      var moving = Math.abs(want[0] - col[0]) + Math.abs(alphaW - alpha) > 0.002 || (kT && kC !== kT);
+      var moving = Math.abs(want[0] - col[0]) + Math.abs(alphaW - alpha) > 0.002 || (kT && kC !== kT) || camOn;
       if (seen && (moving || (!drag && !reduce))) kick();
     }
     function kick() { if (!raf) raf = requestAnimationFrame(draw); }
     function lenTxt() { var el = $("[data-ax3dlen]", box), L = Math.round((SC.hi[SC.along] - SC.lo[SC.along])); if (!el) return;
-      el.textContent = RM ? RM.lbl : "골격 길이 약 " + Math.round(L / 10) + " cm, 휴대폰 14.7 cm"; }
+      el.textContent = RM ? RM.lbl : "골격 길이 약 " + Math.round(L / 10) + " cm" + (cmp ? ", 휴대폰 14.7 cm" : ""); }
     function retarget() { if (!M) return; kT = kOf(); if (!kC) kC = kT; SC = scene(); lenTxt(); kick(); }
     // 끌기 · 두 손가락 · 휠
     cv.addEventListener("pointerdown", function (e) { pts[e.pointerId] = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); drag = true; box.classList.add("is-used"); });
@@ -482,12 +517,15 @@
     new IntersectionObserver(function (es) {
       seen = es[0].isIntersecting; last = 0;
       if (seen && !started) { started = true;
-        fetch(box.getAttribute("data-model")).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { build(b); kC = kT = kOf(); SC = scene(); lenTxt(); box.classList.add("is-ready"); kick(); }).catch(fb); }
+        fetch(box.getAttribute("data-model")).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { build(b); kC = kT = kOf(); SC = scene(); swT = 0; lenTxt(); box.classList.add("is-ready"); kick(); }).catch(fb); }
       if (seen) kick();
     }, { rootMargin: "300px 0px" }).observe(box);
+    // 안내 글은 화면이 절반 넘게 보인 뒤 3.5초면 사라진다 (받침판을 가리지 않게)
+    var hio = new IntersectionObserver(function (es) { if (!es[0].isIntersecting) return; hio.disconnect(); setTimeout(function () { box.classList.add("is-used"); }, 3500); }, { threshold: 0.5 }); hio.observe(box);
     return {
       color: function (k, h) { want = hex(h || "#ECEBE6"); alphaW = k === "clear" ? 0.38 : 1; fossil = k === "fossil" ? 1 : 0; kick(); },
       len: function (L) { len0 = L; RM = null; box.classList.remove("is-real"); retarget(); },
+      cmp: function (on) { cmp = on; if (SC) { lenTxt(); kick(); } },
       real: function (n, mm, lbl) { RM = { n: n, mm: mm, lbl: lbl || "" }; box.classList.add("is-real"); retarget(); },
     };
   }
