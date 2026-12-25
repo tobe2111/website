@@ -1474,4 +1474,15 @@ test("새 키워드 한도: 실제로 거의 안 쓰는 시험 키워드가 줄�
   assert.doesNotMatch(String(g.check("pos:g|새말", "add_keyword", {}).reason || ""), /줄인 광고비만큼만/);
   g.commit(900);
   assert.match(g.check("pos:g|새말", "add_keyword", {}).reason, /줄인 광고비만큼만/);        // 줄인 몫을 넘으면 그대로 막음
+  rep.items[1].cost = 12000;                                                              // 어림보다 많이 쓰면: 시험이 몫을 다 쓰는 중
+  const why = (await A.spendGuard(db, { customer_id: "91", max_daily_cost: 0 }, rep)).check("pos:g|새말", "add_keyword", {}).reason;
+  assert.equal(why, A.TRIAL_FULL);
+  let r;
+  for (const d of ["2026-12-23", "2026-12-24", "2026-12-25"]) r = await A.noteTaskState(db, "91", "expand", { ok: true, done: [], skipped: [{ name: "새말", reason: "예전 이유" }] }, d);
+  assert.ok(r.stuck);
+  for (const d of ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"]) r = await A.noteTaskState(db, "91", "expand", { ok: true, done: [], skipped: [{ name: "새말", reason: why }] }, d);
+  assert.deepEqual((await A.stuckTasks(db, "2026-12-30")).map((x) => x.task), []);
+  assert.equal(r.stuck, undefined);                                                       // 기다리는 것은 '멈춤 의심'이 아님
+  r = await A.noteTaskState(db, "91", "expand", { ok: true, done: [], skipped: [{ name: "새말", reason: why }] }, "2027-01-06");
+  assert.ok(r.stuck);                                                                     // 열흘 넘게 이어지면 그래도 알림
 });

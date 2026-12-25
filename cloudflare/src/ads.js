@@ -1648,8 +1648,9 @@ export function newKeywordFloor(report) {
   return Math.min(NEW_KEYWORD_MIN_DAILY, Math.max(100, mean * 2));
 }
 // 등록한 새 키워드가 이번 주 한도에서 차지하는 몫. 처음 이틀은 어림값, 사흘 치 실적이 생기면 날마다 실제 쓴 돈 쪽으로 옮겨 감
-// (어림값 몫은 7일에 걸쳐 0 으로, 실제가 더 크면 실제). 12-25 한 고객: 시험 키워드 3개가 실제로는 광고비의 1%만 쓰는데
-// 등록할 때의 어림값이 일주일 내내 자리를 차지해 다음 새 키워드가 하나도 못 들어감. 리포트 표에 없으면 실적을 모르니 어림값 그대로.
+// (어림값 몫은 7일에 걸쳐 0 으로, 실제가 더 크면 실제). 리포트 표에 없으면 실적을 모르니 어림값 그대로.
+// 예전엔 실제 쓴 돈을 28일로 나눠, 갓 넣은 키워드가 어림보다 세 배 써도 보이지 않았음 (12-26 한 고객에서 확인).
+export const TRIAL_FULL = "시험 중인 새 키워드가 이번 주 줄인 광고비만큼을 다 쓰는 중, 결과가 난 뒤 이어서";   // 기다리는 것이지 멈춤이 아님 (열흘 넘으면 QUIET_DAYS 가 알림)
 export const TRIAL_MEASURED_DAYS = 3;
 export function trialDaily(est, item, report, doneAt) {
   const until = String((report && report.period && report.period.until) || "").slice(0, 10);
@@ -1803,6 +1804,8 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       if (op === "bid_up" && d > 0) d = Math.max(d * BID_UP_SPEND_FACTOR, NEW_KEYWORD_MIN_DAILY / 2);
       // 전환 추적이 없는 계정: 매출을 모르니 광고비 총액은 늘리지 않고, 이번 주 줄인 만큼만 클릭 효율 좋은 키워드로 옮김.
       // 시뮬레이션(추적 없는 시장 · 120개): 증액 없음 대비 8주 이익 합계 +73만 · 한도 없이 늘리면 오히려 나빠짐
+      if (d > 0 && report && report.mode === "efficiency" && up + d > -down && trialNow > 0 && trialNow + d > -down && down < 0)
+        return { ok: false, d, reason: TRIAL_FULL };
       if (d > 0 && report && report.mode === "efficiency" && up + d > -down)
         return { ok: false, d, reason: effWhy(report) + " 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김, 더 줄인 뒤에 이어서" };
       if (d > 0 && prereq.length)
@@ -2237,7 +2240,7 @@ const quietOf = (task, v, today) => {
   const days = from && QUIET_DAYS[task] && !RESTING.test(v.rest || v.reason || "") ? dayGap(from, today) : 0;
   return days >= (QUIET_DAYS[task] || Infinity) ? { days, since: from, reason: `이유가 바뀌어 가며 실제로 한 일이 없음, 최근 이유: ${v.rest || v.reason || "모름"}` } : null;
 };
-const SCHEDULED_SKIP = /월요일에만|겨루는 중|지금은 없음|오늘 이미 했음|이번 주에 이미 바꿈|일 뒤 다시|꺼져 있음|꺼진 고객|전체 멈춤|연휴|앞뒤라|지금 돌고 있음|이상 신호|자동 브레이크/;
+const SCHEDULED_SKIP = /월요일에만|다 쓰는 중|겨루는 중|지금은 없음|오늘 이미 했음|이번 주에 이미 바꿈|일 뒤 다시|꺼져 있음|꺼진 고객|전체 멈춤|연휴|앞뒤라|지금 돌고 있음|이상 신호|자동 브레이크/;
 function reasonOf(r) {
   if (!r) return "응답 없음";
   if (r.error) return String(r.error);
@@ -2258,7 +2261,7 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
     if (n) cur = { ...cur, streak: 0, reason: "" };
   } else if (n) {
     cur = { day: today, done: n, streak: 0, since: "", reason: "" };
-  } else if (/지금은 없음/.test(reason)) {
+  } else if (/지금은 없음|다 쓰는 중/.test(reason)) {
     cur = { day: today, done: 0, streak: 0, since: "", reason: "", rest: reason };      // 할 일이 없음을 확인한 날: 앞서 세던 것도 처음부터
   } else if (SCHEDULED_SKIP.test(reason)) {
     cur = { day: today, done: 0, streak: prev ? prev.streak || 0 : 0, since: prev ? prev.since || "" : "", reason: prev ? prev.reason || "" : "", rest: reason };
