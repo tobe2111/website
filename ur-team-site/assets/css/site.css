@@ -1917,6 +1917,7 @@ a.prod:hover b { color: var(--accent); }
 .p3-on__h3 { margin-top: clamp(36px, 5vw, 56px); font-size: 18px; font-weight: 600; }
 .p3-on__tools { margin-top: 14px !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 .p3-on__tools a { padding: 16px 18px !important; }
+.p3-on__tools a { align-content: start; }
 .p3-on__tools b { font-size: 16px !important; }
 /* ── 3D프린팅 페이지 움직임 ── */
 .p3-top .h1 .ln { display: block; overflow: hidden; padding-bottom: .04em; }
@@ -1979,7 +1980,8 @@ a.prod:hover b { color: var(--accent); }
   .p3-facts div + div { padding-left: 0; }
   .p3-on__head { grid-template-columns: 1fr; }
   .p3-on__steps { grid-template-columns: 1fr; }
-  .p3-on__steps li, .p3-on__steps li + li { padding: 14px 0; border-right: 0; border-bottom: 1px solid var(--line); grid-template-columns: 7em 1fr; gap: 12px; }
+  .p3-on__steps li, .p3-on__steps li + li { padding: 14px 0; border-right: 0; border-bottom: 1px solid var(--line); grid-template-columns: 28px minmax(0, 1fr); gap: 4px 14px; align-items: center; }
+  .p3-on__steps li > .p3-ic { margin: 0; } .p3-on__steps li > span { grid-column: 2; }
   .p3-on__tools { grid-template-columns: 1fr 1fr !important; }
 }
 @media (max-width: 520px) { .p3-on__tools { gap: 8px !important; } .p3-on__tools a { padding: 12px !important; } .p3-on__tools span { font-size: 13px !important; } }
@@ -5185,4 +5187,15 @@ img, svg, a { -webkit-user-drag: none; }
   .btn:active, .pqh__pick:active, .kdone__chat:active, .kdone__friend:active, .pqh__drop:is(:hover, .is-over) .pqh__ic { transform: none; }
   .btn.is-sending::before { animation-duration: 2.4s; }
   :is(.acc details, .fmore)::details-content { transition: none; }
+}
+/* 휴대폰: 좁은 세 칸이 잘리던 설계 유의 사항은 한 줄씩, FDM · SLA 비교표는 두 방식이 한 화면에 */
+@media (max-width: 720px) {
+  .p3-tips { grid-template-columns: 1fr; gap: 10px; }
+  .p3-tips article { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 18px; align-content: center; padding: 18px; }
+  .p3-tips article > svg { grid-row: 1 / span 2; align-self: center; margin: 0; }
+  .p3-tips article > b { align-self: end; } .p3-tips article > p { margin-top: 4px; }
+  #fdm-sla .p3-cmp table { min-width: 0; table-layout: fixed; font-size: 14px; }
+  #fdm-sla .p3-cmp th, #fdm-sla .p3-cmp td { padding: 12px 10px; word-break: keep-all; overflow-wrap: anywhere; }
+  #fdm-sla .p3-cmp thead td, #fdm-sla .p3-cmp tbody th { width: 4.6em; padding-left: 0; padding-right: 4px; }
+  #fdm-sla .p3-cmp thead th { font-size: 14.5px; }
 }
