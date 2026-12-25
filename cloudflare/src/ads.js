@@ -1647,6 +1647,18 @@ export function newKeywordFloor(report) {
   const mean = kws.reduce((a, x) => a + (Number(x.cost) || 0), 0) / days / kws.length;
   return Math.min(NEW_KEYWORD_MIN_DAILY, Math.max(100, mean * 2));
 }
+// 등록한 새 키워드가 이번 주 한도에서 차지하는 몫. 처음 이틀은 어림값, 사흘 치 실적이 생기면 날마다 실제 쓴 돈 쪽으로 옮겨 감
+// (어림값 몫은 7일에 걸쳐 0 으로, 실제가 더 크면 실제). 12-25 투모로우: 시험 키워드 3개가 실제로는 광고비의 1%만 쓰는데
+// 등록할 때의 어림값이 일주일 내내 자리를 차지해 다음 새 키워드가 하나도 못 들어감. 리포트 표에 없으면 실적을 모르니 어림값 그대로.
+export const TRIAL_MEASURED_DAYS = 3;
+export function trialDaily(est, item, report, doneAt) {
+  const until = String((report && report.period && report.period.until) || "").slice(0, 10);
+  const from = doneAt ? kstToday(Date.parse(doneAt)) : "";
+  const live = item && /^\d{4}-\d{2}-\d{2}$/.test(until) && from ? dayNum(until) - dayNum(from) + 1 : 0;
+  if (live < TRIAL_MEASURED_DAYS) return Math.max(est, perDayOf(item, report));
+  const days = Math.min(live, Number(report.period.days) || live);
+  return Math.max((Number(item.cost) || 0) / days, est * Math.max(0, 7 - live) / 7);
+}
 export function newKeywordDaily(report, itemId) {
   const pk = (Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
   if (!pk) return NEW_KEYWORD_MIN_DAILY;
@@ -1672,7 +1684,7 @@ export async function expandPreview(db, client, today = kstToday()) {
   const warm = await isWarm(db, client, report, today);
   const stop = regulatedOf(client, report) || marginGate(client, report, "expand") || (await autoBrake(db, client)) || holidayFreeze(today) || "";
   const guard = await spendGuard(db, client, report, { warm });
-  const why = {};
+  const why = {}, guard0 = guard.used;
   let fits = 0;
   for (const k of cands) {
     if (stop || fits >= room) break;
@@ -1680,7 +1692,11 @@ export async function expandPreview(db, client, today = kstToday()) {
     if (g.ok) { fits++; guard.commit(g.d); } else why[g.reason] = (why[g.reason] || 0) + 1;
   }
   const hide = (s) => String(s).replace(/[\d,.]+(원|%)/g, "○$1");
-  return { candidates: cands.length, room, live: Number((live && live.n) || 0), fits, warm, stop: hide(stop),
+  // 줄인 만큼만 쓰는 한도가 어디에 묶였는지 (하루 광고비 대비 %, 금액은 안 나감)
+  const pc = (n) => (guard.base > 0 ? Math.round((n / guard.base) * 1000) / 10 : null), u = guard0;
+  const quota = { saved: pc(-u.down), used: pc(u.up), trialEst: pc(u.trialEst), trialNow: pc(u.trialNow),
+    cheapest: cands.length ? pc(Math.min(...cands.map((k) => newKeywordDaily(report, `pos:${k.adgroupId}|${k.term}`)))) : null };
+  return { quota, candidates: cands.length, room, live: Number((live && live.n) || 0), fits, warm, stop: hide(stop),
     why: hide(Object.entries(why).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}개`).slice(0, 3).join(" / ")) };
 }
 // 리허설용: 새 문구를 지금 등록한다면 네이버에 보낼 내용이 제대로 만들어지는지, 실제 광고를 읽어 만들어만 봄 (보내지 않음 · 개수와 칸 이름만 돌려줌)
@@ -1748,7 +1764,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
     client.customer_id).catch(() => null);
   const recent = h && Number(h.n) >= 3 ? Number(h.c) || 0 : 0;
   const capBase = Math.max(base, recent) * capScale;
-  let up = 0, down = 0;
+  let up = 0, down = 0, trialEst = 0, trialNow = 0;
   // 최근 7일 네이버에 적용한 조치, 자동 운영뿐 아니라 운영사가 버튼으로 적용한 것도 함께 셈 (겹치면 한도를 넘던 것).
   // 되돌린 조치는 '되돌린 날'에 반대로 셈, 되돌려서 늘어난 광고비가 한도 밖으로 새지 않게
   const since7 = new Date(Date.now() - 7 * DAY).toISOString();
@@ -1761,7 +1777,11 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
     if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
     // 등록할 때 어림한 값과 실제로 쓰고 있는 광고비 중 큰 쪽 (어림보다 많이 쓰는 새 키워드가 한도 밖으로 새지 않게)
-    if (r.op === "add_keyword") d = Math.max(Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY, ap.objId ? perDayOf(findItem("naver", report, null, String(ap.objId)), report) : 0);
+    if (r.op === "add_keyword") {
+      const it = ap.objId ? findItem("naver", report, null, String(ap.objId)) : null;
+      d = trialDaily(Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY, it, report, r.undone_at ? "" : r.done_at);
+      if (!r.undone_at) { trialEst += Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY; trialNow += d; }
+    }
     if (r.undone_at) { if (r.done_at > since7) continue; d = -d; }   // 이번 주에 하고 이번 주에 되돌림 = 0 · 지난주 조치를 이번 주에 되돌림 = 반대로
     if (d > 0) up += d; else down += d;
   }
@@ -1774,7 +1794,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
   const upPct = pct * season.mul;
   return {
     base, pct, cap, capAuto: !capSet && capAuto > 0, prereq,
-    get used() { return { up, down }; },
+    get used() { return { up, down, trialEst, trialNow }; },
     check(itemId, op, pv) {
       let d = estimateSpendDelta(op, perDayOf(findItem("naver", report, null, itemId), report), pv && pv.before, pv && pv.after);
       if ((op === "budget_up" || op === "budget_down") && vat) d *= 1.1;                 // 네이버 하루 예산은 부가세 빼고, 리포트 광고비(부가세 포함)와 같은 기준으로
