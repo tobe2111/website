@@ -5336,3 +5336,25 @@ img, svg, a { -webkit-user-drag: none; }
   .tl :is(.tl__vmb > button, .tl__msb button, .tl__dx button, .tl__dir button, .tl__bad button, .tl__pbar button), .tl :is(.tl__vml, .tl__dx, .tl__msc, .tl__form) select { min-height: 44px; }
   .tl__view { border-radius: 12px; }
 }
+/* 휴대폰에서만 긴 목록 접기 (2026-12-25): 글은 HTML 에 그대로 두고 보이는 것만 줄인다. 자바스크립트가 없으면 모두 보인다 */
+.mf-btn { display: none; }
+@media (max-width: 720px) {
+  .js .mf-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin: 14px 0 0; padding: 0 16px; font: inherit; font-size: 15px; font-weight: 600; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: var(--r); cursor: pointer; }
+  .mf-btn::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .mf-btn[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(-135deg); }
+  .js [data-mfold="1"]:not(.is-open) > :nth-child(n+2),
+  .js [data-mfold="2"]:not(.is-open) > :nth-child(n+3),
+  .js [data-mfold="3"]:not(.is-open) > :nth-child(n+4),
+  .js [data-mfold="4"]:not(.is-open) > :nth-child(n+5),
+  .js [data-mfold="ws"]:not(.is-open) > :nth-child(4), .js [data-mfold="ws"]:not(.is-open) > :nth-child(5), .js [data-mfold="ws"]:not(.is-open) > :nth-child(n+7),
+  .js [data-mfold="8"]:not(.is-open) > :nth-child(n+9),
+  .js [data-mfold="why"]:not(.is-open) .p3v-ticks,
+  .js [data-mfold="lamp"]:not(.is-open) .p3-lamp { display: none; }
+  .p3-case .mf-btn { grid-column: 1 / -1; width: calc(100% - 40px); margin: 16px 20px 20px; }
+  .p3-works--two { grid-template-columns: 1fr 1fr; gap: 12px; } .p3-works--two img { height: 130px; }
+  .p3-shot { max-width: none; } .p3-shot img { height: 260px; object-fit: cover; object-position: 50% 62%; }
+  #why .p3v-pic { aspect-ratio: 240 / 112; }
+  #notes ~ .topicposts .posts { gap: 0; }
+  #notes ~ .topicposts .post-card { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+  #notes ~ .topicposts .post-card__img { margin: 0; } #notes ~ .topicposts .post-card__tx { padding: 0; margin: 0; } #notes ~ .topicposts .post-card b { font-size: 15.5px; line-height: 1.45; }
+}
