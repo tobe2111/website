@@ -188,6 +188,7 @@
     // 이익을 계산하지 않는 계정에 받지도 않은 '마진 25% 기준'을 적지 않음. '구매 전환만 기준'도 셀 전환이 있을 때만
     var BASIS = LEADS ? "문의 기준" : EFF ? "클릭 효율 기준" : NOMARGIN ? "마진율 입력 전" : "마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준";
     var CONVTAG = R.convBasis && R.convBasis.name && (!EFF || LEADS || EFFWHY) ? ' · <span class="ads-tag">' + esc(R.convBasis.name) + " 기준</span>" : "";
+    var OFFK = R.offKeyword && typeof R.offKeyword === "object" ? R.offKeyword : {};
     var SMALL = 10000;      // 한 달 효과가 이보다 작으면 큰 글씨로 내세우지 않음
     var DD = arr(R.daily).filter(function (d) { return d && !d.partial; });
     var spCost = spark(DD.map(function (d) { return n(d.cost); }), "#9aa3ae"),
@@ -450,6 +451,7 @@
     var lag = arr(R.daily).filter(function (d) { return d && d.partial; }).length || n(p.lagDays);
     var charts = '<div class="ads-two">' + chartBox(EFF ? "일별 광고비" : NOMARGIN ? "일별 광고비 · 전환매출" : "일별 광고비 · 전환매출 · 실제 이익", "nv-c1") + chartBox("광고비가 어디로 가나", "nv-c2") + "</div>" +
       (lag ? '<p class="ads-muted ads-small">' + (PLAT ? "" : "전환이 며칠 늦게 잡혀 ") + "최근 " + cnt(lag) + "일은 '집계 중' 으로 옅게 그리고 판정에서 뺐습니다.</p>" : "");
+    if (n(OFFK.cost) > 0) charts += '<p class="ads-muted ads-small">\'키워드 밖\' ' + won(OFFK.cost) + ": 등록한 말과 비슷한 검색어까지 네이버가 넓혀 보여 준 '확장 검색'이나, 지금은 꺼진 키워드 · 광고그룹에서 나간 돈입니다. 아래 키워드 표에는 나오지 않습니다.</p>";
     var camps = arr(R.campaigns);
     var campTable = camps.length ? panel('<h2 class="ads-h3">캠페인별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>' + (EFF ? "" : NOMARGIN ? "<th>실제 ROAS</th><th>이익(임시)</th>" : "<th>실제 ROAS</th><th>실제 이익</th>") + '<th class="ads-l">판단</th></tr></thead><tbody>' +
       camps.map(function (c) {
@@ -559,7 +561,8 @@
         : NOMARGIN ? [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "sales", label: "전환매출", type: "line", color: "#d97706" }]
         : [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "sales", label: "전환매출", type: "line", color: "#d97706" }, { key: "profit", label: "실제 이익", type: "line", color: "#059669" }],
         { extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : "") + (r.leads ? " · 문의 " + cnt(r.leads) + "건" : ""); } });
-      window.AdsChart.donut(document.getElementById("nv-c2"), donutData(R.byVerdict));
+      // 켜 둔 키워드 밖(확장 검색 · 꺼진 키워드)에서 나간 돈도 한 조각으로, 빼면 조각의 합이 위 광고비와 안 맞음
+      window.AdsChart.donut(document.getElementById("nv-c2"), donutData(R.byVerdict).concat(n(OFFK.cost) > 0 ? [{ label: "키워드 밖", value: n(OFFK.cost), color: "#7c3aed" }] : []));
     });
     // 이번 주 추천 한 번에, 증액 · 감액 입찰가만 (끄기 · 등록 · 예산은 하나씩)
     var weekPlan = APPLY ? arr(R.items).filter(function (i) {
