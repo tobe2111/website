@@ -1648,7 +1648,7 @@ export function newKeywordFloor(report) {
   return Math.min(NEW_KEYWORD_MIN_DAILY, Math.max(100, mean * 2));
 }
 // 등록한 새 키워드가 이번 주 한도에서 차지하는 몫. 처음 이틀은 어림값, 사흘 치 실적이 생기면 날마다 실제 쓴 돈 쪽으로 옮겨 감
-// (어림값 몫은 7일에 걸쳐 0 으로, 실제가 더 크면 실제). 12-25 투모로우: 시험 키워드 3개가 실제로는 광고비의 1%만 쓰는데
+// (어림값 몫은 7일에 걸쳐 0 으로, 실제가 더 크면 실제). 12-25 한 고객: 시험 키워드 3개가 실제로는 광고비의 1%만 쓰는데
 // 등록할 때의 어림값이 일주일 내내 자리를 차지해 다음 새 키워드가 하나도 못 들어감. 리포트 표에 없으면 실적을 모르니 어림값 그대로.
 export const TRIAL_MEASURED_DAYS = 3;
 export function trialDaily(est, item, report, doneAt) {
