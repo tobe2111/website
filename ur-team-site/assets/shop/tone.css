@@ -250,3 +250,6 @@
 /* 작은 글자 링크도 손가락으로 누르기 쉽게: 보이는 모양은 그대로, 누르는 칸만 넓힌다 */
 .ax .axf__biz a { position: relative; }
 .ax .axf__biz a::after { content: ""; position: absolute; inset: -6px -4px; }
+/* 크기 비교의 긴 이름은 잘리지 않고 두 줄로, 안내 페이지 질문 목록은 제목 바로 아래에 */
+.ax .axb__n { white-space: normal; overflow: visible; word-break: keep-all; line-height: 1.35; }
+.ax dl.faq--doc { margin-top: 12px; }

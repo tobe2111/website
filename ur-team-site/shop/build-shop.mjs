@@ -430,7 +430,7 @@ ${["S", "H"].map((k) => `<fieldset><legend>${esc(sName(k))}</legend>${cats.filte
 <ul class="oxgrid osh__grid" data-osh-list>${[...oH, ...oS].map(oCard).join("")}</ul><p class="osh__more" data-osh-more hidden><button type="button" class="btn btn--ghost">더 보기</button></p><p class="osh__empty" data-osh-empty hidden>맞는 조명이 없어요. <button type="button" data-osh-reset>필터 지우기</button></p></div></div></section>
 <section class="axw oxlight" id="light"><div class="oxlight__in axr"><figure><img src="/assets/img/p3/ondeung-light.webp" alt="어두운 방에서 켠 온등 조명이 벽에 무늬 그림자를 드리운 모습" width="1000" height="625" loading="lazy"></figure>
 <div class="oxlight__txt"><p class="axtile__k">켜는 순간</p><h2>낮에는 조형,<br>밤에는 무늬.</h2><p>불을 끄면 방 한쪽의 작은 조형물. 불을 켜면 살과 구멍 사이로 빛이 새어 나와 벽과 천장에 무늬가 번져요. 갓은 이음매 없이 한 번에 빚어요.</p></div></div></section>
-${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 위에서 얼마나 클까요?</h2><p class="axsec__sub axr">휴대폰 길이(147 mm)와 나란히, 같은 비율로 그린 높이예요. ${esc(sName("S"))}는 대부분 높이 15~20 cm 사이예요.</p>
+${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 위에서 얼마나 클까요?</h2><p class="axsec__sub axr">휴대폰 길이(147 mm)와 나란히, 같은 비율로 그린 높이예요. ${esc(sName("S"))}${(sName("S").charCodeAt(sName("S").length - 1) - 0xac00) % 28 ? "은" : "는"} 대부분 높이 15~20 cm 사이예요.</p>
 <ol class="axb">${oBar("휴대폰", PHONE_MM, "axb__phone")}${sizedO.map((p) => oBar(p.name, oDims(p).h)).join("")}</ol></section>` : ""}
 <section class="axw sets" id="sets" data-sets="ondeung" hidden><div class="axhead"><h2>세트</h2></div><ul class="sets__l"></ul></section>
 <div id="notify" class="oxnt">${notifyBox("ondeung", "", "온등 전체")}</div>`,
