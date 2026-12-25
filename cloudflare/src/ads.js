@@ -797,6 +797,7 @@ export async function handleApi({ env, db, url, request }) {
     cur.parts[String(shard)] = { targets: n(v.targets), ok: n(v.ok), failed: n(v.failed), auto: n(v.auto), skipped: n(v.skipped), at: new Date().toISOString() };
     if (v.total != null) cur.total = n(v.total);
     await D.setSetting(db, RUN_SUMMARY_KEY, JSON.stringify(cur));
+    if (day === kstToday() && Object.keys(cur.parts).length >= shards) await savePulse(db, day).catch((e) => console.error("ads pulse:", e && e.message));
     return jres({ ok: true });
   }
   if (path === "/ads/api/credentials") {
@@ -2139,7 +2140,36 @@ export const PULSE = [
   ["learn", "업체 간 학습 기록", "learn", 1], ["history", "날짜별 기록 저장", "all", 1],
 ];
 export const PULSE_MIN = 3;                 // 대상이 이만큼은 있어야 '한 곳도 안 나옴'이 뜻이 있음 (자동 운영 대상 기능은 1곳부터)
-export async function featurePulse(db, today = kstToday()) {
+// 일부 업체에서만 멈춘 것도 찾기: 아침 실행이 다 끝나면 기능마다 결과가 나온 업체를 적어 두고(최근 8일), 평소(적어 둔 날의 과반) 나오던
+// 업체 가운데 3곳 넘게 · 절반 넘게 한꺼번에 사라지면 '줄어든 기능'. 일부러 기준을 바꾼 경우에도 며칠 울리고 스스로 멈춤 (새 평소가 됨).
+export const PULSE_HIST_KEY = "ads_pulse_hist", PULSE_HIST_DAYS = 8, PULSE_HIST_MIN = 3, PULSE_DROP_MIN = 3;
+async function pulseHist(db) {
+  try { const v = JSON.parse((await D.getSetting(db, PULSE_HIST_KEY)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+export function pulseDrops(hist, now, of, today) {
+  const days = Object.keys(hist).filter((d) => d < today && dayNum(today) - dayNum(d) <= PULSE_HIST_DAYS + 2).sort().slice(-PULSE_HIST_DAYS);
+  if (days.length < PULSE_HIST_MIN) return [];
+  const out = [];
+  for (const [key, name] of PULSE) {
+    // 기능을 새로 넣기 전 날은 세지 않음 · 오늘 대상이 아닌 업체(관리 끔 · 광고 멈춤)는 사라진 게 아님
+    const seen = days.filter((d) => Array.isArray(hist[d][key]));
+    if (seen.length < PULSE_HIST_MIN) continue;
+    const cnt = new Map();
+    for (const d of seen) for (const id of hist[d][key]) cnt.set(id, (cnt.get(id) || 0) + 1);
+    const usual = [...cnt].filter(([id, n]) => n * 2 > seen.length && of(key).has(id)).map(([id]) => id);
+    const lost = usual.filter((id) => !now.get(key).has(id));
+    if (lost.length >= PULSE_DROP_MIN && lost.length * 2 >= usual.length) out.push({ key, name, usual: usual.length, left: usual.length - lost.length, lost });
+  }
+  return out;
+}
+export async function savePulse(db, today = kstToday()) {
+  const p = await featurePulse(db, today, true), hist = await pulseHist(db);
+  hist[today] = Object.fromEntries([...p.has].map(([k, ids]) => [k, [...ids]]));
+  for (const d of Object.keys(hist).sort().slice(0, -PULSE_HIST_DAYS)) delete hist[d];
+  await D.setSetting(db, PULSE_HIST_KEY, JSON.stringify(hist));
+}
+// detail: 업체 번호까지 (운영사 콘솔 · 저장용). 엔진에는 개수만 줌 (실행 기록이 공개라)
+export async function featurePulse(db, today = kstToday(), detail = false) {
   const from = shiftDay(today, -2);
   const pool = (await listClients(db)).filter((c) => isManaged(c) && c.last_at && kstToday(Date.parse(c.last_at)) >= from && Number(c.last_cost) > 0);
   const ids = new Set(pool.map((c) => String(c.customer_id))), has = new Map(PULSE.map((f) => [f[0], new Set()]));
@@ -2151,12 +2181,16 @@ export async function featurePulse(db, today = kstToday()) {
     D.all(db, "SELECT DISTINCT customer_id AS id, 'history' AS k FROM ads_history WHERE date>=?", shiftDay(today, -3)),
   ]);
   for (const r of [...secs, ...br, ...learn, ...hist]) if (has.has(r.k) && ids.has(String(r.id))) has.get(r.k).add(String(r.id));
+  const scope = new Map(PULSE.map(([key, , who]) => [key, pool.filter((c) => (who === "auto" ? c.autopilot : who === "learn" ? !c.autopilot && SHADOW_MODES.includes(c.last_mode || "profit") : true))]));
   const list = PULSE.map(([key, name, who, must]) => {
-    const of = pool.filter((c) => (who === "auto" ? c.autopilot : who === "learn" ? !c.autopilot && SHADOW_MODES.includes(c.last_mode || "profit") : true));
+    const of = scope.get(key);
     const n = of.filter((c) => has.get(key).has(String(c.customer_id))).length;
     return { key, name, n, of: of.length, dead: !!must && n === 0 && of.length >= (who === "auto" ? 1 : PULSE_MIN) };
   });
-  return { clients: pool.length, list, dead: list.filter((x) => x.dead).map((x) => x.name) };
+  const drops = pulseDrops(await pulseHist(db), has, (key) => new Set(scope.get(key).map((c) => String(c.customer_id))), today);
+  const out = { clients: pool.length, list, dead: list.filter((x) => x.dead).map((x) => x.name),
+    dropped: drops.map(({ name, usual, left, lost }) => ({ name, usual, left, ...(detail ? { lost: lost.map((id) => (pool.find((c) => String(c.customer_id) === id) || {}).name || id) } : {}) })) };
+  return detail ? { ...out, has } : out;
 }
 
 // ---------- 멈춤 감지: 자동 운영의 일이 며칠째 같은 이유로 아무것도 못 하면 '멈춤 의심' ----------

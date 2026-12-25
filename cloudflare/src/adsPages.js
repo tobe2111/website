@@ -1198,7 +1198,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const orgP = early(Promise.all(orgIds.map((id) => D.getAssociationById(db, id).catch(() => null))));
   const expP = early(Promise.all(clients.map((c) => A.getExperiment(db, c.customer_id).catch(() => null))));
   const undosP = early(A.undoSuggestions(db).catch(() => new Map()));
-  const pulseP = early(A.featurePulse(db).catch(() => null));
+  const pulseP = early(A.featurePulse(db, undefined, true).catch(() => null));
   const shadowP = early(A.shadowSummary(db).catch(() => ({ by: new Map(), all: null })));
   const autoCl = clients.filter((x) => x.autopilot);
   const scoreP = early(Promise.all(autoCl.map((c) => A.aiScorecard(db, c).catch(() => null))));
@@ -1367,6 +1367,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <span class="ads-sub2">${esc(x.reason)} (${esc(x.since)}부터)</span></div></li>`).join("")}</ul></section>` : "";
   // 작동 점검: 오류 없이 조용히 아무 결과도 못 내는 기능 (A.featurePulse)
   const pulse = await pulseP;
+  const dropPanel = pulse && pulse.dropped.length ? `<section class="panel panel-accent" id="pulse-drop">
+    <h2 class="panel-title">일부 업체에서 멈춘 기능 <span class="badge badge-no">${pulse.dropped.length}개</span></h2>
+    <p class="panel-hint">며칠 동안 계속 나오던 결과가 오늘 여러 업체에서 한꺼번에 사라졌습니다. 기준을 일부러 바꾼 것이 아니면 담당 개발자에게 알려 주세요.</p>
+    ${pulse.dropped.map((x) => `<p class="ads-small"><b>${esc(x.name)}</b> 평소 ${esc(x.usual)}곳 → 오늘 ${esc(x.left)}곳 · 사라진 곳: ${esc(x.lost.join(", "))}</p>`).join("")}</section>` : "";
   const pulsePanel = pulse && pulse.dead.length ? `<section class="panel panel-accent" id="pulse">
     <h2 class="panel-title">조용히 안 도는 기능 <span class="badge badge-no">${pulse.dead.length}개</span></h2>
     <p class="panel-hint">오류는 없지만, 최근 리포트 ${esc(pulse.clients)}곳 가운데 한 곳에서도 결과가 나오지 않은 기능입니다. 조건이 실제 계정에 맞지 않거나 자료가 끊긴 것이니 담당 개발자에게 알려 주세요.</p>
@@ -1708,7 +1712,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${haltPanel}${soonPanel}${stuckPanel}${pulsePanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${haltPanel}${soonPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}
