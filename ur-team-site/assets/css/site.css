@@ -2349,6 +2349,8 @@ a.prod:hover b { color: var(--accent); }
 .tl__view.is-dark .tl__dims path.is-tip { fill: #fff; stroke: none; }
 .tl__view.is-dark .tl__dims text.is-note, .tl__view.is-dark .tl__hint { fill: #e6e6ec; color: #e6e6ec; }
 .tl__vm { margin-top: 10px; font-size: 14px; }
+.tl__vmb + .tl__vmb { margin-top: 8px; }
+.tl__vmb > span { align-self: center; font-weight: 600; }
 .tl__vm[hidden], .tl__vm [hidden] { display: none; }
 .tl__vmb { display: flex; flex-wrap: wrap; gap: 8px; }
 .tl__vmb > div { display: flex; }
