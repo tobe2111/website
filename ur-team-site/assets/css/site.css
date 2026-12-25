@@ -2359,6 +2359,7 @@ a.prod:hover b { color: var(--accent); }
 .tl__vmb > div button:first-child { border-radius: var(--r) 0 0 var(--r); margin-left: 0; }
 .tl__vmb > div button:last-child { border-radius: 0 var(--r) var(--r) 0; }
 .tl__vmb .is-key { border-color: var(--accent); color: var(--accent); }
+.tl__vmb em { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: #b3261e; color: #fff; font-size: 13px; line-height: 20px; font-style: normal; text-align: center; }
 .tl__vmb button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .tl__bad { margin-top: 10px; padding: 12px 0 4px; border-top: 1px solid var(--line-2); }
 .tl__bad ul { margin: 0; padding: 0; list-style: none; }

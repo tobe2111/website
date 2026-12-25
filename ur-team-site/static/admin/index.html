@@ -1725,8 +1725,36 @@ async function inbox() {
   p3rv().catch(() => {});
   const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json().catch(() => ({}));
   if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
-  LEADS = j.rows || []; LSMS = !!j.sms; LGM = !!j.gmail; drawInbox();
+  LEADS = j.rows || []; LSMS = !!j.sms; LGM = !!j.gmail; drawInbox(); setTimeout(scanAll, 2500);
 }
+// ── 접수 파일 자동 검사: 손님이 붙인 3D 파일을 3D 뷰어의 '하자 찾기'로 뒤에서 하나씩 검사한다 (사람이 단추를 누르지 않아도 결과가 보이게) ──
+const scanFiles = (l) => [l.file ? { n: 1, name: l.file.name, size: l.file.size } : null, ...(l.files || []).filter((x) => x.n > 1 && x.n <= 10)].filter((x) => x && MESH.test(x.name || "") && x.size < 40e6);
+const scanUrl = (l, f, how) => `/3d-viewer/?src=${encodeURIComponent("/api/admin/lead-file?id=" + l.id + (f.n > 1 ? "&n=" + f.n : ""))}&name=${encodeURIComponent(f.name)}&${how}=1`;
+let scanBusy = false, scanLeft = 6; // 화면을 한 번 열 때 6개까지 (휴대폰이 느려지지 않게, 나머지는 다음에 열 때)
+function scanOne(l, f) {
+  return new Promise((ok) => {
+    const fr = document.createElement("iframe"); fr.title = "파일 자동 검사"; fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true"); fr.style.cssText = "position:fixed;left:0;bottom:0;width:900px;height:700px;opacity:0;pointer-events:none;border:0;z-index:-1";
+    const end = (r) => { clearTimeout(t); removeEventListener("message", on); fr.remove(); ok(r); }, on = (e) => { if (e.source === fr.contentWindow && e.origin === location.origin && e.data && e.data.p3check) end(e.data.p3check); }, t = setTimeout(() => end({ fail: 1 }), 90e3);
+    addEventListener("message", on); fr.src = scanUrl(l, f, "check"); document.body.appendChild(fr); });
+}
+async function scanRun(l, f) {
+  const r = await scanOne(l, f), j = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: l.id, scan: { n: f.n, r } }) }).then((x) => x.json()).catch(() => ({}));
+  const now = LEADS.find((x) => x.id === l.id) || l; now.scan = l.scan = j.scan || { ...(l.scan || {}), [f.n]: { ...r, at: Date.now() } }; drawInbox(); if (cur && cur.id === l.id) $("#idScan") && ($("#idScan").innerHTML = scanHtml(now));
+}
+async function scanAll() {
+  if (scanBusy) return; scanBusy = true;
+  try { for (const l of LEADS.filter((x) => Date.now() - x.at < 30 * 864e5)) for (const f of scanFiles(l)) { if (l.scan && l.scan[f.n]) continue; if (scanLeft-- <= 0) return; await scanRun(l, f); } } finally { scanBusy = false; }
+}
+const scanFix = (l) => { const r = Object.values(l.scan || {}).filter((x) => x.fdm && x.resin); return r.some((x) => x.fdm.fix.length) ? "고칠 곳 있음" : r.some((x) => x.resin.fix.length) ? "레진이면 고칠 곳 있음" : ""; };
+function scanHtml(l) {
+  const fs = scanFiles(l); if (!fs.length) return "";
+  return `<div class="note" style="margin-top:10px"><b>파일 자동 검사</b>${fs.map((f) => { const r = l.scan && l.scan[f.n], nm = fs.length > 1 ? `<b>${esc(f.name)}</b> ` : ""; let t;
+    if (!r) t = "검사 중입니다. 잠시만 기다려 주세요."; else if (r.fail) t = "검사하지 못했습니다. 3D 뷰어로 직접 열어 확인해 주세요."; else if (r.big) t = "삼각형이 너무 많아 자동으로 검사하지 못했습니다. 출력 프로그램에서 확인해 주세요.";
+    else { const F = r.fdm.all, R = r.resin.all.filter((x) => !F.includes(x));
+      t = (r.unit ? '<span class="bad">크기 단위가 mm 가 아닐 수 있습니다. 손님께 크기를 확인해 주세요.</span><br>' : "") + (F.length || R.length ? [...F.map((x) => `<span class="bad">${esc(x)}</span>`), ...R.map((x) => `<span class="bad">${esc(x)}</span> (레진으로 뽑을 때)`)].join("<br>") : "자동 검사에서 찾은 하자가 없습니다.") + (r.size && r.size.length ? `<br>크기 ${r.size.map((v) => esc(v)).join(" × ")} mm, 받침이 필요한 겉면 약 ${esc(r.over)}%` : ""); }
+    return `<p style="margin:6px 0 0">${nm}${nm ? "<br>" : ""}${t}<br><a class="btn sm" target="_blank" href="${esc(scanUrl(l, f, "bad"))}">하자 위치 보기</a> <button type="button" class="btn sm" data-rescan="${f.n}">다시 검사</button></p>`; }).join("")}<p class="muted" style="margin:6px 0 0">모양만 보고 하는 자동 검사입니다. 출력 전에 출력 프로그램에서 한 번 더 확인해 주세요.</p></div>`;
+}
+document.addEventListener("click", async (e) => { const b = e.target.closest("[data-rescan]"); if (!b || !cur) return; const l = cur, f = scanFiles(l).find((x) => x.n === +b.dataset.rescan); if (!f) return; b.disabled = true; b.textContent = "검사 중…"; await scanRun(l, f); });
 // 견적을 보내고 3일 넘게 답이 없는 손님 (서버의 staleLead 와 같은 기준). '연락했어요'를 누르면 3일 동안 빠진다
 // 마지막 '손님 말'(in) · 마지막 '우리 답'(out): 서버 _worker.js 의 leadIO · needAns · staleLead 와 같은 기준 — 한쪽을 고치면 같이 고친다
 const leadIO = (l) => { const m = l.mail || {}, last = (a) => Math.max(0, ...(a || []).map((x) => +x.at || 0)), said = Math.max(+m.out || 0, last(l.replies));
@@ -1971,7 +1999,7 @@ function drawInbox() {
   const rows = byNo.length ? byNo : pool.filter((l) => (!fl || (fl === "stale" ? stale(l) : fl === "need" ? needAns(l) : l.status === fl)) && (!q || [l.name, l.phone, l.email, l.message, l.page, l.no].join(" ").toLowerCase().includes(q)));
   $("#icnt").textContent = `${rows.length}건`;
   for (const o of $("#ifl").options) { const n = !o.value ? pool.length : o.value === "need" ? pool.filter(needAns).length : o.value === "stale" ? pool.filter((l) => stale(l)).length : c(o.value); o.textContent = (o.dataset.t = o.dataset.t || o.textContent) + (n ? ` ${n}` : ""); }
-  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"${needAns(l) ? ' class="is-new"' : ""}><td>${tKST(l.at).slice(0, 4) === tKST(Date.now()).slice(0, 4) ? tKST(l.at).slice(5, 16).replace("-", "/") : tKST(l.at)}${l.no ? `<br><span class="muted">${esc(l.no)}</span>` : ""}</td><td><span class="ctag ctag--${l._c}">${LCAT_N[l._c]}</span></td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc(((l.message || "").replace(/^관심 분야:[^\n]*\n/, "").trim() || l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${needAns(l) ? "sale" : "cost"}">${stName(l)}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${q || fl ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
+  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"${needAns(l) ? ' class="is-new"' : ""}><td>${tKST(l.at).slice(0, 4) === tKST(Date.now()).slice(0, 4) ? tKST(l.at).slice(5, 16).replace("-", "/") : tKST(l.at)}${l.no ? `<br><span class="muted">${esc(l.no)}</span>` : ""}</td><td><span class="ctag ctag--${l._c}">${LCAT_N[l._c]}</span></td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc(((l.message || "").replace(/^관심 분야:[^\n]*\n/, "").trim() || l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}${scanFix(l) ? ` <span class="tag cost">${scanFix(l)}</span>` : ""}</td><td><span class="tag ${needAns(l) ? "sale" : "cost"}">${stName(l)}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${q || fl ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
 }
 $("#icat").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (!b) return; ICAT = b.dataset.c; try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} drawInbox(); });
 $("#iq").addEventListener("input", () => { drawInbox(); // 문의 번호로 딱 하나 찾으면 바로 연다
@@ -2056,6 +2084,7 @@ function openLead(id) {
   $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["알게 된 경로", cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]
     .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
     (f ? `<p>📎 ${esc(f.name)} (${(f.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="${fileUrl}">내려받기</a> ${MESH.test(f.name) ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">3D 뷰어로 보기</a> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">오류 검사</a>` : ""}</p>` : "") +
+    `<div id="idScan">${scanHtml(cur)}</div>` +
     (cur.mail ? `<div class="note" style="margin-top:10px"><b>메일 대화</b> — 손님 마지막 메일 ${cur.mail.in ? tKST(cur.mail.in) : "없음"} · 우리 마지막 답장 ${cur.mail.out ? tKST(cur.mail.out) : "<b>아직 없음</b>"}${/^https:\/\/mail\.google\.com\//.test(cur.mail.url || "") ? ` <a class="btn sm" target="_blank" rel="noopener" href="${esc(cur.mail.url)}">Gmail 에서 열기 · 답장</a>` : ""}${cur.mail.last ? `<p style="margin:6px 0 0;white-space:pre-wrap">가장 최근 내용: ${esc(cur.mail.last)}</p>` : ""}</div>` : "") +
     replyBox(cur) +
     (cur.fileDrop ? `<p class="muted">⚠ 손님이 올린 ${esc(cur.fileDrop.name)} (${(cur.fileDrop.size / 1048576).toFixed(1)} MB) 는 너무 커서 받지 못했어요 — 손님께 파일을 다시 받아 주세요.</p>` : "") +

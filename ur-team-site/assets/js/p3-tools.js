@@ -1119,6 +1119,7 @@
   // ── 보기 방식: "" = 입체, layer = 출력 층, wire = 삼각형 선 ──
   const LW = .42; // 노즐이 긋는 선 너비 (0.4 mm 노즐 기준)
   const HOW = { fdm: { h: .2, hs: [.08, .12, .16, .2, .28] }, resin: { h: .05, hs: [.025, .05, .1] } }; // 출력 방식마다 층 높이가 다르다
+  const QCHECK = self !== top && /[?&]check=1(&|$)/.test(location.search), QBAD = /[?&]bad=1(&|$)/.test(location.search); // 관리자 문의함에서 여는 방식: 뒤에서 검사만 · 하자 찾기를 켠 채로 보기
   const vm = { mode: "", how: "fdm", h: .2, cur: 0, fc: "", drag: false, sync: null, n: () => (info ? Math.max(1, Math.ceil(info.size[2] / vm.h - 1e-4)) : 1),
     z: () => (vm.mode === "layer" && info && vm.cur && vm.cur < vm.n() ? info.mn[2] + vm.cur * vm.h : 1e9),
     kind: () => vm.fc === "kind" || (vm.fc === "" && parts.length < 2 && !fx.some(Boolean)) };
@@ -1624,7 +1625,7 @@
       const lh = lay.querySelector("[data-lh]"), hb = [...bx.querySelectorAll("[data-how]")], part = () => (vm.cur || vm.n()) / vm.n(), keep = (f) => { vm.cur = f >= 1 ? 0 : Math.max(1, Math.round(f * vm.n())); };
       const howSet = (k) => { const f = part(), H = HOW[k]; vm.how = k; vm.h = H.h; keep(f); hb.forEach((b) => b.setAttribute("aria-pressed", b.dataset.how === k)); lh.innerHTML = H.hs.map((v) => `<option value="${v}">${v} mm</option>`).join(""); lh.value = H.h; lc.options[0].textContent = k === "resin" ? (EN ? "By area" : "부분별") : Q.kind; key.innerHTML = (k === "resin" ? Q.kR : Q.k).map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join(""); lay.querySelector("p").textContent = k === "resin" ? Q.nR : Q.n; };
       let how0 = ""; try { how0 = localStorage.getItem("p3-how"); } catch (e) {} howSet(how0 === "resin" ? "resin" : "fdm");
-      hb.forEach((b) => b.addEventListener("click", () => { if (b.dataset.how === vm.how) return; howSet(b.dataset.how); try { localStorage.setItem("p3-how", vm.how); } catch (e) {} if (nudgeEl) nudgeEl.remove(); see(); if (bB.getAttribute("aria-pressed") === "true") badOn(); window.gtag && gtag("event", "p3_print_method", { method: vm.how }); }));
+      hb.forEach((b) => b.addEventListener("click", () => { if (b.dataset.how === vm.how) return; howSet(b.dataset.how); vm.mark(); try { localStorage.setItem("p3-how", vm.how); } catch (e) {} if (nudgeEl) nudgeEl.remove(); see(); if (bB.getAttribute("aria-pressed") === "true") badOn(); window.gtag && gtag("event", "p3_print_method", { method: vm.how }); }));
       const see = () => { mb.forEach((b) => b.setAttribute("aria-pressed", vm.mode === b.dataset.vm)); const on = dark === null ? vm.mode === "layer" : dark; dk.setAttribute("aria-pressed", on); view.classList.toggle("is-dark", on && !!info); lay.hidden = vm.mode !== "layer"; if (info) { const n = vm.n(), a = vm.cur || n; rg.max = n; rg.value = a; const t = Q.at(fmt(a, 0), fmt(n, 0), len(Math.min(info.size[2], a * vm.h))); ot.textContent = t; rg.setAttribute("aria-valuetext", t); lc.value = vm.kind() ? "kind" : "part"; key.hidden = !vm.kind(); } kick(); };
       mb.forEach((b) => b.addEventListener("click", () => { vm.mode = b.dataset.vm; if (nudgeEl) nudgeEl.remove(); see(); window.gtag && vm.mode && gtag("event", "p3_view_mode", { mode: vm.mode }); }));
       dk.addEventListener("click", () => { dark = dk.getAttribute("aria-pressed") !== "true"; see(); });
@@ -1656,6 +1657,23 @@
         window.gtag && gtag("event", "p3_defects", { found: r.types.length }); kick();
       };
       bB.addEventListener("click", () => (bB.getAttribute("aria-pressed") === "true" ? badOff() : badOn()));
+      vm.badOn = badOn;
+      // 단추를 누르지 않아도 되는 자동 검사: 같은 검사를 화면을 바꾸지 않고 돌려 글로만 돌려준다 (파일을 열었을 때 · 관리자 문의함)
+      vm.scan = async (live) => {
+        if (!info || !chosen().length) return null; if (info.tris > 1.2e6) return { big: 1 };
+        const r = await findBad(live); if (!r) return null; if (r.fail) return { big: 1 };
+        const cups = (await findCups(live)) || []; if (!live()) return null; let th = dm.found; if (!th) { th = await findThin(3, live); if (!live()) return null; if (th && !th.fail) dm.found = th; }
+        const tp = th && !th.fail ? th.under(1.5) * 100 : 0, one = (resin) => {
+          const ty = r.types.filter((t) => t.k !== "trap" || resin).concat(resin && cups.length ? [{ k: "cup", at: cups, n: cups.length }] : []), nm = (t) => `${Q.t[t.k][0]} ${Q.t[t.k][1](fmt(t.at.length, 0), fmt(t.n, 0))}`, tt = tp >= .1 ? [Q.thinN(1.5, fmt(tp, tp < 1 ? 1 : 0))] : [];
+          return { all: ty.map(nm).concat(tt), fix: ty.filter((t) => t.k !== "air").map(nm).concat(tp >= 1 ? tt : []) }; }; // fix = 받침만으로는 해결되지 않아 파일을 고쳐야 하는 것
+        return { fdm: one(false), resin: one(true), over: Math.round(r.over * 1000) / 10, size: info.size.map((v) => Math.round(v * 10) / 10) };
+      };
+      let pT = 0, pJ = 0; vm.peek = () => {
+        clearTimeout(pT); const me = ++pJ; vm.pk = null; vm.busy = false; bB.textContent = Q.bad; if (!info || QCHECK || info.tris > 3e5 || root.hasAttribute("data-compare")) return; vm.busy = true;
+        pT = setTimeout(async () => { let r = null; try { r = await vm.scan(() => me === pJ && !!info); } catch (e) {} if (me !== pJ) return; vm.busy = false; if (r && !r.big) { vm.pk = r; vm.mark(); } }, 700);
+      };
+      vm.mark = () => { const n = vm.pk ? vm.pk[vm.how].all.length : 0; bB.textContent = Q.bad; if (n) { const e = mkE("em", fmt(n, 0)); e.setAttribute("aria-label", EN ? `${n} found` : `${n}가지 발견`); bB.append(" ", e); } };
+      vm.ask = (l) => { window.gtag && gtag("event", "p3_defect_fix", { lead_page: location.pathname, from: "auto" }); handoff().catch(() => null).then((h) => { if (!formHere(`${Q.ask}: ${l.concat(`${Q.m} ${Q.mt[vm.how === "resin" ? 1 : 0]}`).join(", ")}`, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; }); };
       const dB = bx.querySelector("[data-dir]"), dO = bx.querySelector(".tl__dir"), dT = dO.querySelector("p"), dU = dO.querySelector("button"); let dJ = 0, dM = null, dK = false; // dM = 지금까지 돌린 만큼
       const tell = (t, u) => { dO.hidden = !t; dT.textContent = t; dU.hidden = !u; }, turn = (R) => { const was = bB.getAttribute("aria-pressed") === "true"; dK = true; turnAll(R); dK = false; showView(); if (was) badOn(); }, canUndo = () => !!dM && parts.every((p) => p.turned && p.turned === p.pos);
       dB.addEventListener("click", async () => {
@@ -1665,7 +1683,7 @@
         tell(Q.dirY(pc(r.now.over), pc(r.best.over)) + (vm.how === "resin" ? (r.now.cup && !r.best.cup ? Q.dirC : "") : Q.dirB(r.best.base)) + Q.dirN, true);
       });
       dU.addEventListener("click", () => { if (canUndo()) turn([0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => dM[j * 3 + i]))); dM = null; tell(""); });
-      vm.sync = () => { if (!dK) { dJ++; if (!canUndo()) { dM = null; tell(""); } else if (dU.hidden) tell(""); } badOff();  vm.cur = Math.min(vm.cur, vm.n()); if (vm.cur === vm.n()) vm.cur = 0; bx.hidden = !info; see(); }; uB.forEach((b) => b.addEventListener("click", see));
+      vm.sync = () => { if (!dK) { dJ++; if (!canUndo()) { dM = null; tell(""); } else if (dU.hidden) tell(""); } badOff();  vm.cur = Math.min(vm.cur, vm.n()); if (vm.cur === vm.n()) vm.cur = 0; bx.hidden = !info; see(); vm.peek(); }; uB.forEach((b) => b.addEventListener("click", see));
     }
 
     // 화면 위 그림: 바닥 눈금은 모델 뒤(canvas 아래), 치수선은 모델 앞에
@@ -1826,7 +1844,7 @@
         say(EN ? `Some texture images were not included (${ms}), so those surfaces show the base color. Choose the images together with the model, or upload everything as one .zip.` : `겉면 그림 파일(${ms})이 없어 그 부분은 기본 색으로 보입니다. 그림 파일을 모델과 함께 고르거나 ZIP 하나로 묶어 올려 주세요.`); }
       busy(false); showView();
       root.dispatchEvent(new CustomEvent("p3:ready"));
-      if (!root.hasAttribute("data-compare")) { if (root.querySelector(".tl__unit")) popLater = true; else { popLater = false; setTimeout(popResult, 350); } }
+      if (!root.hasAttribute("data-compare")) { if (QCHECK || QBAD) popLater = false; else if (root.querySelector(".tl__unit")) popLater = true; else { popLater = false; setTimeout(popResult, 350); } }
     } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
   }
   function showView() { // 파일을 열면 3D 화면이 보이게 올린다 (휴대폰에서 모델이 화면 아래에 걸리고 안내 카드에 가리던 것)
@@ -1845,11 +1863,12 @@
   // ── 모델을 열면 잠시 뒤 "3D 프린팅 예상 견적 받아보시겠어요?" 안내 (페이지마다 한 번, 다른 창이 열려 있으면 기다림) ──
   let nudgeEl = null;
   function nudge(n) {
-    if (root.hasAttribute("data-compare") || n > 6) return;
+    if (root.hasAttribute("data-compare") || QCHECK || QBAD || n > 6) return;
     const key = "p3-nudge:" + location.pathname; try { if (sessionStorage.getItem(key)) return; } catch (e) {}
     setTimeout(() => {
       if (!parts.length || qdlg) return; // 견적 창을 이미 본 손님에게는 다시 권하지 않는다
       { const q = d.querySelector("#inq form[data-lead], #quote form[data-lead]"), r = q && q.getBoundingClientRect(); if (r && r.top < innerHeight && r.bottom > 0) return; } // 문의를 적는 중이면 가리지 않는다
+      if (vm.busy && n < 4) return nudge(n + 1); // 자동 검사가 끝나면 그 결과에 맞는 안내를 띄운다
       if (d.querySelector("dialog[open]")) return nudge(n + 1); // 결과 · 견적 창이 떠 있으면 닫힌 뒤에
       try { sessionStorage.setItem(key, "1"); } catch (e) {}
       if (!nudgeEl) {
@@ -1861,9 +1880,11 @@
         const [yes, no] = nudgeEl.querySelectorAll(".p3-nudge__b button"); yes.textContent = EN ? "See estimate" : "예상 견적 받아보기"; no.textContent = EN ? "Not now" : "괜찮아요";
         const fix = dm.fix; // 얇은 벽이 나온 모델이면 견적보다 고치는 이야기를 먼저
         if (fix) { const t = EN ? ["Wall thickness result", "This model has thin walls. Shall we fix and print it?", "Send it with one click. We tell you which spots need to be thicker before printing.", "Ask to fix and print"] : ["벽 두께 검사 결과", "얇은 벽이 있습니다. 고쳐서 출력해 드릴까요?", "보시던 모델과 검사 결과를 그대로 담아 문의합니다. 어디를 두껍게 해야 하는지 출력 전에 알려 드려요.", "고쳐서 출력 문의"]; [".p3-nudge__k", ".p3-nudge__h", ".p3-nudge__s"].forEach((q, i) => { nudgeEl.querySelector(q).textContent = t[i]; }); yes.textContent = t[3]; }
+        const pk = vm.pk && vm.pk[vm.how].fix.length ? vm.pk[vm.how] : null; // 파일을 고쳐야 하는 하자가 나왔으면 그 이야기를 먼저 하고 바로 문의로 잇는다
+        if (pk) { const l = pk.fix.slice(0, 3).join(", "), t = EN ? ["Automatic file check", "This model needs a fix before printing. Shall we fix and print it?", `Found: ${l}. We send your model and this result together, and tell you how we would fix it before printing.`, "Ask to fix and print", "Show me where"] : ["파일 자동 검사 결과", "출력 전에 고칠 곳이 있습니다. 고쳐서 출력해 드릴까요?", `찾은 곳: ${l}. 보시던 모델과 검사 결과를 그대로 담아 문의합니다. 어떻게 고칠지 출력 전에 알려 드려요.`, "고쳐서 출력 문의", "어디인지 보기"]; [".p3-nudge__k", ".p3-nudge__h", ".p3-nudge__s"].forEach((q, i) => { nudgeEl.querySelector(q).textContent = t[i]; }); yes.textContent = t[3]; no.textContent = t[4]; window.gtag && gtag("event", "p3_nudge_defect", { lead_page: location.pathname }); }
         const close = () => nudgeEl.classList.remove("is-on");
-        yes.addEventListener("click", () => { close(); window.gtag && gtag("event", "p3_nudge_yes", { lead_page: location.pathname }); if (fix && dm.fix) dm.fix(); else openQuote(); });
-        no.addEventListener("click", close); nudgeEl.querySelector(".p3-nudge__x").addEventListener("click", close);
+        yes.addEventListener("click", () => { close(); window.gtag && gtag("event", "p3_nudge_yes", { lead_page: location.pathname }); if (pk) vm.ask(pk.all); else if (fix && dm.fix) dm.fix(); else openQuote(); });
+        no.addEventListener("click", () => { close(); if (pk) { showView(); vm.badOn(); } }); nudgeEl.querySelector(".p3-nudge__x").addEventListener("click", close);
         d.body.appendChild(nudgeEl);
       }
       requestAnimationFrame(() => nudgeEl.classList.add("is-on"));
@@ -2228,6 +2249,7 @@
   function qfail(why) { try { const k = "p3-qf:" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
     navigator.sendBeacon?.(`/api/t?e=qfail&p=${encodeURIComponent(location.pathname)}&w=${encodeURIComponent(String(why).slice(0, 100))}`); } catch (e) {} }
   function beacon(ev) {
+    if (QCHECK) return; // 관리자 문의함이 뒤에서 여는 검사는 방문 기록에 넣지 않는다
     try {
       const k = "p3-b:" + ev + ":" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
       navigator.sendBeacon?.(`/api/t?e=${ev}&p=${encodeURIComponent(location.pathname)}`);
@@ -2807,8 +2829,11 @@
   }
   // 관리자 문의함에서 '3D 뷰어로 보기'로 열면 첨부 파일을 바로 불러온다 (로그인한 관리자만 받을 수 있는 주소)
   { const qs = new URLSearchParams(location.search), src = qs.get("src");
-    if (src && /^\/api\/admin\/lead-file\?id=[\w-]{6,40}$/.test(src)) fetch(src, { credentials: "same-origin" }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
-      .then((b) => load([new File([b], (qs.get("name") || "model.stl").replace(/[\\/]/g, "_"))])).catch(() => say(EN ? "Could not open the attachment (log in to admin first)." : "첨부 파일을 열지 못했습니다(관리자 로그인이 필요합니다).", true)); }
+    if (src && /^\/api\/admin\/lead-file\?id=[\w-]{6,40}(&n=\d{1,2})?$/.test(src)) fetch(src, { credentials: "same-origin" }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((b) => load([new File([b], (qs.get("name") || "model.stl").replace(/[\\/]/g, "_"))]))
+      .then(async () => { if (QBAD && parts.length) vm.badOn?.(); if (!QCHECK) return;
+        let r = null; try { r = parts.length && vm.scan ? await vm.scan(() => true) : null; } catch (e) {} parent.postMessage({ p3check: r ? { ...r, unit: root.querySelector(".tl__unit") ? 1 : 0 } : { fail: 1 } }, location.origin); }) // 관리자 문의함의 '접수 파일 자동 검사'에 결과를 돌려준다
+      .catch(() => QCHECK ? parent.postMessage({ p3check: { fail: 1 } }, location.origin) : say(EN ? "Could not open the attachment (log in to admin first)." : "첨부 파일을 열지 못했습니다(관리자 로그인이 필요합니다).", true)); }
 
   // ── 자동 수리: 망가진 삼각형 · 겹친 면 지우기, 뒤집힌 면 바로잡기, 구멍 메우기 ─────────────
   // 구멍은 가장자리 고리를 따라 가운데 점 하나로 부채꼴로 막는다(평평하거나 완만한 구멍에 맞다). 아주 큰 구멍 · 얽힌 오류는 사람이 고쳐야 한다.
