@@ -528,7 +528,7 @@ const VERIFY = { google: "google-site-verification", naver: "naver-site-verifica
 // 구글 태그 관리자(GTM): 방문 통계(GA4)와 문의 · 전화 · 카톡 집계. 주문 조회 · 견적서 화면(손님 정보)에는 넣지 않는다
 const GTM_SKIP = /^\/(en\/)?(order|q)\//;
 const gtmTag = (path) => site.ga && !GTM_SKIP.test(path)
-  ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}');</script>` : "";
+  ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>if(self!==top&&/[?&]check=1/.test(location.search))window['ga-disable-${site.ga}']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}');</script>` : "";
 const verifyTags = () => Object.entries(VERIFY).filter(([k]) => site.verification?.[k])
   .map(([k, n]) => `<meta name="${n}" content="${esc(site.verification[k])}">`).join("\n");
 

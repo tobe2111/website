@@ -282,7 +282,7 @@ async function admin(req, env, url) {
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500), cfg = (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg; // 답장 초안은 볼 때마다 지금 설정으로 만든다
-      const mc = await kv.get("mailead:cfg", "json").catch(() => null), board = url.searchParams.get("board") === "1" ? await p3bInfo(env, kv, rows, owner || perms.includes("quote")) : undefined; return J({ board, kv: true, sms: custSmsOn(env), gmail: mailOn(mc), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, draft: replyDraft(r, cfg) })) }); }
+      const scans = (await kv.get("p3scan:all", "json").catch(() => null)) || {}, mc = await kv.get("mailead:cfg", "json").catch(() => null), board = url.searchParams.get("board") === "1" ? await p3bInfo(env, kv, rows, owner || perms.includes("quote")) : undefined; return J({ board, kv: true, sms: custSmsOn(env), gmail: mailOn(mc), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, scan: scans[r.id], draft: replyDraft(r, cfg) })) }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
     if (req.method === "POST") { // 관리자가 직접 추가하는 문의 (전화 · 카톡으로 받은 손님) — 바로 계산기 · 견적서를 쓸 수 있게
       const now = Date.now(), s = (v, n) => String(v || "").trim().slice(0, n);
@@ -300,6 +300,7 @@ async function admin(req, env, url) {
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     if (req.method === "DELETE") { const old = await kv.get("lead:" + id, "json").catch(() => null); await kv.delete("lead:" + id); await vfDel(env, kv, "leadfile:" + id);
       for (const x of (old && old.files) || []) await vfDel(env, kv, "leadfile:" + id + "-" + x.n).catch(() => {}); return J({ ok: true }); }
+    if (b.scan) { const r = await p3ScanPut(kv, id, b.scan); return J(r ? { ok: true, scan: r } : { error: "bad" }); } // 접수 파일 자동 검사 결과 (문의 기록은 건드리지 않는다)
     const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
     if (b.reply) { // 답장을 문자로 보내기 (사람이 확인하고 누른 것만)
       const t = String(b.reply).replace(/\r/g, "").trim().slice(0, 1000); if (t.length < 5) return J({ error: "short" });
@@ -1142,6 +1143,16 @@ async function quote(req, env, url) {
 // 상담 · 견적 신청서는 메일(FormSubmit)과 함께 여기에도 쌓인다 → 관리자 '문의함'. 첨부 파일도 함께 보관(5MB 까지).
 // 보관 기간은 개인정보처리방침의 보유 기간(365일)과 같게 KV 자동 만료로 지운다.
 const LEAD_TTL = 365 * 86400;
+// 접수 파일 자동 검사 결과: 관리자 문의함이 손님 파일을 3D 뷰어의 '하자 찾기'로 검사해 돌려준다. {문의: {파일 번호: 결과}} 한 묶음(최근 300건).
+// 문의 기록(lead:)에 같이 쓰면 그 사이 바꾼 상태 · 메모를 덮어쓸 수 있어 따로 둔다
+async function p3ScanPut(kv, id, x) {
+  const n = Math.round(+x.n), r = x.r; if (!(n >= 1 && n <= 10) || !r || typeof r !== "object") return null;
+  const L = (a) => (Array.isArray(a) ? a : []).slice(0, 8).map((v) => String(v).replace(/[<>]/g, "").slice(0, 120)), M = (o) => ({ all: L(o && o.all), fix: L(o && o.fix) });
+  const v = { at: Date.now(), ...(r.fail ? { fail: 1 } : r.big ? { big: 1 } : { fdm: M(r.fdm), resin: M(r.resin), over: Math.max(0, Math.min(100, +r.over || 0)), size: (Array.isArray(r.size) ? r.size : []).slice(0, 3).map((k) => Math.max(0, Math.min(1e6, +k || 0))), ...(r.unit ? { unit: 1 } : {}) }) };
+  const all = (await kv.get("p3scan:all", "json").catch(() => null)) || {}; all[id] = { ...(all[id] || {}), [n]: v };
+  const last = (o) => Math.max(...Object.values(o).map((k) => +k.at || 0)), keep = Object.entries(all).sort((a, b) => last(b[1]) - last(a[1])).slice(0, 300);
+  await kv.put("p3scan:all", JSON.stringify(Object.fromEntries(keep))); return all[id];
+}
 const ORG = { name: "유어팀", ceo: "정지원", biz: "479-09-02930", addr: "서울특별시 강남구 남부순환로359길 14, 3F", phone: "0503-7151-4726", email: "jiwon@ur-team.com", kakao: "https://pf.kakao.com/_AITdn/chat" };
 // 3D프린팅 문의인지: 문의를 남긴 페이지 · 내용 · 첨부 파일 · 외주(JLC) 기록으로 가른다
 function is3dLead(L) {
