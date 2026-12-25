@@ -990,7 +990,8 @@ export async function adsMonthly(ctx) {
       : A.effTracked(m) ? kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `${A.effWhy(m)} 클릭 효율로 판단`)
       : eff ? kpi("전환 추적", A.clientPlatform(c) ? "코드 못 붙임" : "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
       : kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `ROAS ${pct(t.roas)}`)}
-    ${eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
+    ${eff && !leadsMode && !A.effTracked(m) ? kpi("클릭 1번 비용", num0(t.clk) ? won(num0(t.cost) / num0(t.clk)) : "-", num0(t.clk) && num0(pv.clk) ? delta(num0(t.cost) / num0(t.clk), num0(pv.cost) / num0(pv.clk), true) : "")
+      : eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
       : kpi("광고로 실제 남은 돈", won(t.profit), dl("profit"))}
   </div>${leadKpis}${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다${dThis && dPrev && dThis !== dPrev ? ` (두 달 일수가 달라 하루 평균으로 견줌: ${dThis}일 · ${dPrev}일)` : ""}.</p>` : ""}`;
   const rowsOf = (list) => (Array.isArray(list) ? list : []);
@@ -1032,7 +1033,7 @@ export async function adsMonthly(ctx) {
       <p class="ads-eyebrow">유어팀 광고 리포트</p>
       <h1 class="ads-h1">${esc(c.name)} 님</h1>
       <p class="ads-print-title">${esc(yy)}년 ${Number(mo)}월 네이버 광고 결산</p>
-      ${m.period && m.period.since ? `<p class="ads-muted">${esc(m.period.since)} ~ ${esc(m.period.until)}${m.settings && m.settings.margin != null ? ` · 마진 ${esc(m.settings.margin)}% 기준` : ""}</p>` : ""}
+      ${m.period && m.period.since ? `<p class="ads-muted">${esc(m.period.since)} ~ ${esc(m.period.until)}${!eff && m.settings && m.settings.margin != null ? ` · 마진 ${esc(m.settings.margin)}% 기준` : ""}</p>` : ""}
     </section>
     ${rowsOf(m.proof).length ? `<section class="ads-print-sec ads-proof"><h2 class="ads-h3">유어팀 운영 전과 비교 (하루 평균)</h2><ul>${rowsOf(m.proof).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
       <p class="ads-muted ads-small">서비스 시작 전 30일과 견준 단순 비교입니다. 계절 · 광고비 변화가 함께 섞여 있습니다.</p></section>` : ""}
