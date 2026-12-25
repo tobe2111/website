@@ -242,3 +242,11 @@
   .ax .axfeat { padding-bottom: 48px; }
   .ax .nt-sec { padding-bottom: 48px; }
 }
+/* 색상 줄의 '주문 제작' 표시가 아래 설명 글을 덮지 않게 */
+.ax .axsw__l:has(.axsw__tag) { padding-bottom: 26px; }
+@media (max-width: 640px) {
+  .ax .axf__nav { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 28px; }
+}
+/* 작은 글자 링크도 손가락으로 누르기 쉽게: 보이는 모양은 그대로, 누르는 칸만 넓힌다 */
+.ax .axf__biz a { position: relative; }
+.ax .axf__biz a::after { content: ""; position: absolute; inset: -6px -4px; }
