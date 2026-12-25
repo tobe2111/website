@@ -1445,3 +1445,33 @@ test("작동 점검: 평소 나오던 결과가 일부 업체에서 한꺼번에
   await D.run(db, "UPDATE ads_clients SET managed=0 WHERE customer_id IN ('4','5','6')");
   assert.deepEqual((await A.featurePulse(db, "2027-01-08")).dropped, []);  // 관리를 끈 업체는 사라진 게 아님
 });
+
+test("시험 키워드가 한도를 차지하는 몫: 처음엔 어림값, 실적이 쌓이면 실제 쓴 돈 (12-25)", () => {
+  const rep = { period: { days: 28, until: "2026-12-24" } }, on = (d) => d + "T00:10:00.000Z";     // 09:10 KST
+  assert.equal(A.trialDaily(700, { cost: 30 }, rep, on("2026-12-23")), 700);             // 이틀째: 아직 어림값
+  assert.equal(A.trialDaily(700, { cost: 30 }, rep, on("2026-12-21")), 300);             // 나흘 치: 어림값의 3/7
+  assert.equal(A.trialDaily(700, { cost: 4000 }, rep, on("2026-12-21")), 1000);          // 어림보다 많이 쓰면 실제 (4일에 4,000원)
+  assert.equal(A.trialDaily(700, { cost: 70 }, rep, on("2026-12-18")), 10);              // 일주일이면 실제만
+  assert.equal(A.trialDaily(700, null, rep, on("2026-12-18")), 700);                     // 표에 없으면 모르는 것, 어림값 그대로
+  assert.equal(A.trialDaily(700, { cost: 70 }, { period: { days: 28 } }, on("2026-12-18")), 700);
+  assert.equal(A.trialDaily(700, { cost: 70 }, rep, ""), 700);                           // 되돌린 조치는 예전 방식
+});
+test("새 키워드 한도: 실제로 거의 안 쓰는 시험 키워드가 줄인 몫을 묶어 두지 않음 (12-25)", async () => {
+  const env = makeEnv(), db = env.DB, ago = (d) => new Date(Date.now() - d * 86400000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
+  const rep = { mode: "efficiency", settings: {}, period: { days: 28, until: day(1) }, totals: { cost: 2800000 },
+    items: [{ id: "nkw-cut", level: "keyword", cost: 28000 }, { id: "nkw-new", level: "keyword", cost: 50 },
+      ...Array.from({ length: 40 }, (_, i) => ({ id: "nkw-" + i, level: "keyword", cost: 100 }))],
+    positiveKeywords: [{ term: "새말", adgroupId: "g", cost: 0, estDaily: 300 }] };
+  await D.run(db, "INSERT INTO ads_clients (customer_id, name, token, added_at, managed, autopilot) VALUES ('91','a','t91','2026-01-01',1,1)");
+  const act = (item, op, doneAt, before, apply) => D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('91','naver',?,?,?,?,?,'auto',?,1,?)`, item, item, op, doneAt, JSON.stringify(before), op, JSON.stringify(apply));
+  await act("nkw-cut", "off", ago(5), { perDay: { cost: 1000 } }, {});                    // 하루 1,000원 줄임
+  await act("pos:g|시험", "add_keyword", ago(5), {}, { objId: "nkw-new", estDaily: 1000 }); // 어림 1,000원, 실제 하루 10원
+  const g = await A.spendGuard(db, { customer_id: "91", max_daily_cost: 0 }, rep);
+  const u = g.used;
+  assert.equal(u.down, -1000); assert.equal(u.trialEst, 1000); assert.ok(u.trialNow < 400, String(u.trialNow));
+  assert.doesNotMatch(String(g.check("pos:g|새말", "add_keyword", {}).reason || ""), /줄인 광고비만큼만/);
+  g.commit(900);
+  assert.match(g.check("pos:g|새말", "add_keyword", {}).reason, /줄인 광고비만큼만/);        // 줄인 몫을 넘으면 그대로 막음
+});
