@@ -278,7 +278,13 @@
           try { navigator.clipboard.writeText(`문의 번호 ${leadNo}`).then(okc, () => {}); } catch (e) {}
         });
       }
+      if (!ok && text === L.fail) { // 둘 다 안 됐을 때: 적은 내용은 그대로 두고, 바로 이어 갈 카카오톡 단추를 붙인다
+        const box = d.createElement("div"); box.className = "kdone";
+        box.innerHTML = `<a class="kdone__chat" href="${kakaoUrl}" target="_blank" rel="noopener">${KIC}<span>${EN ? "Chat on KakaoTalk" : "카카오톡으로 문의하기"}</span></a>`;
+        out.appendChild(box); }
       out.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }); };
+    // 인터넷이 멈추면 끝없이 기다리지 않게: ms 뒤에 끊는다
+    const post = (url, opt, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { ...opt, method: "POST", signal: c.signal }).then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, j }))).finally(() => clearTimeout(t)); };
     const q = new URLSearchParams(location.search);
     // ?topic=병원 마케팅 처럼 들어오면 관심 분야를 미리 체크해 둔다 (어느 페이지에서 왔는지)
     const topic = q.get("topic");
@@ -404,13 +410,14 @@
       const msg = f.querySelector('[name="message"]');
       if (msg) msg.value = [...groups].map(([k, v]) => `[${k}] ${v.join(", ")}`).join("\n").slice(0, 2000);
       // 관리자 '문의함'에도 같은 내용을 남긴다 (첨부 파일 포함). 메일 전달과 따로 가므로 한쪽이 실패해도 다른 쪽은 남는다
+      let offline = false; leadNo = ""; // offline: 서버가 오류를 준 것이 아니라 아예 닿지 않았거나 멈춘 것
       const toInbox = () => { try {
         const fd = new FormData();
         for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0]) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
         fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
         { const src = utSrc(); for (const k of ["referrer", "utm_source", "utm_medium", "utm_campaign"]) if (src[k] && !fd.get(k)) fd.append(k, src[k]); }
         try { const ab = localStorage.getItem("ut-qab"); if (ab === "open" || ab === "gate") fd.append("ab", ab); } catch (e5) {} // 3D 견적 A/B 시험: 어느 쪽 손님의 문의인지
-        return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).then((r) => r.json()).then((j) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); return true; } return false; }).catch(() => false);
+        return post("/api/lead", { body: fd, keepalive: !picked }, picked ? 60000 : 20000).then(({ j }) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); return true; } return false; }).catch(() => { offline = true; return false; });
       } catch (e3) { return Promise.resolve(false); } };
       if (f.getAttribute("action") === "#") {
         e.preventDefault();
@@ -440,21 +447,24 @@
           f.querySelectorAll("input:not([type=file]), textarea").forEach((el) => { if (el.name && !el.value) el.disabled = true; }); // 빈 칸은 메일에 안 나오게
           f.action = f.action.replace("/ajax/", "/");
           f.enctype = "multipart/form-data";
-          e.preventDefault(); // 문의함에 먼저 남긴 뒤(최대 8초) 폼을 그대로 보낸다
-          Promise.race([toInbox(), new Promise((r) => setTimeout(r, 8000))]).finally(() => {
+          e.preventDefault(); // 문의함에 먼저 남긴 뒤(최대 60초) 폼을 그대로 보낸다
+          toInbox().then(() => {
             const back = () => f.querySelectorAll("input:disabled, textarea:disabled").forEach((el) => { el.disabled = false; });
-            if (leadNo) { // 문의함에 들어갔으면 접수된 것이다: 메일은 숨은 창으로 보내고, 손님은 이 화면에서 접수 완료를 본다 (메일 서비스가 막혀도 오류 화면을 보지 않게)
-              const ajax = f.action.replace("formsubmit.co/", "formsubmit.co/ajax/"), box = d.createElement("iframe");
-              box.name = "ut-mail"; box.hidden = true; box.title = ""; d.body.appendChild(box);
-              hid("_next", location.origin + "/robots.txt"); f.target = "ut-mail";
-              HTMLFormElement.prototype.submit.call(f);
+            if (leadNo || offline) {
+              const ajax = f.action.replace("formsubmit.co/", "formsubmit.co/ajax/");
+              if (leadNo) { // 문의함에 들어갔으면 접수된 것이다: 메일은 숨은 창으로 보내고, 손님은 이 화면에서 접수 완료를 본다 (메일 서비스가 막혀도 오류 화면을 보지 않게)
+                const box = d.createElement("iframe");
+                box.name = "ut-mail"; box.hidden = true; box.title = ""; d.body.appendChild(box);
+                hid("_next", location.origin + "/robots.txt"); f.target = "ut-mail";
+                HTMLFormElement.prototype.submit.call(f);
+              }
               f.removeAttribute("target"); f.action = ajax; f.removeAttribute("enctype"); back();
               for (const n of ["_subject", "_template", "_captcha", "_next", "_replyto"]) f.querySelector(`input[type="hidden"][name="${n}"]`)?.remove();
-              f.reset(); say(L.done, true);
+              if (leadNo) { f.reset(); say(L.done, true); } else say(L.fail, false); // 인터넷이 끊겼으면 다른 화면으로 넘기지 않고 적은 내용을 지킨다
               if (btn) { btn.classList.remove("is-sending"); btn.disabled = false; btn.textContent = label || L.submit; }
               return;
             }
-            HTMLFormElement.prototype.submit.call(f); // 문의함이 안 되면 예전처럼 메일 서비스 화면을 거쳐 돌아온다
+            HTMLFormElement.prototype.submit.call(f); // 문의함이 오류를 주면 예전처럼 메일 서비스 화면을 거쳐 돌아온다
           });
           return;
         }
@@ -480,10 +490,10 @@
         for (const [k, val] of part) if (val && !(k in data)) data[k] = val;
         data["접수 경로"] = where;
         if (v("email")) data._replyto = v("email");
-        fetch(f.action, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) })
-          .then((r) => r.json().catch(() => ({})).then((j) => { if (!r.ok || String(j.success) !== "true") throw new Error(j.message || r.status); }))
-          // 메일 서비스가 막혀도(광고 차단기 등) 문의함에 들어갔으면 접수된 것이다. 둘 다 안 됐을 때만 실패로 알린다
-          .catch((er) => inbox.then((ok) => { if (!ok) throw er; }))
+        const mail = post(f.action, { headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data), keepalive: true }, 20000)
+          .then(({ ok, j }) => ok && String(j.success) === "true").catch(() => false);
+        // 문의함과 메일 중 하나라도 들어가면 접수된 것이다(먼저 끝난 쪽에서 바로 알린다). 둘 다 안 됐을 때만 실패로 알린다
+        new Promise((yes, no) => { const both = [inbox, mail]; both.forEach((x) => x.then((ok) => ok && yes())); Promise.all(both).then((a) => a.some(Boolean) || no(new Error("lead"))); })
           .then(() => { f.reset(); say(L.done, true); })
           .catch(() => say(L.fail, false))
           .finally(() => { if (btn) { btn.classList.remove("is-sending"); btn.disabled = false; btn.textContent = label || L.submit; } });
