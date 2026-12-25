@@ -4763,6 +4763,8 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .pt-hero .lead strong { color: #fff; }
 .pt-eye { display: inline-block; margin-bottom: 14px; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, .28); border-radius: var(--r); font-size: 13px; color: var(--on-dark); }
 .pt-hero__btns { margin-top: 28px; }
+.pt-cust { margin-top: 22px; font-size: 15px; line-height: 1.7; }
+.pt-hero .pt-cust a { color: #fff; font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 .pt-hero .btn--ghost { border-color: rgba(255, 255, 255, .55); color: #fff; }
 .pt-hero .btn--ghost:hover { background: #fff; color: var(--ink); }
 .pt-facts { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: clamp(32px, 4vw, 52px); border-top: 1px solid rgba(255, 255, 255, .18); }
