@@ -1,0 +1,196 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>출력 경로 보기 | 유어팀 관리자</title>
+<style>
+@font-face { font-family: "Pretendard Fallback"; font-weight: 100 500; src: local("Noto Sans KR"), local("Noto Sans KR Regular"), local("NotoSansKR-Regular"), local("Noto Sans CJK KR"), local("Noto Sans CJK KR Regular"), local("NotoSansCJKkr-Regular"); size-adjust: 95.2%; ascent-override: 100%; descent-override: 25.3%; line-gap-override: 0%; }
+:root{--ink:#14171c;--ink2:#4a515c;--mut:#6b7280;--ln:#e6e8ec;--tr:#eef0f3;--ac:#b83c0c}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#fff;color:var(--ink);font:14px/1.5 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.app{display:grid;grid-template:56px minmax(0,1fr)/minmax(0,1fr) 340px;height:100dvh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--ln)}
+header a{color:var(--mut);text-decoration:none;white-space:nowrap}header a:hover{color:var(--ink)}
+header b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.open{position:relative;margin-left:auto;padding:7px 14px;border-radius:9px;background:var(--tr);font-weight:600;cursor:pointer;white-space:nowrap}.open:hover{background:#e4e7eb}
+.open input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.stage{position:relative;min-width:0;min-height:0;background:linear-gradient(#f7f8fa,#e9ecf0);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+.say{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,80%);text-align:center;font-size:15px;color:var(--ink2)}
+.say i{display:block;height:3px;margin-top:14px;border-radius:2px;background:#d8dce2;overflow:hidden}.say i::before{content:"";display:block;height:100%;width:calc(var(--p,0)*1%);background:var(--ac);transition:width .2s}
+.lay{position:absolute;right:18px;top:20px;bottom:76px;width:56px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.lay output{font-weight:600;font-variant-numeric:tabular-nums;text-align:center;line-height:1.3;white-space:nowrap}.lay small{display:block;color:var(--mut);font-weight:400;font-size:12px}
+.lay input{flex:1;min-height:0;width:28px;writing-mode:vertical-lr;direction:rtl}
+.mv{position:absolute;left:20px;right:90px;bottom:18px;display:flex;align-items:center;gap:14px}
+.mv input{flex:1;min-width:0}
+.mv button{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(20,23,28,.14);cursor:pointer;display:grid;place-items:center}
+.mv svg{width:14px;height:14px;fill:var(--ink)}
+input[type=range]{appearance:none;background:none;height:28px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:#c6ccd5}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-8.5px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(20,23,28,.12),0 2px 6px rgba(20,23,28,.22)}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:#c6ccd5}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(20,23,28,.12),0 2px 6px rgba(20,23,28,.22)}
+.lay input[type=range]{height:auto}
+.lay input::-webkit-slider-runnable-track{width:3px;height:auto}.lay input::-webkit-slider-thumb{margin:0 0 0 -8.5px}.lay input::-moz-range-track{width:3px;height:100%}
+aside{overflow:auto;border-left:1px solid var(--ln);padding:22px 22px 28px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:0 0 24px}
+.big dt{color:var(--mut);font-size:13px}.big dd{margin:0;font-size:19px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.big div{min-width:0}
+h2{margin:0 0 10px;font-size:14px;font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.row>span{color:var(--ink2)}
+.seg{display:flex;padding:3px;border-radius:10px;background:var(--tr)}
+.seg button{min-width:44px;height:32px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--ink2);cursor:pointer;font-variant-numeric:tabular-nums}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(20,23,28,.14)}
+.set{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--ln)}
+.leg{list-style:none;margin:0;padding:0}
+.leg label{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:10px;min-height:38px;cursor:pointer}
+.leg input{appearance:none;width:16px;height:16px;margin:0;border:2px solid var(--c);border-radius:5px;cursor:pointer}.leg input:checked{background:var(--c)}
+.leg em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}
+.leg input:not(:checked)~span{color:var(--mut)}
+.note{margin:16px 0 0;font-size:12.5px;line-height:1.6;color:var(--mut)}.note a{color:inherit}
+@media(max-width:860px){.app{height:auto;grid-template:56px 62dvh auto/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--ln)}header{padding:0 14px;gap:10px}.lay{right:8px}.mv{left:12px;right:70px}.seg button{height:38px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><a href="/admin/">관리자</a><b id="nm">출력 경로 보기</b><label class="open">파일 열기<input id="fl" type="file" accept=".stl,.obj,.3mf,.step,.stp,.iges,.igs,.ply,.off,.glb,.amf,.zip"></label></header>
+  <div class="stage">
+    <canvas id="cv" aria-label="출력 경로 입체 보기. 끌어서 돌리고 휠로 확대합니다"></canvas>
+    <div class="say" id="say" role="status">오른쪽 위 '파일 열기'로 3D 파일을 골라 주세요.</div>
+    <div class="lay" id="lay" hidden><output id="lo"></output><input id="ls" type="range" min="1" aria-label="보이는 층"></div>
+    <div class="mv" id="mv" hidden><button id="pl" type="button" aria-label="층 쌓는 모습 재생"></button><input id="ms" type="range" min="0" max="1000" value="1000" aria-label="이 층에서 노즐이 지나간 만큼"></div>
+  </div>
+  <aside>
+    <dl class="big" id="big"><div><dt>무게 (PLA)</dt><dd id="g">-</dd></div><div><dt>빠른 장비 시간</dt><dd id="tm">-</dd></div></dl>
+    <div class="set" id="set"><h2>출력 설정</h2></div>
+    <h2>보이는 선</h2><ul class="leg" id="leg"></ul>
+    <p class="note">무게는 정식 출력 프로그램과 비교해 평균 9%쯤 달랐습니다. 받침은 차이가 더 컸으니 위치만 참고하고, 실제 출력 전에는 쓰시는 출력 프로그램에서 한 번 더 확인해 주세요. 시간에는 받침이 들어 있지 않습니다.</p>
+    <p class="note">경로 계산: three-slicer 0.5.0 (AGPL-3.0). <a href="/assets/vendor/slicer-0.5.0/SOURCE.txt">소스 코드와 이용 조건</a></p>
+  </aside>
+</div>
+<script type="module">
+const $ = (q) => document.getElementById(q), cv = $("cv"), O = { h: .2, walls: 3, fill: 15, sup: "grid" };
+const ROLE = [["1", "벽", "#e8793a"], ["2", "속 채움", "#c0392f"], ["3", "바닥 · 윗면", "#7d63c9"], ["7", "틈 메움", "#8a94a3"], ["5", "받침", "#3f9f6b"], ["9", "받침 윗면", "#1f7f86"], ["4", "바깥 테두리", "#b9a44c"], ["0", "빈 이동", "#4c86d9"]];
+const show = new Float32Array(16); for (const [r] of ROLE) show[r] = r === "0" ? 0 : 1;
+const col = new Float32Array(48); for (const [r, , c] of ROLE) for (let k = 0; k < 3; k++) col[r * 3 + k] = parseInt(c.substr(1 + k * 2, 2), 16) / 255;
+let mesh = null, box = null, info = null, L = [], N = 0, cur = 0, part = 1, wk = null, job = 0;
+const say = (t, p) => { $("say").hidden = !t; $("say").textContent = t || ""; if (p != null) { const i = document.createElement("i"); i.style.setProperty("--p", p); $("say").append(i); } };
+
+// ── 설정 · 보이는 선
+for (const [k, name, list] of [["h", "층 높이", [[.12, "0.12"], [.2, "0.2"], [.28, "0.28"]]], ["walls", "외벽", [[2, "2줄"], [3, "3줄"], [4, "4줄"]]], ["fill", "채움", [[15, "15%"], [30, "30%"], [50, "50%"]]], ["sup", "받침", [["no", "없음"], ["grid", "격자"], ["tree", "나무"]]]]) {
+  const row = document.createElement("div"); row.className = "row"; row.innerHTML = `<span>${name}</span><div class="seg" role="group" aria-label="${name}"></div>`;
+  for (const [v, t] of list) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-pressed", O[k] === v); b.onclick = () => { if (O[k] === v) return; O[k] = v; for (const x of row.querySelectorAll("button")) x.setAttribute("aria-pressed", x === b); if (mesh) slice(); }; row.lastChild.append(b); }
+  $("set").append(row);
+}
+for (const [r, t, c] of ROLE) { const li = document.createElement("li"); li.dataset.r = r; li.innerHTML = `<label style="--c:${c}"><input type="checkbox"${show[r] ? " checked" : ""}><span>${t}</span><em></em></label>`; li.querySelector("input").onchange = (e) => { show[r] = e.target.checked ? 1 : 0; draw(); }; $("leg").append(li); }
+
+// ── 파일 읽기: 3D 뷰어를 뒤에서 열어 그 읽는 기능을 그대로 쓴다 (STEP · 3MF 등도 됨)
+async function read(url, file) {
+  stop(); say("파일을 읽는 중…"); $("lay").hidden = $("mv").hidden = true; L = []; N = 0; mesh = null; draw(); const me = ++job;
+  const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;left:-9999px;width:900px;height:700px"; fr.src = url; document.body.append(fr);
+  try {
+    for (let i = 0, sent = !file; i < 900; i++) {
+      await new Promise((r) => setTimeout(r, 100)); if (me !== job) return;
+      const root = fr.contentDocument && fr.contentDocument.querySelector("[data-p3tool]"), p3 = root && root.p3; if (!p3) continue;
+      if (!sent) { sent = true; p3.open([file]); continue; }
+      const bad = root.querySelector(".tl__msg.is-bad"); if (bad) throw new Error(bad.textContent);
+      if (!p3.info()) continue;
+      info = { ...p3.info(), skin: p3.skin }; const m = p3.merge(p3.parts()); mesh = { pos: Float32Array.from(m.pos), idx: Uint32Array.from(m.idx) }; break;
+    }
+    if (!mesh) throw new Error("파일을 여는 데 너무 오래 걸립니다.");
+  } catch (e) { say(e.message || "파일을 읽지 못했습니다."); return; } finally { fr.remove(); }
+  if (mesh.idx.length / 3 > 15e5) return say("삼각형이 150만 개를 넘어 여기서는 계산하지 않습니다. 용량을 줄이거나 출력 프로그램에서 열어 주세요.");
+  slice(true);
+}
+
+// ── 경로 계산
+function slice(fit) {
+  stop(); if (wk) wk.terminate(); const me = ++job, got = []; say("출력 경로를 계산하는 중…", 0); $("lay").hidden = $("mv").hidden = true;
+  const w = wk = new Worker("/assets/vendor/slicer-0.5.0/run.js", { type: "module" });
+  const fail = () => { if (me === job) say("이 모델은 경로를 계산하지 못했습니다. 구멍이나 겹친 면이 있는지 확인해 주세요."); };
+  w.onerror = fail;
+  w.onmessage = ({ data: d }) => {
+    if (me !== job) return; if (d.error) return fail(); if (d.part) return say("출력 경로를 계산하는 중…", Math.round(d.part * 100));
+    if (d.paths) { got.push(d); return; }
+    while (got.length && !got[got.length - 1].paths.some((v, i) => i % 8 === 3 && v & 15)) got.pop(); if (!got.length) return fail(); // 끝의 빈 층은 뺀다
+    let n = 0; L = got.map((x) => { const a = n; n += x.paths.length / 8; return { z: x.z, a, b: n }; }); N = n; const all = new Float32Array(n * 8); got.forEach((x, i) => all.set(x.paths, L[i].a * 8)); upload(all); sum(all);
+    cur = L.length; part = 1; $("ls").max = L.length; $("ls").value = cur; $("ms").value = 1000; say(""); $("lay").hidden = $("mv").hidden = false; if (fit) home(); label(); draw();
+  };
+  w.postMessage({ pos: mesh.pos, idx: mesh.idx, o: O });
+}
+const hm = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m}분` : m % 60 && m < 600 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${Math.round(m / 60)}시간`; };
+function sum(p) {
+  const g = {}, flat = O.h * (1 - Math.PI / 4); let all = 0;
+  for (let i = 0; i < p.length; i += 8) { const r = p[i + 3] & 15; const v = r ? Math.hypot(p[i + 4] - p[i], p[i + 5] - p[i + 1]) * O.h * (p[i + 7] - flat) / 1000 * 1.24 : 0; g[r] = (g[r] || 0) + v; all += v; }
+  const gt = (v) => (v < 10 ? v.toFixed(1) : Math.round(v)) + " g"; $("g").textContent = "약 " + gt(all);
+  for (const li of $("leg").children) { const r = li.dataset.r; li.hidden = g[r] == null; li.querySelector("em").textContent = r === "0" || (g[r] || 0) < .05 ? "" : gt(g[r] || 0); }
+  // 시간은 무료 계산기와 같은 식 (assets/js/p3-more.js fdmSec · 빠른 장비)
+  const sh = Math.min(info.vol, info.area * info.skin(O.walls)), s = (.02 * sh + .0135 * (info.vol - sh) * O.fill / 100) / O.h + 4 * Math.ceil(info.size[2] / O.h); $("tm").textContent = "약 " + hm(s);
+}
+
+// ── 그리기: 선 하나를 납작한 관으로 (실제 폭 · 층 높이)
+const gl = cv.getContext("webgl2", { antialias: true }); let pr, buf, U = {}; const cam = { a: -.65, e: .55, d: 200, t: [0, 0, 0] };
+if (!gl) say("이 브라우저에서는 3D 화면을 켤 수 없습니다. 크롬에서 열어 주세요.");
+else {
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, `#version 300 es
+precision highp float; layout(location=0) in vec3 c; layout(location=1) in vec4 a; layout(location=2) in vec4 b;
+uniform mat4 M; uniform float H, top, show[16]; uniform vec3 col[16]; out vec3 n; out vec3 k;
+void main(){ int r=int(a.w)&15; vec2 d=b.xy-a.xy; float l=length(d); d=l>1e-5?d/l:vec2(1,0); vec2 s=vec2(-d.y,d.x); float w=r==0?.12:b.w, h=r==0?.12:H;
+vec3 p=vec3(mix(a.xy,b.xy,c.x)+d*(c.x-.5)*w*.6+s*c.y*w*.5, a.z-h*.5+c.z*h*.5); n=vec3(s*c.y,c.z); k=col[r]; if(top>0.&&a.z<top-H*.5) k=mix(k,vec3(.80,.82,.85),.55);
+gl_Position=show[r]>.5?M*vec4(p,1):vec4(2,2,2,1); }`));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in vec3 n; in vec3 k; uniform vec3 lt; out vec4 o; void main(){ vec3 m=normalize(n); float q=.62+.42*max(dot(m,lt),0.)+.10*m.z; o=vec4(k*q,1); }`));
+  gl.linkProgram(pr); gl.useProgram(pr); for (const x of ["M", "H", "top", "show", "col", "lt"]) U[x] = gl.getUniformLocation(pr, x);
+  const R = [[-1, 0], [0, 1], [1, 0], [0, -1]], V = []; for (let i = 0; i < 4; i++) { const p = R[i], q = R[(i + 1) % 4]; V.push(0, ...p, 1, ...p, 1, ...q, 0, ...p, 1, ...q, 0, ...q); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  buf = gl.createBuffer(); gl.enable(gl.DEPTH_TEST); new ResizeObserver(() => draw()).observe(cv);
+}
+function upload(p) { if (!gl) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, p, gl.STATIC_DRAW); for (const i of [1, 2]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, (i - 1) * 16); gl.vertexAttribDivisor(i, 1); } }
+function home() { const s = info.size; cam.a = -.65; cam.e = .55; cam.t = [0, 0, s[2] / 2]; cam.d = Math.hypot(...s) * 1.55 * Math.max(1, cv.clientHeight / Math.max(1, cv.clientWidth)); }
+const eye = () => [cam.t[0] + cam.d * Math.cos(cam.e) * Math.sin(cam.a), cam.t[1] - cam.d * Math.cos(cam.e) * Math.cos(cam.a), cam.t[2] + cam.d * Math.sin(cam.e)];
+const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
+const axes = () => { const z = unit(sub(eye(), cam.t)), x = unit(cross([0, 0, 1], z)); return [x, cross(z, x), z]; };
+let ask = 0; function draw() { if (!ask) ask = requestAnimationFrame(paint); }
+function paint() {
+  ask = 0; if (!gl) return; const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (!N || !cur) return;
+  const [x, y, z] = axes(), e = eye(), f = 1 / Math.tan(.33), a = w / h, zn = cam.d * .02, zf = cam.d * 6, A = (zf + zn) / (zn - zf), B = 2 * zf * zn / (zn - zf), t = [-dot(x, e), -dot(y, e), -dot(z, e)], M = [];
+  for (let i = 0; i < 4; i++) { const g = (q, k) => (i < 3 ? q[i] : t[k]); M.push(g(x, 0) * f / a, g(y, 1) * f, A * g(z, 2) + (i === 3 ? B : 0), -g(z, 2)); }
+  const l = L[cur - 1], full = cur === L.length && part === 1, lt = unit([z[0] * .6 + x[0] * -.5 + y[0] * .4, z[1] * .6 + x[1] * -.5 + y[1] * .4, z[2] * .6 + .7]);
+  gl.uniformMatrix4fv(U.M, false, M); gl.uniform1f(U.H, O.h); gl.uniform1f(U.top, full ? 0 : l.z); gl.uniform1fv(U.show, show); gl.uniform3fv(U.col, col); gl.uniform3fv(U.lt, lt);
+  gl.drawArraysInstanced(gl.TRIANGLES, 0, 24, l.a + Math.round((l.b - l.a) * part));
+}
+function label() { $("lo").textContent = `${cur} / ${L.length}`; const s = document.createElement("small"); s.textContent = `${L[cur - 1].z.toFixed(2)} mm`; $("lo").append(s); $("ls").setAttribute("aria-valuetext", `${cur}층`); }
+
+// ── 층 고르기 · 재생
+const ICON = ['<svg viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z"/></svg>', '<svg viewBox="0 0 14 14"><path d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z"/></svg>']; let play = 0; $("pl").innerHTML = ICON[0];
+function stop() { clearInterval(play); play = 0; $("pl").innerHTML = ICON[0]; $("pl").setAttribute("aria-label", "층 쌓는 모습 재생"); }
+$("ls").oninput = (e) => { stop(); cur = +e.target.value; part = 1; $("ms").value = 1000; label(); draw(); };
+$("ms").oninput = (e) => { stop(); part = e.target.value / 1000; draw(); };
+$("pl").onclick = () => { if (play) return stop(); if (cur === L.length) cur = 1; part = 1; $("ms").value = 1000; $("pl").innerHTML = ICON[1]; $("pl").setAttribute("aria-label", "멈추기"); const by = Math.max(1, Math.round(L.length / 200)); play = setInterval(() => { cur = Math.min(L.length, cur + by); $("ls").value = cur; label(); draw(); if (cur === L.length) stop(); }, 50); };
+
+// ── 돌리기 · 옮기기 · 확대 (손가락 두 개도)
+const pt = new Map(); let gap = 0;
+const pan = (dx, dy) => { const [x, y] = axes(), k = cam.d * .66 / cv.clientHeight; for (let i = 0; i < 3; i++) cam.t[i] += (-dx * x[i] + dy * y[i]) * k; }, zoom = (q) => { const m = info ? Math.hypot(...info.size) : 100; cam.d = Math.min(m * 8, Math.max(m * .04, cam.d * q)); };
+cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); pt.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; };
+cv.onpointermove = (e) => { const o = pt.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; pt.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pt.size > 1) { const [p, q] = [...pt.values()], g = Math.hypot(p[0] - q[0], p[1] - q[1]); if (gap) zoom(gap / g); gap = g; pan(dx / 2, dy / 2); } else if (e.buttons & 2 || e.shiftKey) pan(dx, dy); else { cam.a -= dx * .008; cam.e = Math.max(-1.5, Math.min(1.5, cam.e + dy * .008)); } draw(); };
+cv.onpointerup = cv.onpointercancel = (e) => { pt.delete(e.pointerId); gap = 0; };
+cv.oncontextmenu = (e) => e.preventDefault(); cv.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); draw(); }, { passive: false }); cv.ondblclick = () => { if (info) { home(); draw(); } };
+
+// ── 열기
+$("fl").onchange = (e) => { const f = e.target.files[0]; if (!f) return; $("nm").textContent = f.name; read("/3d-viewer/?check=1", f); e.target.value = ""; };
+{ const q = new URLSearchParams(location.search), src = q.get("src") || ""; if (/^\/api\/admin\/lead-file\?id=[\w-]{6,40}(&n=\d{1,2})?$/.test(src)) { const nm = q.get("name") || "model.stl"; $("nm").textContent = nm; read(`/3d-viewer/?check=1&src=${encodeURIComponent(src)}&name=${encodeURIComponent(nm)}`); } }
+</script>
+</body>
+</html>

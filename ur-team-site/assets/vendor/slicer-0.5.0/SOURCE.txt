@@ -1,0 +1,6 @@
+slicer_core.js, slicer_core.wasm : three-slicer 0.5.0 (AGPL-3.0-or-later), 고치지 않은 원본
+  https://www.npmjs.com/package/three-slicer/v/0.5.0
+  https://github.com/kimgh06/Three_Slicer
+run.js, 그리고 이것을 쓰는 화면 static/admin/slice/index.html : 유어팀이 만든 부분. 같은 조건(AGPL-3.0-or-later)으로 공개
+  https://github.com/tobe2111/website
+이용 조건 전문은 LICENSE.txt, 함께 들어 있는 다른 프로그램은 THIRD-PARTY-NOTICES.md

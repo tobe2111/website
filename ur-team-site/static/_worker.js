@@ -189,7 +189,7 @@ async function admin(req, env, url) {
     const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
     return new Response(page.body, { status: page.status, headers: h });
   }
-  if (p === "/admin/naver" || p.startsWith("/admin/naver/")) { // 네이버 블로그 올리기 도우미(static/admin/naver/**, tools/naver-kit.mjs 가 만듦) — 로그인한 관리자 누구나
+  if (p === "/admin/naver" || p.startsWith("/admin/naver/") || p === "/admin/slice" || p === "/admin/slice/") { // 네이버 블로그 올리기 도우미(static/admin/naver/**, tools/naver-kit.mjs 가 만듦) · 출력 경로 보기(static/admin/slice) — 로그인한 관리자 누구나
     const page = await env.ASSETS.fetch(new Request(new URL(p.endsWith("/") ? p : p + "/", url.origin), { headers: req.headers }));
     const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
     return new Response(page.body, { status: page.status, headers: h });
