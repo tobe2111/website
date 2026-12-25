@@ -2368,6 +2368,9 @@ a.prod:hover b { color: var(--accent); }
 .tl__bad .is-ok { font-size: 15px; font-weight: 600; color: var(--ink); }
 .tl__bad button { flex: none; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .tl__bad .is-fix { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tl__dir { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; }
+.tl__dir p { flex: 1 1 260px; margin: 0; }
+.tl__dir button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .tl__badb { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 10px 0 4px; }
 .tl__badb a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .tl__dims .is-bad { fill: none; stroke: #ff3b1f; stroke-width: 2; }
