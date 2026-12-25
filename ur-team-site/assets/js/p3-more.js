@@ -454,16 +454,18 @@
 
   // ══ 6. 3D프린팅 출력 시간 계산 ═══════════════════════════════════
   const PR = {
-    slow: { name: t2("일반 FDM 프린터 (엔더 · 프루사 등)", "Standard FDM printer (Ender, Prusa, etc.)"), flow: 5, layer: 4 },
-    fast: { name: t2("고속 FDM 프린터 (뱀부랩 · 크리얼리티 K1 등)", "High-speed FDM printer (Bambu Lab, Creality K1, etc.)"), flow: 13, layer: 2 },
+    slow: { name: t2("일반 FDM 프린터 (엔더 · 프루사 등)", "Standard FDM printer (Ender, Prusa, etc.)"), k: [0.0582, 0.0421, 3.43] },
+    fast: { name: t2("고속 FDM 프린터 (뱀부랩 · 크리얼리티 K1 등)", "High-speed FDM printer (Bambu Lab, Creality K1, etc.)"), k: [0.02, 0.0135, 4] },
   };
+  // 한 개를 뽑는 초: 겉껍질 · 채움은 뽑는 길이(부피 ÷ 층 높이)에, 나머지는 층 수에 비례. 정식 슬라이서 80건과 맞춘 값
+  function fdmSec(k, shell, inner, lh, layers) { return (k[0] * shell + k[1] * inner) / lh + k[2] * layers; }
   function ptime() {
     const i = P.info(); if (!i) return say(t2("먼저 출력 시간을 알고 싶은 3D 파일을 여세요.", "First open the 3D file you want to time."));
     const lh = num("lh", 0.08, 0.4), fill = num("fill", 0, 100) / 100, walls = num("walls", 1, 8), qty = Math.round(num("qty", 1, 1000)), z = i.size[2];
-    const shell = Math.min(i.vol, i.area * walls * 0.42), mat = shell + (i.vol - shell) * fill, layers = Math.ceil(z / lh), rows = [];
+    const shell = Math.min(i.vol, i.area * P.skin(walls)), inner = (i.vol - shell) * fill, mat = shell + inner, layers = Math.ceil(z / lh), rows = [];
     for (const k of ["fast", "slow"]) {
-      const p = PR[k], s = ((mat / p.flow) * (0.2 / lh) ** 0.15 * 1.15 + layers * p.layer) * qty; // 층이 얇을수록 조금 느려진다
-      rows.push([p.name, `${hm(s * 0.85)} ~ ${hm(s * 1.3)}`]);
+      const p = PR[k], s = fdmSec(p.k, shell, inner, lh, layers) * qty;
+      rows.push([p.name, `${hm(s * 0.75)} ~ ${hm(s * 1.4)}`]);
     }
     const slaL = Math.ceil(z / 0.05), sla = slaL * 7.5;
     rows.push([t2("SLA 레진 프린터 (0.05 mm 층)", "SLA resin printer (0.05 mm layers)"), t2(`${hm(sla * 0.85)} ~ ${hm(sla * 1.2)}${qty > 1 ? " (판에 다 들어가면 개수와 거의 무관)" : ""}`, `${hm(sla * 0.85)} ~ ${hm(sla * 1.2)}${qty > 1 ? " (barely depends on quantity if all fit on the plate)" : ""}`)]);

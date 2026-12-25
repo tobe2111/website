@@ -820,6 +820,8 @@
   }
 
   // ── 분석: 크기 · 부피 · 겉넓이 · 열린 모서리 ─────────────────────────
+  // 겉껍질 평균 두께(mm): 외벽 w 줄 + 바닥 · 천장. 정식 슬라이서 결과 80건(모델 16개)과 맞춘 값 (시험: tools/estimate.test.mjs)
+  function skin(w) { return 0.6 + 0.15 * w; }
   function analyze(m, quick) {
     const P = m.pos, I = m.idx, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { const v = P[i + k]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; }
@@ -834,7 +836,7 @@
     }
     let open = 0; for (const c of edges.values()) if (c !== 2) open++;
     const signed = vol; vol = Math.abs(vol);
-    const solid = vol / 1000 * 1.24, shell = Math.min(vol, area * 1.2), est = (shell + (vol - shell) * 0.15) / 1000 * 1.24;
+    const solid = vol / 1000 * 1.24, shell = Math.min(vol, area * skin(3)), est = (shell + (vol - shell) * 0.15) / 1000 * 1.24;
     return { mn, mx, size: mx.map((v, k) => v - mn[k]), vol, signed, area, open, tris: I.length / 3, verts: P.length / 3, solid, est };
   }
 
@@ -1905,7 +1907,7 @@
   root.addEventListener("p3:mesh", (e) => { const m = e.detail; paid = false; use([part(m.name, mesh(m.pos, m.idx))], m.file || m.name, true); say(m.msg || L.done); });
   // 새 무료 도구(p3-more.js)가 쓰는 창구: 연 모델 읽기 · 결과 올리기 · 견적 창 열기
   root.p3 = {
-    parts: () => parts, chosen: () => chosen(), info: () => info, name: () => baseName, merge, analyze, say,
+    parts: () => parts, chosen: () => chosen(), info: () => info, skin, name: () => baseName, merge, analyze, say,
     mk: (name, pos, idx) => part(name, mesh(pos, idx)),
     put(list, name, msg) { paid = false; use(list, name, true); if (msg) say(msg); },
     quote: () => openQuote(),
@@ -2077,7 +2079,7 @@
     const out = $("[data-calc-out]");
     if (!info) { out.textContent = EN ? "Open a model to see the estimate." : "모델을 열면 계산됩니다."; return; }
     const m = $("[data-mat]").value, fill = +$("[data-fill]").value / 100, walls = +$("[data-walls]").value, qty = Math.max(1, +$("[data-qty]").value || 1);
-    const resin = m === "resin", t = resin ? 2 : walls * 0.42;
+    const resin = m === "resin", t = resin ? 2 : skin(walls);
     const shell = Math.min(info.vol, info.area * t), cm3 = (fill >= 1 ? info.vol : shell + (info.vol - shell) * fill) / 1000, g = cm3 * MAT[m][0];
     const r = $("[data-dia]")?.value === "2.85" ? 0.1425 : 0.0875, len = cm3 / (Math.PI * r * r) / 100;
     const rows = [[EN ? "Material used" : "쓰이는 재료", `${fmt(cm3, 2)} cm³`], [EN ? "Weight (1 pc)" : "무게 (1개)", gram(g)],
