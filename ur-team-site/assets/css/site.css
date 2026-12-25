@@ -5199,3 +5199,9 @@ img, svg, a { -webkit-user-drag: none; }
   #fdm-sla .p3-cmp thead td, #fdm-sla .p3-cmp tbody th { width: 4.6em; padding-left: 0; padding-right: 4px; }
   #fdm-sla .p3-cmp thead th { font-size: 14.5px; }
 }
+/* 휴대폰: 3D 보기를 조금 높여 이름 · 크기 글자가 받침판을 덮지 않게 */
+@media (max-width: 640px) {
+  .p3-viewer { aspect-ratio: 350 / 304; }
+  .p3-viewer canvas { height: calc(100% - 40px); }
+  .p3-viewer__info { bottom: 13px; } .p3-viewer__load { bottom: 13px; }
+}
