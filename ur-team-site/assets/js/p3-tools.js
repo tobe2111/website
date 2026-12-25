@@ -1484,15 +1484,19 @@
       if (cand.length) for (const h of shells) if (h.p === p && h.out) for (const f of h.fs) for (let e = 0; e < 3; e++) { const c = mine.get(I[f * 3 + e]); if (c) c.z += h.nz[f * 3 + 2] * h.out(f); }
       cand.filter((c) => c.z < 0).sort((a, b) => b.h - a.h).slice(0, 80).forEach((c) => {
         const z = V[c.v * 3 + 2], set = new Set([c.v]), q = [c.v], pt = [[V[c.v * 3], V[c.v * 3 + 1]]]; while (q.length && set.size < 4000) { const v = q.pop(); for (let j = deg[v]; j < deg[v + 1]; j++) { const u = adj[j]; if (!set.has(u) && Math.abs(V[u * 3 + 2] - z) < .05) { set.add(u); q.push(u); } } }
-        if (set.size > 2) for (let i = 0; i < I.length && pt.length < 60; i += 3) if (set.has(I[i]) && set.has(I[i + 1]) && set.has(I[i + 2])) { // 평평한 바닥이면 바닥 여러 곳을 함께 살핀다 (다리 위에 얹힌 판 등)
-          const [a, b, e] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], n = Math.max(1, Math.min(8, Math.ceil(Math.max(Math.hypot(V[a] - V[b], V[a + 1] - V[b + 1]), Math.hypot(V[a] - V[e], V[a + 1] - V[e + 1])) / 2))); for (let x = 0; x < n; x++) for (let y = 0; y < n - x; y++) { const f = (x + .33) / n, g = (y + .33) / n; pt.push([V[a] + (V[b] - V[a]) * f + (V[e] - V[a]) * g, V[a + 1] + (V[b + 1] - V[a + 1]) * f + (V[e + 1] - V[a + 1]) * g]); } }
+        if (set.size > 2) for (const v of set) { if (pt.length >= 60) break; for (let j = deg[v]; j < deg[v + 1] && pt.length < 60; j += 2) if (v < adj[j] && v < adj[j + 1] && set.has(adj[j]) && set.has(adj[j + 1])) { // 평평한 바닥이면 바닥 여러 곳을 함께 살핀다 (다리 위에 얹힌 판 등)
+          const [a, b, e] = [v * 3, adj[j] * 3, adj[j + 1] * 3], n = Math.max(1, Math.min(8, Math.ceil(Math.max(Math.hypot(V[a] - V[b], V[a + 1] - V[b + 1]), Math.hypot(V[a] - V[e], V[a + 1] - V[e + 1])) / 2))); for (let x = 0; x < n; x++) for (let y = 0; y < n - x; y++) { const f = (x + .33) / n, g = (y + .33) / n; pt.push([V[a] + (V[b] - V[a]) * f + (V[e] - V[a]) * g, V[a + 1] + (V[b + 1] - V[a + 1]) * f + (V[e + 1] - V[a + 1]) * g]); } } }
         air.push({ c: [V[c.v * 3], V[c.v * 3 + 1], z], pt, n: null, r: Math.min(big * .06, 6), h: c.h });
       });
     }
     if (!(await rest())) return null; const floats = []; // 다른 덩어리 속에 들어가 있거나 바로 위에 얹힌 곳은 뺀다
-    for (const a of air) { let held = false; for (const [px, py] of a.pt) { const x = px + 1.3e-4, y = py + 1.7e-4, z = a.c[2]; let ins = 0, on = false;
+    let t0 = performance.now(); for (const a of air) { let held = false; if (performance.now() - t0 > 40) { if (!(await rest())) return null; t0 = performance.now(); }
+      // 살필 자리의 위아래에 걸치는 삼각형만 먼저 추린다 (자리마다 모든 삼각형을 다시 보지 않게)
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const [x, y] of a.pt) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } x1 += 2e-4; y1 += 2e-4; const nf = new Map();
+      for (const h of shells) { if (!h.out || x1 < h.mn[0] || x0 > h.mx[0] || y1 < h.mn[1] || y0 > h.mx[1] || h.mn[2] > a.c[2]) continue; const V = h.p.pos, I = h.p.idx, l = []; for (const f of h.fs) { const i = I[f * 3] * 3, j = I[f * 3 + 1] * 3, k = I[f * 3 + 2] * 3, ax = V[i], bx = V[j], cx = V[k]; if ((ax < x0 && bx < x0 && cx < x0) || (ax > x1 && bx > x1 && cx > x1)) continue; const ay = V[i + 1], by = V[j + 1], cy = V[k + 1]; if ((ay < y0 && by < y0 && cy < y0) || (ay > y1 && by > y1 && cy > y1)) continue; l.push(f); } nf.set(h, l); }
+      for (const [px, py] of a.pt) { const x = px + 1.3e-4, y = py + 1.7e-4, z = a.c[2]; let ins = 0, on = false;
       for (const h of shells) { if (!h.out || x < h.mn[0] || x > h.mx[0] || y < h.mn[1] || y > h.mx[1] || h.mn[2] > z) continue; const V = h.p.pos, I = h.p.idx;
-        for (const f of h.fs) { const i = I[f * 3] * 3, j = I[f * 3 + 1] * 3, k = I[f * 3 + 2] * 3, ax = V[i] - x, ay = V[i + 1] - y, bx = V[j] - x, by = V[j + 1] - y, cx = V[k] - x, cy = V[k + 1] - y, u = bx * cy - by * cx, v = cx * ay - cy * ax, w = ax * by - ay * bx; if (!((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0))) continue; const t = u + v + w; if (!t) continue; const zz = (u * V[i + 2] + v * V[j + 2] + w * V[k + 2]) / t; const up = h.nz[f * 3 + 2] * h.out(f) > 0; if (up && Math.abs(z - zz) < .25) on = true; if (zz > z - 1e-3) continue; ins += up ? -1 : 1; } }
+        for (const f of nf.get(h) || []) { const i = I[f * 3] * 3, j = I[f * 3 + 1] * 3, k = I[f * 3 + 2] * 3, ax = V[i] - x, ay = V[i + 1] - y, bx = V[j] - x, by = V[j + 1] - y, cx = V[k] - x, cy = V[k + 1] - y, u = bx * cy - by * cx, v = cx * ay - cy * ax, w = ax * by - ay * bx; if (!((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0))) continue; const t = u + v + w; if (!t) continue; const zz = (u * V[i + 2] + v * V[j + 2] + w * V[k + 2]) / t; const up = h.nz[f * 3 + 2] * h.out(f) > 0; if (up && Math.abs(z - zz) < .25) on = true; if (zz > z - 1e-3) continue; ins += up ? -1 : 1; } }
       if (ins > 0 || on) { held = true; break; } }
       if (!held) floats.push(a); if (floats.length % 8 === 7 && !(await rest())) return null; }
     const by = (l) => l.sort((a, b) => (b.e || b.h) - (a.e || a.h));
@@ -1669,11 +1673,18 @@
         return { fdm: one(false), resin: one(true), over: Math.round(r.over * 1000) / 10, size: info.size.map((v) => Math.round(v * 10) / 10) };
       };
       let pT = 0, pJ = 0; vm.peek = () => {
-        clearTimeout(pT); const me = ++pJ; vm.pk = null; vm.busy = false; bB.textContent = Q.bad; if (!info || QCHECK || info.tris > 3e5 || root.hasAttribute("data-compare")) return; vm.busy = true;
-        pT = setTimeout(async () => { let r = null; try { r = await vm.scan(() => me === pJ && !!info); } catch (e) {} if (me !== pJ) return; vm.busy = false; if (r && !r.big) { vm.pk = r; vm.mark(); } }, 700);
+        clearTimeout(pT); const me = ++pJ; vm.pk = null; vm.busy = false; bB.textContent = Q.bad; vm.note(); if (!info || QCHECK || info.tris > (innerWidth > 760 ? 1e6 : 3e5)) return; vm.busy = true;
+        pT = setTimeout(async () => { let r = null; try { r = await vm.scan(() => me === pJ && !!info); } catch (e) {} if (me !== pJ) return; vm.busy = false; if (r && !r.big) { vm.pk = r; vm.mark(); vm.note(); } }, 700);
       };
       vm.mark = () => { const n = vm.pk ? vm.pk[vm.how].all.length : 0; bB.textContent = Q.bad; if (n) { const e = mkE("em", fmt(n, 0)); e.setAttribute("aria-label", EN ? `${n} found` : `${n}가지 발견`); bB.append(" ", e); } };
-      vm.ask = (l) => { window.gtag && gtag("event", "p3_defect_fix", { lead_page: location.pathname, from: "auto" }); handoff().catch(() => null).then((h) => { if (!formHere(`${Q.ask}: ${l.concat(`${Q.m} ${Q.mt[vm.how === "resin" ? 1 : 0]}`).join(", ")}`, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; }); };
+      // 견적 창: 가격 위에 '고칠 곳' 한 줄. 가격은 그대로 볼 수 있고, 고쳐서 뽑고 싶으면 바로 문의로 간다
+      vm.note = () => {
+        if (!qdlg) return; qdlg.querySelector(".tl__qfix")?.remove(); const k = vm.pk; if (!k) return; const F = k.fdm.fix, S = k.resin.fix.filter((t) => !F.includes(t)); if (!F.length && !S.length) return;
+        const w = mkE("div", "", "tl__qfix"), b = mkE("button", Q.ask), l = [F.join(", "), S.length ? (EN ? "for resin: " : "레진으로 뽑을 때 ") + S.join(", ") : ""].filter(Boolean).join(EN ? "; " : ", ");
+        const p = mkE("p"); p.append(mkE("b", EN ? "Fix needed before printing" : "출력 전에 고칠 곳이 있습니다"), mkE("span", EN ? `${l}. You can still see the prices, and we can fix the file for you.` : `${l}. 가격은 그대로 보실 수 있고, 파일은 저희가 고쳐 드릴 수 있습니다.`)); w.append(p, b);
+        b.addEventListener("click", () => { asked = true; vm.ask(F.concat(S.map((t) => (EN ? "Resin: " : "레진일 때 ") + t)), true); }); qdlg.querySelector(".tl__pop-basis").before(w);
+      };
+      vm.ask = (l, any) => { window.gtag && gtag("event", "p3_defect_fix", { lead_page: location.pathname, from: "auto" }); handoff().catch(() => null).then((h) => { if (!formHere(`${Q.ask}: ${l.concat(any ? [] : `${Q.m} ${Q.mt[vm.how === "resin" ? 1 : 0]}`).join(", ")}`, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; }); };
       const dB = bx.querySelector("[data-dir]"), dO = bx.querySelector(".tl__dir"), dT = dO.querySelector("p"), dU = dO.querySelector("button"); let dJ = 0, dM = null, dK = false; // dM = 지금까지 돌린 만큼
       const tell = (t, u) => { dO.hidden = !t; dT.textContent = t; dU.hidden = !u; }, turn = (R) => { const was = bB.getAttribute("aria-pressed") === "true"; dK = true; turnAll(R); dK = false; showView(); if (was) badOn(); }, canUndo = () => !!dM && parts.every((p) => p.turned && p.turned === p.pos);
       dB.addEventListener("click", async () => {
@@ -2792,7 +2803,7 @@
     }
     dl.textContent = ""; for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
   }
-  function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); fillQuote(); beacon("quote"); }
+  function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); if (vm.note) vm.note(); fillQuote(); beacon("quote"); }
   // ── 금액을 보고 창을 닫은 손님에게 한 줄: 파일 · 수량 · 본 금액이 적힌 문의서로 (2026-12-24)
   // 이미 문의했거나 닫기를 누르면 다시 띄우지 않는다. A/B 두 화면에 똑같이 나온다.
   let seenQ = "", afterBar = null, asked = false;
