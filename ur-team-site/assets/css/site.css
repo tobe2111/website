@@ -5256,3 +5256,83 @@ img, svg, a { -webkit-user-drag: none; }
   .p3-viewer canvas { height: calc(100% - 40px); }
   .p3-viewer__info { bottom: 13px; } .p3-viewer__load { bottom: 13px; }
 }
+
+/* ── 3D 도구 화면 다듬기: 고르는 단추는 회색 홈 안의 흰 조각, 켜고 끄는 단추는 옅은 색. 위의 .tl__* 규칙 뒤에 와야 한다 */
+.tl { --t: #eef0f3; --tk: #dde1e7; --tr: 9px; --ton: color-mix(in srgb, var(--accent) 11%, #fff); }
+.tl__drop { padding: 22px 24px; border: 1.5px dashed #c3c9d3; border-radius: 14px; background: #f8f9fb; }
+.tl__drop:hover, .tl__drop.is-over { background: var(--ton); }
+.tl__left:has(.tl__view.is-on) .tl__drop { padding: 11px 18px; border-style: solid; border-color: transparent; background: var(--t); font-size: 14px; }
+.tl__left:has(.tl__view.is-on) .tl__drop:is(:hover, .is-over) { border-color: var(--accent); }
+.tl__left:has(.tl__view.is-on) .tl__drop > span { display: none; }
+.tl__view { border: 0; border-radius: 14px; overflow: hidden; }
+.tl__view.is-dark { background: radial-gradient(90% 80% at 50% 40%, #4a4d55, #2b2d33); }
+.tl__dims rect { rx: 6px; }
+/* 고르는 단추 묶음 */
+.tl__dm > div, .tl__vmb > div { gap: 0; padding: 3px; border-radius: calc(var(--tr) + 3px); background: var(--t); }
+.tl__dm > div { background: rgba(255, 255, 255, .9); box-shadow: 0 1px 6px rgba(15, 18, 22, .1); }
+.tl :is(.tl__dm, .tl__vmb) > div button { min-height: 34px; margin: 0; padding: 4px 13px; border: 0; border-radius: var(--tr); background: none; color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.tl :is(.tl__dm, .tl__vmb) > div button:hover { color: var(--ink); }
+.tl .tl__vmb > div button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 18, 22, .16); }
+.tl .tl__dm > div button[aria-pressed="true"] { background: var(--ton); color: var(--accent-ink); font-weight: 600; box-shadow: none; }
+/* 켜고 끄는 단추 */
+.tl :is(.tl__vmb > button, .tl__msb button, .tl__dx button, .tl__dir button, .tl__bad button, .tl__pbar button) { min-height: 40px; padding: 6px 15px; border: 0; border-radius: calc(var(--tr) + 3px); background: var(--t); color: var(--ink); font-size: 14px; font-weight: 500; transition: background .15s; }
+.tl :is(.tl__vmb > button, .tl__msb button, .tl__dx button, .tl__dir button, .tl__bad button, .tl__pbar button):hover { background: var(--tk); }
+.tl :is(.tl__vmb, .tl__msb, .tl__dx) > button[aria-pressed="true"] { background: var(--ton); color: var(--accent-ink); font-weight: 600; }
+.tl .tl__bad .is-fix, .tl .tl__dx .tl__dxfix { background: var(--accent); color: #fff; font-weight: 600; }
+.tl .tl__bad .is-fix:hover, .tl .tl__dx .tl__dxfix:hover { background: var(--accent-ink); }
+.tl__vmb em { margin-left: 4px; }
+/* 화면 아래 줄들: 이름 칸을 맞춰 한 덩어리로 */
+.tl__vm { margin-top: 16px; }
+.tl__vmb > span { min-width: 60px; font-weight: 500; color: var(--muted); }
+.tl__vml, .tl__dx { font-weight: 500; }
+.tl__vml { gap: 8px 20px; margin-top: 14px; padding: 14px 18px; border-radius: 14px; background: #f8f9fb; }
+.tl__vml label, .tl__dx label { color: var(--muted); }
+.tl__vml output { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tl__vml i { border-radius: 4px; }
+.tl__dx { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.tl__msb { gap: 8px; margin-top: 10px; }
+/* 고르는 칸 · 숫자 칸 */
+.tl :is(.tl__vml, .tl__dx, .tl__msc, .tl__form) select, .tl .tl__form :is(input:not([type]), input[type="text"], input[type="number"]) { min-height: 42px; border: 1px solid var(--line); border-radius: calc(var(--tr) + 1px); font-weight: 500; font-size: 14.5px; }
+.tl :is(.tl__vml, .tl__dx, .tl__msc, .tl__form, .tl__gen) select { appearance: none; padding: 0 34px 0 13px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23646b75' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 12px center; text-overflow: ellipsis; }
+.tl :is(select, .tl__form input):hover { border-color: #aab1bc; }
+/* 미는 막대 */
+.tl :is(.tl__vml, .tl__msc) input[type="range"] { appearance: none; min-height: 36px; background: none; cursor: pointer; }
+.tl :is(.tl__vml, .tl__msc) input[type="range"]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: #c3c9d3; }
+.tl :is(.tl__vml, .tl__msc) input[type="range"]::-moz-range-track { height: 3px; border-radius: 2px; background: #c3c9d3; }
+.tl :is(.tl__vml, .tl__msc) input[type="range"]::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -9.5px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(15, 18, 22, .12), 0 2px 6px rgba(15, 18, 22, .22); }
+.tl :is(.tl__vml, .tl__msc) input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(15, 18, 22, .12), 0 2px 6px rgba(15, 18, 22, .22); }
+/* 오른쪽 칸 */
+.tl__right .tl__h { margin-top: 28px; font-size: 16px; color: var(--ink); }
+.tl__right > :first-child, .tl__right .tl__parts > .tl__h { margin-top: 0; }
+.tl__right > .tl__info, .tl__plist { border-top: 0; }
+.tl__right > .tl__info div { padding: 8px 0; border-bottom-color: #edeff2; }
+.tl__plist { border-radius: 12px; background: #f8f9fb; padding: 4px 12px; }
+.tl__plist li:last-child { border-bottom: 0; }
+.tl__form label { font-weight: 500; }
+.tl .tl__form .btn { border-radius: calc(var(--tr) + 1px); }
+.tl__next { margin-top: 28px; padding: 22px; border-left: 0; border-radius: 14px; }
+.tl__next .btn { border-radius: calc(var(--tr) + 1px); }
+.tl.is-done .tl__next { background: var(--ton); }
+/* 계산기 입력 칸 · 결과 칸 */
+.tl .tl__gen { padding: 18px; border: 0; border-radius: 14px; background: #f8f9fb; }
+.tl__gen label { font-weight: 500; }
+.tl .tl__gen :is(select, input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"])) { border: 1px solid var(--line); border-radius: calc(var(--tr) + 1px); font-weight: 500; }
+.tl__res { padding: 22px; border: 0; border-radius: 14px; background: var(--ton); }
+.tl__res:empty { display: none; }
+.tl__res .tl__info { border-top: 0; }
+.tl :is(.tl__gen, .tl__res) .btn { border-radius: calc(var(--tr) + 1px); }
+.tl__fit .tl__info { border-top: 0; border-radius: 12px; }
+.tl__ck { border-top: 0; } .tl__ck em { border-radius: 6px; }
+.tl__ck-sum { border-left: 0; border-radius: 10px; }
+.tl__qfix { border-left: 0; border-radius: 12px; }
+.tl__qfix button { border-radius: 9px; }
+.p3-nudge { border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 16px 48px rgba(15, 18, 22, .2); }
+.p3-nudge__k { border-radius: 7px; } .p3-nudge .btn { border-radius: 10px; }
+@media (max-width: 760px) {
+  .tl .tl__dm { gap: 8px; }
+  .tl .tl__dm > div { background: var(--t); box-shadow: none; }
+  .tl :is(.tl__dm, .tl__vmb) > div button { min-height: 40px; }
+  .tl .tl__dm > div button { padding: 4px 10px; }
+  .tl :is(.tl__vmb > button, .tl__msb button, .tl__dx button, .tl__dir button, .tl__bad button, .tl__pbar button), .tl :is(.tl__vml, .tl__dx, .tl__msc, .tl__form) select { min-height: 44px; }
+  .tl__view { border-radius: 12px; }
+}
