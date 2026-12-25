@@ -2341,6 +2341,44 @@ a.prod:hover b { color: var(--accent); }
 .tl__dims text { font-size: 13.5px; font-weight: 700; fill: #fff; text-anchor: middle; }
 .tl__dims text.is-note { font-size: 12.5px; font-weight: 500; fill: #4b5563; text-anchor: start; }
 .tl__dims text.is-ref { font-size: 13px; fill: #17191c; stroke: #fff; stroke-width: 4; paint-order: stroke; }
+/* 보기 방식 (입체 · 출력 층 · 삼각형 선) */
+.tl__view.is-dark { background: radial-gradient(90% 80% at 50% 40%, #5b5b63, #38383f); }
+.tl__view.is-dark .tl__floor path { stroke: #6b6b75; }
+.tl__view.is-dark .tl__floor path.is-5 { stroke: #8d8d99; }
+.tl__view.is-dark .tl__dims path { stroke: #fff; }
+.tl__view.is-dark .tl__dims path.is-tip { fill: #fff; stroke: none; }
+.tl__view.is-dark .tl__dims text.is-note, .tl__view.is-dark .tl__hint { fill: #e6e6ec; color: #e6e6ec; }
+.tl__vm { margin-top: 10px; font-size: 14px; }
+.tl__vm[hidden], .tl__vm [hidden] { display: none; }
+.tl__vmb { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl__vmb > div { display: flex; }
+.tl__vmb button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tl__vmb > div button { border-radius: 0; margin-left: -1px; }
+.tl__vmb > div button:first-child { border-radius: var(--r) 0 0 var(--r); margin-left: 0; }
+.tl__vmb > div button:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.tl__vmb .is-key { border-color: var(--accent); color: var(--accent); }
+.tl__vmb button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.tl__bad { margin-top: 10px; padding: 12px 0 4px; border-top: 1px solid var(--line-2); }
+.tl__bad ul { margin: 0; padding: 0; list-style: none; }
+.tl__bad li { display: flex; gap: 14px; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.tl__bad li span { display: block; font-size: 13.5px; color: var(--muted); }
+.tl__bad p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.tl__bad .is-ok { font-size: 15px; font-weight: 600; color: var(--ink); }
+.tl__bad button { flex: none; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.tl__bad .is-fix { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tl__badb { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 10px 0 4px; }
+.tl__badb a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.tl__dims .is-bad { fill: none; stroke: #ff3b1f; stroke-width: 2; }
+.tl__dims .is-now { stroke-width: 3; }
+.tl__vml { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-top: 10px; font-weight: 600; }
+.tl__vml label { display: inline-flex; align-items: center; gap: 8px; }
+.tl__vml .tl__vmr { flex: 1 0 100%; display: grid; gap: 2px; }
+.tl__vml input { width: 100%; min-height: 36px; margin: 0; accent-color: var(--accent); }
+.tl__vml select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-weight: 500; }
+.tl__vml ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-weight: 500; }
+.tl__vml li { display: inline-flex; align-items: center; gap: 6px; }
+.tl__vml i { width: 12px; height: 12px; border-radius: 2px; }
+.tl__vml p { flex-basis: 100%; margin: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
 .tl__dm { position: relative; z-index: 2; height: 0; padding: 0 12px; display: flex; justify-content: space-between; align-items: flex-start; }
 .tl__dm[hidden], .tl__dx[hidden], .tl__dx [hidden] { display: none; }
 .tl__dm > div { display: flex; gap: 5px; margin-top: 24px; }
@@ -2354,6 +2392,7 @@ a.prod:hover b { color: var(--accent); }
 .tl__dx .tl__dxfix { background: var(--accent); border-color: var(--accent); color: #fff; }
 @media (max-width: 760px) {
   .tl__dm { height: auto; padding: 0; margin-top: 12px; flex-wrap: wrap; gap: 6px; }
+  .tl__bad li { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 0; }
   .tl__dm > div { margin-top: 0; }
   .tl__vnote { top: 26px; }
   .tl__dm { justify-content: space-between; }
