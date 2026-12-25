@@ -12,7 +12,7 @@ import * as D from "./db.js";
 import { esc } from "./util.js";
 import { withStoredKeys } from "./keys.js";
 import { adsSender, outboxWaiting } from "./adsOutbox.js";
-import { RUN_REQ_KEY, RUN_SUMMARY_KEY, SEND_LAST_KEY, WARM_EARLY_KEY } from "./ads.js";
+import { RUN_REQ_KEY, RUN_SUMMARY_KEY, SEND_LAST_KEY } from "./ads.js";
 
 export const ADS_REPO = "tobe2111/revate";
 export const KICK_KEY = "ads_kick_state";
@@ -132,52 +132,9 @@ export async function watchToken(env, now = Date.now(), send = null) {
   return { msg, mailed };
 }
 
-// 자동 운영은 운영사가 고객마다 켬 (사용자 결정 2026-12-05: '일단 투모로우만').
-// 12-05 밤에 잠깐 모든 고객을 자동으로 켰던 것(auto_init)을 한 번 되돌림, 그날 자동으로 켜진 고객 중 투모로우가 아닌 곳만.
-// 매일 아침 분석(AI 관리)은 모든 고객 그대로 (광고는 안 바꿈)
-export const AUTO_REVERT_KEY = "ads_auto_revert_v1";
-export async function revertAutoAll(db) {
-  if ((await D.getSetting(db, AUTO_REVERT_KEY)) === "1") return 0;
-  const r = await db.prepare(`UPDATE ads_clients SET autopilot=0, autopilot_on_at='', margin_unknown=0
-    WHERE auto_init=1 AND autopilot=1 AND autopilot_on_at='2026-12-05'
-      AND name NOT LIKE '%투모로우%' AND naver_name NOT LIKE '%투모로우%' AND login_id NOT LIKE '%tomorrow%'`).run().catch(() => null);
-  await D.setSetting(db, AUTO_REVERT_KEY, "1");
-  return (r && r.meta && r.meta.changes) || 0;
-}
-
-// 투모로우 확장 운영 켜기 (사용자 결정 2026-12-12: '켜 주세요'). 자동 운영이 켜진 투모로우에만, 한 번만.
-// 그 뒤 운영사가 콘솔에서 끄면 다시 켜지 않음.
-export const PLUS_ON_KEY = "ads_plus_tomorrow_v1";
-export async function plusOnTomorrow(db) {
-  if ((await D.getSetting(db, PLUS_ON_KEY)) === "1") return 0;
-  const r = await db.prepare(`UPDATE ads_clients SET autopilot_plus=1 WHERE autopilot=1 AND autopilot_plus=0
-      AND (name LIKE '%투모로우%' OR naver_name LIKE '%투모로우%' OR login_id LIKE '%tomorrow%')`).run().catch(() => null);
-  if (!r) return 0;                                   // 실패하면 표시를 남기지 않고 다음에 다시
-  await D.setSetting(db, PLUS_ON_KEY, "1");
-  return (r.meta && r.meta.changes) || 0;
-}
-
-// 한 번만: 투모로우는 지켜보기 2주를 기다리지 않고 바로 확장 운영(새 문구 · 새 키워드) 시작 (12-16 사용자 결정).
-// 광고비를 늘리는 규칙은 그대로라, 전환 추적이 없는 동안은 줄인 광고비만큼만 옮기고 총액은 늘지 않음
-export const EARLY_TOMORROW_KEY = "ads_warm_early_tomorrow_v1";
-export async function earlyTomorrow(db) {
-  if ((await D.getSetting(db, EARLY_TOMORROW_KEY)) === "1") return 0;
-  const rows = await D.all(db, `SELECT customer_id FROM ads_clients WHERE autopilot=1
-      AND (name LIKE '%투모로우%' OR naver_name LIKE '%투모로우%' OR login_id LIKE '%tomorrow%')`).catch(() => null);
-  if (!rows) return 0;
-  let list = [];
-  try { list = JSON.parse((await D.getSetting(db, WARM_EARLY_KEY)) || "[]") || []; } catch {}
-  const add = rows.map((r) => String(r.customer_id)).filter((id) => !list.includes(id));
-  await D.setSetting(db, WARM_EARLY_KEY, JSON.stringify([...list, ...add]));
-  await D.setSetting(db, EARLY_TOMORROW_KEY, "1");
-  return add.length;
-}
-
+// 자동 운영은 운영사가 고객마다 켬 (사용자 결정 2026-12-05). 매일 아침 분석은 모든 고객 그대로 (광고는 안 바꿈)
 export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const db = env.DB;
-  await revertAutoAll(db).catch(() => 0);
-  await plusOnTomorrow(db).catch(() => 0);
-  await earlyTomorrow(db).catch(() => 0);
   const keys = await withStoredKeys(env, db, db);
   const token = String(keys.GITHUB_ACTIONS_TOKEN || "").trim();
   if (!token) return { skipped: "no-token" };
@@ -236,7 +193,7 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
       if (r.ok) done.push("daily"); else st.lastError = { at: new Date(now).toISOString(), what: "daily", status: r.status };
     }
     // 아침 실행이 다녀갔는데 일부 고객이 실패했으면(리포트를 못 받음) 그 고객만 한 번 다시 돌림.
-    // 12-14: 코드 오류로 투모로우 한 곳이 실패했는데, GitHub 예비 실행은 몇 시간씩 늦고 사람이 버튼을 눌러야 했음.
+    // 12-14: 코드 오류로 고객 한 곳이 실패했는데, GitHub 예비 실행은 몇 시간씩 늦고 사람이 버튼을 눌러야 했음.
     // 실행이 끝날 시간(마지막 시작 뒤 1시간)을 기다린 뒤, 하루 한 번만 (같은 오류면 또 실패하므로 되풀이하지 않음)
     if (ranToday && !d.retried && now - Date.parse(last) >= RETRY_AFTER_MS
         && (await allShardsDone(db, today) || now - Date.parse(last) >= RETRY_HARD_MS)) {

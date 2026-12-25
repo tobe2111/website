@@ -121,7 +121,7 @@ export const createKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
 // 새 광고 문구, 같은 광고그룹의 기존 광고 객체를 본떠(type · 연결 URL 등 그대로) 제목 · 설명만 바꿔 만든다.
 // ⚠️ 실제 계정으로 확인 전. 거절되면 '직접 등록' 안내.
 // 반응형(RSA_AD)은 제목 3~15개 · 설명 2~4개가 ad 가 아니라 assets 에 있음: 기존 것에 새 제목 · 설명을 맨 앞에 더해 만든다
-// (12-22 투모로우 파워링크 광고가 모두 반응형. 예전 모양으로 보내면 assets 가 없어 거절됨)
+// (12-22 한 고객 파워링크 광고가 모두 반응형. 예전 모양으로 보내면 assets 가 없어 거절됨)
 export const RSA_LIMIT = { headMin: 3, headMax: 15, descMin: 2, descMax: 4, headLen: 15, descLenMin: 20, descLen: 45 };
 export function rsaAssets(base, more) {
   const L = RSA_LIMIT, text = (v) => String(v || "").trim();
@@ -161,7 +161,7 @@ export function createAdLike(env, cid, base, headline, description, opts = {}, o
 export const listExtensions = (env, cid, adgroupId, opts = {}) => (!NAVER_ID.test(String(adgroupId || "")) ? Promise.resolve(badId(adgroupId))
   : naverCall(env, cid, "GET", "/ncc/ad-extensions", { ...opts, query: `ownerId=${encodeURIComponent(adgroupId)}` }));
 // 홍보문구의 종류는 광고그룹 유형마다 다름: 파워링크 = DESCRIPTION(그룹당 2개 · 웹사이트 채널 번호 필수), 쇼핑검색 = PROMOTION(채널 번호를 넣으면 안 됨).
-// 12-23 투모로우: 파워링크 그룹에 PROMOTION 을 보내 3개 모두 'Invalid ad extension type'(4003) 으로 거절됨.
+// 12-23 한 고객: 파워링크 그룹에 PROMOTION 을 보내 3개 모두 'Invalid ad extension type'(4003) 으로 거절됨.
 // 모양은 네이버 공식 답변(naver/searchad-apidoc 이슈 1353 · 353)과 같게.
 export const isPromo = (x) => !!x && ["DESCRIPTION", "PROMOTION"].includes(String(x.type || "").toUpperCase());
 const PROMO_CHARS = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 ~!#$%&():;?=+,\-./"']{1,14}$/;      // 이 밖의 글자(가운뎃점 · 이모지 등)는 네이버가 받지 않음

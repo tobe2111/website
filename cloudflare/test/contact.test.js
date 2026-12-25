@@ -112,11 +112,11 @@ test("답장 숫자를 그 자리에서: 마진율은 묶인 매체에도, 따�
 });
 
 test("부르는 말: 로그인 아이디나 '계정 B'로 부르지 않는다", () => {
-  assert.equal(callName("퍼펙트사인2"), "퍼펙트사인2 사장님");
-  for (const n of ["ynw0512", "sm123012", "hueatt", "", null, undefined, "계정 B"]) assert.equal(callName(n), "사장님");
-  assert.equal(callName("애드클래스 계정 B", "담당자님"), "애드클래스 담당자님");
+  assert.equal(callName("가나사인2"), "가나사인2 사장님");
+  for (const n of ["abc0512", "xy123012", "gnshop", "", null, undefined, "계정 B"]) assert.equal(callName(n), "사장님");
+  assert.equal(callName("가나학원 계정 B", "담당자님"), "가나학원 담당자님");
   assert.equal(callName("ABC Studio"), "ABC Studio 사장님");
-  assert.match(stoppedAsk({ name: "ynw0512" }, 4, L), /^\[유어팀 광고 리포트\] 사장님, /);
+  assert.match(stoppedAsk({ name: "abc0512" }, 4, L), /^\[유어팀 광고 리포트\] 사장님, /);
 });
 test("구글 태그가 조용하면 태그부터 묻고, 마진율을 모른다고 한 고객은 다시 묻지 않는다", async () => {
   const G = await import("../src/googleAds.js"), { channelRows, todoItems } = await import("../src/channelsPage.js"), { fetchSite } = await import("../src/trackCheck.js");
