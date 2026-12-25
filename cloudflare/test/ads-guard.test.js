@@ -235,7 +235,7 @@ test("자동 운영: 제외 키워드는 하나 등록해 네이버 목록에서
   await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
 });
 
-test("자동 운영: 제외 키워드 확인 후보가 없으면 확인용 말을 넣어 보고 바로 지움 (투모로우처럼 후보가 영영 없는 계정)", async () => {
+test("자동 운영: 제외 키워드 확인 후보가 없으면 확인용 말을 넣어 보고 바로 지움 (스타라이트처럼 후보가 영영 없는 계정)", async () => {
   await env.DB.prepare("DELETE FROM ads_actions").run();
   await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
   await A.syncClients(env.DB, [{ id: "5010", name: "neg2" }]);
@@ -955,19 +955,19 @@ test("마진율을 몰라요: 기준선(시작 전 성과)이 잡히면 자동 �
 
 test("첫 고객 점검: 업체명은 상호 전체 · 직접 지정만 (조각 X) · 클릭 100번에 매출 0이면 보호 풂 · 응답 끊긴 적용은 기록을 남겨 다시 안 바꿈", async () => {
   // 상호 조각('인테리어')은 업체명이 아님
-  const c1 = { name: "투모로우 인테리어", naver_name: "" };
-  assert.deepEqual(A.brandTerms(c1), ["투모로우인테리어"]);
+  const c1 = { name: "스타라이트 인테리어", naver_name: "" };
+  assert.deepEqual(A.brandTerms(c1), ["스타라이트인테리어"]);
   assert.equal(A.isBrandKeyword("강남 인테리어", c1), false);
-  assert.equal(A.isBrandKeyword("투모로우 인테리어 견적", c1), true);
+  assert.equal(A.isBrandKeyword("스타라이트 인테리어 견적", c1), true);
   // 운영사가 직접 지정 · '없음'
-  assert.deepEqual(A.brandTerms({ name: "투모로우", brand_terms: "투모로우 간판, 투모로우사인" }), ["투모로우간판", "투모로우사인"]);
-  assert.equal(A.isBrandKeyword("투모로우 영화", { name: "투모로우", brand_terms: "투모로우 간판" }), false);
-  assert.deepEqual(A.brandTerms({ name: "투모로우", brand_terms: "없음" }), []);
+  assert.deepEqual(A.brandTerms({ name: "스타라이트", brand_terms: "스타라이트 간판, 스타라이트사인" }), ["스타라이트간판", "스타라이트사인"]);
+  assert.equal(A.isBrandKeyword("스타라이트 영화", { name: "스타라이트", brand_terms: "스타라이트 간판" }), false);
+  assert.deepEqual(A.brandTerms({ name: "스타라이트", brand_terms: "없음" }), []);
   // 성과로 보호 풂: 클릭 100번 넘게 받고 매출 · 문의 0
-  const c2 = { name: "투모로우" };
-  assert.equal(A.isBrandKeyword("투모로우", c2, { clk: 400, sales: 0 }), false);
-  assert.equal(A.isBrandKeyword("투모로우", c2, { clk: 400, sales: 30000 }), true);
-  assert.equal(A.isBrandKeyword("투모로우", c2, { clk: 40, sales: 0 }), true);
+  const c2 = { name: "스타라이트" };
+  assert.equal(A.isBrandKeyword("스타라이트", c2, { clk: 400, sales: 0 }), false);
+  assert.equal(A.isBrandKeyword("스타라이트", c2, { clk: 400, sales: 30000 }), true);
+  assert.equal(A.isBrandKeyword("스타라이트", c2, { clk: 40, sales: 0 }), true);
   assert.equal(A.clientOut({ ...c2, customer_id: "1", brand_terms: "없음" }).brandTerms.length, 0);
 
   // 응답이 끊긴 적용: 기록을 '결과 모름'으로 남겨 7일 잠금 유지
@@ -999,14 +999,14 @@ test("첫 고객 점검: 업체명은 상호 전체 · 직접 지정만 (조각 
 
 test("첫 고객 점검 2차: 업체명 키워드가 있는 광고그룹 입찰가는 자동으로 안 내림 · 운영사 적용도 주간 한도에 셈 · 되돌린 몫은 반대로 셈", async () => {
   await env.DB.prepare("DELETE FROM ads_actions").run();
-  await A.syncClients(env.DB, [{ id: "5097", name: "투모로우" }]);
+  await A.syncClients(env.DB, [{ id: "5097", name: "스타라이트" }]);
   await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5097'");
   const c = await A.getClient(env.DB, "5097");
   const day = 86400000;
   const rep = { generatedAt: new Date().toISOString(), totals: { cost: 2800000 }, settings: { step: 0.2 }, alerts: [],
     period: { since: new Date(Date.now() - 28 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 },
     items: [{ id: "grp-b", name: "그룹", level: "adgroup", verdict: "감액", cost: 100000, clk: 200 },
-            { id: "nkw-br", name: "투모로우 간판", adgroupId: "grp-b", rank: 3.1, verdict: "유지", cost: 50000, clk: 40, sales: 100000 }] };
+            { id: "nkw-br", name: "스타라이트 간판", adgroupId: "grp-b", rank: 3.1, verdict: "유지", cost: 50000, clk: 40, sales: 100000 }] };
   const r = await A.applyAction(envKeys, env.DB, c, { itemId: "grp-b", op: "bid_down", preview: true }, rep, { by: "auto" });
   assert.match(String(r.error), /업체명 키워드/);
   // 운영사가 버튼으로 올린 것도 자동 운영의 주간 증가 한도에 들어감

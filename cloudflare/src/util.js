@@ -378,7 +378,7 @@ export function leadConv(conv) {
 // 고객에게 보내는 문구에는 늘 붙인다
 export const KAKAO_CHAT = "https://pf.kakao.com/_AITdn/chat";
 
-// 고객에게 보내는 문구의 부르는 말. 로그인 아이디(ynw0512)나 우리끼리 붙인 '계정 B'로 부르지 않는다
+// 고객에게 보내는 문구의 부르는 말. 로그인 아이디(abc0512)나 우리끼리 붙인 '계정 B'로 부르지 않는다
 export function callName(name, title = "사장님") {
   const n = String(name || "").replace(/\s*계정\s*[A-Z0-9]+$/i, "").trim();
   return !n || /^[a-z0-9_.@-]+$/.test(n) ? title : `${n} ${title}`;

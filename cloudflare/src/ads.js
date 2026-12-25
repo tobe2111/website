@@ -329,10 +329,10 @@ export async function rebaselineOnModeChange(db, id, report) {
   await D.run(db, "UPDATE ads_clients SET baseline=? WHERE customer_id=?", JSON.stringify({ ...b, from: "mode-change" }), String(id));
   return true;
 }
-// 판단 기준(효율 · 이익 · 문의)이 바뀐 날을 남김. 12-19 투모로우: 전환이 잡혀 효율 → 이익으로 바뀐 날 자동 운영이 멈췄는데
+// 판단 기준(효율 · 이익 · 문의)이 바뀐 날을 남김. 12-19 한 고객: 전환이 잡혀 효율 → 이익으로 바뀐 날 자동 운영이 멈췄는데
 // 그 '바뀜'이 어디에도 보이지 않아 다음 날에야 알았음. 이제 콘솔 맨 위에 7일 동안 보이고, 실행 기록에도 한 줄 남음
 export const MODE_CHANGE_PREFIX = "modechg:";
-// 효율 기준으로 판단하는 까닭, 판단 엔진(revate analyze.py EFF_REASONS)과 같은 이름. 12-22 투모로우: 매출이 잡히는데도
+// 효율 기준으로 판단하는 까닭, 판단 엔진(revate analyze.py EFF_REASONS)과 같은 이름. 12-22 한 고객: 매출이 잡히는데도
 // 화면 · 기록에 '전환 추적 없음'으로 나와 잘못 이해하게 됨 → 정말 추적이 없을 때만 그렇게 말함
 export const EFF_REASON = {
   fewConv: "전환이 아직 적어",
@@ -1638,7 +1638,7 @@ export const BID_UP_SPEND_FACTOR = 1.3;
 const BIDS_CALLS_PER_DAY = 6;
 // 새 키워드 하루 광고비 어림: AI 제안은 엔진이 검색수로 어림한 estDaily, 검색어 후보는 그 검색어가 쓴 광고비 ÷ 그 기간(costDays, 보통 3일)
 // 하한: 보통 1,000원. 광고비를 '줄인 만큼만' 쓰는 효율 기준 계정은 그 계정 키워드 하나가 실제로 쓰는 하루 평균의 2배(100~1,000원).
-// 12-22 투모로우: 키워드 265개 중 254개가 28일에 클릭 5번도 안 되는데 모두 1,000원으로 어림해, 확장 운영을 켜고도 새 키워드가 한 개도 등록되지 않았음
+// 12-22 한 고객: 키워드 265개 중 254개가 28일에 클릭 5번도 안 되는데 모두 1,000원으로 어림해, 확장 운영을 켜고도 새 키워드가 한 개도 등록되지 않았음
 export function newKeywordFloor(report) {
   if (!report || report.mode !== "efficiency") return NEW_KEYWORD_MIN_DAILY;
   const kws = (Array.isArray(report.items) ? report.items : []).filter((x) => x && x.level === "keyword");
@@ -2194,17 +2194,17 @@ export async function featurePulse(db, today = kstToday(), detail = false) {
 }
 
 // ---------- 멈춤 감지: 자동 운영의 일이 며칠째 같은 이유로 아무것도 못 하면 '멈춤 의심' ----------
-// 12-07~17 투모로우에서 '제외 키워드 확인 후보 없음'(10일) · '새 키워드 후보 0개, 이유 표시 없음'처럼, 평범한 계정을 생각하고 만든
+// 12-07~17 한 고객에서 '제외 키워드 확인 후보 없음'(10일) · '새 키워드 후보 0개, 이유 표시 없음'처럼, 평범한 계정을 생각하고 만든
 // 조건이 이 계정에서는 영영 채워지지 않아 일이 조용히 멈춰 있던 것을 사람이 늦게 알았음. 이제 일마다 하루 결과를 남기고,
 // STUCK_DAYS 일 넘게 같은 이유로(또는 이유 없이) 아무것도 못 하면 응답에 stuck 을 붙임 → 실행 기록 · 콘솔에 바로 보임.
 // 예정된 쉼(월요일에만 · 오늘 이미 함 · 이번 주에 이미 바꿈 · 꺼져 있음 · 연휴)은 멈춤이 아님.
 export const STUCK_DAYS = 3;
 export const TASK_STATE_PREFIX = "apstate:";
-// 이유가 날마다 바뀌면 위 세기는 매번 처음으로 돌아감. 12-22 투모로우: 확장 운영을 켠 뒤 새 키워드가 한 개도 등록되지 않았는데
+// 이유가 날마다 바뀌면 위 세기는 매번 처음으로 돌아감. 12-22 한 고객: 확장 운영을 켠 뒤 새 키워드가 한 개도 등록되지 않았는데
 // 막힌 이유가 '마진율 확인 필요' ↔ '줄인 광고비만큼만'으로 오가 알림이 울리지 않았음 → 이유와 상관없이 '마지막으로 실제로 한 날'부터도 셈.
 // 할 일이 없는 게 정상일 수 있는 일(되돌리기 · 지는 문구 끄기 · 예산)은 세지 않음. 새 문구는 7일에 한 번이라 두 번 거르면
 export const QUIET_DAYS = { bids: 10, expand: 10, copy: 15 };
-// 할 일이 없는 게 정상인 날의 이유 ('지금은 없음'은 멈춤으로 세지 않음). 12-23 투모로우: 이 세 가지가 이유 없이 끝나 '멈춤 의심 3일째'로 잘못 울림
+// 할 일이 없는 게 정상인 날의 이유 ('지금은 없음'은 멈춤으로 세지 않음). 12-23 한 고객: 이 세 가지가 이유 없이 끝나 '멈춤 의심 3일째'로 잘못 울림
 const IDLE_REASON = { undo: "되돌릴 만큼 나빠진 조치가 지금은 없음", abtest: "승패가 갈린 광고 문구가 지금은 없음",
   negatives: "자동으로 막을 검색어(살 사람이 아닌 말)가 지금은 없음",
   shift: "예산을 서로 옮길 캠페인(손해 나는 곳 · 예산이 모자란 잘 되는 곳)이 지금은 없음" };
@@ -2258,7 +2258,7 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
   if (q) return { ...r, stuck: { task, ...q } };
   return r;
 }
-// 사람이 정해 줘야 풀리는 멈춤(마진율 · 기준선)은 3일을 기다리지 않고 첫날부터 콘솔 맨 위에 (12-21 투모로우: 이틀 동안 아무도 못 봄)
+// 사람이 정해 줘야 풀리는 멈춤(마진율 · 기준선)은 3일을 기다리지 않고 첫날부터 콘솔 맨 위에 (12-21 한 고객: 이틀 동안 아무도 못 봄)
 export const NEEDS_HUMAN = /^마진율 확인 필요/;
 export async function stuckTasks(db, today = kstToday()) {
   const rows = await D.all(db, "SELECT key, value FROM settings WHERE key LIKE ?", `${TASK_STATE_PREFIX}%`).catch(() => []);
@@ -2299,7 +2299,7 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   // 판단 기준(마진)을 고객에게 확인하기 전에는 계정을 바꾸지 않는다, 마진이 틀리면 켤 것을 끄고 끌 것을 켬
   // 마진율을 모르면 '이전 성과(기준선)보다 좋게'로 대신할 수 있음, 기준선이 잡혀 있어야 시작
   // 마진을 몰라도 할 수 있는 일(되돌리기 · 지는 문구 끄기 · 제외 키워드 · 새 문구)은 늘 함. 예전엔 이 조건 하나로 8가지가 모두 멈췄음
-  // (12-19 투모로우: 전환이 잡히기 시작한 날 '기준선 없음'으로 통째 멈춤). 이익 판단이 필요한 일만 쉬고, 사람이 할 일을 이유에 적음
+  // (12-19 한 고객: 전환이 잡히기 시작한 날 '기준선 없음'으로 통째 멈춤). 이익 판단이 필요한 일만 쉬고, 사람이 할 일을 이유에 적음
   const g1 = marginGate(client, null, task);
   if (g1) return { ok: true, skipped: g1, done: [] };
   // 켠 뒤 2주는 '손해 줄이기만': 입찰가 낮춤 · 손해 키워드 끄기 · 제외 키워드 · 지는 문구 끄기는 첫날부터,
@@ -2328,7 +2328,7 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
   const wd = warmupDays(report);     // 추적 있는 계정 7일 · 없는 계정 14일
-  // 운영사가 '지켜보기를 일찍 끝냄'으로 정한 고객 (12-16 사용자 결정: 투모로우는 바로 확장 운영). 광고비 한도 규칙은 그대로
+  // 운영사가 '지켜보기를 일찍 끝냄'으로 정한 고객 (12-16 사용자 결정: 한 고객은 바로 확장 운영). 광고비 한도 규칙은 그대로
   // (전환 추적이 없는 계정은 이번 주 줄인 광고비만큼만 옮기고, 예산은 흑자일 때만 올림)
   const warm = await isWarm(db, client, report, today);
   if (warm && WARM_SKIP_TASKS.includes(task))
@@ -2450,7 +2450,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       const last = Date.parse((await D.getSetting(db, NEG_TRIAL_KEY).catch(() => "")) || "") || 0;
       if (Date.now() - last < 7 * DAY) return { ok: true, skipped: "제외 키워드 자동 등록 확인을 최근에 시도했는데 확인되지 않음, 7일 뒤 다시 (운영사가 리포트에서 한 번 등록해도 풀림)", done: [] };
       if (!first) {
-        // 확인에 쓸 진짜 후보가 없으면(투모로우 12-07~17 내내): 아무도 검색하지 않는 확인용 말 하나를 제외 키워드로 넣고,
+        // 확인에 쓸 진짜 후보가 없으면(한 고객 12-07~17 내내): 아무도 검색하지 않는 확인용 말 하나를 제외 키워드로 넣고,
         // 네이버 목록에서 보이는지 확인한 뒤 바로 지운다. 막는 검색어가 없으니 광고에 영향이 없음
         const top = (Array.isArray(report.items) ? report.items : []).filter((i) => i && i.adgroupId && String(i.id || "").startsWith("nkw-"))
           .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))[0];
@@ -2487,7 +2487,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const bad = await sweepRejected(env, db, client, o, ["add_ad", "add_ext"]);      // 쉬는 날에도 매일 확인
     skipped.push(...bad.notes);
     // 새 문구 · 홍보문구는 저마다 7일에 한 번, 요일은 정하지 않음. 예전엔 월요일에만이라 그날 쉬거나 오류가 나면 한 주를 통째로 걸렀음
-    // (12-21 투모로우: 월요일에 대상 광고를 못 읽어 0개 → 고친 뒤에도 다음 월요일까지 기다려야 했음)
+    // (12-21 한 고객: 월요일에 대상 광고를 못 읽어 0개 → 고친 뒤에도 다음 월요일까지 기다려야 했음)
     const lately = new Set((await D.all(db, `SELECT DISTINCT op FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op IN ('add_ad','add_ext') AND applied=1 AND done_at > ?`,
       client.customer_id, new Date(Date.now() - 6.5 * DAY).toISOString())).map((r) => r.op));
     if (lately.has("add_ad") && lately.has("add_ext") && !bad.notes.length) return { ok: true, skipped: "새 문구 · 홍보문구는 이번 주에 이미 바꿈, 7일 뒤 다시", done: [] };
