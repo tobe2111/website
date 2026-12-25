@@ -736,7 +736,7 @@
     };
     let L = null, yaw = 0.5, pitch = 1.12, lit = true, prog = 1, drag = null, seen = false, dirty = true, last = 0, raf = 0;
     const draw = () => {
-      const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+      const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#0b0d12"; ctx.fillRect(0, 0, w, h);
       if (!L) return;
@@ -762,6 +762,18 @@
     const up = () => { drag = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     addEventListener("resize", kick);
     new IntersectionObserver((es) => { seen = es[0].isIntersecting; if (seen) { if (!L) pick("m"); last = performance.now(); kick(); } }, { rootMargin: "200px" }).observe(box);
+  });
+  // ── 휴대폰에서 접어 둔 목록 펼치기(보이기만 바꾸고, 글은 늘 HTML 에 있다)
+  d.querySelectorAll("[data-mfold-btn]").forEach((b) => {
+    const box = b.closest("[data-mfold]") || (b.previousElementSibling.matches("[data-mfold]") ? b.previousElementSibling : b.previousElementSibling.querySelector("[data-mfold]")), more = b.textContent;
+    if (!box) return;
+    const set = (on) => { box.classList.toggle("is-open", on); b.setAttribute("aria-expanded", on); b.textContent = on ? b.dataset.close : more; };
+    b.addEventListener("click", () => {
+      const on = !box.classList.contains("is-open"), y = b.getBoundingClientRect().top, st = d.documentElement.style;
+      st.overflowAnchor = "none"; set(on); // 접을 때 누른 단추가 그 자리에 있게(브라우저가 또 맞추지 않게 잠깐 끔)
+      if (!on) scrollBy({ top: b.getBoundingClientRect().top - y, behavior: "instant" });
+      requestAnimationFrame(() => requestAnimationFrame(() => { st.overflowAnchor = ""; }));
+    });
   });
   // ── 3D프린팅: 3D 모델 뷰어 (WebGL2, 라이브러리 없음). 화면에 들어올 때 모델을 받아 오고, 끌면 돌아간다
   d.querySelectorAll("[data-p3-viewer]").forEach((box) => {
