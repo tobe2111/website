@@ -1790,6 +1790,15 @@ test("부탁 문구: 리포트가 나오는 고객에겐 리포트부터, 빈 �
   assert.match(askedLine({ asked_at: "2026-12-16T00:00:00Z", last_view_at: "2026-12-10T00:00:00Z" }, now).text, /다시 부탁/);
 });
 
+test("작동 점검 저장: 마지막 묶음까지 끝나야 그날 기록이 남음 (12-25)", async () => {
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const saved = async () => JSON.parse((await D.getSetting(env.DB, A.PULSE_HIST_KEY)) || "{}")[today];
+  await api("PUT", "/ads/api/run-summary", { date: today, shard: 0, shards: 2, targets: 1, ok: 1 });
+  assert.equal(await saved(), undefined);
+  assert.equal((await api("PUT", "/ads/api/run-summary", { date: today, shard: 1, shards: 2, targets: 1, ok: 1 })).status, 200);
+  assert.ok(Array.isArray((await saved()).items));
+});
+
 test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄, 0곳 · 실패 · 결과 없음은 빨갛게", async () => {
   const { runSummaryLine } = await import("../src/adsPages.js");
   const at = (iso) => Date.parse(iso + "+09:00");

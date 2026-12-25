@@ -1421,3 +1421,27 @@ test("주 1회 계산하는 결과는 다음 날 리포트에 지워지지 않�
   assert.equal(j.backtest, undefined); assert.equal(bt, "");               // 9일 지난 것은 버림
   assert.equal(A.carryWeekly("{깨진", { generatedAt: "2026-12-30" }), false);
 });
+
+test("작동 점검: 평소 나오던 결과가 일부 업체에서 한꺼번에 사라지면 찾음 (12-25)", async () => {
+  const db = makeEnv().DB, ids = ["1", "2", "3", "4", "5", "6"], DAY = 86400000, base = Date.parse("2026-12-28T00:30:00Z");
+  for (const id of ids) await D.run(db, "INSERT INTO ads_clients (customer_id, name, token, added_at, managed) VALUES (?,?,?,'2026-12-01',1)", id, "업체" + id, "t" + id);
+  const day = async (i, without = []) => {
+    const at = new Date(base + i * DAY).toISOString(), ymd = at.slice(0, 10);
+    for (const id of ids) {
+      await D.run(db, "UPDATE ads_clients SET last_at=?, last_cost=1000 WHERE customer_id=?", at, id);
+      await D.run(db, "INSERT OR REPLACE INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,?)", id, JSON.stringify({ items: [1], ...(without.includes(id) ? {} : { season: { a: 1 } }) }), at);
+    }
+    const p = await A.featurePulse(db, ymd); await A.savePulse(db, ymd); return p;
+  };
+  assert.deepEqual((await day(0)).dropped, []);
+  await day(1); await day(2);
+  assert.deepEqual((await day(3, ["1", "2"])).dropped, []);                // 두 곳은 그날 사정일 수 있음
+  const p = await day(4, ["1", "2", "3"]);
+  assert.deepEqual(p.dropped, [{ name: "계절 흐름", usual: 6, left: 3 }]);   // 엔진에는 개수만 (업체 이름 없음)
+  assert.deepEqual((await A.featurePulse(db, "2027-01-01", true)).dropped[0].lost, ["업체1", "업체2", "업체3"]);
+  let q; for (let i = 5; i < 12; i++) q = await day(i, ["1", "2", "3"]);
+  assert.deepEqual(q.dropped, []);                                         // 며칠 지나면 새 평소가 되어 스스로 멈춤
+  assert.ok(Object.keys(JSON.parse(await D.getSetting(db, A.PULSE_HIST_KEY))).length <= 8);
+  await D.run(db, "UPDATE ads_clients SET managed=0 WHERE customer_id IN ('4','5','6')");
+  assert.deepEqual((await A.featurePulse(db, "2027-01-08")).dropped, []);  // 관리를 끈 업체는 사라진 게 아님
+});
