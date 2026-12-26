@@ -256,3 +256,6 @@
 /* 쇼핑몰 첫 화면 아득 사진: 새 사진은 머리가 왼쪽(글자 쪽)이라 그늘을 짧게, 휴대폰은 가운데 (2026-12-26) */
 @media (min-width: 761px) { .ax .hslide:first-child img[src*="/adeuk/"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%); mask-image: linear-gradient(90deg, transparent, #000 8%); } .ax .hslide:first-child:has(img[src*="/adeuk/"])::after { background: linear-gradient(90deg, rgb(var(--bg3) / .78) 0%, transparent 36%); } }
 @media (max-width: 760px) { .ax .hslide:first-child img[src*="/adeuk/"] { object-position: 50% 50%; } }
+
+/* 온등 유물 이야기: 칸이 넷이면 휴대폰에서 두 칸씩 */
+@media (max-width:720px){ .ax .axreal__g--4 > li:first-child{grid-column:auto} }
