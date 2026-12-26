@@ -73,7 +73,7 @@ test("분류 페이지: 뜻이 여럿인 이름(새 · 배 · 성)은 풀어 쓰
 });
 test("모델 분류: 이름의 쓰임새를 먼저 보고, 태그나 글자 일부로 엉뚱한 분류에 넣지 않는다", async () => {
   const T1 = [["Rat Talisman", ["dog", "cat", "talisman"], "야생 동물"], ["Wireframe Skull Pencil Holder", ["dog"], "책상 정리"], ["card holder", ["cards"], "거치대 · 공구"], ["Dragon Head Sculpture", [], "드래곤"], ["Cat Keychain", ["cat"], "키링"],
-    ["Hen 3d model", [], "새"], ["Toy Airplane", ["car"], "비행기"], ["Two Speed Gears", [], "기어 · 기계"], ["Zorblax", ["owl"], "새"], ["Zorblax", ["owl", "car"], ""], ["Carpet", [], ""]];
+    ["Hen 3d model", [], "새"], ["Toy Airplane", ["car"], "비행기"], ["Two Speed Gears", [], "기어 · 기계"], ["Zorblax", ["owl"], "새"], ["Zorblax", ["owl", "car"], ""], ["Carpet", [], ""], ["Moka pot", [], "주방"], ["Vslot Gantry Plate", [], "거치대 · 공구"]];
   const old = globalThis.HTMLRewriter; // 새 본문(section 여러 개를 합친 것)만 모아 본다
   globalThis.HTMLRewriter = class { constructor() { this.t = ""; } on(k, v) { const el = new Proxy({}, { get: (_, p) => (x) => { if (typeof x === "string") this.t += x; return el; } }); try { v.element && v.element(el); } catch {} return this; } transform(r) { return new Response(this.t, r); } };
   try {
