@@ -2040,6 +2040,10 @@
   }
   // ── 모델을 열면 잠시 뒤 "3D 프린팅 예상 견적 받아보시겠어요?" 안내 (페이지마다 한 번, 다른 창이 열려 있으면 기다림) ──
   let nudgeEl = null;
+  function askModel(t) { // 보던 모델을 담아 문의 칸으로 (결과 창 · 안내 상자 공용)
+    window.gtag && gtag("event", "p3_model_ask", { lead_page: location.pathname });
+    handoff().catch(() => null).then((h) => { if (!formHere(t, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; });
+  }
   function nudge(n) {
     if (root.hasAttribute("data-compare") || QCHECK || QBAD || n > 6) return;
     const key = "p3-nudge:" + location.pathname; try { if (sessionStorage.getItem(key)) return; } catch (e) {}
@@ -2056,14 +2060,14 @@
         nudgeEl.querySelector(".p3-nudge__h").textContent = EN ? "Want a 3D printing estimate for this model?" : "이 모델, 3D 프린팅 예상 견적 받아보시겠어요?";
         nudgeEl.querySelector(".p3-nudge__k").textContent = EN ? "Challenging the lowest print price in Korea" : "국내 최저가 출력 비용에 도전합니다";
         nudgeEl.querySelector(".p3-nudge__s").textContent = EN ? "Confident in our prices. See prices by material right away — free, no sign-up. Got a cheaper quote elsewhere? Show us and we will review ours." : "출력 비용, 자신 있습니다. 소재별 예상 금액을 바로 보여 드려요(무료 · 가입 없이). 다른 곳 견적서가 있으면 보여 주세요. 다시 검토해 드립니다.";
-        const [yes, no] = nudgeEl.querySelectorAll(".p3-nudge__b button"); yes.textContent = EN ? "See estimate" : "예상 견적 받아보기"; no.textContent = EN ? "Not now" : "괜찮아요";
+        const [yes, no] = nudgeEl.querySelectorAll(".p3-nudge__b button"); yes.textContent = EN ? "See estimate" : "예상 견적 받아보기"; no.textContent = EN ? "Ask about this model" : "이 모델로 문의하기"; // 닫기는 오른쪽 위 ×
         const fix = dm.fix; // 얇은 벽이 나온 모델이면 견적보다 고치는 이야기를 먼저
         if (fix) { const t = EN ? ["Wall thickness result", "This model has thin walls. Shall we fix and print it?", "Send it with one click. We tell you which spots need to be thicker before printing.", "Ask to fix and print"] : ["벽 두께 검사 결과", "얇은 벽이 있습니다. 고쳐서 출력해 드릴까요?", "보시던 모델과 검사 결과를 그대로 담아 문의합니다. 어디를 두껍게 해야 하는지 출력 전에 알려 드려요.", "고쳐서 출력 문의"]; [".p3-nudge__k", ".p3-nudge__h", ".p3-nudge__s"].forEach((q, i) => { nudgeEl.querySelector(q).textContent = t[i]; }); yes.textContent = t[3]; }
         const pk = vm.pk && vm.pk[vm.how].fix.length ? vm.pk[vm.how] : null; // 파일을 고쳐야 하는 하자가 나왔으면 그 이야기를 먼저 하고 바로 문의로 잇는다
         if (pk) { const l = pk.fix.slice(0, 3).join(", "), t = EN ? ["Automatic file check", "This model needs a fix before printing. Shall we fix and print it?", `Found: ${l}. We send your model and this result together, and tell you how we would fix it before printing.`, "Ask to fix and print", "Show me where"] : ["파일 자동 검사 결과", "출력 전에 고칠 곳이 있습니다. 고쳐서 출력해 드릴까요?", `찾은 곳: ${l}. 보시던 모델과 검사 결과를 그대로 담아 문의합니다. 어떻게 고칠지 출력 전에 알려 드려요.`, "고쳐서 출력 문의", "어디인지 보기"]; [".p3-nudge__k", ".p3-nudge__h", ".p3-nudge__s"].forEach((q, i) => { nudgeEl.querySelector(q).textContent = t[i]; }); yes.textContent = t[3]; no.textContent = t[4]; window.gtag && gtag("event", "p3_nudge_defect", { lead_page: location.pathname }); }
         const close = () => nudgeEl.classList.remove("is-on");
         yes.addEventListener("click", () => { close(); window.gtag && gtag("event", "p3_nudge_yes", { lead_page: location.pathname }); if (pk) vm.ask(pk.all); else if (fix && dm.fix) dm.fix(); else openQuote(); });
-        no.addEventListener("click", () => { close(); if (pk) { const f = root.querySelector(".tl__side > details"); if (f) f.open = true; showView(); vm.badOn(); } }); nudgeEl.querySelector(".p3-nudge__x").addEventListener("click", close);
+        no.addEventListener("click", () => { close(); if (pk) { const f = root.querySelector(".tl__side > details"); if (f) f.open = true; showView(); vm.badOn(); } else askModel(EN ? `Question about this model (${baseName})` : `이 모델 문의 (${baseName})`); }); nudgeEl.querySelector(".p3-nudge__x").addEventListener("click", close);
         d.body.appendChild(nudgeEl);
       }
       requestAnimationFrame(() => nudgeEl.classList.add("is-on"));
@@ -2337,9 +2341,9 @@
   $("[data-calc-go]")?.addEventListener("click", resultCalc);
   $("[data-calc-price]")?.addEventListener("click", () => openQuote());
   $("[data-result-ask]")?.addEventListener("click", () => { // 보던 모델과 무게를 그대로 담아 문의 칸으로
-    window.gtag && gtag("event", "p3_result_ask", { lead_page: location.pathname }); $("[data-result]").close();
+    $("[data-result]").close();
     const t = EN ? `Question about this model (${lastCalc.mat}, about ${gram(lastCalc.g)})` : `이 모델 문의 (${lastCalc.mat} 약 ${gram(lastCalc.g)})`;
-    handoff().catch(() => null).then((h) => { if (!formHere(t, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; });
+    askModel(t);
   });
   $("[data-check-go]")?.addEventListener("click", resultCheck);
 
