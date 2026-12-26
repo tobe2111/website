@@ -5694,16 +5694,21 @@ function mmGeo(o) { // o: { name, en, by, cat, licKo, sell, kind: "mall"|"mk", p
   const nm = o.name, how = (o.cat && MM_HOW[o.cat.k]) || MM_HOW_DEF, catTxt = o.cat ? o.cat.ko + (o.cat.sub ? " › " + o.cat.sub : "") : "3D 프린팅 모델";
   const def = o.kind === "mk" ? `${nm}${mmJo(nm, "은", "는")} 작가 ${o.by}가 만든 3D 프린팅용 모델 파일로, 유어팀 3D 모델 출력 몰에서 ${won0(o.price)}원에 파일을 사고 유어팀 3D프린팅에 출력까지 맡길 수 있습니다.`
     : `${nm}${o.en && o.en !== nm ? `(${o.en})` : ""}${mmJo(nm, "은", "는")} 작가 ${o.by}가 공개한 3D 프린팅용 모델로, ${o.licKo} 라이선스라 출력물을 만들어 받을 수 있고 유어팀 3D프린팅이 원하는 크기 · 색 · 소재로 출력해 택배로 보내 드립니다.`;
+  // 질문은 모델마다 답이 달라지는 것만 둔다(분류 · 면 수 · 라이선스). 모든 쪽에 똑같던 질문 셋은 뺐다 — 구글이 모델 페이지끼리 '같은 글'로 보고 색인하지 않던 까닭(2026-12-26)
+  const tip = (o.cat && (MM_TIP[o.cat.key] || MM_TIP[o.cat.k])) || how[1], N = o.faces > 0 ? Number(o.faces).toLocaleString("ko-KR") : "";
+  const size = !N ? "" : o.faces < 5000 ? `이 모델은 면이 약 ${N}개로 단순합니다. 작게 뽑을 때는 깔끔하지만, 크게 키우면 둥근 부분이 각져 보일 수 있습니다.`
+    : o.faces < 100000 ? `이 모델은 면이 약 ${N}개입니다. 손바닥 크기에서는 둥근 면이 부드러운 편이고, 아주 크게 키우면 각이 조금 보일 수 있습니다.`
+      : `이 모델은 면이 약 ${N}개로 촘촘합니다. 크게 키워도 둥근 면이 부드러운 편이지만, 너무 작게 줄이면 잔무늬가 뭉개질 수 있습니다.`;
+  const sell = o.lic === "cc0" ? `네. ${o.by} 작가가 조건 없이(CC0) 공개한 모델이라 출력물을 선물하거나 팔 수 있고, 작가 이름을 적을 의무도 없습니다.`
+    : o.lic === "by-sa" ? `네. 다만 작가 이름(${o.by})을 적어야 하고, 모양을 고쳐 다시 공개할 때는 같은 라이선스(CC BY-SA)를 써야 합니다.` : `네. 작가 이름(${o.by})과 원본 주소, CC BY 라이선스를 함께 적으면 출력물을 팔아도 됩니다.`;
   const qa = [
-    [`${nm}${mmJo(nm, "을", "를")} 3D프린팅으로 출력해 받을 수 있나요?`, o.kind === "mk" ? `네. 파일을 산 뒤 이 페이지의 '유어팀에서 바로 출력하기'에 크기 · 색 · 수량을 적으면 유어팀 3D프린팅이 견적을 보내 드리고, 확정되면 출력해 택배로 보내 드립니다. 파일을 다시 올릴 필요는 없습니다.` : `네. '이 모델로 출력 견적 받기'를 누르고 원하는 크기(cm) · 색 · 수량을 적어 주시면, 유어팀이 파일과 라이선스를 확인한 뒤 견적을 보내 드립니다. 확정되면 출력해 택배로 보내 드립니다.`],
-    [`어떤 방식 · 소재로 출력하나요?`, `${how[1]} 정확한 방식은 크기와 쓰임을 보고 견적 때 함께 정합니다.`],
-    [`크기를 키우거나 줄일 수 있나요?`, `네. 원하는 높이나 가로 길이(cm)만 알려 주시면 비율을 맞춰 키우거나 줄여 출력합니다. 프린터보다 큰 모델은 나눠 뽑아 붙입니다.`],
-    [`가격은 어떻게 정해지나요?`, `유어팀 3D프린팅은 출력 시간이 아니라 쓰인 재료의 무게(g)와 출력 방식으로 가격을 정합니다. 같은 모델도 크기 · 소재 · 수량에 따라 달라서, 파일을 확인한 뒤 정확한 견적을 드립니다. 기준은 3D프린팅 가격 페이지에 공개해 두었습니다.`],
-    [`도색이나 후가공도 되나요?`, `네. 표면 연마 · 퍼티 · 서페이서 · 도색 · 코팅도 따로 문의하시면 맡아 드립니다. 출력만 맡기시면 재료 색 그대로 받으십니다.`],
-    [`출력물을 팔아도 되나요?`, o.kind === "mk" ? `작가가 정한 쓰는 범위를 따릅니다. 이 모델은 '${o.licKo}'입니다.` : (o.sell ? `이 모델의 라이선스(${o.licKo})는 작가 표시 같은 조건을 지키면 출력물 판매를 허락합니다. 자세한 조건은 라이선스 원문을 확인해 주세요.` : `라이선스 조건을 확인해야 합니다. 견적 때 함께 확인해 드립니다.`)],
+    ...(o.kind === "mk" ? [[`${nm}${mmJo(nm, "을", "를")} 3D프린팅으로 출력해 받을 수 있나요?`, `네. 파일을 산 뒤 이 페이지의 '유어팀에서 바로 출력하기'에 크기 · 색 · 수량을 적으면 유어팀 3D프린팅이 견적을 보내 드리고, 확정되면 출력해 택배로 보내 드립니다. 파일을 다시 올릴 필요는 없습니다.`]] : []),
+    [`${nm}${mmJo(nm, "은", "는")} 어떤 방식 · 소재로 뽑는 게 좋나요?`, `${tip} 정확한 방식은 크기와 쓰임을 보고 견적 때 함께 정합니다.`],
+    [`${nm} 크기를 키우거나 줄일 수 있나요?`, `네. 원하는 높이나 가로 길이(cm)를 알려 주시면 비율을 맞춰 드립니다.${size ? " " + size : ""}`],
+    [`${nm} 출력물을 팔아도 되나요?`, o.kind === "mk" ? `작가가 정한 쓰는 범위를 따릅니다. 이 모델은 '${o.licKo}'입니다.` : sell],
   ];
   const html = `<div class="mm-geo"><h2 class="h3">${mmEsc(nm)} 3D프린팅 출력, 한눈에</h2><p class="mm-def">${mmEsc(def)}</p>
-<dl class="spec"><div><dt>분류</dt><dd>${o.cat ? `<a href="${mmCatPath(o.cat.key)}">${mmEsc(catTxt)}</a>` : mmEsc(catTxt)}</dd></div><div><dt>추천 출력 방식</dt><dd>${mmEsc(how[0])}</dd></div><div><dt>출력하는 곳</dt><dd>유어팀 3D프린팅 (출력 뒤 택배 발송)</dd></div><div><dt>진행 순서</dt><dd>견적 요청 → 파일 · 라이선스 확인 → 견적 · 결제 → 출력 → 택배</dd></div></dl>
+<dl class="spec"><div><dt>분류</dt><dd>${o.cat ? `<a href="${mmCatPath(o.cat.key)}">${mmEsc(catTxt)}</a>` : mmEsc(catTxt)}</dd></div><div><dt>추천 출력 방식</dt><dd>${mmEsc(how[0])}</dd></div>${N ? `<div><dt>모델 면 수</dt><dd>약 ${N}개</dd></div>` : ""}<div><dt>진행 순서</dt><dd>견적 요청 → 파일 · 라이선스 확인 → 견적 · 결제 → 출력 → 택배</dd></div></dl>
 <p class="mm-links">더 알아보기: <a href="${how[2]}">유어팀 3D프린팅 서비스</a> · <a href="/3d-printing/price/">3D프린팅 가격 기준</a> · <a href="/3d-printing/models/">3D 모델 출력 몰</a> · <a href="/3d-printing/creators/">3D 모델 작가 입점</a></p></div>
 <section class="mm-faq" aria-labelledby="mm-faq-h"><h2 class="h3" id="mm-faq-h">${mmEsc(nm)} 출력, 자주 묻는 질문</h2>${qa.map(([q, a]) => `<details><summary>${mmEsc(q)}</summary><p>${mmEsc(a)}</p></details>`).join("")}</section>`;
   const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: qa.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
@@ -5724,7 +5729,7 @@ async function mmPage(req, env, url) {
   const tagsKo = [...new Set(o.tags.filter((t) => !/^(3d-?print(ing|ed|able)?|printable|stl|3d|model|free)$/i.test(t)).map((t) => mmEn2Ko(t) || t))].slice(0, 12);
   const viewer = o.src === "sf" ? `<iframe title="${mmEsc(o.name)} 3D 미리보기" src="https://sketchfab.com/models/${mmEsc(o.uid)}/embed?ui_hint=0&ui_infos=0&ui_watermark_link=0" allow="autoplay; fullscreen; xr-spatial-tracking" loading="lazy"></iframe>`
     : `<img src="${mmEsc(o.img)}" alt="${mmEsc(name)} 3D 모델 사진" referrerpolicy="no-referrer">`;
-  const cat = mmGuessCat([o.name, ...o.tags].join(" ")), geo = mmGeo({ name: ko || o.name, en: o.name, by: o.by, cat, licKo, sell: true, kind: "mall" });
+  const cat = mmGuessCat([o.name, ...o.tags].join(" ")), geo = mmGeo({ name: ko || o.name, en: o.name, by: o.by, cat, licKo, lic: o.lic, faces: o.faces, kind: "mall" });
   const pre = `[모델 출력 몰] ${o.name} (작가 ${o.by}, ${licKo}) ${o.url}`, rel = await mmRelated(req, env, url, cat, id).catch(() => "");
   const body = `<section class="sec mm-hero"><div class="wrap">
 <nav class="mm-crumb" aria-label="현재 위치"><a href="/3d-printing/">유어팀 3D프린팅</a> › <a href="/3d-printing/models/">3D 모델 출력 몰</a> › <span>${mmEsc(ko || o.name)}</span></nav>
@@ -5745,7 +5750,7 @@ ${geo.html}
       author: { "@type": "Person", name: o.by, url: o.byUrl || undefined }, keywords: [ko && ko + " 3D프린팅", o.name + " 3D print", "유어팀 3D프린팅", ...tagsKo].filter(Boolean).join(", "),
       description: geo.def, inLanguage: "ko", genre: cat ? cat.ko : undefined, provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam", url: base + "/3d-printing/" } },
     { "@context": "https://schema.org", "@type": "Service", name: (ko || o.name) + " 3D프린팅 출력", serviceType: "3D프린팅 출력 대행", description: geo.def, areaServed: { "@type": "Country", name: "대한민국" }, url: canon,
-      provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam", url: base + "/" }, offers: { "@type": "Offer", url: canon, availability: "https://schema.org/InStock", description: "파일 확인 뒤 재료 무게 기준 견적" } }, geo.faq,
+      provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam", url: base + "/" }, offers: { "@type": "Offer", url: canon, availability: "https://schema.org/InStock", description: "파일 확인 뒤 크기 · 소재 · 수량에 맞춰 견적" } }, geo.faq,
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "유어팀 3D프린팅", item: base + "/3d-printing/" }, { "@type": "ListItem", position: 2, name: "3D 모델 출력 몰", item: base + "/3d-printing/models/" }, { "@type": "ListItem", position: 3, name: ko || o.name, item: canon }] }]).replace(/</g, "\\u003c");
   const set = (v) => ({ element(el) { el.setAttribute("content", v); } });
   const res = new HTMLRewriter()
@@ -5906,7 +5911,7 @@ async function mmCatPage(req, env, url) {
     [`${ko} 3D 모델을 출력해 받을 수 있나요?`, `네. 이 페이지의 ${ko} 모델은 출력물을 만들어도 되는 라이선스이거나 유어팀 작가가 판매하는 모델입니다. 모델을 고르고 '이 모델로 출력 견적 받기'를 누르면 유어팀 3D프린팅이 파일을 확인하고 견적을 보내 드립니다.`],
     [`${ko} 모델은 어떤 방식으로 출력하나요?`, `${tip || how[1]} 정확한 방식은 크기와 쓰임을 보고 견적 때 함께 정합니다.`],
     [`찾는 ${ko} 모델이 없으면요?`, `위 검색 칸에 한글로 적어 보세요(예: '${ko} 작은 것'). 그래도 없으면 직접 가진 3D 파일(STL · OBJ · 3MF)을 올려 견적을 받거나, 원하는 모양을 설명해 주시면 모델링부터 상담해 드립니다.`],
-    [`가격은 어떻게 정해지나요?`, `출력 시간이 아니라 쓰인 재료의 무게(g)와 출력 방식으로 정합니다. 크기 · 소재 · 수량에 따라 달라서 파일을 확인한 뒤 정확한 견적을 드립니다. 도색 · 후가공도 따로 문의하시면 맡아 드립니다.`]];
+    [`가격은 어떻게 정해지나요?`, `크기 · 소재 · 수량에 따라 달라서 파일을 확인한 뒤 정확한 견적을 드립니다. 재료 무게(g)를 기준으로 내는 경우도 있습니다. 도색 · 후가공도 따로 문의하시면 맡아 드립니다.`]];
   const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: qa.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   const crumbs = [["유어팀 3D프린팅", "/3d-printing/"], ["3D 모델 출력 몰", "/3d-printing/models/"], ...(c.sk ? [[c.main, mmCatPath(c.k)]] : []), [ko, mmCatPath(c.key)]];
   const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "CollectionPage", name: `${ko} 3D 모델 출력`, description: desc, url: canon, inLanguage: "ko",
@@ -5954,15 +5959,17 @@ const MM_POP_DEF = ["공룡", "화분", "휴대폰 거치대", "무드등", "피
 async function mmPopular(env) { const kv = store(env), hide = kv ? new Set(JSON.parse(await kv.get("mm:qhide") || "[]")) : new Set();
   const st = await mmQStats(env, 14), top = Object.entries(st).filter(([w, [n, z]]) => n >= 3 && z * 2 < n && !hide.has(w)).sort((a, b) => b[1][0] - a[1][0]).map(([w]) => w).slice(0, 8);
   for (const w of MM_POP_DEF) if (top.length < 6 && !top.includes(w)) top.push(w); return top; }
+// 구글에 알릴 만큼 내용이 있는 모델: 한글 이름이 있고, 작가 설명이 주소 · 메일을 빼고 80자 넘는 것. 나머지도 손님은 그대로 보고, 몰에서 이어진 링크로 구글도 갈 수 있다
+const mmSolid = (o) => !!o && !!mmEn2Ko(o.name) && String(o.desc || "").replace(/https?:\/\/\S+|\S+@\S+/g, " ").replace(/\s+/g, " ").trim().length >= 80;
 async function mmSitemap(env) {
   const kv = store(env); let list = kv ? JSON.parse(await kv.get("mm:idx") || "[]") : [];
-  if (kv) { // 줄 = [번호, 처음 본 때, 사진, 확인한 때, 1 = 알림 · 0 = 뺌]. 부를 때마다 20개씩 실제로 열어 확인하고, 있고 한글 이름이 있는 모델만 구글에 알린다. 30일마다 다시, 잠깐 못 읽은 것은 1시간 뒤 다시
-    const now = Date.now(), due = list.filter((x) => now - (x[3] || 0) > (x[4] == null ? 3600e3 : 30 * 86400e3)).slice(0, 20), got = new Map();
-    await Promise.all(due.map(async (x) => { try { const o = await mmOne(env, x[0], 1); got.set(x[0], [o && /^https:\/\//.test(o.img || "") ? o.img : "", o && mmEn2Ko(o.name) ? 1 : 0]); } catch (e) { got.set(x[0], null); } }));
+  if (kv) { // 줄 = [번호, 처음 본 때, 사진, 확인한 때, 2 = 알림 · 0 = 뺌 (1 = 옛 기준으로 통과, 다시 확인할 때까지 알림), 한글 이름]. 부를 때마다 20개씩 실제로 열어 확인하고, 내용이 충실한 모델(mmSolid)만 구글에 알린다. 30일마다 다시, 잠깐 못 읽은 것은 1시간 뒤 다시
+    const now = Date.now(), due = list.filter((x) => now - (x[3] || 0) > (x[4] == null || x[4] === 1 ? 3600e3 : 30 * 86400e3)).slice(0, 20), got = new Map();
+    await Promise.all(due.map(async (x) => { try { const o = await mmOne(env, x[0], 1); got.set(x[0], [o && /^https:\/\//.test(o.img || "") ? o.img : "", mmSolid(o) ? 2 : 0, o ? mmEn2Ko(o.name) : ""]); } catch (e) { got.set(x[0], null); } }));
     if (due.length) { list = JSON.parse(await kv.get("mm:idx") || "[]"); // 확인하는 사이 새로 들어온 줄을 지우지 않게 다시 읽는다
-      for (const x of list) if (got.has(x[0])) { const g = got.get(x[0]); x[2] = (g && g[0]) || x[2] || ""; x[3] = now; if (g) x[4] = g[1]; }
+      for (const x of list) if (got.has(x[0])) { const g = got.get(x[0]); x[2] = (g && g[0]) || x[2] || ""; x[3] = now; if (g) { x[4] = g[1]; x[5] = g[2]; } }
       await kv.put("mm:idx", JSON.stringify(list)).catch(() => {}); } }
-  list = list.filter((x) => x[4] === 1);
+  const koSeen = new Set(); list = list.filter((x) => x[4] === 1 || (x[4] === 2 && !koSeen.has(x[5]) && koSeen.add(x[5]))); // 한글 이름이 같은 모델(드래곤 · 조명 …)은 제목이 같아 서로 밀어내므로 먼저 본 하나만
   if (kv) for (const x of await mkList(kv, (x) => x.s === "on").catch(() => [])) list.unshift(["mk-" + x.id, x.t || Date.now(), x.i ? "https://ur-team.com/api/mk/img/" + x.i : ""]);
   const xe = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const cats = MM_CATLIST.flatMap((c) => [c.k, ...c.subs.map((s) => s.k)]).map((k) => `<url><loc>https://ur-team.com${mmCatPath(k)}</loc><changefreq>daily</changefreq></url>`).join("\n");
