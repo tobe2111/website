@@ -366,10 +366,40 @@ export async function recentModeChanges(db, days = 7) {
   }
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
+// 페이지에 있던 추적 코드가 사라졌나: 지난 리포트에는 있었는데 이번에는 페이지가 멀쩡히 열리는데도 없으면. 홈페이지를 고치다 코드가 빠지는 일이 흔한데,
+// 28일 안에 전환이 한 건만 있어도 '추적 정상'으로 나와 매출이 끊긴 뒤에야 알 수 있었음 (12-26). 한 번은 우연히 덜 읽힐 수 있어 이틀째부터 알림.
+const pageKey = (u) => { try { const x = new URL(String(u)); return x.hostname.toLowerCase() + x.pathname.replace(/\/+$/, ""); } catch { return ""; } };
+export function trackLost(prevJson, report, today = kstToday()) {
+  const t = report && report.tracking;
+  if (!t || typeof t !== "object" || !Array.isArray(t.pages)) return false;
+  let p = null;
+  try { p = JSON.parse(prevJson || "null"); } catch {}
+  const pt = (p && p.tracking) || {}, had = new Set((Array.isArray(pt.pages) ? pt.pages : []).filter((x) => x && x.wcs).map((x) => pageKey(x.url)));
+  const since = new Map((Array.isArray(pt.lost) ? pt.lost : []).filter((x) => x && x.key).map((x) => [x.key, String(x.since || "")]));
+  const lost = [];
+  for (const x of t.pages) {
+    const key = pageKey(x && x.url), st = Number(x && x.status) || 0;
+    if (!key || x.wcs) continue;                                        // 다시 보이면 끝
+    const opened = st >= 200 && st < 400 && !x.platform;
+    if (since.has(key)) lost.push({ key, since: since.get(key) });      // 오늘 페이지가 안 열렸어도 세던 것은 이어 감
+    else if (opened && had.has(key)) lost.push({ key, since: today });
+  }
+  if (!lost.length) return false;
+  t.lost = lost;
+  const sure = lost.filter((x) => x.since && x.since < today);
+  if (sure.length) {
+    const first = sure.map((x) => x.since).sort()[0];
+    report.alerts = (Array.isArray(report.alerts) ? report.alerts : []).concat({ type: "trackLost", level: "주의",
+      title: `광고 페이지 ${sure.length}곳에서 전환 추적 코드가 사라졌습니다`,
+      detail: `${Number(first.slice(5, 7))}월 ${Number(first.slice(8, 10))}일부터 네이버 공통 스크립트(wcslog.js)가 보이지 않습니다. 홈페이지를 고치면서 빠졌을 수 있습니다. 다시 넣기 전까지 그 페이지의 주문은 광고 성과로 잡히지 않습니다. 페이지: ${sure.map((x) => x.key).slice(0, 3).join(", ")}` });
+  }
+  return true;
+}
 export async function saveReport(db, id, report, text) {
   const prevRow = report ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
   const carried = carryPlan(prevRow && prevRow.json, report);
-  if (carryWeekly(prevRow && prevRow.json, report) || carried) text = JSON.stringify(report);
+  const lost = trackLost(prevRow && prevRow.json, report);
+  if (carryWeekly(prevRow && prevRow.json, report) || carried || lost) text = JSON.stringify(report);
   const t = (report && report.totals) || {};
   const at = cap(String((report && report.generatedAt) || new Date().toISOString()), 40);
   await D.run(db, `INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
