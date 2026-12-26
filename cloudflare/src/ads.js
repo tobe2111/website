@@ -176,9 +176,10 @@ export async function urgentOf(db, now = Date.now()) {
   return out;
 }
 export async function getReport(db, id) {
-  const r = await D.first(db, "SELECT json, updated_at FROM ads_reports WHERE customer_id=?", String(id));
+  const [r, hist] = await Promise.all([D.first(db, "SELECT json, updated_at FROM ads_reports WHERE customer_id=?", String(id)), historyOf(db, id)]);
   if (!r) return null;
-  try { return JSON.parse(r.json); } catch { return null; }
+  // halted = 광고가 통째로 멈춘 날들. 조치 효과를 '하루 평균'으로 견줄 때 이 날들은 나누는 날 수에서 뺌
+  try { const rep = JSON.parse(r.json); return rep && typeof rep === "object" ? { ...rep, halted: [...haltedDays(hist)] } : rep; } catch { return null; }
 }
 
 // 화면 · 자동 실행에 내보내는 모양 (옛 KV 대시보드와 같은 키 이름)
@@ -539,6 +540,7 @@ export async function shadowSummary(db) {
 // 같은 기간 자동 운영이 꺼진 다른 고객들의 변화(가운데 값)를 빼서 계절 · 시장 전체 흐름을 걷어 낸다.
 // 예: 이 고객 +30%, 같은 기간 다른 고객 +10% → 계절 보정 후 +20% 가 AI 몫.
 export const SCORE_MIN_DAYS = 7;
+const PEER_RUN_SHARE = 0.6;      // 비교 업체는 두 기간 모두 이만큼은 광고가 나갔어야 (주말만 쉬는 곳은 71%)
 const median = (xs) => { const a = xs.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; };
 async function windowStats(db, cid, since, until) {
   const r = await D.first(db, "SELECT COUNT(*) AS n, SUM(cost) AS cost, SUM(profit) AS profit, SUM(clk) AS clk, SUM(conv) AS conv, SUM(sales) AS sales FROM ads_history WHERE customer_id=? AND date>=? AND date<=?", cid, since, until).catch(() => null);
@@ -566,18 +568,23 @@ export async function aiScorecard(db, client, today = kstToday()) {
   if (!client || !client.autopilot || !/^\d{4}-\d{2}-\d{2}$/.test(on)) return null;
   const lastDay = shiftDay(today, -2);
   const afterEnd = [shiftDay(on, 27), lastDay].sort()[0];
-  const days = dayNum(afterEnd) - dayNum(on) + 1;
-  if (days < SCORE_MIN_DAYS) return { pending: true, days: Math.max(0, days) };
-  const bS = shiftDay(on, -days), bE = shiftDay(on, -1);           // 같은 길이로 맞춤
+  const span = dayNum(afterEnd) - dayNum(on) + 1;
+  if (span < SCORE_MIN_DAYS) return { pending: true, days: Math.max(0, span) };
+  const bS = shiftDay(on, -span), bE = shiftDay(on, -1);           // 같은 길이로 맞춤
   const mine = await Promise.all([windowStats(db, client.customer_id, bS, bE), windowStats(db, client.customer_id, on, afterEnd)]);
-  if (!mine[0] || !mine[1] || mine[0].n < days * 0.8 || mine[1].n < days * 0.8) return { pending: true, days, reason: "비교할 자료가 모자람" };
+  if (!mine[0] || !mine[1] || mine[0].n < span * 0.8 || mine[1].n < span * 0.8) return { pending: true, days: span, reason: "비교할 자료가 모자람" };
+  // 광고가 통째로 멈춘 날은 빼고, 광고가 나간 날 수가 같아지게 많은 쪽을 줄여 맞춤 (충전이 끊긴 것을 AI 탓으로 채점하지 않게)
+  const halted = [...haltedDays(await historyOf(db, client.customer_id))], off = (a, b) => halted.filter((d) => d >= a && d <= b).length;
+  const ran = [span - off(bS, bE), span - off(on, afterEnd)], days = Math.min(...ran), skipped = span * 2 - ran[0] - ran[1];
+  if (days < SCORE_MIN_DAYS) return { pending: true, days: Math.max(0, days), reason: "광고가 멈춘 날을 빼면 자료가 모자람" };
+  mine.forEach((m, i) => { if (ran[i] > days) for (const k of ["cost", "profit", "clk", "conv", "sales"]) m[k] = (m[k] * days) / ran[i]; });
   // 매출을 모르는 계정(전환 추적 없음 · 금액 없음): '이익' = −광고비 라 줄이기만 해도 좋아 보임 → 이익으로 채점하지 않고
   // 광고비 · 클릭 · 전환을 그대로 보여 줌. 전환이 충분히 잡히면 확실히 줄었는지(우연 아닌지) 봄
   const weekly = await weeklyPastOf(db, client.customer_id);
   if (!(mine[0].sales > 0) && !(mine[1].sales > 0)) {
     const swing = pastSwing(weekly, days, (w) => Number(w[2]) || 0, (w) => Number(w[2]) > 0);
     const verdict = swingVerdict((mine[1].conv - mine[0].conv) / days, swing);
-    return { days, before: mine[0], after: mine[1], basis: "activity", swing, verdict, warn: convDropped(mine[0].conv, mine[1].conv) && verdict !== "usual" };
+    return { days, skipped, before: mine[0], after: mine[1], basis: "activity", swing, verdict, warn: convDropped(mine[0].conv, mine[1].conv) && verdict !== "usual" };
   }
   // 광고비를 빼기 전 매출 1원의 이익 (마진 · 수수료), 매출이 있는 쪽 기간에서
   const g = mine[0].sales > 0 ? mine[0] : mine[1], rate = (g.profit + g.cost) / g.sales;
@@ -589,16 +596,18 @@ export async function aiScorecard(db, client, today = kstToday()) {
   const peers = [];
   const peerRows = await D.all(db, `SELECT h.customer_id,
       SUM(CASE WHEN h.date<=? THEN 1 ELSE 0 END) AS n0, SUM(CASE WHEN h.date<=? THEN h.profit ELSE 0 END) AS p0,
-      SUM(CASE WHEN h.date>=? THEN 1 ELSE 0 END) AS n1, SUM(CASE WHEN h.date>=? THEN h.profit ELSE 0 END) AS p1
+      SUM(CASE WHEN h.date>=? THEN 1 ELSE 0 END) AS n1, SUM(CASE WHEN h.date>=? THEN h.profit ELSE 0 END) AS p1,
+      SUM(CASE WHEN h.date<=? AND h.cost>0 THEN 1 ELSE 0 END) AS r0, SUM(CASE WHEN h.date>=? AND h.cost>0 THEN 1 ELSE 0 END) AS r1
     FROM ads_history h JOIN ads_clients c ON c.customer_id=h.customer_id
     WHERE c.autopilot=0 AND c.managed=1 AND c.customer_id!=? AND ((h.date>=? AND h.date<=?) OR (h.date>=? AND h.date<=?))
-    GROUP BY h.customer_id`, bE, bE, on, on, client.customer_id, bS, bE, on, afterEnd).catch(() => []);
+    GROUP BY h.customer_id`, bE, bE, on, on, bE, on, client.customer_id, bS, bE, on, afterEnd).catch(() => []);
   for (const r of peerRows) {
     const a = { n: Number(r.n0) || 0, profit: Number(r.p0) || 0 }, b = { n: Number(r.n1) || 0, profit: Number(r.p1) || 0 };
-    if (a.n && b.n && a.n >= days * 0.8 && b.n >= days * 0.8 && a.profit > 0) peers.push(change(a, b));
+    if (Math.min(Number(r.r0), Number(r.r1)) < span * PEER_RUN_SHARE) continue;      // 광고가 멈춰 있던 업체의 이익 변화는 계절이 아님
+    if (a.n && b.n && a.n >= span * 0.8 && b.n >= span * 0.8 && a.profit > 0) peers.push(change(a, b));
   }
   const peer = peers.length >= 3 ? median(peers) : null;
-  return { days, before: mine[0], after: mine[1], swing, verdict, change: my, peer, peers: peers.length, adjusted: my != null && peer != null ? my - peer : null };
+  return { days, skipped, before: mine[0], after: mine[1], swing, verdict, change: my, peer, peers: peers.length, adjusted: my != null && peer != null ? my - peer : null };
 }
 // 같은 길이 두 기간의 전환 수가 '확실히' 줄었나 (포아송: 차이 ÷ √합 이 −1.96 아래), 앞 기간 10건 이상 · 30% 넘게 줄었을 때만
 export const CONV_DROP_MIN = 10, CONV_DROP_RATIO = 0.7;
@@ -619,16 +628,17 @@ function scoreVerdict(s) {
 export function scorecardLine(s) {
   if (!s) return "";
   if (s.pending) return `AI 관리 성적표: 켠 지 ${s.days}일, ${SCORE_MIN_DAYS}일이 쌓이면 시작 전과 비교합니다${s.reason ? ` (${s.reason})` : ""}`;
+  const gap = s.skipped ? ", 광고가 멈춘 날은 뺌" : "";
   if (s.basis === "activity") {
     const per = (n) => Math.round(n / Math.max(1, s.days)).toLocaleString("ko-KR");
     const one = (n) => (Math.round((n / Math.max(1, s.days)) * 10) / 10).toLocaleString("ko-KR");
-    return `${s.warn ? "⚠ " : ""}AI 관리 성적표 (켠 뒤 ${s.days}일 vs 그 전 ${s.days}일, 매출을 몰라 이익으로는 채점하지 않음): 하루 광고비 ${per(s.before.cost)}원 → ${per(s.after.cost)}원`
+    return `${s.warn ? "⚠ " : ""}AI 관리 성적표 (켠 뒤 ${s.days}일 vs 그 전 ${s.days}일${gap}, 매출을 몰라 이익으로는 채점하지 않음): 하루 광고비 ${per(s.before.cost)}원 → ${per(s.after.cost)}원`
       + ` · 클릭 ${per(s.before.clk)} → ${per(s.after.clk)} · 전환 ${one(s.before.conv)} → ${one(s.after.conv)}`
       + (s.warn ? " · 전환이 우연이 아닌 만큼 줄었음, 줄이는 조치는 쉼 (원인을 확인해 주세요)" : "") + scoreVerdict(s);
   }
   const pct = (x) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
   const won = (n) => `${Math.round(n / Math.max(1, s.days)).toLocaleString("ko-KR")}원`;
-  return `AI 관리 성적표 (켠 뒤 ${s.days}일 vs 그 전 ${s.days}일): 하루 이익 ${won(s.before.profit)} → ${won(s.after.profit)}`
+  return `AI 관리 성적표 (켠 뒤 ${s.days}일 vs 그 전 ${s.days}일${gap}): 하루 이익 ${won(s.before.profit)} → ${won(s.after.profit)}`
     + (s.change != null ? ` (${pct(s.change)})` : "")
     + (s.peer != null ? ` · 같은 기간 다른 업체 ${s.peers}곳 ${pct(s.peer)} · 계절 보정 후 AI 몫 ${pct(s.adjusted)}` : " · 비교할 다른 업체가 3곳 미만이라 계절 보정 전 숫자") + scoreVerdict(s);
 }
@@ -1307,10 +1317,16 @@ export function profitPerSale(report) {
   return conv > 0 ? Math.max(0, ((Number(t.profit) || 0) + (Number(t.cost) || 0)) / conv) : 0;      // 광고비를 빼기 전 구매 한 건의 이익
 }
 export const UNDO_MIN_CLICKS = 20, UNDO_CPC_RISE = 1.3;   // 매출 모르는 항목: 조치 전 클릭이 이만큼은 있어야 · 클릭 단가가 이 배수 넘게 오르면 역효과
+// 기간 안에서 광고가 멈춘 날 수 (네이버만, 쿠팡은 따로 돌아감)
+const haltedIn = (platform, report, since, until) =>
+  (platform === "coupang" || !since || !until ? 0 : ((report && report.halted) || []).filter((d) => d >= since && d <= until).length);
+const scalePerDay = (x, k) => (k === 1 ? x : Object.fromEntries(Object.entries(x).map(([n, v]) => [n, typeof v === "number" ? (n === "clk" ? Math.round(v * k * 10) / 10 : Math.round(v * k)) : v])));
 export function actionEffect(a, report, coupang, today = kstToday()) {
   let before = {};
   try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
-  const b = before.perDay || { cost: 0, profit: 0 };
+  // 광고가 멈춘 날은 빼고 '광고가 나간 하루'끼리 견줌: 멈춘 날의 0원이 섞이면 멀쩡한 조치가 역효과로, 아낀 광고비는 부풀려져 보임 (12-26)
+  const n0 = Number(before.days) || 0, h0 = n0 ? haltedIn(a.platform, report, before.since, before.until) : 0;
+  const b = scalePerDay(before.perDay || { cost: 0, profit: 0 }, h0 ? n0 / Math.max(SCORE_MIN_DAYS, n0 - h0) : 1);
   const done = kstToday(Date.parse(a.done_at) || 0);      // 한국 날짜로 (아침 7시대 조치는 UTC 로는 전날)
   const p = periodOf(a.platform, report, coupang);
   const win = Number(before.days) || 14;
@@ -1320,17 +1336,19 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
     out.daysLeft = Math.max(1, dayNum(done) + win - dayNum(today));
     return out;
   }
+  const pd = Number(p.days) > 0 ? Number(p.days) : win, h1 = haltedIn(a.platform, report, p.since, p.until), ran = pd - h1;
+  if (h1 && ran < pd / 2) { out.daysLeft = Math.ceil(pd / 2 - ran); return out; }      // 절반 넘게 멈춰 있었으면 더 기다림
   // 기기 가중치는 광고그룹 전체에 걸린 설정이라 키워드 하나처럼 재지 않는다 ('리포트에 없음, 꺼진 것으로 봄'으로 잘못 보이지 않게)
   if (a.op === "device_weight") { out.measuring = false; out.unmeasured = true; out.after = b; return out; }
   const item = findItem(a.platform, report, coupang, a.item_id);
   // 리포트 표(광고비 큰 300줄)에서 빠진 항목: 끈 것이면 광고비 0 이 맞지만, 입찰가 · 예산을 바꾼 것이면 '못 잼'이지 '0원'이 아님
   // (예전: 표에서 밀려나면 조치 전 광고비 전부를 '아낀 광고비'로 셌음)
   if (!item && a.op !== "off" && a.op !== "trial_off") { out.measuring = false; out.unmeasured = true; out.after = b; return out; }
-  const after = item ? statsOf(item, p).perDay : { cost: 0, clk: 0, sales: 0, profit: 0 };
+  const after = scalePerDay(item ? statsOf(item, p).perDay : { cost: 0, clk: 0, sales: 0, profit: 0 }, h1 ? pd / ran : 1);
   out.measuring = false;
   out.after = after;
   // 아낀 돈은 리포트 한 기간까지만 셈 (끝없이 커지지 않게)
-  const days = Math.min(out.daysSince, Number(p.days) > 0 ? Number(p.days) : win);
+  const days = Math.min(out.daysSince, ran);
   out.saved = Math.round((b.cost - after.cost) * days);
   out.profitChange = Math.round((after.profit - b.profit) * days);
   out.gone = !item;
@@ -1349,7 +1367,7 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
     return out;
   }
   const drop = (Number(b.profit) || 0) - (Number(after.profit) || 0);
-  const oneSale = a.platform === "coupang" ? 0 : profitPerSale(report) / (Number(p.days) || win);
+  const oneSale = a.platform === "coupang" ? 0 : profitPerSale(report) / ran;
   out.worse = drop > Math.max(UNDO_MIN_DROP, UNDO_MIN_SALES * oneSale, Math.abs(Number(b.profit) || 0) * UNDO_DROP_SHARE);
   return out;
 }
@@ -1365,6 +1383,8 @@ export async function worseThanAccount(db, cid, a, effect, report) {
   const [h0, h1] = [await sum(b.since, b.until), await sum(p.since, p.until)];
   if (!h0 || !h1 || Number(h0.n) < 20 || Number(h1.n) < 20) return true;
   const after = effect.after || {}, pre = effect.before || {};
+  h0.n -= haltedIn("naver", report, b.since, b.until); h1.n -= haltedIn("naver", report, p.since, p.until);      // 효과와 같은 셈법
+  if (!(h0.n >= SCORE_MIN_DAYS) || !(h1.n >= SCORE_MIN_DAYS)) return true;
   const others0 = Number(h0.sales) / h0.n - (Number(pre.sales) || 0), others1 = Number(h1.sales) / h1.n - (Number(after.sales) || 0);
   const oneSale = Number(h0.conv) > 0 ? Number(h0.sales) / Number(h0.conv) : 0;
   if (!(oneSale > 0) || others0 * h0.n < 5 * oneSale) return true;          // 견줄 다른 매출이 구매 5건도 안 됨
@@ -1422,7 +1442,7 @@ export function haltedDays(rows) {
   flush();
   return out;
 }
-const historyOf = (db, cid) => D.all(db, "SELECT date, cost, profit, conv, sales FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 90", String(cid)).catch(() => []);
+const historyOf = (db, cid) => D.all(db, "SELECT date, cost, profit, conv, sales FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 120", String(cid)).catch(() => []);
 // 최근 날부터, 멈춘 날은 빼고 n일치 (두 달보다 오래된 날과는 견주지 않음)
 async function runningDays(db, cid, n) {
   const rows = (await historyOf(db, cid)).slice(0, 60), halted = haltedDays(rows);
