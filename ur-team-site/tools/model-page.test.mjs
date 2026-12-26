@@ -46,3 +46,20 @@ test("사이트맵: 열리고 한글 이름이 있는 모델만", async () => {
   api.dd = model("Owl"); assert.deepEqual(await ids(), ["aa"]); // 1시간 안에는 다시 묻지 않는다
   T += 2 * 3600e3; assert.deepEqual(await ids(), ["aa", "dd"]);
 });
+test("분류 페이지: 67쪽마다 그 분류만의 '고를 때 볼 것'과 질문이 있고 서로 겹치지 않는다", async () => {
+  const s = setup({}), out = new Map(), old = globalThis.HTMLRewriter;
+  // 본문은 HTMLRewriter 의 section#mm 뒤에 붙으므로, 붙이는 글만 모아 본다
+  globalThis.HTMLRewriter = class { constructor() { this.h = {}; } on(k, v) { this.h[k] = v; return this; } transform(r) { let t = ""; this.h["section#mm"].element({ after(x) { t = x; } }); return new Response(t, r); } };
+  try {
+    const first = await (await s.get("/3d-printing/models/figure/")).text(), mains = ["figure", ...[...first.matchAll(/href="\/3d-printing\/models\/([a-z]+)\/">[^<]+3D 모델</g)].map((x) => x[1])];
+    assert.equal(mains.length, 10);
+    const { readFileSync } = await import("node:fs"), src = readFileSync(join(dir, "w.mjs"), "utf8"), cats = src.slice(src.indexOf("const MM_CATS = {"), src.indexOf("function mmCat("));
+    const keys = [...cats.matchAll(/^ {2}(\w+): \{.*subs: \{(.*)\} \},$/gm)].flatMap(([, k, subs]) => [k, ...[...subs.matchAll(/(\w+): \[/g)].map((x) => k + "/" + x[1])]);
+    assert.equal(keys.length, 67);
+    for (const k of keys) {
+      const t = await (await s.get(`/3d-printing/models/${k}/`)).text(), look = /고를 때 볼 것<\/b> ([^<]{30,})</.exec(t), q = /<details><summary>([^<]+)<\/summary><p>([^<]{80,})</.exec(t);
+      assert.ok(look, k + ": 고를 때 볼 것 없음"); assert.ok(q, k + ": 질문 없음"); assert.ok(!/[—]|undefined/.test(t), k);
+      for (const v of [look[1], q[1], q[2]]) { assert.ok(!out.has(v), `${k} 와 ${out.get(v)} 가 같은 글`); out.set(v, k); }
+    }
+  } finally { globalThis.HTMLRewriter = old; }
+});
