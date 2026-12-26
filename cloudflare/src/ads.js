@@ -159,14 +159,16 @@ export const getClientByToken = (db, token) => D.first(db, "SELECT * FROM ads_cl
 export async function urgentOf(db, now = Date.now()) {
   const rows = await D.all(db, `SELECT customer_id, updated_at,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.alerts') END AS alerts,
-    CASE WHEN json_valid(json) THEN json_extract(json, '$.setupPlan.items') END AS setup FROM ads_reports`);
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.setupPlan.items') END AS setup,
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.offAds.review.total') END AS offs FROM ads_reports`);
   const list = (s) => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v.filter(Boolean) : []; } catch { return []; } };
   const out = new Map();
   for (const r of rows) {
     if (!(now - Date.parse(r.updated_at) < 2 * DAY)) continue;      // 오래된 리포트의 잔액은 지금과 다름
     const al = list(r.alerts), bal = al.find((a) => a.type === "balance" && Number.isFinite(Number(a.daysLeft)));
+    const rv = list(r.setup).find((x) => x.area === "광고 심사" && x.status === "todo") || null;
     out.set(String(r.customer_id), { balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null,
-      review: list(r.setup).find((x) => x.area === "광고 심사" && x.status === "todo") || null });
+      review: rv && Number(r.offs) > 0 ? { ...rv, listed: true } : rv });     // listed: 리포트에 전체 목록이 있음
   }
   return out;
 }

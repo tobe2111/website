@@ -152,3 +152,13 @@ test("심사 반려 안내: 무엇이 막혔는지 이름을 적고, 모양이 �
   for (const x of [null, {}, { action: "다른 모양" }]) assert.equal(reviewWhat(x), "");
   assert.match(asksOf({}, { urgent: { review: { action: "다른 모양" } } })[0].text, /광고가 있습니다\. 네이버/); assert.doesNotMatch(reviewAsk({}, "L"), /undefined|null/);
 });
+
+test("나가지 않는 광고: 리포트에 전체 목록이 있을 때만 거기를 보라고 한다", async () => {
+  const A = await import("../src/ads.js"), e = makeEnv(); await ensureSchema(e.DB);
+  const setupPlan = { items: [{ area: "광고 심사", status: "todo", title: "막힘", action: "키워드 9개 (예: 책장). 등록은 돼 있지만" }] };
+  for (const [id, offAds] of [["1", { review: { total: 9, items: [{ kind: "keyword", name: "책장" }] } }], ["2", undefined]])
+    await D.run(e.DB, "INSERT INTO ads_reports (customer_id,json,updated_at) VALUES (?,?,?)", id, JSON.stringify({ setupPlan, offAds }), new Date().toISOString());
+  const u = await A.urgentOf(e.DB), say = (id) => asksOf({}, { urgent: u.get(id) })[0].text;
+  assert.match(say("1"), /책장\)\. 전체 목록은 아래 리포트의 '나가지 않는 광고'에 있습니다\. 네이버/);
+  assert.doesNotMatch(say("2"), /전체 목록/);
+});

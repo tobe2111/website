@@ -417,6 +417,21 @@
     var ee = arr(R.extEffect).filter(function (x) { return x && x.adgroup && EV[x.verdict]; });
     var extEffect = ee.length ? panel('<h2 class="ads-h3">확장소재를 단 뒤 달라진 점</h2><p class="ads-muted ads-small">단 날 앞뒤 2주를 견주고, 그 광고그룹이 평소 오르내리던 폭보다 확실히 클 때만 올랐다 · 내렸다고 말합니다. 결론을 낼 때는, 견줄 만한 다른 광고그룹이 있으면 함께 오르내린 만큼을 뺐습니다.</p>' +
       ee.map(function (x) { return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(x.adgroup) + " · " + esc(arr(x.kinds).join(", ")) + " · " + esc(x.since) + " 등록</p><p>앞 " + esc(x.days) + "일 <b>" + pctOf(x.ctrBefore) + "</b> → 뒤 " + esc(x.days) + "일 <b>" + pctOf(x.ctrAfter) + "</b><br>" + EV[x.verdict] + "</p></div>"; }).join("")) : "";
+    // 나가지 않는 광고 전체 목록 (심사 반려 · 품절). 제안 글에는 보기 몇 개뿐이라 하나씩 찾아 고칠 수 없었음
+    var OFF = R.offAds || {}, OFF_KIND = { product: "쇼핑 상품", keyword: "키워드", ad: "광고 문구" };
+    var offN = 0, offAds = [["review", "네이버 심사에서 반려됨", "네이버 광고시스템에서 '반려 사유'를 확인해 고친 뒤 다시 심사를 요청해 주세요."],
+      ["unlinked", "품절이거나 상품 연결이 끊김", "다시 팔 상품이면 재고와 상품 상태를, 안 팔 상품이면 광고를 꺼 주세요."]].map(function (g) {
+      var d = OFF[g[0]], li = arr(d && d.items).filter(Boolean);
+      if (!li.length) return "";
+      var total = n(d.total), shown = 0, names = li.map(function (x) {
+        shown += n(x.n) || 1;
+        return (OFF_KIND[x.kind] || "광고") + ": " + (x.name || "광고그룹 " + (x.adgroup || "-")) + (x.name && x.adgroup ? " (광고그룹 " + x.adgroup + ")" : "") + (n(x.n) > 1 ? " · " + cnt(x.n) + "개" : "");
+      });
+      offN += total;
+      return panel('<div class="ads-row"><h2 class="ads-h3">' + g[1] + ' <span class="ads-tag">' + cnt(total) + '개</span></h2><button type="button" class="btn btn-ghost btn-xs" data-copy-text="' + esc(names.join("\n")) + '">목록 복사</button></div>' +
+        '<p class="ads-muted ads-small">' + g[2] + '</p><ul class="ads-small">' + names.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+        (total > shown ? '<p class="ads-muted ads-small">이 밖에 ' + cnt(total - shown) + "개가 더 있습니다.</p>" : ""));
+    }).join("");
     // 세팅 점검표, 파워링크를 어떻게 세팅해야 성과가 나는지 영역별로 (고칠 것부터)
     var sp = R.setupPlan && arr(R.setupPlan.items).length ? R.setupPlan : null;
     var SP_ICON = { ok: "✅", todo: "⚠️", info: "ℹ️" };
@@ -664,13 +679,14 @@
     // 휴대폰에서 화면이 길어 원하는 칸까지 한참 내려야 함: 맨 위에 '바로 가기' 줄 (있는 칸만)
     var A = function (id) { return '<a class="ads-anchor" id="' + id + '" aria-hidden="true"></a>'; };
     var jumps = [[todoPanel, "rp-todo", "할 일"], [charts, "rp-charts", "그래프"], [weekly, "rp-weekly", "주간 성적표"], [PLAT && callsPanel(), "rp-calls", "전화 · 예약"], [leadsPanel, "rp-leads", "문의"],
-      [nItems, "rp-recs", "키워드 추천"], [true, "rp-setup", "세팅 점검"], [negN || arr(R.adCopy).length || arr(cdg.low).length, "rp-search", "검색어 · 문구"]]
+      [nItems, "rp-recs", "키워드 추천"], [offN, "rp-off", "나가지 않는 광고"], [true, "rp-setup", "세팅 점검"], [negN || arr(R.adCopy).length || arr(cdg.low).length, "rp-search", "검색어 · 문구"]]
       .filter(function (j) { return j[0]; });
     var jumpNav = jumps.length >= 3 ? '<nav class="ads-jump ads-noprint" aria-label="리포트 바로 가기">' +
       jumps.map(function (j) { return '<a href="#' + j[1] + '">' + esc(j[2]) + "</a>"; }).join("") + "</nav>" : "";
     return hero + jumpNav + kpis + A("rp-todo") + (todoPanel ? '<div class="ads-split">' + todoPanel + comment + "</div>" : comment) + A("rp-calls") + (PLAT ? callsPanel() : "") + memo + effNote + track +
       A("rp-weekly") + weekly + A("rp-leads") + leadsPanel + proof + store + A("rp-charts") + charts + A("rp-recs") +
       fold("키워드 · 캠페인별 추천", nItems ? "키워드 " + cnt(nItems) + "개 · 끄기 · 낮추기 · 올리기" : "", actions + shopping + campTable + rankPanel) +
+A("rp-off") + fold("나가지 않는 광고", cnt(offN) + "개 · 심사 반려 · 품절", offAds) +
 A("rp-setup") + fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
 A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + negN + "개" : "", arr(R.adCopy).length ? "문구 제안" : "", arr(cdg.low).length ? "덜 눌리는 키워드 " + arr(cdg.low).length + "개" : ""].filter(Boolean).join(" · "), neg + posKw + adTests + adCopy + extEffect + extIdeas + ctrPanel + lowQ + sug) +
       fold("검증 · 학습 기록", "", expLine + btLine) +
@@ -1053,6 +1069,9 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     }).catch(function (err) { input.value = ""; msg.textContent = (err && err.message) || "파일을 읽지 못했습니다."; });
   }); }
   app.addEventListener("click", function (e) {
+    // 바로가기로 가면 그 칸을 펼친다 (접힌 제목만 보이고 끝나지 않게)
+    var jp = e.target.closest && e.target.closest(".ads-jump a[href^='#']"), at = jp && document.getElementById(jp.getAttribute("href").slice(1)), fd = at && at.nextElementSibling;
+    if (fd && fd.matches("details.ads-fold")) fd.open = true;
     var cp = e.target.closest && e.target.closest("[data-copy-text]");
     if (cp) { copyText(cp.getAttribute("data-copy-text"), function () { var t0 = cp.textContent; cp.textContent = "복사됨"; setTimeout(function () { cp.textContent = t0; }, 1500); }); return; }
     var ab = e.target.closest && e.target.closest("[data-apply-op]");
