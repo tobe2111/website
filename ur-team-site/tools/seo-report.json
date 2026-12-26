@@ -1,7 +1,7 @@
 {
- "date": "2026-12-17",
+ "date": "2026-12-26",
  "score": 100,
- "pages": 572,
+ "pages": 679,
  "counts": {},
  "hubs": [
   {
@@ -10,7 +10,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 204,
+   "inbound": 255,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -23,7 +23,20 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 204,
+   "inbound": 255,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": [],
+   "geo": true
+  },
+  {
+   "kw": "3D프린팅 후가공",
+   "url": "/3d-printing/finishing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 61,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -32,11 +45,11 @@
   },
   {
    "kw": "3D프린팅 가격",
-   "url": "/3d-printing/",
+   "url": "/3d-printing/price/",
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 204,
+   "inbound": 254,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -49,7 +62,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 204,
+   "inbound": 255,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -62,7 +75,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 204,
+   "inbound": 255,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -75,7 +88,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 204,
+   "inbound": 255,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -88,7 +101,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 204,
+   "inbound": 255,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -101,7 +114,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 204,
+   "inbound": 255,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -114,7 +127,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 9,
+   "inbound": 97,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -127,7 +140,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 10,
+   "inbound": 89,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -140,7 +153,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 204,
+   "inbound": 255,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -153,7 +166,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 9,
+   "inbound": 97,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -179,7 +192,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 51,
+   "inbound": 52,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -205,7 +218,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 34,
+   "inbound": 36,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -231,7 +244,7 @@
    "inTitle": true,
    "inH1": false,
    "faq": true,
-   "inbound": 51,
+   "inbound": 52,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -257,7 +270,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 39,
+   "inbound": 41,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -270,7 +283,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 20,
+   "inbound": 22,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -283,7 +296,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 47,
+   "inbound": 48,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -343,8 +356,20 @@
    "geo": true
   }
  ],
- "stale": 315,
+ "stale": 291,
  "staleSample": [
+  {
+   "url": "/blog/2026-08-25-exhibition-sculpture-large-3d-printing/",
+   "lastmod": "2026-08-25"
+  },
+  {
+   "url": "/blog/2026-08-24-customer-persona-practical/",
+   "lastmod": "2026-08-24"
+  },
+  {
+   "url": "/blog/2026-08-20-3d-printing-before-injection-mold/",
+   "lastmod": "2026-08-20"
+  },
   {
    "url": "/blog/2026-08-12-trade-show-before-and-after/",
    "lastmod": "2026-08-12"
@@ -352,10 +377,6 @@
   {
    "url": "/blog/2026-08-11-3d-print-shipping-packaging/",
    "lastmod": "2026-08-11"
-  },
-  {
-   "url": "/blog/2026-08-06-transparent-3d-printing/",
-   "lastmod": "2026-08-06"
   },
   {
    "url": "/blog/2026-08-04-momcafe-daangn-local-marketing/",
@@ -376,14 +397,6 @@
   {
    "url": "/blog/2026-07-24-3d-printing-reorder-records/",
    "lastmod": "2026-07-24"
-  },
-  {
-   "url": "/blog/2026-07-23-render-image-vs-printable-3d-model/",
-   "lastmod": "2026-07-23"
-  },
-  {
-   "url": "/blog/2026-07-21-brand-identity-one-sentence/",
-   "lastmod": "2026-07-21"
   }
  ],
  "todo": [],
