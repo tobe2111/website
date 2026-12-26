@@ -632,8 +632,14 @@
           '<span class="ads-sub2">누르면 바꿀 값을 먼저 보여 주고, 확인하면 네이버에 바로 적용합니다. 조치 기록에서 되돌릴 수 있습니다.</span></div>' : "") + "</div></li>";
     }
     var planTotal = plan.reduce(function (a, x) { return a + Math.max(n(x.saveDay), n(x.gainDay)); }, 0);
+    // 맨 위에 내세우는 것은 한 달 광고비의 3% 가 넘을 때만 (63만 원 쓰는 곳에 '한 달 +1만 원'). 메일 제목(revate mailer.HEAD_SHARE)과 같게
+    var BIG = !HALT && planTotal * 30 >= Math.max(SMALL, n(t.cost) / Math.max(1, n(days)) * 30 * 0.03);
+    // 효과가 모두 '광고비를 덜 쓰는 것'이면 '+' 나 '효과'라 하지 않고 줄어드는 광고비라고 말함
+    var CUT = NOMARGIN || (EFF && !plan.some(function (x) { return n(x.gainDay) > 0; }));
+    // 낮추려는 광고가 지금 매출의 20% 이상을 내고 있으면, 아끼는 돈과 함께 매출도 줄 수 있다고 말함
+    var cutSales = CUT && n(t.sales) > 0 ? Math.min(1, plan.reduce(function (a, x) { return a + n(x.salesDay); }, 0) * n(days) / n(t.sales)) : 0, RISK = BIG && cutSales >= 0.2;
     var todoPanel = plan.length ? panel('<div class="ads-plan-top"><h2 class="ads-h3">지금 할 일</h2>' +
-        (planTotal * 30 >= SMALL && !HALT ? '<span class="ads-plan-sum">모두 하면 한 달 ' + (NOMARGIN ? "광고비 " : "") + "약 <b>" + won(planTotal * 30) + "</b>" + (NOMARGIN ? " 절약" : "") + "</span>" : "") + "</div>" +
+        (BIG ? '<span class="ads-plan-sum">모두 하면 한 달 ' + (CUT ? "광고비 " : "") + "약 <b>" + won(planTotal * 30) + "</b>" + (CUT ? " 절약" : "") + "</span>" : "") + "</div>" +
         '<p class="ads-muted ads-small">효과가 큰 순서입니다. ' + (AUTOPILOT ? "'자동 운영이 처리'는 따로 하지 않으셔도 됩니다." : "'자동 운영 가능'은 자동 운영을 켜면 알아서 합니다.") + "</p>" +
         '<ol class="ads-plans">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +
         (plan.length > 5 ? '<details class="ads-fold"><summary><b>나머지 ' + cnt(plan.length - 5) + "개</b></summary><ol class=\"ads-plans\">" + plan.slice(5).map(function (x, i) { return planRow(x, i + 5); }).join("") + "</ol></details>" : "") +
@@ -655,7 +661,7 @@
     var vtxt = (BL && NOMARGIN ? { "좋음": "좋음, 시작 전보다 효율이 좋습니다", "주의": "주의, 시작 전 효율 바로 아래", "위험": "위험, 시작 전보다 효율이 낮습니다" }
       : { "좋음": "좋음, 광고로 남는 돈이 나고 있습니다", "주의": "주의, 손익분기 바로 아래", "위험": "위험, 광고비가 새고 있습니다" })[vk] || "";
     var line1 = HALT ? "광고가 " + HALT + "일" + (HALT === ALLD.length ? " 넘게" : "째") + " 멈춰 있습니다." : EFF ? "광고비 " + man(t.cost) + ", 클릭 " + cnt(t.clk) + "회." : "광고비 " + man(t.cost) + "으로 매출 " + man(t.sales) + ".";
-    var line2 = HALT ? "다시 켜는 것이 먼저입니다." : planTotal * 30 >= SMALL ? "할 일 " + cnt(nPlan) + "개를 " + (nPlan > 1 ? "모두 " : "") + "하면 " + (NOMARGIN ? "<em>한 달 광고비 약 " + esc(man(planTotal * 30)) + "</em>을 줄일 수 있습니다." : "<em>한 달 +" + esc(man(planTotal * 30)) + "</em> " + (EFF ? "효과가 납니다." : "더 남습니다.")) : "";
+    var line2 = HALT ? "다시 켜는 것이 먼저입니다." : BIG ? "할 일 " + cnt(nPlan) + "개를 " + (nPlan > 1 ? "모두 " : "") + "하면 " + (CUT ? "<em>한 달 광고비 약 " + esc(man(planTotal * 30)) + "</em>을 줄일 수 있습니다." : "<em>한 달 +" + esc(man(planTotal * 30)) + "</em> " + (EFF ? "효과가 납니다." : "더 남습니다.")) : "";
     var lead2 = HALT ? "멈추기 전까지 최근 " + days + "일 동안 광고비 " + won(t.cost) + ", 클릭 " + cnt(t.clk) + "회. " + (data.haltLine ? String(data.haltLine) + " " : "") + (haltAlert ? "" : "비즈머니 잔액, 꺼 둔 캠페인, 네이버 검수 보류를 확인해 주세요. 일부러 끄셨다면 그대로 두셔도 됩니다.") : plan[0] ? "가장 큰 할 일: " + String(plan[0].title || "") + (plan[0].why ? ", " + String(plan[0].why) : "") : "";
     if (!HALT && plan[0] && lead2.length > 110) lead2 = "가장 큰 할 일: " + String(plan[0].title || "");      // 이유까지 붙여 길어지면 잘리지 않게 제목만 (이유는 아래 할 일에 있음)
     if (!HALT && lead2.length > 110) lead2 = lead2.slice(0, 108) + "…";
@@ -667,13 +673,13 @@
         '<div class="ads-gauge-bar' + (roas >= be ? " is-ok" : "") + '"><i style="width:' + at.toFixed(1) + '%"></i><span class="ads-gauge-be" style="left:' + bp.toFixed(1) + '%">' + beName + " " + pct(be) + "</span>" +
         '<span class="ads-gauge-me" style="left:' + at.toFixed(1) + '%"></span></div><div class="ads-gauge-l"><span>0%</span><span>' + pct(max) + "</span></div>" +
         '<p class="ads-gauge-big"><b>' + pct(roas) + "</b><span>" + (gap >= 0 ? beName + "보다 <em class=\"ads-up\">" + gap + "%p 위</em>" : beName + "까지 <em class=\"ads-warn\">" + (-gap) + "%p</em> 남음") + "</span></p></div>";
-    })() : planTotal * 30 >= SMALL && !HALT ? '<div class="ads-gauge ads-gauge-sum"><div class="ads-gauge-t"><span>할 일을 모두 하면</span></div><p class="ads-gauge-big"><b>' + (NOMARGIN ? "" : "+") + esc(man(planTotal * 30)) + "</b><span>" + (NOMARGIN ? "한 달에 줄어드는 광고비 (어림)" : "한 달 효과 (어림)") + "</span></p></div>" : "";
+    })() : BIG ? '<div class="ads-gauge ads-gauge-sum"><div class="ads-gauge-t"><span>할 일을 모두 하면</span></div><p class="ads-gauge-big"><b>' + (CUT ? "" : "+") + esc(man(planTotal * 30)) + "</b><span>" + (CUT ? "한 달에 줄어드는 광고비 (어림)" : "한 달 효과 (어림)") + "</span></p></div>" : "";
     var heroTag = data.demo ? "h2" : "h1";
     var hero = panel('<div class="ads-hero2"><div class="ads-hero2-main"><p class="ads-hero2-eye"><b>' + esc(NAME) + "</b> 님 · 네이버 광고 · " + esc(String(p.since || "").slice(5).replace("-", "/")) + " – " + esc(String(p.until || "").slice(5).replace("-", "/")) + " (" + esc(days) + "일)" +
       CONVTAG + "</p>" +
       (vtxt && !HALT ? '<span class="ads-verdict is-' + { "좋음": "ok", "주의": "warn", "위험": "bad" }[vk] + '"><i></i>' + esc(vtxt) + "</span>" : "") +
       // 예시 화면은 맨 위 '매일 아침 이런 리포트를 받습니다' 가 이 쪽의 제목(h1)이라, 결론 줄은 그 아래 제목(h2)으로 둔다
-      "<" + heroTag + ' class="ads-hero2-h">' + esc(line1) + (line2 ? "<br>" + line2 : "") + "</" + heroTag + ">" + (lead2 ? '<p class="ads-hero2-sub">' + esc(lead2) + "</p>" : "") +
+      "<" + heroTag + ' class="ads-hero2-h">' + esc(line1) + (line2 ? "<br>" + line2 : "") + "</" + heroTag + ">" + (RISK ? '<p class="ads-hero2-sub">다만 지금 매출의 약 ' + Math.round(cutSales * 100) + "%를 내는 광고들이라, 매출도 함께 줄 수 있습니다.</p>" : "") + (lead2 ? '<p class="ads-hero2-sub">' + esc(lead2) + "</p>" : "") +
       '<p class="ads-hero2-meta">' + (BL && NOMARGIN ? "이전 성과 기준 (시작 전 ROAS " + esc(Math.round(n(BL.roas))) + "%)" : BASIS) + (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       " · 업데이트 " + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>" + gauge + "</div>", "ads-heropanel");
     // 휴대폰에서 화면이 길어 원하는 칸까지 한참 내려야 함: 맨 위에 '바로 가기' 줄 (있는 칸만)
