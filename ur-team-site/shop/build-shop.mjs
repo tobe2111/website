@@ -89,6 +89,7 @@ export function buildShop({ ROOT, DIST, site }) {
     if (p.code === "MM") p.era = "플라이스토세~홀로세, 약 40만~4,000년 전"; // '살던 때'와 같게 (받침판에 새긴 40만~1만 년 전은 설명 글에 실물대로 둔다)
     if (/[A-Za-z]/.test(p.era)) throw new Error("살았던 시대에 영어가 남음: " + p.slug + " " + p.era);
     p.base = p.name.replace(/ \(140%\)$/, "");
+    if (!String(p.age || "").startsWith("만 14세 이상")) throw new Error(`shop/catalog.json ${p.slug} 의 age 에 "만 14세 이상"이 없어요`);
     p.title = `${p.base} 화석 골격 조립 키트${p.big ? " 140% 큰 판" : ""}`;
   }
   const kday = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -296,7 +297,7 @@ ${kAfter}</ol>
     const lifeOf = (x, sz) => (LIFE[x.slug] || []).map((y) => ({ ...y, sz }));
     const gal = [...ph, ...(two ? [...lifeOf(two[0], 0), ...lifeOf(two[1], 140)] : lifeOf(p, 0))];
     const len = (x) => (x.dims && x.dims[0]) || 0;
-    const facts = (x) => `<ul class="axfacts">${[sizeShort(x), x.parts && `부품 ${x.parts}개`, x.glue && x.glue.startsWith("필요 없음") && "접착제 없음", x.age].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+    const facts = (x) => `<ul class="axfacts">${[sizeShort(x), x.parts && `부품 ${x.parts}개`, x.glue && x.glue.startsWith("필요 없음") && "접착제 없음", ...String(x.age || "").split(", ")].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
     // 색 견본: 모든 구매 상자의 data-opt 를 함께 바꾼다 (adeuk.js). 사진은 색별 사진이 있으면 바꿔 끼운다: assets/shop/adeuk/<slug>/color-<키>-1600.webp
     const cbase = (x) => { const b = x.f.split("/").pop(); return (CPH[p.slug] || []).includes(b) ? ` data-cbase="${x.f}"` : ""; };
     const cphoto = (k) => { const f = `/assets/shop/adeuk/${p.slug}/color-${k}-1600.webp`; return existsSync(join(ROOT, f)) ? f : ""; };
