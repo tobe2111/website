@@ -299,6 +299,34 @@ test("충전금이 떨어져 광고가 멈췄다 다시 켜져도: 급증 · 전
   await D.run(db, "DELETE FROM ads_actions");
 });
 
+test("조치 효과 · 되돌리기 · 성적표: 광고가 멈춘 날은 빼고 '광고가 나간 하루'끼리 견줌", async () => {
+  const db = makeEnv().DB, day = (n) => new Date(Date.parse("2026-12-20T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  const row = { id: 1, platform: "naver", item_id: "nkw-z", item_name: "Z", op: "bid_down", done_at: "2026-12-20T01:00:00.000Z", applied: 1, undone_at: "",
+    before_json: JSON.stringify({ days: 28, since: day(-28), until: day(-1), perDay: { cost: 10000, clk: 10, sales: 50000, profit: 10000 } }) };
+  // 하루 성과는 그대로인데 28일 중 12일이 멈춤: 예전엔 하루 이익 1만 → 5,714원, 아낀 광고비 12만원으로 보였음
+  const rep = { period: { since: day(1), until: day(28), days: 28 }, totals: { cost: 1000000, profit: 1000000, conv: 200 },
+    items: [{ id: "nkw-z", cost: 160000, clk: 160, sales: 800000, profit: 160000 }] };
+  const old = A.actionEffect(row, rep, null, day(30));
+  assert.ok(old.saved > 100000);
+  const e = A.actionEffect(row, { ...rep, halted: Array.from({ length: 12 }, (_, i) => day(i + 5)) }, null, day(30));
+  assert.equal(e.measuring, false); assert.equal(e.after.profit, 10000); assert.ok(Math.abs(e.saved) < 100); assert.equal(e.worse, false);
+  assert.equal(A.actionEffect(row, { ...rep, halted: Array.from({ length: 16 }, (_, i) => day(i + 5)) }, null, day(30)).measuring, true);      // 절반 넘게 멈췄으면 더 기다림
+  assert.equal(A.actionEffect({ ...row, platform: "coupang" }, null, { ...rep, halted: [day(5)] }, day(30)).measuring, false);
+  // 진짜로 나빠진 것은 멈춘 날을 빼도 역효과
+  assert.equal(A.actionEffect(row, { ...rep, halted: Array.from({ length: 12 }, (_, i) => day(i + 5)), items: [{ id: "nkw-z", cost: 160000, clk: 160, sales: 300000, profit: 16000 }] }, null, day(30)).worse, true);
+  // 성적표
+  await A.syncClients(db, [{ id: "5079", name: "score" }]);
+  await D.run(db, "UPDATE ads_clients SET autopilot=1, autopilot_on_at='2026-11-01' WHERE customer_id='5079'");
+  for (let i = -28; i < 28; i++) {
+    const d = new Date(Date.parse("2026-11-01T00:00:00Z") + i * 86400000).toISOString().slice(0, 10), off = i >= 10 && i < 20;
+    await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES ('5079',?,?,?,?,?,?)", d, off ? 0 : 1000, off ? 0 : 1000, off ? 0 : 10, off ? 0 : 1, off ? 0 : 5000);
+  }
+  const s = await A.aiScorecard(db, await A.getClient(db, "5079"), "2026-12-05");
+  assert.equal(s.days, 18); assert.equal(s.skipped, 10); assert.ok(Math.abs(s.change) < 1e-9); assert.match(A.scorecardLine(s), /광고가 멈춘 날은 뺌/);
+  await A.saveReport(db, "5079", { totals: {} }, JSON.stringify({ totals: {} }));
+  assert.equal((await A.getReport(db, "5079")).halted.length, 10);
+});
+
 test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 낮춤 · 7일에 한 번 · 팔렸거나 어림만큼 쓰면 그대로", async () => {
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000, date = (n) => new Date(Date.now() - n * day).toISOString().slice(0, 10);
