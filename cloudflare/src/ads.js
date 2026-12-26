@@ -1692,6 +1692,14 @@ export function trialDaily(est, item, report, doneAt) {
   const days = Math.min(live, Number(report.period.days) || live);
   return Math.max((Number(item.cost) || 0) / days, est * Math.max(0, 7 - live) / 7);
 }
+// 새 키워드 시작 입찰가: 네이버의 3위 예상 입찰가 · 고객 최대 입찰가 중 낮은 쪽이 그룹 기본 입찰가보다 쌀 때만 그 값, 아니면 0(그룹 기본값 그대로).
+// 그룹 기본값보다 비싸게 시작하는 일은 없음. 그룹 기본값으로 넣은 새 키워드가 1위에 붙어 클릭 몇 번에 시험할 돈을 다 쓰던 일을 막음 (12-26).
+export function newKeywordBid(suggested, groupBid, maxBid = 0) {
+  const g = Number(groupBid) || 0, lim = [Number(suggested) || 0, Number(maxBid) || 0].filter((x) => x > 0);
+  if (!(g > 0) || !lim.length) return 0;
+  const bid = Math.max(BID_FLOOR, Math.floor(Math.min(...lim) / 10) * 10);
+  return bid < g ? bid : 0;
+}
 export function newKeywordDaily(report, itemId) {
   const pk = (Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
   if (!pk) return NEW_KEYWORD_MIN_DAILY;
@@ -2864,13 +2872,18 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     if (!pk) return { error: "최신 리포트에 없는 검색어입니다." };
     if (!pk.adgroupId) return { error: "광고그룹 번호가 없어 바로 등록할 수 없습니다. 네이버 광고시스템에서 직접 등록해 주세요.", manual: [pk.term] };
     if (controlUnder(report, { adgroupId: pk.adgroupId })) return { error: CONTROL_MSG };
-    if (preview) return { preview: true, label: `'${pk.term}' 을(를) 새 키워드로 등록 (광고그룹 기본 입찰가로 시작)`, before: "", after: pk.term };
-    const r = await createKeyword(env, cid, pk.adgroupId, pk.term, opts);
+    if (preview) return { preview: true, label: `'${pk.term}' 을(를) 새 키워드로 등록 (시작 입찰가는 ${Number(pk.bid) > 0 ? `3위 예상 ${Number(pk.bid).toLocaleString("ko-KR")}원과 광고그룹 기본값 중 낮은 쪽` : "광고그룹 기본값"})`, before: "", after: pk.term };
+    let bid = 0;
+    if (Number(pk.bid) > 0 || Number(client.max_bid) > 0) {          // 그룹을 못 읽으면 예전처럼 그룹 기본값
+      const g = await getObject(env, cid, "adgroup", pk.adgroupId, opts);
+      if (g.ok && g.data) bid = newKeywordBid(pk.bid, g.data.bidAmt, client.max_bid);
+    }
+    const r = await createKeyword(env, cid, pk.adgroupId, pk.term, opts, bid);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [pk.term] };
     const created = Array.isArray(r.data) && r.data[0] ? r.data[0] : {};
     await logApplied(db, client, { by: opts && opts.by, itemId, name: pk.term, level: "keyword", campaign: pk.campaign, op, stats: { cost: pk.cost, clk: pk.clk, sales: 0, profit: 0 }, report,
       apply: { level: "keyword", field: "userLock", objId: String(created.nccKeywordId || ""), adgroupId: pk.adgroupId, created: true, beforeValue: "", afterValue: pk.term, status: r.status,
-        estDaily: Math.round(newKeywordDaily(report, itemId)) } });   // 광고비 한도의 '이번 주에 이미 늘린 몫'을 다음 실행도 같은 값으로 셈
+        ...(bid ? { startBid: bid } : {}), estDaily: Math.round(newKeywordDaily(report, itemId)) } });   // 광고비 한도의 '이번 주에 이미 늘린 몫'을 다음 실행도 같은 값으로 셈
     return { ok: true };
   }
   if (op === "setup_create") return applySetup(env, db, client, { itemId, preview }, report, opts);

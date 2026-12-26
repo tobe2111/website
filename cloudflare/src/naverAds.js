@@ -115,8 +115,10 @@ export function putObject(env, cid, level, obj, field, opts = {}) {
 }
 
 // 새 키워드 등록, 공식 예제와 같은 모양: POST /ncc/keywords?nccAdgroupId=… 에 [{keyword}] (서명 경로는 /ncc/keywords)
-export const createKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
-  naverCall(env, cid, "POST", "/ncc/keywords", { ...opts, query: `nccAdgroupId=${encodeURIComponent(adgroupId)}`, body: [{ keyword }] });
+// bid 를 주면 그 입찰가로, 안 주면 광고그룹 기본 입찰가로
+export const createKeyword = (env, cid, adgroupId, keyword, opts = {}, bid = 0) =>
+  naverCall(env, cid, "POST", "/ncc/keywords", { ...opts, query: `nccAdgroupId=${encodeURIComponent(adgroupId)}`,
+    body: [bid > 0 ? { keyword, bidAmt: bid, useGroupBidAmt: false } : { keyword }] });
 
 // 새 광고 문구, 같은 광고그룹의 기존 광고 객체를 본떠(type · 연결 URL 등 그대로) 제목 · 설명만 바꿔 만든다.
 // ⚠️ 실제 계정으로 확인 전. 거절되면 '직접 등록' 안내.
