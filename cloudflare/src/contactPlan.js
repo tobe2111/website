@@ -30,6 +30,8 @@ export function asksOf(c, { win = null, urgent = null, months = null } = {}) {
   }
   const what = reviewWhat(u.review);
   if (u.review) out.push({ k: "심사 반려", hot: true, text: `네이버 심사에서 반려되어 나가지 않는 광고가 있습니다${what ? `: ${what}` : ""}. 네이버 광고시스템에서 '반려 사유'를 캡처해 보내 주시면 고치는 방법을 알려 드리겠습니다.` });
+  const hv = stop || gone ? null : A.heavyTerms(c.name || c.naver_name, u.terms, u.week);      // 멈춘 고객에게는 다시 켜는 것이 먼저
+  if (hv) out.push({ k: "검색어 확인", text: `최근 7일 광고비의 약 ${Math.round(hv.share * 100)}%(${won(hv.cost)})가 ${hv.terms.map((t) => `'${t}'`).join(", ")}${hv.terms.length > 1 ? " 같은 말을" : (hv.terms[0].charCodeAt(hv.terms[0].length - 1) - 0xAC00) % 28 > 0 ? "을" : "를"} 검색한 분께 나갔습니다. 등록한 키워드는 아니고, 네이버가 비슷한 말까지 넓혀 보여 준 것입니다. 이렇게 찾아오는 분이 실제 손님이 될 만한가요? 아니라면 그 검색어는 막아 광고비를 아껴 드리겠습니다.` });
   const live = c.last_at && Number(c.last_cost) > 0, st = live ? A.trackState(c).key : "";
   if (st === "platform" && months) {
     const o = months.open.find((x) => x.done && !x.saved) || (months.open.some((x) => x.saved) ? null : months.open[0]);

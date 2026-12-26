@@ -186,3 +186,17 @@ test("멈춘 고객: 멈추기 전에 하루 몇 번 눌렸는지와 7일치 충
   const [ask] = asksOf({}, { win: one.get("1"), urgent: (await A.urgentOf(e.DB)).get("1") });
   assert.ok(ask.text.includes(line), ask.text); assert.ok(stoppedAsk({}, 6, "L", null, line).includes(`\n\n${line}\n\n일부러`));
 });
+
+test("검색어 확인: 등록 안 한 말에 광고비가 몰렸을 때만, 상호가 든 말은 빼고 묻는다", async () => {
+  const A = await import("../src/ads.js"), T = (term, cost) => ({ term, cost });
+  const h = A.heavyTerms("가나 법무사", [T("다라정보", 40000), T("자잘한말", 500)], 60000);
+  assert.deepEqual(h.terms, ["다라정보"]); assert.equal(Math.round(h.share * 100), 67);
+  assert.equal(A.heavyTerms("강남가나", [T("가나", 30000), T("강남가나 예약", 20000)], 60000), null);      // 상호
+  assert.equal(A.heavyTerms("강남가나다라", [T("가나다라강남", 30000)], 60000), null);      // 앞뒤가 바뀐 상호
+  assert.equal(A.heavyTerms("가게", [T("다라", 10000)], 60000), null); assert.equal(A.heavyTerms("가게", [T("다라", 4000)], 5000), null); assert.equal(A.heavyTerms("가게", null, 0), null);
+  const e = makeEnv(); await ensureSchema(e.DB);
+  await D.run(e.DB, "INSERT INTO ads_reports (customer_id,json,updated_at) VALUES ('1',?,?)", JSON.stringify({ expansion: { terms: [T("다라정보", 40000)] }, weekly: { this: { cost: 60000 } } }), new Date().toISOString());
+  const urgent = (await A.urgentOf(e.DB)).get("1");
+  assert.match(asksOf({ name: "가게" }, { urgent }).find((a) => a.k === "검색어 확인").text, /약 67%\(40,000원\)가 '다라정보'를 검색한/);
+  assert.ok(!asksOf({ name: "가게" }, { urgent, win: { stopped: 5 } }).some((a) => a.k === "검색어 확인"));
+});
