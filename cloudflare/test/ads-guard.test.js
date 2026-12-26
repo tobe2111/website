@@ -1486,3 +1486,21 @@ test("새 키워드 한도: 실제로 거의 안 쓰는 시험 키워드가 줄�
   r = await A.noteTaskState(db, "91", "expand", { ok: true, done: [], skipped: [{ name: "새말", reason: why }] }, "2027-01-06");
   assert.ok(r.stuck);                                                                     // 열흘 넘게 이어지면 그래도 알림
 });
+
+test("추적 코드가 페이지에서 사라지면 이틀째부터 알리고, 다시 보이면 멈춤", async () => {
+  const pg = (wcs, status = 200, url = "https://shop.example/a/?n=1") => ({ url, wcs, status });
+  const rep = (...pages) => ({ tracking: { status: "ok", pages }, alerts: [] });
+  const d1 = rep(pg(true)), d2 = rep(pg(false, 200, "https://shop.example/a?n=2")), d3 = rep(pg(false));
+  assert.equal(A.trackLost(null, d1, "2026-12-01"), false);
+  assert.equal(A.trackLost(JSON.stringify(d1), d2, "2026-12-02"), true);
+  assert.equal(d2.alerts.length, 0);                                            // 첫날은 기록만
+  A.trackLost(JSON.stringify(d2), d3, "2026-12-03");
+  assert.deepEqual(d3.alerts.map((a) => [a.type, a.level]), [["trackLost", "주의"]]);
+  assert.match(d3.alerts[0].detail, /^12월 2일부터/);
+  const down = rep(pg(false, 0)); A.trackLost(JSON.stringify(d3), down, "2026-12-04");
+  assert.equal(down.tracking.lost[0].since, "2026-12-02");                      // 페이지가 안 열린 날도 이어 셈
+  assert.equal(A.trackLost(JSON.stringify(down), rep(pg(true)), "2026-12-05"), false);
+  for (const x of [pg(false, 500), pg(false, 0)]) assert.equal(A.trackLost(JSON.stringify(d1), rep(x), "2026-12-02"), false);   // 오류 페이지는 다른 경고가 말함
+  assert.equal(A.trackLost(JSON.stringify(rep(pg(false))), rep(pg(false)), "2026-12-02"), false);                              // 원래 없던 곳
+  assert.equal(A.trackLost("{", { tracking: null }), false);
+});
