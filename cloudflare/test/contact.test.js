@@ -141,3 +141,14 @@ test("충전 안내: 0원이면 이미 멈췄다고 말하고, 7일치가 얼마
   const t = balanceAsk({ name: "가게" }, { bizmoney: 0, daysLeft: 0, avgCost: 21000 }, "L");
   assert.match(t, /0원 남았습니다.*그래서 광고가 이미 멈췄거나.*7일치는 약 15만 원/s); assert.doesNotMatch(t, /멈출 수/);
 });
+
+test("심사 반려 안내: 무엇이 막혔는지 이름을 적고, 모양이 바뀌면 이름 없이 말한다", async () => {
+  const { reviewWhat } = await import("../src/util.js");
+  const item = { action: "쇼핑 상품 5개 (예: 나무 의자, 접이식 책상 , 원목 선반 No.7 거실용 ) · 키워드 1개 (예: 책장). 등록은 돼 있지만 광고가 나가지 않습니다." };
+  const what = "쇼핑 상품 5개 (예: 나무 의자, 접이식 책상, 원목 선반 No.7 거실용) · 키워드 1개 (예: 책장)";
+  assert.equal(reviewWhat(item), what);
+  const [ask] = asksOf({}, { urgent: { review: item } });
+  assert.ok(ask.text.includes(`있습니다: ${what}. 네이버`)); assert.ok(reviewAsk({ name: "가게" }, "L", item).includes(`있습니다.\n${what}\n\n`));
+  for (const x of [null, {}, { action: "다른 모양" }]) assert.equal(reviewWhat(x), "");
+  assert.match(asksOf({}, { urgent: { review: { action: "다른 모양" } } })[0].text, /광고가 있습니다\. 네이버/); assert.doesNotMatch(reviewAsk({}, "L"), /undefined|null/);
+});

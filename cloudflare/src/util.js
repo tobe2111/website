@@ -397,3 +397,11 @@ export function chargeWords(al) {
     much: day >= 1000 ? `요즘 광고가 나가는 날 하루에 약 ${about(day)}씩 쓰고 있어, 7일치는 약 ${about(day * 7)}입니다.` : "",
   };
 }
+
+// 심사에서 막힌 광고가 무엇인지 한 줄로. 엔진(revate optimize.review_audit)이 적은 '쇼핑 상품 N개 (예: …) · 키워드 N개 (…). 등록은 …' 의 앞부분
+// 모양이 바뀌면 빈 글을 돌려주고, 부르는 쪽은 이름 없이 말한다
+export function reviewWhat(item) {
+  const s = String((item && item.action) || ""), i = s.indexOf(". 등록은");
+  if (i < 1) return "";
+  return s.slice(0, i).replace(/\s+/g, " ").replace(/ +([,)])/g, "$1").trim();
+}
