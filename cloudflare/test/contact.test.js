@@ -39,6 +39,9 @@ test("전화 건수: 안 물은 달만, 지난달이 남았으면 지난달부�
   assert.match(asksOf(c, { months: { open: [cur] } })[0].text, /^1월 1일부터 5일까지 전화/);
   assert.deepEqual(asksOf(c, { months: { open: [cur, { ...prev, saved: { n: 3 } }] } }), []);
   assert.deepEqual(asksOf(c, { months: { open: [] } }), []);
+  assert.deepEqual(asksOf(c, { months: { open: [{ ...cur, idle: 13 }] } }), [], "일주일 넘게 멈춘 달은 묻지 않음");
+  assert.equal(asksOf(c, { months: { open: [{ ...cur, idle: 4 }] } }).length, 1);
+  assert.match(asksOf(base, { urgent: { balance: { bizmoney: 0, daysLeft: 0, avgCost: 21000 } } })[0].text, /거의 남지 않아 광고가 이미 멈췄거나/);
 });
 test("문구: 여럿이면 번호, 하나면 바로, 셋까지만. 카카오 링크는 언제나", () => {
   const one = contactText({ name: "가게" }, [{ k: "a", text: "하나" }], L), many = contactText({ name: "가게" }, ["ㄱ", "ㄴ", "ㄷ", "ㄹ"].map((t) => ({ k: t, text: t })), L);

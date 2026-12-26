@@ -18,6 +18,8 @@ const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 const pct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
 const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
 const DAY = 86400000;
+// 날짜별 광고비에서 마지막으로 나간 뒤 지난 날 (연락할 고객이 전화 건수를 묻는 기준과 같게)
+const idleDays = (daily) => { const d = Array.isArray(daily) ? daily.filter((x) => x && x.date) : []; let n = 0; while (n < d.length && !(Number(d[d.length - 1 - n].cost) > 0)) n++; return n; };
 
 const SIDE = adsSide("channels");
 
@@ -80,7 +82,7 @@ export async function channelRows(db, now = Date.now()) {
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     const track = A.trackState(c, now), naver = cellOf(rep, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
     if (naver && naver.why === "마진 확인 전" && c.margin_unknown) naver.why = "마진율 모름으로 표시됨";      // 이미 모른다고 한 고객에게 또 묻지 않는다
-    if (naver) { naver.track = track.key; naver.askCalls = track.key === "platform" && naver.cost > 0 && !called.has(String(c.customer_id)); }
+    if (naver) { naver.track = track.key; naver.askCalls = track.key === "platform" && naver.cost > 0 && !called.has(String(c.customer_id)) && !(idleDays(rep.daily) >= A.CALL_IDLE); }
     let meta = mCell;
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     if (!naver && !google && !meta) return null;
