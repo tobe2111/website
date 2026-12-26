@@ -1,0 +1,49 @@
+/* 입점 안내 · 신청 (/shop/partners/) — adeuk.css(.ax 검정 타일) 위에 얹는다. 이 페이지에만 읽는다. */
+.pt-hero { padding: 72px 22px 8px; text-align: center; }
+.pt-k { margin: 0; color: var(--acc); font-size: 17px; font-weight: 600; }
+.pt-hero h1 { font-size: clamp(36px, 6.4vw, 68px); margin: 10px auto 0; }
+.pt-sub { margin: 18px auto 0; max-width: 40ch; color: var(--mut); font-size: clamp(17px, 2vw, 21px); }
+.pt-cta { display: flex; justify-content: center; align-items: center; gap: 24px; flex-wrap: wrap; margin: 26px 0 0; }
+.pt-sec { padding-top: 88px; }
+.pt-sec h2 { font-size: clamp(28px, 4vw, 42px); margin: 0; }
+.pt-grid { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.pt-grid h3 { font-size: 19px; margin: 0 0 6px; }
+.pt-grid p { margin: 0; color: var(--mut); font-size: 15px; }
+.pt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 24px; }
+.pt-list { margin: 8px 0 0; padding-left: 1.1em; color: var(--mut); }
+.pt-list li { margin: 4px 0; }
+.pt-list b { color: var(--ink); font-weight: 600; }
+.pt-steps { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; counter-reset: none; }
+.pt-steps li { background: var(--sf); border-radius: 18px; padding: 16px; display: grid; gap: 2px; }
+.pt-steps b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff; font-size: 14px; }
+.pt-steps span { font-weight: 700; margin-top: 8px; }
+.pt-steps small { color: var(--mut); font-size: 13px; }
+.pt-rate .axtile__num { color: var(--acc); }
+.pt-calc { margin: 8px 0 0; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.pt-calc div { display: flex; justify-content: space-between; gap: 12px; color: var(--mut); }
+.pt-calc dt, .pt-calc dd { margin: 0; }
+.pt-calc__sum { border-top: 1px solid var(--line); padding-top: 8px; color: var(--ink) !important; font-weight: 700; }
+.pt-note { color: var(--mut2); font-size: 14px; margin: 14px 0 0; }
+.pt-time { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.pt-time li { background: var(--sf); border-radius: 18px; padding: 20px; display: grid; gap: 6px; }
+.pt-time b { color: var(--acc); font-size: 18px; }
+.pt-time span { color: var(--mut); font-size: 15px; }
+.pt-faq { margin: 20px 0 0; display: grid; gap: 10px; }
+.pt-faq div { background: var(--sf); border-radius: 18px; padding: 18px 20px; }
+.pt-faq dt { font-weight: 700; }
+.pt-faq dd { margin: 6px 0 0; color: var(--mut); font-size: 15px; }
+.pt-form { margin-top: 22px; background: var(--sf); border-radius: 24px; padding: 24px; display: grid; gap: 16px; }
+.pt-fg { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pt-wide { grid-column: 1 / -1; }
+.pt-form textarea { width: 100%; padding: 12px 14px; font: inherit; font-size: 16px; border-radius: 12px; border: 1px solid transparent; background: var(--sf2); color: var(--ink); resize: vertical; }
+.pt-form textarea:focus { border-color: var(--link); outline: none; }
+.pt-form .fld { color: var(--mut); }
+.pt-send { justify-self: start; }
+.pt-send[disabled] { opacity: .6; }
+.pt-msg { margin: 0; min-height: 1.4em; font-size: 15px; }
+.pt-msg.ok { color: #5fd38d; }
+.pt-msg.err { color: #ff8a80; }
+.pt-form.done .pt-fg, .pt-form.done .agree, .pt-form.done .pt-send { display: none; }
+#apply { padding-bottom: 96px; }
+@media (max-width: 900px) { .pt-grid { grid-template-columns: 1fr 1fr; } .pt-steps { grid-template-columns: 1fr 1fr; } .pt-time { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .pt-hero { padding-top: 48px; } .pt-two, .pt-fg { grid-template-columns: 1fr; } .pt-grid { grid-template-columns: 1fr; } .pt-form { padding: 18px; } .pt-sec { padding-top: 64px; } }

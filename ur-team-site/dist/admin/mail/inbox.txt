@@ -1,0 +1,173 @@
+// 유어팀 메일 문의 → 관리자 문의함 자동 등록 (구글 앱스 스크립트)
+//
+// 하는 일 (10분마다):
+//   1) 새 메일 중 '문의'로 보이는 것만 ur-team.com 관리자 문의함에 넣고, 메일에 '문의-등록됨' 라벨을 붙입니다.
+//   2) 내가 메일로 답장했거나 손님이 다시 답하면 문의함에도 반영합니다 (24시간 미답변 알림이 정확해집니다).
+//   3) 스팸함에 들어간 홈페이지 상담 신청 메일(formsubmit.co)을 받은편지함으로 꺼냅니다.
+// 자동으로 못 알아본 문의는 메일에 '문의' 라벨을 붙이면 10분 안에 등록됩니다.
+//   4) 관리자 문의함에서 '메일로 보내기'를 누른 답장을 1분 안에 이 계정으로 보냅니다. 그 밖의 메일은 보내지 않습니다.
+// 메일을 지우지 않습니다. 광고 · 자동 메일의 내용은 홈페이지로 보내지 않습니다.
+//
+// 처음 한 번: 위쪽 함수 고르기에서 setup 을 고르고 '실행'을 누릅니다. 멈추려면 stop 을 실행합니다.
+// ※ KEY 는 비밀번호와 같습니다. 이 코드를 다른 사람에게 보내지 마세요.
+
+const SITE = "https://ur-team.com/api/lead/mail";
+const KEY = "__KEY__";
+const LABEL_ASK = "문의", LABEL_DONE = "문의-등록됨";
+const FIRST_DAYS = 14;
+
+function setup() {
+  stop();
+  GmailApp.getUserLabelByName(LABEL_ASK) || GmailApp.createLabel(LABEL_ASK);
+  GmailApp.getUserLabelByName(LABEL_DONE) || GmailApp.createLabel(LABEL_DONE);
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty("cursor", String(Date.now() - FIRST_DAYS * 864e5));
+  props.setProperty("backfillUntil", String(Date.now()));
+  call_({ op: "hello" }); // 연결 코드가 맞는지 먼저 확인
+  ScriptApp.newTrigger("scan").timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger("outbox").timeBased().everyMinutes(1).create();
+  const n = scan();
+  Logger.log("연결됐습니다. 지난 " + FIRST_DAYS + "일 메일에서 문의 " + n + "건을 문의함과 맞췄습니다. 이제 10분마다 저절로 돕니다.");
+}
+
+function stop() {
+  ScriptApp.getProjectTriggers().filter((t) => ["scan", "outbox"].includes(t.getHandlerFunction())).forEach((t) => ScriptApp.deleteTrigger(t));
+}
+
+function scan() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return 0;
+  try { return scan_(); } finally { lock.releaseLock(); }
+}
+
+// 관리자 문의함에서 보내기를 누른 답장 발송. 같은 답장은 절대 두 번 보내지 않는다:
+// 보내기 직전에 표시(try)를 남기고, 도중에 끊긴 것은 다시 보내지 않고 '보낸편지함 확인'으로 알린다.
+function outbox() {
+  const lock = LockService.getUserLock();
+  if (!lock.tryLock(1000)) return 0;
+  try { return outbox_(); } finally { lock.releaseLock(); }
+}
+
+function outbox_() {
+  const props = PropertiesService.getScriptProperties();
+  const j = call_({ op: "outbox", seen: props.getProperty("outSeen") || "" });
+  let n = 0;
+  for (const x of j.items || []) {
+    const k = "s:" + x.id, was = props.getProperty(k) || "";
+    let ok = was.indexOf("ok") === 0, err = "";
+    if (was && !ok) err = "보내는 도중 끊겼습니다. Gmail 보낸편지함에서 나갔는지 확인해 주세요.";
+    if (!was) {
+      props.setProperty(k, "try " + Date.now());
+      try { send_(x); ok = true; n++; props.setProperty(k, "ok " + Date.now()); }
+      catch (e) { err = String(e.message || e).slice(0, 200); }
+    }
+    call_({ op: "outdone", id: x.id, ok: ok, err: err });
+  }
+  if ((j.flag || "") !== (props.getProperty("outSeen") || "")) {
+    props.setProperty("outSeen", j.flag || "");
+    const all = props.getProperties(); // 한 달 지난 표시는 지운다
+    for (const k in all) if (k.indexOf("s:") === 0 && Date.now() - Number(all[k].split(" ")[1]) > 30 * 864e5) props.deleteProperty(k);
+  }
+  return n;
+}
+
+function send_(x) {
+  const opt = { name: "유어팀" };
+  let t = null;
+  try { t = x.tid ? GmailApp.getThreadById(x.tid) : null; } catch (e) { t = null; }
+  const from = t ? t.getMessages().filter((m) => !m.isDraft() && addr_(m.getFrom()) === x.to) : [];
+  if (from.length) from[from.length - 1].reply(x.body, opt); // 손님 메일에 이어서 답장
+  else GmailApp.sendEmail(x.to, x.subject, x.body, opt);
+}
+
+function scan_() {
+  const started = Date.now(), props = PropertiesService.getScriptProperties();
+  const cursor = Number(props.getProperty("cursor")) || started - 864e5;
+  const backfill = cursor < (Number(props.getProperty("backfillUntil")) || 0);
+  const r = call_({ op: "hello" }).rules;
+  const R = { own: new RegExp(r.own, "i"), skip: new RegExp(r.skip, "i"), ad: new RegExp(r.ad, "i"), want: new RegExp(r.want, "i") };
+  const done = GmailApp.getUserLabelByName(LABEL_DONE) || GmailApp.createLabel(LABEL_DONE);
+  const ask = GmailApp.getUserLabelByName(LABEL_ASK) || GmailApp.createLabel(LABEL_ASK);
+
+  try { GmailApp.search("in:spam from:formsubmit.co newer_than:30d", 0, 50).forEach((t) => t.moveToInbox()); }
+  catch (e) { Logger.log("스팸함 정리 실패(다음에 다시): " + e); }
+
+  // 지난번 이후 움직임이 있는 대화 + 사장님이 '문의' 라벨을 붙였는데 아직 등록 안 된 대화
+  const seen = {}, threads = [];
+  const add = (t, forced) => { const id = t.getId(); if (!seen[id]) { seen[id] = 1; threads.push({ t: t, forced: forced }); } };
+  ask.getThreads(0, 50).forEach((t) => { if (!has_(t, LABEL_DONE)) add(t, true); });
+  for (let i = 0; i < 1000; i += 100) {
+    const pg = GmailApp.search("after:" + Math.floor((cursor - 15 * 60e3) / 1000), i, 100);
+    pg.forEach((t) => add(t, false));
+    if (pg.length < 100) break;
+  }
+  const when = (x) => x.t.getLastMessageDate().getTime();
+  threads.sort((a, b) => (b.forced - a.forced) || when(a) - when(b)); // 오래된 것부터: 시간이 모자라면 다음 번에 이어서
+
+  let batch = [], sent = [], total = 0, reached = 0;
+  const flush = () => {
+    if (!batch.length && !sent.length) return;
+    const j = call_({ op: "sync", backfill: backfill, threads: batch, sent: sent });
+    (j.ids || []).forEach((id) => { const t = GmailApp.getThreadById(id); if (t && !has_(t, LABEL_DONE)) t.addLabel(done); });
+    total += (j.ids || []).length; batch = []; sent = [];
+  };
+  let cut = false;
+  for (const x of threads) {
+    if (Date.now() - started > 4 * 60e3) { cut = true; break; }
+    const v = read_(x.t, x.forced, R);
+    if (v && v.lead) batch.push(v.lead);
+    if (v && v.sent) sent.push(v.sent);
+    if (batch.length >= 15 || sent.length >= 60) flush();
+    if (!x.forced) reached = when(x);
+  }
+  flush(); // 여기까지 오류가 없을 때만 '어디까지 봤는지'를 옮긴다 → 실패하면 다음 번에 같은 곳부터 다시
+  if (!cut) props.setProperty("cursor", String(started));
+  else if (reached) props.setProperty("cursor", String(Math.max(cursor, reached)));
+  return total;
+}
+
+function read_(t, forced, R) {
+  const ms = t.getMessages().filter((m) => !m.isDraft() && !m.isInTrash());
+  if (!ms.length) return null;
+  const at = (m) => m.getDate().getTime(), mine = (m) => R.own.test(addr_(m.getFrom()));
+  const ins = ms.filter((m) => !mine(m)), outs = ms.filter(mine);
+  const lastIn = ins.length ? Math.max.apply(null, ins.map(at)) : 0, lastOut = outs.length ? Math.max.apply(null, outs.map(at)) : 0;
+  const known = has_(t, LABEL_DONE), first = ins[0];
+  const start = !mine(ms[0]); // 손님이 먼저 보낸 대화 (우리가 먼저 보낸 영업 메일의 답장은 라벨을 붙여야 등록)
+  if (known || forced || (start && first && wanted_(first, R))) {
+    const src = first || ms[0], who = first ? first.getFrom() : ms[0].getTo().split(",")[0];
+    const last = ins.length ? ins[ins.length - 1] : null;
+    return { lead: { tid: t.getId(), url: t.getPermalink(), subject: src.getSubject(), name: name_(who), email: addr_(who), at: at(src), in: lastIn, out: lastOut, n: ins.length,
+      text: body_(src).slice(0, 3500), last: last && last !== first ? body_(last).slice(0, 300) : "",
+      files: first ? first.getAttachments({ includeInlineImages: false }).slice(0, 10).map((f) => f.getName()) : [] } };
+  }
+  if (outs.length) { // 홈페이지로 문의한 손님에게 메일로 답한 경우 찾기: 받는 주소와 때만 보낸다 (내용은 보내지 않음)
+    const o = outs[outs.length - 1];
+    const to = (o.getTo() + "," + o.getCc()).split(",").map(addr_).filter((a) => a && !R.own.test(a)).slice(0, 10);
+    if (to.length) return { sent: { tid: t.getId(), url: t.getPermalink(), to: to, out: lastOut, in: lastIn } };
+  }
+  return null;
+}
+
+function wanted_(m, R) {
+  const from = addr_(m.getFrom()), subject = m.getSubject() || "";
+  if (!from || R.skip.test(from) || R.ad.test(subject)) return false;
+  if (m.getHeader("List-Unsubscribe") || /bulk|list|junk/i.test(m.getHeader("Precedence")) || /^auto/i.test(m.getHeader("Auto-Submitted"))) return false; // 뉴스레터 · 자동 메일
+  return R.want.test(subject + "\n" + body_(m).slice(0, 3000));
+}
+
+function has_(t, name) { return t.getLabels().some((l) => l.getName() === name); }
+function addr_(s) { const m = String(s || "").match(/[^\s<>"',;]+@[^\s<>"',;]+/); return m ? m[0].toLowerCase() : ""; }
+function name_(s) { const n = String(s || "").replace(/<[^>]*>/, "").replace(/"/g, "").trim(); return n || addr_(s); }
+function body_(m) { // 아래에 붙은 예전 메일(인용)은 뺀다
+  const s = String(m.getPlainBody() || "").replace(/\r/g, "");
+  const i = s.search(/\n(>|-{3,} ?(Original|원본)|On .{5,120}wrote:|.{5,100}님이 작성|보낸 ?사람 ?:)/);
+  return (i > 20 ? s.slice(0, i) : s).replace(/\n{3,}/g, "\n\n").trim();
+}
+function call_(o) {
+  const r = UrlFetchApp.fetch(SITE, { method: "post", contentType: "application/json", headers: { Authorization: "Bearer " + KEY }, payload: JSON.stringify(o), muteHttpExceptions: true });
+  const c = r.getResponseCode();
+  if (c === 401) throw new Error("연결 코드가 맞지 않습니다. 관리자 화면에서 코드를 새로 만들어 이 내용을 통째로 바꿔 주세요.");
+  if (c !== 200) throw new Error("홈페이지 응답 오류 " + c + " (다음 10분에 다시 시도합니다)");
+  return JSON.parse(r.getContentText());
+}

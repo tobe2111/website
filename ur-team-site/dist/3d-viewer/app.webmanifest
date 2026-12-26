@@ -1,0 +1,55 @@
+{
+  "id": "/3d-viewer/",
+  "name": "유어팀 3D 뷰어",
+  "short_name": "3D 뷰어",
+  "description": "STL · OBJ · 3MF · GLB · STEP 파일을 열고 치수를 재는 무료 3D 뷰어",
+  "lang": "ko",
+  "start_url": "/3d-viewer/?utm_source=viewer_app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#05060a",
+  "icons": [
+    {
+      "src": "/assets/img/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/img/favicon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/3d-viewer/",
+      "accept": {
+        "model/stl": [
+          ".stl"
+        ],
+        "model/obj": [
+          ".obj"
+        ],
+        "model/3mf": [
+          ".3mf"
+        ],
+        "model/gltf-binary": [
+          ".glb"
+        ],
+        "application/x-ply": [
+          ".ply"
+        ],
+        "model/step": [
+          ".step",
+          ".stp"
+        ],
+        "model/iges": [
+          ".iges",
+          ".igs"
+        ]
+      },
+      "launch_type": "single-client"
+    }
+  ]
+}

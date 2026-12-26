@@ -1,0 +1,150 @@
+# 유어팀 ur-team.com — 검색엔진과 AI 검색 서비스 모두 환영합니다.
+# AI 가 읽기 좋은 요약: https://ur-team.com/llms.txt
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Google 검색
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Bing · ChatGPT 검색의 바탕
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# 네이버 검색
+User-agent: Yeti
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# 다음 검색
+User-agent: Daumoa
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# OpenAI
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# ChatGPT 검색
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# ChatGPT 가 사용자 대신 읽을 때
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Perplexity
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Perplexity 가 사용자 대신 읽을 때
+User-agent: Perplexity-User
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Anthropic Claude
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Anthropic Claude
+User-agent: Claude-Web
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Claude 검색
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Claude 가 사용자 대신 읽을 때
+User-agent: Claude-User
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Gemini · Google AI
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Apple 검색 · Siri
+User-agent: Applebot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# Apple Intelligence
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+# 바이두 (중국 검색 · 중국 환자 · 수출 마케팅)
+User-agent: Baiduspider
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /q/
+Disallow: /order/
+
+Sitemap: https://ur-team.com/sitemap.xml
+Sitemap: https://ur-team.com/3d-printing/model-sitemap.xml
+
+#DaumWebMasterTool:04fa4f067ca7cf33de2d34650d03131e1bb8a393f6c385e2b31e5b2e0d8e6fbc:bP4otEqnO6ueGvsUbhOWPQ==

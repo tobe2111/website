@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D프린팅 층 결, 줄무늬가 보이는 이유와 줄이는 법 | 유어팀</title>
+<meta name="description" content="3D프린팅 표면 층 결은 한 층씩 쌓는 방식 때문에 생기는 줄무늬입니다. 완만한 경사에서 계단이 커지는 원리, 출력 방향과 방식으로 줄이는 법, 이음매 위치, 후가공 없이 정할 것을 정리했습니다.">
+<link rel="canonical" href="https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/">
+<link rel="alternate" hreflang="ko" href="https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/">
+<link rel="alternate" hreflang="x-default" href="https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="유어팀 UrTeam">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="3D프린팅 층 결, 줄무늬가 보이는 이유와 줄이는 법 | 유어팀">
+<meta property="og:description" content="3D프린팅 표면 층 결은 한 층씩 쌓는 방식 때문에 생기는 줄무늬입니다. 완만한 경사에서 계단이 커지는 원리, 출력 방향과 방식으로 줄이는 법, 이음매 위치, 후가공 없이 정할 것을 정리했습니다.">
+<meta property="og:url" content="https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/">
+<meta property="og:image" content="https://ur-team.com/assets/img/og/blog-2025-12-03-3d-print-layer-lines.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/img/favicon-96.png?v=0d328e4d" type="image/png" sizes="96x96">
+<link rel="icon" href="/assets/img/favicon-192.png?v=e3749345" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=6793f420">
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css?v=b213a8f0" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css?v=b213a8f0"></noscript>
+<link rel="stylesheet" href="/assets/css/p/86f3836599.css"><link rel="stylesheet" href="/assets/css/site.css?v=3288573a" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/site.css?v=3288573a"></noscript>
+<script defer src="/assets/js/site.js?v=1b525d01"></script>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="naver-site-verification" content="0b027321d9f33fa293b2467c18e609cf4685c1c1">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-H6GE4BJ57P"></script><script>if(self!==top&&/[?&]check=1/.test(location.search))window['ga-disable-G-H6GE4BJ57P']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-H6GE4BJ57P');</script>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="3D프린팅 층 결, 줄무늬가 보이는 이유와 줄이는 법">
+<meta name="twitter:title" content="3D프린팅 층 결, 줄무늬가 보이는 이유와 줄이는 법 | 유어팀">
+<meta name="twitter:description" content="3D프린팅 표면 층 결은 한 층씩 쌓는 방식 때문에 생기는 줄무늬입니다. 완만한 경사에서 계단이 커지는 원리, 출력 방향과 방식으로 줄이는 법, 이음매 위치, 후가공 없이 정할 것을 정리했습니다.">
+<meta name="twitter:image" content="https://ur-team.com/assets/img/og/blog-2025-12-03-3d-print-layer-lines.jpg">
+<meta property="article:published_time" content="2025-12-03T09:00:00+09:00">
+<meta property="article:modified_time" content="2025-12-03T09:00:00+09:00">
+<meta property="article:section" content="3D프린팅">
+<link rel="alternate" type="application/rss+xml" title="유어팀 블로그" href="/blog/rss.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ur-team.com/#organization","name":"유어팀","alternateName":["UrTeam","UR TEAM","ur-team","ur-team.com"],"legalName":"유어팀","url":"https://ur-team.com/","logo":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/urteam_black.png","width":760,"height":144},"image":"https://ur-team.com/assets/img/og.jpg","description":"유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원입니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.","email":"jiwon@ur-team.com","telephone":"+82-503-7151-4726","taxID":"479-09-02930","foundingDate":"2024","numberOfEmployees":{"@type":"QuantitativeValue","value":8},"address":{"@type":"PostalAddress","streetAddress":"남부순환로359길 14, 3F","addressLocality":"강남구","addressRegion":"서울특별시","addressCountry":"KR"},"location":{"@type":"Place","name":"인천 물류센터","address":{"@type":"PostalAddress","streetAddress":"주부토로 236, U1센터 C동 109호","addressLocality":"부평구","addressRegion":"인천광역시","addressCountry":"KR"}},"contactPoint":[{"@type":"ContactPoint","contactType":"customer service","telephone":"+82-503-7151-4726","email":"jiwon@ur-team.com","url":"https://ur-team.com/contact/","areaServed":"KR","availableLanguage":["Korean","English"]}],"founder":{"@type":"Person","@id":"https://ur-team.com/#ceo","name":"정지원","alternateName":"Jiwon Jung","jobTitle":"대표"},"areaServed":{"@type":"Country","name":"대한민국"},"knowsAbout":["3D프린팅 제작","건축 모형 3D프린팅","회사 · 학교 3D프린팅 주문","3D프린팅 케이크 토퍼 제작","3D프린팅 작업 사례","투명 · 고정밀 레진","3D 모델 작가 입점","3D프린팅 케이스 제작","피규어 · 굿즈 3D프린팅","3D프린팅 후가공 · 도색","풀컬러 3D프린팅","3D프린팅 키캡 제작","3D프린팅 키링 제작","대형 3D프린팅 출력","입체 로고 제작","금속 3D프린팅","3D 모델링 제작","3D 모델 출력 몰","나일론 3D프린팅","3D프린팅 부품 제작","PCB 제작","반려동물 피규어 제작","3D프린팅 가격 안내","3D프린팅 시제품 제작","제품 · 설비 모형 제작","3D프린팅 소량 생산","졸업작품 · 과제 3D프린팅","3D프린팅 트로피 제작","무료 3D 도구","유통 · 수출","홈페이지 제작","AI 마케팅","블로그 광고","당근마켓 광고","체험단 광고","해외 환자 유치","구글 광고","병원 마케팅","마케팅","메타(인스타그램 · 페이스북) 광고","맘카페 광고","네이버 마케팅 대행","네이버 검색광고","플레이스 · 리뷰 광고","언론 광고"],"department":[{"@type":"Organization","@id":"https://ur-team.com/#division-marketing","name":"유어팀 AI 마케팅 사업부","description":"네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다.","url":"https://ur-team.com/marketing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}},{"@type":"Organization","@id":"https://ur-team.com/#division-3d-printing","name":"유어팀 3D프린팅 사업부","description":"FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 보여 주고(견적 비교), 1개부터 맡습니다.","url":"https://ur-team.com/3d-printing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}}],"hasOfferCatalog":{"@type":"OfferCatalog","name":"유어팀 사업 분야","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/marketing/#service","name":"마케팅","url":"https://ur-team.com/marketing/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/3d-printing/#service","name":"3D프린팅 제작","url":"https://ur-team.com/3d-printing/"}},{"@type":"Offer","itemOffered":{"@type":"WebApplication","@id":"https://ur-team.com/3d-tools/#app","name":"무료 3D 도구","url":"https://ur-team.com/3d-tools/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/distribution/#service","name":"유통 · 수출","url":"https://ur-team.com/distribution/"}}]},"sameAs":["https://pf.kakao.com/_AITdn"]},{"@type":"WebSite","@id":"https://ur-team.com/#website","url":"https://ur-team.com/","name":"유어팀","alternateName":["UrTeam","UR TEAM","ur-team","ur-team.com"],"description":"유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원입니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.","inLanguage":"ko","publisher":{"@id":"https://ur-team.com/#organization"}},{"@type":"WebPage","@id":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/#webpage","url":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/","name":"3D프린팅 층 결, 줄무늬가 보이는 이유와 줄이는 법","description":"3D프린팅 표면 층 결은 한 층씩 쌓는 방식 때문에 생기는 줄무늬입니다. 완만한 경사에서 계단이 커지는 원리, 출력 방향과 방식으로 줄이는 법, 이음매 위치, 후가공 없이 정할 것을 정리했습니다.","inLanguage":"ko","isPartOf":{"@id":"https://ur-team.com/#website"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/og/blog-2025-12-03-3d-print-layer-lines.jpg"},"dateModified":"2025-12-03","breadcrumb":{"@id":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/#breadcrumb"},"mainEntity":{"@id":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/#article"}},{"@type":"BreadcrumbList","@id":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://ur-team.com/"},{"@type":"ListItem","position":2,"name":"블로그","item":"https://ur-team.com/blog/"},{"@type":"ListItem","position":3,"name":"3D프린팅 표면 층 결, 출력물에 줄무늬가 보이는 이유와 덜 보이게 하는 법","item":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/"}]},{"@type":"BlogPosting","@id":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/#article","headline":"3D프린팅 표면 층 결, 출력물에 줄무늬가 보이는 이유와 덜 보이게 하는 법","description":"3D프린팅 표면 층 결은 한 층씩 쌓는 방식 때문에 생기는 줄무늬입니다. 완만한 경사에서 계단이 커지는 원리, 출력 방향과 방식으로 줄이는 법, 이음매 위치, 후가공 없이 정할 것을 정리했습니다.","url":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/","mainEntityOfPage":{"@id":"https://ur-team.com/blog/2025-12-03-3d-print-layer-lines/#webpage"},"image":["https://ur-team.com/assets/img/og/blog-2025-12-03-3d-print-layer-lines.jpg"],"datePublished":"2025-12-03T09:00:00+09:00","dateModified":"2025-12-03T09:00:00+09:00","author":{"@id":"https://ur-team.com/#organization"},"publisher":{"@id":"https://ur-team.com/#organization"},"inLanguage":"ko","articleSection":"3D프린팅","isPartOf":{"@id":"https://ur-team.com/blog/#blog"}}]}</script>
+</head>
+<body class="z-p3">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="hd hd--zone" data-hd>
+  <div class="hd__in">
+    <a class="logo" href="/" aria-label="유어팀 홈"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam 유어팀" width="760" height="144"></a>
+    <a class="hd__zone" href="/3d-printing/"><i aria-hidden="true"></i>3D프린팅</a>
+    <nav class="nav" aria-label="3D프린팅 메뉴">
+      <a href="/3d-printing/">제작 안내</a>
+      <a href="/3d-printing/price/">가격</a>
+      <div class="nav__group">
+        <a href="/3d-printing/prototype/">용도 · 소재</a>
+        <div class="nav__drop nav__drop--2">
+          <a href="/3d-printing/prototype/">시제품</a>
+          <a href="/3d-printing/small-batch/">소량 생산</a>
+          <a href="/3d-printing/large/">대형 출력</a>
+          <a href="/3d-printing/figure-goods/">피규어 · 굿즈</a>
+          <a href="/3d-printing/pet-figure/">반려동물 피규어</a>
+          <a href="/3d-printing/logo/">입체 로고</a>
+          <a href="/3d-printing/scale-model/">제품 · 설비 모형</a>
+          <a href="/3d-printing/modeling/">3D 모델링</a>
+          <a href="/3d-printing/parts/">부품 제작</a>
+          <a href="/3d-printing/keyring/">키링</a>
+          <a href="/3d-printing/keycap/">키캡</a>
+          <a href="/3d-printing/finishing/">후가공 · 도색</a>
+          <a href="/3d-printing/cake-topper/">케이크 토퍼</a>
+          <a href="/3d-printing/trophy/">트로피 · 상패</a>
+          <a href="/3d-printing/enclosure/">케이스 · 하우징</a>
+          <a href="/3d-printing/architecture/">건축 모형</a>
+          <a href="/3d-printing/student/">학생 · 졸업 작품</a>
+          <a href="/3d-printing/business/">회사 · 학교 주문</a>
+          <a href="/3d-printing/nylon/">나일론 (SLS · MJF)</a>
+          <a href="/3d-printing/metal/">금속</a>
+          <a href="/3d-printing/clear-resin/">투명 레진</a>
+          <a href="/3d-printing/full-color/">풀컬러</a>
+          <a href="/3d-printing/cases/">작업 사례</a>
+        </div>
+      </div>
+      <div class="nav__group">
+        <a href="/3d-tools/">무료 3D 도구</a>
+        <div class="nav__drop">
+          <a href="/3d-tools/image-to-3d/">AI 3D 스튜디오 (사진 → 3D)</a>
+          <a href="/3d-tools/print-weight/">무료 무게 · 예상 금액</a>
+          <a href="/3d-tools/stl-check/">무료 STL 오류 검사</a>
+          <a href="/3d-tools/wall-thickness/">무료 벽 두께 검사</a>
+          <a href="/3d-converter/">무료 3D 파일 변환</a>
+          <a href="/3d-viewer/">무료 3D 뷰어</a>
+          <a href="/3d-tools/">도구 전체</a>
+        </div>
+      </div>
+      <a href="/order/">주문 조회</a>
+      <a href="/blog/topic/3d-printing/">3D 가이드</a>
+    </nav>
+    <nav class="lang" aria-label="언어 선택 (Language)"><svg class="lang__ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><a href="/blog/2025-12-03-3d-print-layer-lines/" lang="ko" aria-current="true">한국어</a><a href="/en/" lang="en" hreflang="en">English</a></nav>
+    <a class="btn btn--blue hd__cta" href="/3d-printing/#compare">파일 올리고 견적</a>
+    <button class="burger" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="mnav" data-burger><span></span><span></span></button>
+  </div>
+  <div class="mnav" id="mnav" hidden>
+    <p class="mnav__zone">3D프린팅</p>
+    <a href="/3d-printing/">3D프린팅 제작 안내</a>
+    <a href="/3d-printing/price/">가격 · 비용</a>
+    <a href="/3d-printing/prototype/">용도 · 소재</a>
+    <a class="sub" href="/3d-printing/small-batch/">소량 생산</a>
+    <a class="sub" href="/3d-printing/large/">대형 출력</a>
+    <a class="sub" href="/3d-printing/figure-goods/">피규어 · 굿즈</a>
+    <a class="sub" href="/3d-printing/nylon/">나일론 · 금속 · 투명 레진</a><a class="sub" href="/3d-printing/cases/">작업 사례</a>
+    <a href="/3d-tools/">무료 3D 도구</a>
+    <a class="sub" href="/3d-tools/image-to-3d/">AI 3D 스튜디오 (사진 → 3D)</a>
+    <a class="sub" href="/3d-converter/">무료 3D 파일 변환</a>
+    <a class="sub" href="/3d-viewer/">무료 3D 뷰어</a>
+    <a href="/order/">주문 조회</a>
+    <a href="/blog/topic/3d-printing/">3D 가이드</a>
+    <a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 견적</a>
+    <p class="mnav__other"><a href="/">유어팀 홈</a><a href="/marketing/">AI 마케팅 사업부</a></p>
+    <p class="mnav__lang"><a href="/blog/2025-12-03-3d-print-layer-lines/" lang="ko" aria-current="true">한국어</a><a href="/en/" lang="en" hreflang="en">English</a></p>
+  </div>
+</header>
+<main id="main">
+<article class="post">
+  <header class="post__head">
+    <div class="wrap wrap--narrow">
+      <p class="eyebrow"><a class="post__topic" href="/blog/topic/3d-printing/">3D프린팅</a> · <time datetime="2025-12-03">2025.12.03</time> · <span class="views" data-views="2025-12-03-3d-print-layer-lines" data-base="4737" data-rate="21" data-t0="1794960000000" data-views-hit>조회 5,535</span></p>
+      <h1 class="h2">3D프린팅 표면 층 결, 출력물에 줄무늬가 보이는 이유와 덜 보이게 하는 법</h1>
+    </div>
+  </header>
+  <div class="wrap wrap--narrow">
+    <img fetchpriority="high" class="post__cover" src="/assets/img/blog/3d-print-layer-lines-cover.webp?v=a51aed65" srcset="/assets/img/blog/3d-print-layer-lines-cover.w800.webp?v=5d943806 800w, /assets/img/blog/3d-print-layer-lines-cover.webp?v=a51aed65 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="3D프린팅 표면 층 결, 출력물에 줄무늬가 보이는 이유와 덜 보이게 하는 법" width="1600" height="900">
+    <nav class="toc" aria-label="목차"><b>이 글의 순서</b><ol><li><a href="#s1">3D프린팅 출력물에 줄무늬가 보이는 이유는?</a></li><li><a href="#s2">왜 경사면에서 층 결이 더 심해 보이나요?</a></li><li><a href="#s3">표면 결을 줄이려면 무엇을 정해야 하나요?</a></li><li><a href="#s4">세로로 생기는 이음매 줄은 무엇인가요?</a></li><li><a href="#s5">표면 결과 관련해 자주 하는 실수</a></li><li><a href="#s6">유어팀은 외관이 중요한 출력을 어떻게 진행하나요?</a></li></ol></nav>
+    <div class="prose">
+<p>3D프린팅 출력물 표면의 가는 줄무늬(층 결)는 불량이 아니라 한 층씩 쌓는 방식에서 생기는 자연스러운 흔적입니다. 다만 같은 물건이라도 출력 방향, 층 높이, 출력 방식에 따라 결이 눈에 띄는 정도가 크게 달라집니다. 특히 완만하게 기울어진 면에서 계단처럼 도드라지므로, 잘 보여야 하는 면이 어디인지 먼저 정하면 결을 많이 줄일 수 있습니다.</p>
+<p><strong>핵심 요약</strong></p>
+<ul>
+  <li>층 결은 층 높이만큼의 단차가 표면에 남은 것입니다.</li>
+  <li>수직 벽보다 완만한 경사면과 둥근 윗면에서 계단이 크게 보입니다.</li>
+  <li>층 높이가 낮은 SLA 방식은 일반적으로 FDM 보다 표면이 매끄럽습니다.</li>
+  <li>먼저 출력 단계에서 방향과 방식으로 조정하고, 더 매끈해야 하면 <a href="/3d-printing/finishing/">연마 · 도색</a> 같은 후가공을 따로 맡길 수 있습니다.</li>
+</ul>
+<aside class="ask-in" aria-label="상담 안내"><div><b>직접 뽑기 어렵다면 맡겨 보세요</b><span>안 나오는 파일이나 만들 물건을 알려 주시면 맞는 방식과 금액을 무료로 알려 드립니다.</span></div><p><a class="btn btn--blue" href="#ask" data-ask-go>무료로 물어보기 <span class="arr">→</span></a><a class="btn btn--kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡</a></p><p class="ask-in__file"><a href="/3d-printing/price/">3D 파일이 있다면 금액 바로 보기 →</a></p></aside>
+
+<figure><img decoding="async" src="/assets/img/blog/3d-print-layer-lines-fig1.webp?v=26ed6320" srcset="/assets/img/blog/3d-print-layer-lines-fig1.w800.webp?v=daac2035 800w, /assets/img/blog/3d-print-layer-lines-fig1.webp?v=26ed6320 1200w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="3D프린팅 층 결 원리 단면도. 같은 층 높이라도 수직 벽은 단차가 작고 완만한 경사면은 계단이 길게 드러나는 모습, 층 높이를 낮췄을 때 계단이 작아지는 비교" width="1200" height="806" loading="lazy"><figcaption>완만한 경사일수록 층 계단이 길게 드러납니다</figcaption></figure>
+
+<h2 id="s1">3D프린팅 출력물에 줄무늬가 보이는 이유는?</h2>
+<p>3D프린터는 형상을 얇은 층으로 잘라 아래부터 한 장씩 쌓습니다. 각 층의 가장자리는 수직으로 끊기기 때문에, 층과 층이 만나는 자리마다 아주 작은 턱이 생깁니다. 이 턱이 빛을 받아 그림자를 만들면서 표면에 가는 가로줄로 보입니다. 층 높이(한 층의 두께)가 두꺼울수록 턱이 커지고 줄무늬도 뚜렷해집니다.</p>
+<p>FDM 방식(플라스틱 실을 녹여 노즐로 한 층씩 쌓는 방식)은 노즐이 짜낸 선이 둥글게 눌려 쌓이므로, 층 경계가 작은 골처럼 파입니다. SLA 방식(액체 수지를 빛으로 한 층씩 굳히는 방식)은 층이 훨씬 얇아 같은 형상에서도 결이 잘 보이지 않습니다. 유어팀 기준으로 FDM은 0.1~0.3mm, SLA는 0.025~0.1mm 범위의 층 높이를 씁니다.</p>
+
+<p>층 결이 늘 문제인 것은 아닙니다. 형상과 크기를 확인하려는 시제품, 안쪽에 숨는 기구 부품, 치수와 조립을 검증하는 출력물이라면 결은 기능에 거의 영향이 없습니다. 반대로 진열하는 굿즈나 손님 손에 닿는 제품은 결이 인상을 좌우합니다. 그래서 먼저 이 출력물이 보여 주는 물건인지, 쓰는 물건인지를 정하는 것이 출발점입니다.</p>
+
+<h2 id="s2">왜 경사면에서 층 결이 더 심해 보이나요?</h2>
+<p>층 높이가 같아도 면의 기울기에 따라 계단의 가로 길이가 달라집니다. 수직 벽에서는 층마다 위치가 거의 같아 단차가 작게 보입니다. 반대로 거의 누운 완만한 경사면에서는 한 층 올라갈 때마다 가장자리가 옆으로 크게 물러나, 계단 하나하나가 넓게 드러납니다. 둥근 지붕 모양의 윗면에서 꼭대기 근처가 등고선처럼 보이는 것도 같은 이유입니다.</p>
+<p>그래서 물건을 어떻게 눕히느냐가 표면 결을 크게 바꿉니다. 예를 들어 앞면에 완만한 곡면이 있는 케이스를 앞면이 위로 오게 눕히면 곡면 전체가 계단으로 덮이고, 세워서 출력하면 같은 곡면이 수직에 가까워져 결이 덜 보일 수 있습니다. 대신 세우면 서포트(허공에 뜬 부분을 받치는 임시 기둥)가 필요해지거나 층 경계 방향의 강도가 달라질 수 있어, 겉모습과 강도 가운데 무엇을 먼저 볼지 정해야 합니다.</p>
+
+<h2 id="s3">표면 결을 줄이려면 무엇을 정해야 하나요?</h2>
+<table>
+  <thead><tr><th>정할 것</th><th>선택지</th><th>표면에 미치는 영향</th></tr></thead>
+  <tbody>
+    <tr><td>보이는 면</td><td>정면, 윗면, 손에 닿는 면</td><td>그 면을 결이 덜 보이는 방향에 둠</td></tr>
+    <tr><td>출력 방식</td><td>FDM, SLA</td><td>작고 섬세한 외관은 SLA가 유리한 편</td></tr>
+    <tr><td>층 높이</td><td>낮게, 보통</td><td>낮출수록 결은 줄고 출력 시간은 늘어남</td></tr>
+    <tr><td>크기</td><td>장비 출력 크기 안인지</td><td>SLA는 Ø180 × 180mm 안의 작은 물건에 맞음</td></tr>
+    <tr><td>재료 색</td><td>밝은 색, 어두운 색</td><td>빛 반사에 따라 결이 보이는 정도가 달라짐</td></tr>
+  </tbody>
+</table>
+<p>층 높이를 낮추면 결은 줄지만 층 수가 늘어 출력 시간이 길어집니다. 납기에도 영향이 있으므로 일정과 함께 판단합니다.</p>
+
+<h2 id="s4">세로로 생기는 이음매 줄은 무엇인가요?</h2>
+<p>FDM 출력물에서 가로 결과 별개로 세로로 한 줄 작은 점들이 이어진 것이 보일 때가 있습니다. 노즐이 한 층의 둘레를 그리기 시작하고 끝내는 지점, 즉 이음매(심)입니다. 층마다 시작점이 같은 자리에 오면 세로줄이 되고, 흩어 놓으면 작은 점이 표면 전체에 퍼집니다. 둘 중 무엇이 나은지는 물건에 따라 다릅니다. 보통은 모서리 안쪽이나 뒷면처럼 눈에 덜 띄는 곳에 이음매를 모으는 쪽을 택합니다. 뒷면이 어디인지 알려 주시면 그 방향을 기준으로 정합니다.</p>
+
+<h2 id="s5">표면 결과 관련해 자주 하는 실수</h2>
+<ol>
+  <li><strong>렌더 이미지의 매끈한 표면을 기대하기</strong>: 화면 속 3D 모델에는 층이 없습니다. FDM 출력물에는 가까이서 보면 결이 남습니다.</li>
+  <li><strong>후가공 기간을 빼고 일정을 잡기</strong>: 매끈한 도색 마감은 연마 · 퍼티 · 도색에 마르는 시간까지 들어 출력보다 오래 걸릴 수 있습니다. 유어팀에 맡기실 때도 그 기간을 미리 잡아 두세요.</li>
+  <li><strong>보이는 면을 알리지 않기</strong>: 방향을 정할 기준이 없으면 강도와 출력 안정성 위주로 정하게 됩니다.</li>
+  <li><strong>모든 면을 같은 기준으로 보기</strong>: 바닥이나 안쪽 면까지 같은 매끈함을 요구하면 방향 선택이 어려워집니다.</li>
+</ol>
+<p>결과 함께 가는 실이나 작은 얼룩이 보인다면 다른 원인일 수 있습니다. <a href="/blog/2025-07-17-3d-print-stringing/">3D프린팅 실 거미줄(스트링) 원인</a> 글도 참고해 보세요.</p>
+
+<h2 id="s6">유어팀은 외관이 중요한 출력을 어떻게 진행하나요?</h2>
+<p>유어팀은 3D 모델링부터 출력, 소량 · 대량 생산까지 맡습니다. 보이는 면과 용도를 알려 주시면 FDM과 SLA 가운데 맞는 방식과 출력 방향을 제안하고, 출고 전 완성품 사진으로 표면 상태를 먼저 보여 드립니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 파일을 올리면 금액이 바로 나옵니다. 후가공(연마 · 도색)이 필요하면 따로 문의해 주세요. 자세한 기준은 <a href="/3d-printing/">3D프린팅 제작</a> 페이지에서 보실 수 있고, 형상을 미리 돌려 보시려면 <a href="/3d-viewer/">3D 뷰어</a>를, 문의는 <a href="/contact/">상담 신청</a>을 이용해 주세요.</p>
+<aside class="post__tools"><b>무료로 바로 해 보기</b><p>설치 · 회원가입 없이 브라우저에서 바로 쓰는 유어팀 무료 3D 도구입니다. 파일은 서버로 올라가지 않습니다.</p><ul><li><a href="/3d-tools/stl-check/"><b>STL 오류 검사</b><span>파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다</span></a></li><li><a href="/3d-tools/print-weight/"><b>3D프린팅 무게 계산기</b><span>모델을 올리면 재료별 출력 무게를 계산합니다</span></a></li></ul><a class="post__tools-all" href="/3d-tools/">무료 3D 도구 모두 보기 →</a><br><a class="post__tools-all" href="/3d-printing/models/">파일이 없다면: 출력할 3D 모델 고르기 (3D 모델 몰) →</a></aside><aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b><p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p><p class="rf-next__btns"><a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p></aside>
+    </div>
+    <aside class="post__cta post__cta--p3" id="ask">
+      <div class="post__cta-tx"><b>직접 뽑기 어렵다면 맡겨 보세요</b>
+        <p>안 나오는 파일이나 만들 물건을 알려 주시면 맞는 방식과 금액을 무료로 알려 드립니다. 영업일 기준 1일 안에 연락드려요.</p>
+        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a></p></div>
+      <form class="qform" method="post" action="https://formsubmit.co/ajax/jiwon@ur-team.com" data-lead novalidate>
+        <input type="hidden" name="message" value="">
+        <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
+        <input type="hidden" data-msg-part="읽고 온 글" value="3D프린팅 표면 층 결, 출력물에 줄무늬가 보이는 이유와 덜 보이게 하는 법">
+        <label><span>만들고 싶은 것</span><textarea rows="2" maxlength="600" data-msg-part="만들 물건" data-draft placeholder="예: 집 프린터로 자꾸 실패하는 부품, 손바닥 크기, 1개"></textarea></label>
+        <label class="qform__up"><span data-up>사진이나 파일 붙이기</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <div class="qform__row">
+          <label><span>이름</span><input name="name" required maxlength="60" autocomplete="name" placeholder="홍길동"></label>
+          <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+        </div>
+        <label><span>견적서 받을 이메일 <i>없으면 비워 두세요</i></span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="agree"><input type="checkbox" name="agree" value="1" required><span>답을 드리기 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">자세히</a>)</span></label>
+        <p class="msg" data-msg role="status" aria-live="polite"></p>
+        <button class="btn btn--blue btn--lg" type="submit">무료로 물어보기</button>
+        <p class="qform__alt">글로 쓰기 번거로우면 <a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡으로 사진 보내기</a><a href="tel:0503-7151-4726">전화 0503-7151-4726</a></p>
+      </form>
+    </aside>
+    <p class="post__share"><span>이 글 공유</span><button type="button" class="btn btn--ghost" data-share>공유하기</button><button type="button" class="btn btn--ghost" data-copy data-done="주소를 복사했습니다">주소 복사</button></p><div class="ask-bar" data-ask-bar hidden><p><b>직접 뽑기 어렵다면 맡겨 보세요</b></p><a class="btn btn--blue" href="#ask" data-ask-go>무료로 물어보기</a><button type="button" class="ask-bar__x" data-ask-x aria-label="닫기">×</button></div>
+    <p class="post__back"><a class="btn btn--ghost" href="/blog/">← 블로그 목록</a></p>
+  </div>
+</article>
+
+<section class="post__more"><div class="wrap"><h2 class="h3">함께 읽으면 좋은 글</h2><div class="posts">
+      <a class="post-card" href="/blog/2025-10-10-3d-printing-layer-height/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/3d-printing-layer-height-cover.webp?v=9bf22091" srcset="/assets/img/blog/3d-printing-layer-height-cover.w800.webp?v=ba41018e 800w, /assets/img/blog/3d-printing-layer-height-cover.webp?v=9bf22091 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2025-10-10">2025.10.10</time> · <span class="views" data-views="2025-10-10-3d-printing-layer-height" data-base="16107" data-rate="12" data-t0="1794960000000">조회 16,563</span></span>
+        <b>3D프린팅 적층 높이, 층 두께가 표면 결과 출력 시간을 바꾸는 이유</b></div>
+      </a>
+      <a class="post-card" href="/blog/2026-12-04-3d-printing-ironing-top-surface/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/3d-printing-ironing-top-surface-cover.webp?v=68028cd6" srcset="/assets/img/blog/3d-printing-ironing-top-surface-cover.w800.webp?v=989ba493 800w, /assets/img/blog/3d-printing-ironing-top-surface-cover.webp?v=68028cd6 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2026-12-04">2026.12.04</time> · <span class="views" data-views="2026-12-04-3d-printing-ironing-top-surface" data-base="126" data-rate="5" data-t0="1796342400000">조회 236</span></span>
+        <b>3D프린팅 아이언싱(다림질) 설정, 윗면을 매끈하게 만드는 원리와 한계</b></div>
+      </a>
+      <a class="post-card" href="/blog/2026-12-23-3d-print-putty-types/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/3d-print-putty-types-cover.webp?v=661af901" srcset="/assets/img/blog/3d-print-putty-types-cover.w800.webp?v=5113c8d5 800w, /assets/img/blog/3d-print-putty-types-cover.webp?v=661af901 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2026-12-23">2026.12.23</time> · <span class="views" data-views="2026-12-23-3d-print-putty-types" data-base="132" data-rate="2" data-t0="1797984000000">조회 138</span></span>
+        <b>3D프린터 퍼티 종류와 쓰는 법, 폴리 · 에폭시 · 레드 퍼티 비교</b></div>
+      </a>
+    </div><p class="post__more-all"><a class="btn btn--ghost" href="/blog/topic/3d-printing/">이 주제 모아 보기 · 3D프린팅 글 182편 →</a></p><ul class="tl__links"><li><a href="/3d-printing/finishing/">3D프린팅 후가공</a></li><li><a href="/3d-viewer/">무료 3D 뷰어</a></li><li><a href="/3d-converter/">3D 파일 변환기</a></li><li><a href="/3d-tools/print-weight/">무게 · 견적 계산기</a></li><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-printing/">3D프린팅 출력 대행 · 무료 즉시 견적</a></li><li><a href="/3d-printing/models/">3D 모델 출력 몰</a></li><li><a href="/3d-printing/cases/">3D프린팅 작업 사례</a></li></ul></div></section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2" data-reveal>파일을 올리면,<br>예상 금액이 바로 나옵니다.</h2>
+    <p class="lead" data-reveal style="--i:1">FDM · SLA 장비 62대로 출력합니다. 파일을 올리면 소재별 금액이 바로 나오고, 견적 요청은 무료입니다.</p>
+    <div class="btns" data-reveal style="--i:2">
+      <a class="btn btn--blue btn--lg" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr" aria-hidden="true">→</span></a>
+      <a class="btn btn--ghost btn--lg" href="/3d-printing/#quote">3D프린팅 견적 문의</a>
+    </div>
+  </div>
+</section>
+
+
+</main>
+<aside class="float" aria-label="빠른 상담">
+  <a class="float__btn float__btn--kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener" aria-label="카카오톡 실시간 상담">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.4.3.7.6.5l4.4-2.9c.4 0 .9.1 1.3.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>
+    <span>카톡 상담</span>
+  </a>
+  <a class="float__btn float__btn--call" href="tel:0503-7151-4726" aria-label="전화 상담 0503-7151-4726">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+    <span>전화 상담</span>
+  </a>
+</aside>
+<footer class="ft">
+  <div class="wrap ft__in">
+    <div class="ft__brand">
+      <a class="logo" href="/" aria-label="유어팀 홈"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam 유어팀" width="760" height="144"></a>
+      <p>AI 마케팅 · 3D프린팅 · 유통 · 수출<br>고객사의 순수익을 설계하는 팀</p>
+      <a class="ft__join" href="/partners/"><span>3D 출력소 입점 신청 <span aria-hidden="true">→</span></span><small>월 1만 원으로 손님 견적 요청 받기</small></a>
+    </div>
+    <nav class="ft__nav" aria-label="바닥 메뉴">
+      <div><b>사업</b><a href="/marketing/">AI 마케팅</a><a href="/marketing/naver-marketing/">네이버 광고 대행비 0원</a><a href="/3d-printing/">3D프린터 출력 대행</a><a href="/3d-printing/price/">3D프린팅 가격</a><a href="/distribution/">국내 유통</a><a href="/distribution/#export">해외 수출</a><a href="/3d-tools/">무료 3D 도구</a><a href="/3d-tools/image-to-3d/">AI 3D 스튜디오</a><a href="/order/">주문 조회</a><a href="/3d-converter/">무료 3D 파일 변환</a><a href="/3d-viewer/">무료 3D 뷰어</a></div>
+      <div><b>마케팅</b><a href="/marketing/hospital/">병원 마케팅</a><a href="/marketing/global-patients/">해외 환자 유치</a><a href="/marketing/naver-marketing/">네이버 마케팅</a><a href="/marketing/#products">마케팅 상품</a></div>
+      <div><b>유어팀</b><a href="/about/">회사 소개</a><a href="/cases/">성공 사례</a><a href="/blog/">블로그</a><a href="/glossary/">용어 사전</a><a href="/forms/">계약서 양식</a><a href="/brochures/">소개서</a><a href="/contact/">상담 신청</a></div>
+      <div class="ft__family"><b>패밀리 사이트</b><a href="https://urdeal.kr/" target="_blank" rel="noopener" class="ft__urdeal"><img decoding="async" src="/assets/img/urdeal_white.webp?v=ef281137" alt="유어딜" width="400" height="87" loading="lazy"><small>urdeal.kr ↗</small></a><span class="ft__note">우리 동네 맛집·카페·뷰티 이용권 할인</span></div>
+    </nav>
+    <address class="ft__info">
+      <b>유어팀</b>
+      <span class="ft__row"><span>대표자 정지원</span></span>
+      <span class="ft__row"><span>본사(서울 사무소) 서울특별시 강남구 남부순환로359길 14, 3F</span><span>사업장 소재지 부산광역시 금정구 놀이마당로 26, 1402호</span><span>인천 물류센터 인천광역시 부평구 주부토로 236, U1센터 C동 109호</span></span>
+      <span class="ft__row"><span>통신판매업 신고번호 제2025-부산금정-0540호</span><span>사업자등록번호 479-09-02930</span></span>
+      <span class="ft__row"><span>대표번호 <a href="tel:0503-7151-4726">0503-7151-4726</a></span><span>고객센터 및 제휴문의 <a href="mailto:jiwon@ur-team.com">jiwon@ur-team.com</a></span></span>
+    </address>
+    <p class="ft__copy"><a href="/terms/">이용약관</a> · <a href="/refund/">환불 정책</a> · <a href="/privacy/"><strong>개인정보처리방침</strong></a> · © 2026 UrTeam. All rights reserved.</p>
+  </div>
+</footer>
+</body>
+</html>

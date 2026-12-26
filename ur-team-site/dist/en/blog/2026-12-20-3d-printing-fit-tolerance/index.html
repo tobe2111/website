@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D Printing Tolerance: Press Fit and Slide Fit | UrTeam</title>
+<meta name="description" content="How much clearance do 3D printed parts need to fit together? Starting values for press, slide and running fits on FDM, SLA and SLS, and how to find your exact value.">
+<link rel="canonical" href="https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/">
+<link rel="alternate" hreflang="en" href="https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="UrTeam">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="3D Printing Tolerance: Press Fit and Slide Fit | UrTeam">
+<meta property="og:description" content="How much clearance do 3D printed parts need to fit together? Starting values for press, slide and running fits on FDM, SLA and SLS, and how to find your exact value.">
+<meta property="og:url" content="https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/">
+<meta property="og:image" content="https://ur-team.com/assets/img/p3/ws-lattice-shoes.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/img/favicon-96.png?v=0d328e4d" type="image/png" sizes="96x96">
+<link rel="icon" href="/assets/img/favicon-192.png?v=e3749345" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=6793f420">
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css?v=b213a8f0">
+<link rel="stylesheet" href="/assets/css/p/c7d63a6c66.css"><link rel="stylesheet" href="/assets/css/site.css?v=3288573a" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/site.css?v=3288573a"></noscript>
+<script defer src="/assets/js/site.js?v=1b525d01"></script>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="naver-site-verification" content="0b027321d9f33fa293b2467c18e609cf4685c1c1">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-H6GE4BJ57P"></script><script>if(self!==top&&/[?&]check=1/.test(location.search))window['ga-disable-G-H6GE4BJ57P']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-H6GE4BJ57P');</script>
+<meta property="og:image:width" content="990">
+<meta property="og:image:height" content="1280">
+<meta property="og:image:alt" content="3D Printing Tolerance: Press Fit and Slide Fit">
+<meta name="twitter:title" content="3D Printing Tolerance: Press Fit and Slide Fit | UrTeam">
+<meta name="twitter:description" content="How much clearance do 3D printed parts need to fit together? Starting values for press, slide and running fits on FDM, SLA and SLS, and how to find your exact value.">
+<meta name="twitter:image" content="https://ur-team.com/assets/img/p3/ws-lattice-shoes.webp">
+<meta property="article:published_time" content="2026-12-20T09:00:00+09:00">
+<meta property="article:modified_time" content="2026-12-20T09:00:00+09:00">
+<meta property="article:section" content="3D printing">
+<link rel="alternate" type="application/rss+xml" title="UrTeam Insights" href="/en/blog/rss.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ur-team.com/#organization","name":"UrTeam","alternateName":["유어팀","UR TEAM","ur-team","ur-team.com"],"legalName":"UrTeam","url":"https://ur-team.com/","logo":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/urteam_black.png","width":760,"height":144},"image":"https://ur-team.com/assets/img/og.jpg","description":"UrTeam is a Korean company running AI-operated Naver ad marketing, 3D printing with 62 FDM and SLA printers, and distribution and export, each with its own team.","email":"jiwon@ur-team.com","telephone":"+82-503-7151-4726","taxID":"479-09-02930","foundingDate":"2024","numberOfEmployees":{"@type":"QuantitativeValue","value":8},"address":{"@type":"PostalAddress","streetAddress":"3F, 14 Nambusunhwan-ro 359-gil","addressLocality":"Gangnam-gu","addressRegion":"Seoul","addressCountry":"KR"},"location":{"@type":"Place","name":"Incheon logistics center","address":{"@type":"PostalAddress","streetAddress":"C-109, U1 Center, 236 Jubuto-ro","addressLocality":"Bupyeong-gu","addressRegion":"Incheon","addressCountry":"KR"}},"contactPoint":[{"@type":"ContactPoint","contactType":"customer service","telephone":"+82-503-7151-4726","email":"jiwon@ur-team.com","url":"https://ur-team.com/en/contact/","areaServed":"KR","availableLanguage":["Korean","English"]}],"founder":{"@type":"Person","@id":"https://ur-team.com/#ceo","name":"Jiwon Jung","alternateName":"정지원","jobTitle":"CEO"},"areaServed":{"@type":"Country","name":"South Korea"},"knowsAbout":["3D Printing","3D printing examples","Clear and high-detail resin","3D printed enclosures","Figure and merchandise 3D printing","Full color 3D printing","Custom 3D printed keychains","Large-format 3D printing","Metal 3D printing","Nylon 3D printing","3D printed replacement parts","3D printing quote comparison","3D printed prototypes","Small-batch 3D printing","3D printing for student projects","Free 3D tools","Distribution & Export","Blog Marketing","Daangn (Karrot) Ads","Reviewer Programs","International Patients","Google ads","Hospital Marketing","Marketing","Mom Cafe Marketing","Naver ads","Place and Reviews Marketing","Press Marketing"],"department":[{"@type":"Organization","@id":"https://ur-team.com/#division-marketing","name":"UrTeam AI Marketing Division","description":"Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back.","url":"https://ur-team.com/en/marketing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}},{"@type":"Organization","@id":"https://ur-team.com/#division-3d-printing","name":"UrTeam 3D Printing Division","description":"3D printing production with 62 FDM and SLA printers for prototypes, parts and goods, with instant, published prices by process, material and shipping (quote comparison).","url":"https://ur-team.com/en/3d-printing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}}],"hasOfferCatalog":{"@type":"OfferCatalog","name":"UrTeam services","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/en/marketing/#service","name":"Marketing","url":"https://ur-team.com/en/marketing/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/en/3d-printing/#service","name":"3D Printing","url":"https://ur-team.com/en/3d-printing/"}},{"@type":"Offer","itemOffered":{"@type":"WebApplication","@id":"https://ur-team.com/en/3d-tools/#app","name":"Free 3D tools","url":"https://ur-team.com/en/3d-tools/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/en/distribution/#service","name":"Distribution & Export","url":"https://ur-team.com/en/distribution/"}}]},"sameAs":["https://pf.kakao.com/_AITdn"]},{"@type":"WebSite","@id":"https://ur-team.com/en/#website","url":"https://ur-team.com/en/","name":"UrTeam","alternateName":["유어팀","UR TEAM","ur-team","ur-team.com"],"description":"UrTeam is a Korean company running AI-operated Naver ad marketing, 3D printing with 62 FDM and SLA printers, and distribution and export, each with its own team.","inLanguage":"en","publisher":{"@id":"https://ur-team.com/#organization"}},{"@type":"WebPage","@id":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/#webpage","url":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/","name":"3D Printing Tolerance: Press Fit and Slide Fit","description":"How much clearance do 3D printed parts need to fit together? Starting values for press, slide and running fits on FDM, SLA and SLS, and how to find your exact value.","inLanguage":"en","isPartOf":{"@id":"https://ur-team.com/en/#website"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/p3/ws-lattice-shoes.webp"},"dateModified":"2026-12-20","breadcrumb":{"@id":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/#breadcrumb"},"mainEntity":{"@id":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/#article"}},{"@type":"BreadcrumbList","@id":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ur-team.com/en/"},{"@type":"ListItem","position":2,"name":"Insights","item":"https://ur-team.com/en/blog/"},{"@type":"ListItem","position":3,"name":"3D printing fit tolerance: clearance for press fit, slide fit and running fit","item":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/"}]},{"@type":"BlogPosting","@id":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/#article","headline":"3D printing fit tolerance: clearance for press fit, slide fit and running fit","description":"How much clearance do 3D printed parts need to fit together? Starting values for press, slide and running fits on FDM, SLA and SLS, and how to find your exact value.","url":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/","mainEntityOfPage":{"@id":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/#webpage"},"image":["https://ur-team.com/assets/img/p3/ws-lattice-shoes.webp"],"datePublished":"2026-12-20T09:00:00+09:00","dateModified":"2026-12-20T09:00:00+09:00","author":{"@id":"https://ur-team.com/#organization"},"publisher":{"@id":"https://ur-team.com/#organization"},"inLanguage":"en","articleSection":"3D printing","isPartOf":{"@id":"https://ur-team.com/en/blog/#blog"}},{"@type":"FAQPage","@id":"https://ur-team.com/en/blog/2026-12-20-3d-printing-fit-tolerance/#faq","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What is a good press fit tolerance for 3D printing?","acceptedAnswer":{"@type":"Answer","text":"On FDM, start with a diameter difference of 0.05–0.15 mm. On SLA resin, use about half of that. Confirm it with a test print."}},{"@type":"Question","name":"What clearance do I need for a sliding fit?","acceptedAnswer":{"@type":"Answer","text":"About 0.2–0.3 mm diameter difference on FDM, or roughly half on resin. The part should move by hand with light friction."}},{"@type":"Question","name":"Why are my printed holes too small?","acceptedAnswer":{"@type":"Answer","text":"Extruded plastic is slightly wider than the toolpath and holes are made of straight segments, so they print smaller than modelled. Add clearance or enlarge the hole."}},{"@type":"Question","name":"Should I use the same tolerance for PLA and PETG?","acceptedAnswer":{"@type":"Answer","text":"Not always. Different materials shrink and flow differently. Print one test piece for each material you use."}},{"@type":"Question","name":"Is the tolerance test STL free?","acceptedAnswer":{"@type":"Answer","text":"Yes. The calculator and test piece are free, with no sign-up."}}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="hd" data-hd>
+  <div class="hd__in">
+    <a class="logo" href="/en/" aria-label="UrTeam home"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam" width="760" height="144"></a>
+    <nav class="nav" aria-label="Main menu">
+      <div class="nav__group">
+        <a href="/en/marketing/" data-nav="marketing">Marketing</a>
+        <div class="nav__drop">
+          <a href="/en/marketing/hospital/">Hospital Marketing</a>
+          <a href="/en/marketing/global-patients/">International Patients</a>
+          <a href="/en/marketing/#products">Marketing Services</a>
+        </div>
+      </div>
+      <a href="/en/3d-printing/" data-nav="print3d">3D Printing</a>
+      <a href="/en/distribution/" data-nav="distribution">Distribution &amp; Export</a>
+      <a href="/en/cases/" data-nav="cases">Case studies</a>
+      <a href="/en/blog/" data-nav="blog" aria-current="page">Insights</a>
+      <a href="/en/brochures/" data-nav="brochures">Brochures</a>
+      <a href="https://urdeal.kr/" target="_blank" rel="noopener" title="UrDeal, local deals platform (opens in a new window)">UrDeal <span aria-hidden="true">↗</span></a>
+    </nav>
+    <nav class="lang" aria-label="Language (언어 선택)"><svg class="lang__ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><a href="/" lang="ko" hreflang="ko">한국어</a><a href="/en/blog/2026-12-20-3d-printing-fit-tolerance/" lang="en" aria-current="true">English</a></nav>
+    <a class="btn btn--blue hd__cta" href="/en/contact/" data-nav="contact">Contact us</a>
+    <button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav" data-burger data-label-open="Open menu" data-label-close="Close menu"><span></span><span></span></button>
+  </div>
+  <div class="mnav" id="mnav" hidden>
+    <a href="/en/marketing/">Marketing</a>
+    <a class="sub" href="/en/marketing/hospital/">Hospital Marketing</a>
+    <a class="sub" href="/en/marketing/global-patients/">International Patients</a>
+    <a class="sub" href="/en/marketing/#products">Marketing Services</a>
+    <a href="/en/3d-printing/">3D Printing</a>
+    <a href="/en/distribution/">Distribution &amp; Export</a>
+    <a href="/en/cases/">Case studies</a>
+    <a href="/en/blog/">Insights</a>
+    <a href="/en/brochures/">Brochures</a>
+    <a href="https://urdeal.kr/" target="_blank" rel="noopener">UrDeal ↗</a>
+    <a class="btn btn--blue" href="/en/contact/">Contact us</a>
+    <p class="mnav__lang"><a href="/" lang="ko" hreflang="ko">한국어</a><a href="/en/blog/2026-12-20-3d-printing-fit-tolerance/" lang="en" aria-current="true">English</a></p>
+  </div>
+</header>
+<main id="main">
+<article class="post">
+  <header class="post__head">
+    <div class="wrap wrap--narrow">
+      <p class="eyebrow">3D printing · <time datetime="2026-12-20">2026.12.20</time> · <span class="views" data-views="en/2026-12-20-3d-printing-fit-tolerance" data-base="103" data-rate="2" data-t0="1797724800000" data-views-hit>Views 115</span></p>
+      <h1 class="h2">3D printing fit tolerance: clearance for press fit, slide fit and running fit</h1>
+    </div>
+  </header>
+  <div class="wrap wrap--narrow">
+    <img fetchpriority="high" class="post__cover" src="/assets/img/p3/ws-lattice-shoes.webp?v=fad2779a" alt="3D printing fit tolerance: clearance for press fit, slide fit and running fit" width="990" height="1280">
+    <div class="prose"><aside class="ask-in" aria-label="Free tool"><div><b>Work out your clearance now</b><span>Free, no sign-up. Your file stays in your browser.</span></div><p><a class="btn btn--blue" href="/en/3d-tools/fit-tolerance/">Open the fit calculator <span class="arr">→</span></a></p></aside></div><nav class="toc" aria-label="Contents"><b>In this article</b><ol><li><a href="#s1">Why do 3D printed parts not fit?</a></li><li><a href="#s2">What clearance should I use for each fit?</a></li><li><a href="#s3">Diameter difference or per-side clearance?</a></li><li><a href="#s4">How do I find the exact tolerance for my printer?</a></li><li><a href="#s5">Other tips for parts that fit well</a></li><li><a href="#s6">Can UrTeam check the fit before printing?</a></li><li><a href="#s7">FAQ</a></li></ol></nav>
+    <div class="prose">
+<p>For 3D printed parts that fit together, model the hole slightly larger than the shaft. As a starting point, use a diameter difference (hole minus shaft) of about 0.05–0.15 mm for a press fit, 0.2–0.3 mm for a slide fit and 0.3–0.5 mm for a running fit on FDM. SLA resin needs about half of that, and SLS nylon is similar to FDM. UrTeam's free <a href="/en/3d-tools/fit-tolerance/">fit tolerance calculator</a> gives the value for your process and makes a test piece so you can confirm it on your own printer.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>Printed holes usually come out smaller than modelled, and pins slightly larger.</li>
+  <li>Decide which fit you need first: press (stays put), slide (moves by hand) or running (turns freely).</li>
+  <li>Know whether a value is a diameter difference or a per-side clearance; the per-side value is half.</li>
+  <li>Every printer and material is different, so one test print is the most reliable answer.</li>
+</ul>
+
+<h2 id="s1">Why do 3D printed parts not fit?</h2>
+<p>On an FDM printer, the plastic squeezes out slightly wider than the line in the slicer, and holes are made of many short straight segments, so they end up smaller than drawn. Pins and shafts grow by the same amount. If you model a 5 mm pin and a 5 mm hole, they will almost never go together. Resin printers are more precise, but resin also shrinks and bleeds slightly as it cures. Clearance, a small planned gap, makes up for this.</p>
+
+<aside class="ask-in" aria-label="Consultation"><div><b>How would this apply to your business?</b><span>Free consultation. Leave your number and we will call you back.</span></div><p><a class="btn btn--blue" href="#ask" data-ask-go>Free consultation <span class="arr">→</span></a></p></aside>
+<h2 id="s2">What clearance should I use for each fit?</h2>
+<table>
+  <thead><tr><th>Fit</th><th>What it does</th><th>FDM (diameter difference)</th><th>SLA resin</th></tr></thead>
+  <tbody>
+    <tr><td>Press fit</td><td>Pushed in with force, stays in place</td><td>0.05–0.15 mm</td><td>about half of FDM</td></tr>
+    <tr><td>Slide fit</td><td>Slides by hand with light friction</td><td>0.2–0.3 mm</td><td>about half of FDM</td></tr>
+    <tr><td>Running fit</td><td>Turns or moves freely</td><td>0.3–0.5 mm</td><td>about half of FDM</td></tr>
+  </tbody>
+</table>
+<p>SLS nylon behaves roughly like FDM. These are starting points; the right number for your machine may be a little higher or lower.</p>
+
+<h2 id="s3">Diameter difference or per-side clearance?</h2>
+<p>The diameter difference is the hole diameter minus the shaft diameter. The per-side clearance is half of that: the gap on one side of the shaft. If a guide says “0.2 mm clearance”, check which one it means. When you use an offset command in CAD, you usually enter the per-side value. The <a href="/en/3d-tools/fit-tolerance/">tolerance calculator</a> shows both so you do not mix them up.</p>
+
+<h2 id="s4">How do I find the exact tolerance for my printer?</h2>
+<ol>
+  <li><strong>Open the calculator</strong> and choose the process (FDM, SLA or SLS), the fit and the shaft diameter.</li>
+  <li><strong>Make a test piece</strong>: press the button to get a tolerance test STL. It is one plate with seven holes that grow step by step, plus one pin at the reference diameter. The smallest hole is at the cut corner, and each hole diameter is written in the part names of the download.</li>
+  <li><strong>Print it</strong> with the same material, layer height and orientation as your real part.</li>
+  <li><strong>Test the pin</strong> in each hole and note which one gives the fit you want.</li>
+  <li><strong>Use that value</strong> in your design from now on, for that printer and material.</li>
+</ol>
+
+<h2 id="s5">Other tips for parts that fit well</h2>
+<ul>
+  <li>Holes printed vertically (along the Z axis) are rounder than holes printed on their side.</li>
+  <li>A small chamfer at the start of a hole helps a pin go in straight and hides the first-layer squish.</li>
+  <li>For press fits in PLA, too little clearance can crack the part. Start loose and tighten.</li>
+  <li>Print-in-place hinges and moving parts usually need running-fit clearance or more.</li>
+  <li>If you are joining a split model with pins, use slide-fit values and add a drop of glue.</li>
+</ul>
+
+<h2 id="s6">Can UrTeam check the fit before printing?</h2>
+<p>Yes. For prototypes, jigs, enclosures and other parts that fit together, UrTeam checks the clearance where they meet before printing and tells you if a change is needed. We run 62 FDM and SLA printers and price each job by size, material and quantity. See the <a href="/en/3d-printing/">3D printing service</a> or get an <a href="/en/3d-printing/price/">instant quote</a>.</p>
+
+<section id="faq">
+<h2 id="s7">FAQ</h2>
+<div class="acc">
+  <details open><summary><span class="l">Q1</span>What is a good press fit tolerance for 3D printing?</summary><div class="acc__body"><p>On FDM, start with a diameter difference of 0.05–0.15 mm. On SLA resin, use about half of that. Confirm it with a test print.</p></div></details>
+  <details><summary><span class="l">Q2</span>What clearance do I need for a sliding fit?</summary><div class="acc__body"><p>About 0.2–0.3 mm diameter difference on FDM, or roughly half on resin. The part should move by hand with light friction.</p></div></details>
+  <details><summary><span class="l">Q3</span>Why are my printed holes too small?</summary><div class="acc__body"><p>Extruded plastic is slightly wider than the toolpath and holes are made of straight segments, so they print smaller than modelled. Add clearance or enlarge the hole.</p></div></details>
+  <details><summary><span class="l">Q4</span>Should I use the same tolerance for PLA and PETG?</summary><div class="acc__body"><p>Not always. Different materials shrink and flow differently. Print one test piece for each material you use.</p></div></details>
+  <details><summary><span class="l">Q5</span>Is the tolerance test STL free?</summary><div class="acc__body"><p>Yes. The calculator and test piece are free, with no sign-up.</p></div></details>
+</div>
+</section>
+
+    </div>
+    <aside class="post__cta" id="ask">
+      <div class="post__cta-tx"><b>How would this apply to your business?</b>
+        <p>Leave your name and number and we will call you back. Consultations are free, and you get a full written quote before anything starts.</p></div>
+      <form class="qform" method="post" action="https://formsubmit.co/ajax/jiwon@ur-team.com" data-lead novalidate>
+        <input type="hidden" name="message" value="">
+        <input type="hidden" data-msg-part="읽고 온 글" value="3D printing fit tolerance: clearance for press fit, slide fit and running fit">
+        <div class="qform__row">
+          <label><span>Company · name</span><input name="name" required maxlength="60" autocomplete="organization" placeholder="e.g. UrTeam / Jane"></label>
+          <label><span>Phone</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+        </div>
+        <label><span>Email <i>optional</i></span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
+        <label class="qform__q"><span>Question <i>optional</i></span><input maxlength="300" data-msg-part="문의 내용" placeholder="e.g. Our ads cost too much per lead"></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="agree"><input type="checkbox" name="agree" value="1" required><span>I agree to the collection and use of my details for this consultation (<a href="/en/privacy/" target="_blank">privacy policy</a>).</span></label>
+        <p class="msg" data-msg role="status" aria-live="polite"></p>
+        <button class="btn btn--blue btn--lg" type="submit">Request a free call</button>
+        <p class="qform__alt">Rather not type? <a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">Chat on KakaoTalk</a><a href="tel:0503-7151-4726">Call 0503-7151-4726</a></p>
+      </form>
+    </aside>
+    <p class="post__share"><span>이 글 공유</span><button type="button" class="btn btn--ghost" data-share>공유하기</button><button type="button" class="btn btn--ghost" data-copy data-done="주소를 복사했습니다">주소 복사</button></p><div class="ask-bar" data-ask-bar hidden><p><b>How would this apply to your business?</b></p><a class="btn btn--blue" href="#ask" data-ask-go>Free consultation</a><button type="button" class="ask-bar__x" data-ask-x aria-label="Close">×</button></div>
+    <p class="post__back"><a class="btn btn--ghost" href="/en/blog/">Back to Insights</a></p>
+  </div>
+</article>
+
+<section class="post__more"><div class="wrap"><h2 class="h3">Read next</h2><div class="posts">
+      <a class="post-card" href="/en/blog/2026-12-20-how-to-split-large-stl/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/p3/ws-large-format-print.webp?v=ab260af9" srcset="/assets/img/p3/ws-large-format-print.w800.webp?v=964e51e5 800w, /assets/img/p3/ws-large-format-print.webp?v=ab260af9 1063w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1063" height="1280"></div>
+        <div class="post-card__tx"><span class="k">3D printing · <time datetime="2026-12-20">2026.12.20</time> · <span class="views" data-views="en/2026-12-20-how-to-split-large-stl" data-base="91" data-rate="5" data-t0="1797724800000">Views 121</span></span>
+        <b>How to split a large STL for a small 3D printer (with alignment pins)</b></div>
+      </a>
+      <a class="post-card" href="/en/blog/2026-12-20-how-to-estimate-3d-print-time/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/p3/ws-large-format-row.webp?v=3cc8a634" srcset="/assets/img/p3/ws-large-format-row.w800.webp?v=a0909f5d 800w, /assets/img/p3/ws-large-format-row.webp?v=3cc8a634 1063w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1063" height="1280"></div>
+        <div class="post-card__tx"><span class="k">3D printing · <time datetime="2026-12-20">2026.12.20</time> · <span class="views" data-views="en/2026-12-20-how-to-estimate-3d-print-time" data-base="69" data-rate="4" data-t0="1797724800000">Views 93</span></span>
+        <b>How to estimate 3D print time before you slice (FDM and resin)</b></div>
+      </a>
+      <a class="post-card" href="/en/blog/2026-12-20-filament-weight-calculation/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/p3/ws-filament-wall.webp?v=f1fa3975" alt="" loading="lazy" width="960" height="1280"></div>
+        <div class="post-card__tx"><span class="k">3D printing · <time datetime="2026-12-20">2026.12.20</time> · <span class="views" data-views="en/2026-12-20-filament-weight-calculation" data-base="116" data-rate="4" data-t0="1797724800000">Views 140</span></span>
+        <b>Filament weight calculator: how to work out the weight of a PLA print</b></div>
+      </a>
+    </div><p class="post__more-all"><a class="btn btn--ghost" href="/en/blog/#3D%20printing">All 3D printing articles (15) →</a></p><ul class="tl__links"><li><a href="/en/3d-viewer/">Free 3D viewer</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/step-to-stl/">STEP to STL</a></li><li><a href="/en/3d-tools/print-weight/">Print weight calculator</a></li><li><a href="/en/3d-tools/filament-calculator/">Filament calculator</a></li><li><a href="/en/3d-converter/split-zip/">STL compressor</a></li><li><a href="/en/3d-printing/">3D printing service</a></li><li><a href="/en/3d-printing/price/">3D printing price · instant quote</a></li></ul></div></section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2" data-reveal>Not sure where to start?<br>Thirty minutes will sort it out.</h2>
+    <p class="lead" data-reveal style="--i:1">Every inquiry comes with these four reviews, free of charge.</p>
+    <div class="btns" data-reveal style="--i:2">
+      <a class="btn btn--blue btn--lg" href="/en/contact/">Contact us <span class="arr" aria-hidden="true">→</span></a>
+      <a class="btn btn--ghost btn--lg" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">Chat on KakaoTalk</a>
+    </div>
+    <div class="perks" data-stagger>
+      <div class="perk"><b>Naver ads consulting and setup</b></div>
+      <div class="perk"><b>Transparent marketing costs</b></div>
+      <div class="perk"><b>Government support program consulting</b></div>
+      <div class="perk"><b>Brand identity review</b></div>
+    </div>
+  </div>
+</section>
+
+
+</main>
+<aside class="float" aria-label="Quick contact">
+  <a class="float__btn float__btn--kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener" aria-label="Chat with us on KakaoTalk">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.4.3.7.6.5l4.4-2.9c.4 0 .9.1 1.3.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>
+    <span>KakaoTalk</span>
+  </a>
+  <a class="float__btn float__btn--call" href="tel:+8250371514726" aria-label="Call +82 503-7151-4726">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+    <span>Call us</span>
+  </a>
+</aside>
+<footer class="ft">
+  <div class="wrap ft__in">
+    <div class="ft__brand">
+      <a class="logo" href="/en/" aria-label="UrTeam home"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam" width="760" height="144"></a>
+      <p>Distribution, global export and marketing.<br>We design for your net profit.</p>
+    </div>
+    <nav class="ft__nav" aria-label="Footer menu">
+      <div><b>Business</b><a href="/en/distribution/">Distribution</a><a href="/en/distribution/#export">Global Export</a><a href="/en/marketing/">Marketing</a><a href="/en/3d-printing/">3D Printing Service in Korea</a><a href="/en/3d-tools/">Free 3D tools</a></div>
+      <div><b>Marketing</b><a href="/en/marketing/hospital/">Hospital Marketing</a><a href="/en/marketing/global-patients/">International Patients</a><a href="/en/marketing/#products">Marketing Services</a></div>
+      <div><b>UrTeam</b><a href="/en/cases/">Case studies</a><a href="/en/blog/">Insights</a><a href="/en/brochures/">Brochures</a><a href="/en/contact/">Contact us</a><a href="/" lang="ko" hreflang="ko">한국어</a></div>
+      <div class="ft__family"><b>Family sites</b><a href="https://urdeal.kr/" target="_blank" rel="noopener" class="ft__urdeal"><img decoding="async" src="/assets/img/urdeal_white.webp?v=ef281137" alt="UrDeal" width="400" height="87" loading="lazy"><small>urdeal.kr ↗</small></a><span class="ft__note">Local deals on restaurants, cafes and beauty</span></div>
+    </nav>
+    <address class="ft__info">
+      <b>UrTeam</b>
+      <span class="ft__row"><span>CEO Jiwon Jung</span></span>
+      <span class="ft__row"><span>Head office (Seoul) 3F, 14 Nambusunhwan-ro 359-gil, Gangnam-gu, Seoul, Korea</span><span>Registered address 1402, 26 Norimadang-ro, Geumjeong-gu, Busan, Korea</span><span>Incheon logistics center C-109, U1 Center, 236 Jubuto-ro, Bupyeong-gu, Incheon, Korea</span></span>
+      <span class="ft__row"><span>Mail-order business report 2025-부산금정-0540</span><span>Business registration 479-09-02930</span></span>
+      <span class="ft__row"><span>Tel <a href="tel:+8250371514726">+82 503-7151-4726</a></span><span>Partnerships <a href="mailto:jiwon@ur-team.com">jiwon@ur-team.com</a></span></span>
+    </address>
+    <p class="ft__copy"><a href="/en/privacy/"><strong>Privacy Policy</strong></a> · © 2026 UrTeam. All rights reserved.</p>
+  </div>
+</footer>
+</body>
+</html>
