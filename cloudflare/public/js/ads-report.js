@@ -624,7 +624,8 @@
         '<div class="ads-plan-body"><div class="ads-plan-head"><b class="ads-plan-title">' + esc(x.title) + "</b>" +
         (eff ? '<span class="ads-plan-eff">' + esc(eff) + "</span>" : "") + "</div>" +
         '<p class="ads-plan-meta">' + meta.join('<span aria-hidden="true"> · </span>') + "</p>" +
-        '<dl class="ads-plan-dl">' + line("왜", x.why) + line("어디서", x.where) +
+        '<dl class="ads-plan-dl">' + line("왜", x.why) + line("어디서", x.where && String(x.steps || "").indexOf(x.where) >= 0 ? "" : x.where) +      // '어떻게'에 같은 길이 들어 있으면 한 번만
+       
         line("어떻게", x.steps || (x.how !== "auto" ? x.howText : "")) +
         line("주의", caution) + "</dl>" +
         (barW ? '<span class="ads-plan-bar" aria-hidden="true"><i style="width:' + barW + '%"></i></span>' : "") +
