@@ -362,7 +362,7 @@ function faqOf(body) {
   const out = accs(secs);
   if (out.length) return out;
   // 블로그 글: '자주 묻는 질문' 제목 아래의 <h3>질문</h3><p>답 또는 <p><strong>질문</strong><br>답 — 화면에 보이는 글 그대로 읽게 한다
-  const sec = body.match(/<h2[^>]*>\s*(?:자주 묻는 질문[^<]*|FAQ|Frequently asked questions)\s*<\/h2>([\s\S]*?)(?=<h2|<\/article>|<section|<aside|<form|$)/);
+  const sec = body.match(/<h2[^>]*>\s*(?:[^<]*자주 묻는 질문|자주 묻는 질문[^<]*|FAQ|Frequently asked questions)\s*<\/h2>([\s\S]*?)(?=<h2|<\/article>|<section|<aside|<form|$)/);
   if (!sec) return [];
   const ac = accs(sec[1]);
   if (ac.length) return ac;
