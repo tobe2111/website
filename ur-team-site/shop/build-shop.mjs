@@ -144,7 +144,7 @@ export function buildShop({ ROOT, DIST, site }) {
     const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득과 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#org" } }, ...ld];
     if (crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SHOP + u.replace(/^\/shop/, "") })) });
     const jpg = img ? img.replace(/^\/assets\/shop\/(adeuk|ondeung)\/(.+?)(\/\d+)?(-1600)?\.webp$/, (_, b, s) => `/assets/shop/og/${b}-${s}.jpg`) : "/assets/shop/og/adeuk-t-rex.jpg";
-    const ogJ = existsSync(join(ROOT, jpg)), og = ogJ ? SHOP + jpg : img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp"; // 카톡 · 블로그용 JPG 가 있으면 그것
+    const ogJ = existsSync(join(ROOT, jpg)), og = ogJ ? SHOP + jpg + "?v=" + ver(jpg) : img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp"; // 카톡 · 블로그용 JPG 가 있으면 그것
     const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${SHOP_VERIFY}
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${noindex ? '\n<meta name="robots" content="noindex,nofollow">' : ""}
 <link rel="canonical" href="${url}"><link rel="alternate" hreflang="ko" href="${url}"><link rel="alternate" hreflang="x-default" href="${url}">
