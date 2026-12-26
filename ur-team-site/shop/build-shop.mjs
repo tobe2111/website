@@ -216,7 +216,7 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
     return `<section class="axd axd--v" aria-label="아득 화석 골격 키트"><div class="axd__vid" data-hero><picture><source media="(max-width: 1000px)" srcset="${V("hero-phone.webp")}" width="840" height="640"><img src="${V("hero-pc.webp")}" alt="받침판 위에 선 걷는 티라노사우루스 화석 골격 키트" width="1280" height="672" fetchpriority="high"></picture><video data-pc="${V("hero-pc.mp4")}" data-phone="${V("hero-phone.mp4")}" muted loop playsinline preload="none" tabindex="-1" aria-label="뼈가 하나씩 맞춰져 티라노사우루스가 완성되는 3D 연출 영상, 소리 없음"></video><span class="axd__cg">3D 연출 화면</span><button type="button" class="axvid__b" data-hero-b hidden>멈춤</button></div>
 <div class="axd__lg" aria-hidden="true"><img src="/assets/shop/brand/adeuk-ivory.png" alt="" width="169" height="96"></div>
 <div class="axd__txt"><h1>6,600만 년 전 공룡이,<br>당신 책상 위 피규어로.</h1>
-<p class="axd__sub">실제 화석 비율로 만든 뼈를 번호 따라 끼우면, <br>책상 위에 작은 자연사 박물관이.</p>
+<p class="axd__sub">골격의 모습을 살려 만든 뼈를 번호 따라 끼우면, <br>책상 위에 작은 자연사 박물관이.</p>
 <p class="axd__cta"><a class="axd__btn" href="#collection">공룡 고르기</a><a class="axd__link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 &gt;</a></p>
 <ul class="axd__facts"><li><b>${aSorted.length}종</b> 공룡과 매머드</li><li><b>0방울</b> 접착제 필요 없음</li><li><b>약 2~3주</b> 주문 후 하나씩 제작</li><li><b>무료배송</b> 우체국 택배</li></ul></div></section>`;
   }
@@ -227,11 +227,11 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
     return L.length ? `<section class="axw axreel" id="videos"><div class="axhead"><h2 class="axr">영상으로 보기</h2><div class="axreel__c"><button type="button" data-reel-b hidden>멈춤</button><button type="button" data-reel-p aria-label="앞 영상">‹</button><button type="button" data-reel-n aria-label="다음 영상">›</button></div></div><p class="axsec__sub">실물 촬영이 아니라 3D로 만든 연출 화면이에요.</p>
 <ul class="axreel__l" data-reel>${L.map((p) => `<li><a href="/shop${aUrl(p)}"><span class="axreel__v" data-src="${V(p, "mp4")}"><img src="${V(p, "webp")}" alt="" width="720" height="1280" loading="lazy" decoding="async"></span><b>${esc(p.name)}</b>${VIDEOS[p.slug].cg ? `<small class="axcg">3D 연출 화면</small>` : ""}</a></li>`).join("")}</ul></section>` : "";
   }
-  function lifeA() { // 생활 사진 한 묶음 (목록 아래)
-    const tr = A.find((x) => x.slug === "t-rex-roaring"), L = (slug, n) => (LIFE[slug] || [])[n - 1];
-    const im = (x) => `<img src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="(max-width: 700px) 80vw, 50vw" alt="${esc(x.alt)}" width="${x.w}" height="${x.h}" loading="lazy" decoding="async">`;
-    return `${tr && LIFE["t-rex-roaring"] ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
-<div class="axa-bento">${[3, 1, 2].map((n) => L("t-rex-roaring", n)).filter(Boolean).map((x) => `<a href="/shop${aUrl(tr)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : ""}`;
+  function lifeA() { // 대표 상품 사진 한 묶음 (목록 아래): 전시대, 책상 위, 머리
+    const tr = A.find((x) => x.slug === "t-rex-roaring"), L = tr ? ["박물관 전시", "책상 위", "머리 디테일"].map((c) => tr.photos.find((x) => x.cap === c)).filter(Boolean) : [];
+    const im = (x) => `<img src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="(max-width: 700px) 80vw, 50vw" alt="${esc(`${tr.name} 화석 골격 키트, ${x.cap}`)}" width="${x.w}" height="${x.h}" loading="lazy" decoding="async">`;
+    return L.length ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
+<div class="axa-bento">${L.map((x) => `<a href="/shop${aUrl(tr)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : "";
   }
   page({ path: "/shop/adeuk/", brand: "adeuk", ax: true, title: "공룡 화석 피규어, 공룡 뼈 조립 키트 | 아득 (Adeuk)", desc: "공룡 화석 피규어를 직접 조립하는 공룡 뼈 모형 키트, 아득 (Adeuk). 번호 새긴 뼈를 핀으로 이어 세워요. 티라노사우루스, 트리케라톱스, 스테고사우루스부터 털매머드까지 실제 골격 비율 그대로, 접착제 없이 조립해요.",
     img: tx.photos[0].f + "-1600.webp", crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"]],
@@ -339,7 +339,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const base0 = two ? two[0] : p, vN = R ? nOf(base0) : 0, realLbl = R ? `실제 ${/^(날개|어깨)/.test(R.len) ? R.len : "몸길이 " + R.len}, 사람 170 cm` : "";
     const vsz = mdl ? `<div class="ax3dsz" role="group" aria-label="3D 보기 크기">${[[100, "100%", len(base0)], ...(two ? [[140, "140%", len(two[1])]] : [])].map(([v, t, l]) => `<button type="button" data-vsz="${v}" data-len="${l}" aria-pressed="${(p.big ? 140 : 100) === v}">${t}</button>`).join("")}${R && (vN || amM) ? `<button type="button" data-vsz="real" data-n="${vN ? vN.toFixed(2) : ""}" data-realmm="${amM * 1000}" data-lbl="${esc(realLbl)}" aria-pressed="false">실제 크기</button>` : ""}<button type="button" data-vsz="phone" aria-pressed="false">휴대폰과 비교</button></div>` : "";
     // 가까이 보기 (사진 설명 그대로), 받침판
-    const shots = ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
+    const shots = ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).filter((x) => !x.f.endsWith("/14")).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
     // 제품 영상: assets/shop/video/<상품 주소 이름>.mp4 + .webp(표지) 두 파일만 넣으면 저절로 나온다 (허브가 확인한 720×1280, 소리 없는 영상)
     //   3D 로 만든 화면이라 실물 촬영이 아니라는 말을 꼭 붙인다. 재생 · 멈춤은 adeuk.js [data-axvid]
     // videos.json 에서 "of" 가 이 상품인 줄은 제품 영상 옆에 덧붙인다 (예: 그림자 영상)
@@ -351,7 +351,8 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const pSize = pm ? `약 ${c1(pm[1])} × ${c1(pm[2])} cm, 두께 ${c1(pm[3])} cm` : plMm(p.plate);
     const pTip = [plMm(p.plate), /한 조각/.test(p.plateNote || "") && "한 조각"].filter(Boolean).join(", ");
     const pWt = (String(p.plateNote || "").match(/약?\s*([\d.]+)\s*g/) || [])[1];
-    const plateImg = existsSync(join(ROOT, `assets/shop/adeuk/plate/${p.code.toLowerCase()}-1600.webp`)) ? { f: `/assets/shop/adeuk/plate/${p.code.toLowerCase()}`, w: 1600, h: 1067, alt: `${p.name} 받침판에 새긴 학명과 시대, 가까이 본 모습` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
+    const plate2 = ph.find((x) => x.f.endsWith("/14"));
+    const plateImg = plate2 ? { ...plate2, alt: `${p.name} ${plate2.cap}` } : existsSync(join(ROOT, `assets/shop/adeuk/plate/${p.code.toLowerCase()}-1600.webp`)) ? { f: `/assets/shop/adeuk/plate/${p.code.toLowerCase()}`, w: 1600, h: 1067, alt: `${p.name} 받침판에 새긴 학명과 시대, 가까이 본 모습` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
     const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", standOf(p)]].filter(([, v]) => v);
     const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${plateImg.f}-1600.webp" srcset="${plateImg.f}-640.webp 640w, ${plateImg.f}-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(plateImg.alt)}" width="${plateImg.w}" height="${plateImg.h}" loading="lazy" decoding="async"></figure>
 <div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "크기" && pTip ? ` title="${esc(pTip)}"` : ""}>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
@@ -498,7 +499,7 @@ ${reviewSec(p.sku)}`,
   // ── 쇼핑몰 첫 화면 (브랜드 모음 · 아득 · 온등 화면과 같은 검정 타일 집안) ──────────
   // 브랜드가 늘면 HB 에 한 줄만 더하면 첫 화면 브랜드 칸 · 검색에 저절로 들어간다.
   const HB = [
-    { k: "adeuk", logo: "/assets/shop/brand/adeuk-ivory.png", lw: 56, items: aSorted, card: aCard, pic: ((LIFE["t-rex-roaring"] || [])[2] || tx.photos[0]).f + "-1600.webp", href: "/shop/adeuk/" },
+    { k: "adeuk", logo: "/assets/shop/brand/adeuk-ivory.png", lw: 56, items: aSorted, card: aCard, pic: (tx.photos.find((x) => x.cap === "책상 위") || tx.photos[0]).f + "-1600.webp", href: "/shop/adeuk/" },
     { k: "ondeung", logo: "/assets/shop/brand/ondeung-ivory.png", lw: 48, items: O, card: oCard, pic: "/assets/img/p3/ondeung-set.webp", href: "/shop/ondeung/" },
   ];
   for (const b of PB) HB.push({ k: b.k, logo: b.logo || "", lw: 48, items: b.items, href: `/shop/${b.k}/`, partner: true }); // 입점 브랜드 (shop/partners.json)
@@ -521,7 +522,7 @@ ${reviewSec(p.sku)}`,
   writeFileSync(join(DIST, "shop", "search.json"), JSON.stringify(sIdx));
   const HPICK = [...["t-rex-roaring", "triceratops", "giganotosaurus", "carnotaurus", "ankylosaurus", "velociraptor"].map((x) => aSorted.find((p) => p.slug === x)).filter(Boolean), ...aSorted].filter((p, i, a) => a.indexOf(p) === i); // 첫 화면 아득 대표 8점(앞의 6점 + 목록 순서)
   const hCard = (p, b) => { const isA = b.k === "adeuk", img = isA ? cardPic(p) : b.partner ? p.photo : oCardPic(p), url = isA ? `/shop${aUrl(p)}` : `/shop/${b.k}/${p.slug}/`, g = gOf(p, b.k);
-    return `<li class="hc" data-sku="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}${g ? ` data-g="${g}"` : ""}><a href="${url}"><figure class="hc__pic${isA ? " hc__pic--a" : ""}"><img src="${img}" alt="${esc(BRAND[b.k].ko)} ${esc(p.name)}" loading="lazy"></figure>
+    return `<li class="hc" data-sku="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}${g ? ` data-g="${g}"` : ""}><a href="${url}"><figure class="hc__pic${isA ? " hc__pic--a" : ""}"><img src="${img}" alt="${esc(isA ? `${BRAND[b.k].ko} ${p.name}` : onName(p))}" loading="lazy"></figure>
 <div class="hc__txt"><p class="hc__b">${esc(BRAND[b.k].ko)}</p><h3>${esc(p.name)}</h3><p class="hc__price" data-price="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p></div></a></li>`; };
   page({ path: "/shop/", brand: "", ax: true, title: "공룡 화석 피규어 아득, 한국 무늬 무드등 온등 | 유어팀 쇼핑몰", desc: "유어팀이 직접 디자인하고 만드는 브랜드 쇼핑몰. 공룡 화석 피규어를 직접 조립하는 화석 골격 조립 키트 아득, 한국 무늬 무드등 온등을 한곳에서 만나 보세요.",
     img: tx.photos[0].f + "-1600.webp",
@@ -529,7 +530,7 @@ ${reviewSec(p.sku)}`,
     //   [data-home-*] 칸은 adeuk.js 가 /api/shop/catalog(urShopData)를 받은 뒤 채운다. 자료가 없으면 그 칸은 숨긴 채로 둔다.
     //   카드는 '지금 구매' 목록(모든 상품 카드가 들어 있음)에서 복사해 쓴다 — 가격 표시 · 링크가 한 곳에서 나온다.
     body: `<section class="axw hslides" aria-roledescription="배너" aria-label="이번 소식"><div class="hslides__track" data-slides tabindex="0">
-<a class="hslide" href="/shop/adeuk/"><img src="${tx.photos[0].f}-1600.webp" alt="박물관 조명 아래 놓인 아득 티라노사우루스 화석 골격 키트" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high"><span class="hslide__lg hslide__lg--a" aria-hidden="true"></span><div class="hslide__txt"><p class="hslide__k">아득 · 화석 골격 조립 키트</p><h1>6,600만 년을 건너,<br>책상 위로.</h1><span class="axbtn">표본 둘러보기</span></div></a>
+<a class="hslide" href="/shop/adeuk/"><img src="${tx.photos[0].f}-1600.webp" alt="어두운 전시대 위에 놓인 아득 티라노사우루스 화석 골격 키트" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high"><span class="hslide__lg hslide__lg--a" aria-hidden="true"></span><div class="hslide__txt"><p class="hslide__k">아득 · 화석 골격 조립 키트</p><h1>6,600만 년을 건너,<br>책상 위로.</h1><span class="axbtn">표본 둘러보기</span></div></a>
 <a class="hslide" href="/shop/ondeung/"><img src="/assets/img/p3/ondeung-scene.webp" alt="한옥 방 창가에 켜 둔 온등 조명들" width="1000" height="611" loading="lazy"><span class="hslide__lg hslide__lg--o" aria-hidden="true"></span><div class="hslide__txt"><p class="hslide__k">온등 · 한국 무늬 조명</p><h2>빛으로 읽는<br>우리 무늬.</h2><span class="axbtn">조명 둘러보기</span></div></a>
 <a class="hslide" href="/shop/ondeung/#rooms"><img src="/assets/img/p3/ondeung-light.webp" alt="어두운 방 벽에 번진 온등 무늬 그림자" width="1000" height="625" loading="lazy"><span class="hslide__lg hslide__lg--o" aria-hidden="true"></span><div class="hslide__txt"><p class="hslide__k">온등 · 유물을 빛으로</p><h2>낮에는 조형,<br>밤에는 무늬.</h2><span class="axbtn">대표작 보기</span></div></a>
 </div><div class="hslides__dots" data-dots></div></section>
@@ -742,7 +743,7 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
   writeFileSync(join(DIST, "shop", "llms.txt"), [
     "# 아득 (Adeuk) 공룡 화석 골격 조립 키트와 온등 (Ondeung) 한국 무늬 조명, 유어팀 쇼핑몰",
     "",
-    "> 아득은 공룡과 고생물의 화석 골격을 정교한 레진 부품으로 만든 조립 키트예요. 번호를 새긴 뼈를 스테인리스 핀으로 끼워 세우고, 학명 이름표가 새겨진 받침판에 올려요. 접착제는 필요 없어요. 뼈 색은 일곱 가지 중에서 고를 수 있어요. 만드는 곳은 대한민국의 유어팀이에요.",
+    "> 아득은 공룡과 고생물의 화석 골격을 정교한 레진 부품으로 만든 조립 키트예요. 번호를 새긴 뼈를 스테인리스 핀으로 끼워 세우고, 학명 이름표가 새겨진 받침판에 올려요. 접착제는 필요 없어요. 뼈 색은 일곱 가지 중에서 고를 수 있어요. 디자인은 한국의 유어팀이 하고, 뼈 부품은 중국, 받침판과 포장은 한국에서 만들어요.",
     "",
     "- 쇼핑몰: " + SHOP + "/",
     "- 아득 전체 목록: " + SHOP + "/adeuk/",

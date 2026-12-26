@@ -253,3 +253,6 @@
 /* 크기 비교의 긴 이름은 잘리지 않고 두 줄로, 안내 페이지 질문 목록은 제목 바로 아래에 */
 .ax .axb__n { white-space: normal; overflow: visible; word-break: keep-all; line-height: 1.35; }
 .ax dl.faq--doc { margin-top: 12px; }
+/* 쇼핑몰 첫 화면 아득 사진: 새 사진은 머리가 왼쪽(글자 쪽)이라 그늘을 짧게, 휴대폰은 가운데 (2026-12-26) */
+@media (min-width: 761px) { .ax .hslide:first-child img[src*="/adeuk/"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%); mask-image: linear-gradient(90deg, transparent, #000 8%); } .ax .hslide:first-child:has(img[src*="/adeuk/"])::after { background: linear-gradient(90deg, rgb(var(--bg3) / .78) 0%, transparent 36%); } }
+@media (max-width: 760px) { .ax .hslide:first-child img[src*="/adeuk/"] { object-position: 50% 50%; } }
