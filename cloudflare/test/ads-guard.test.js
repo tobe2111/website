@@ -325,6 +325,9 @@ test("조치 효과 · 되돌리기 · 성적표: 광고가 멈춘 날은 빼고
   assert.equal(s.days, 18); assert.equal(s.skipped, 10); assert.ok(Math.abs(s.change) < 1e-9); assert.match(A.scorecardLine(s), /광고가 멈춘 날은 뺌/);
   await A.saveReport(db, "5079", { totals: {} }, JSON.stringify({ totals: {} }));
   assert.equal((await A.getReport(db, "5079")).halted.length, 10);
+  const bad = { totals: {}, period: { since: "2026-12-01", until: "2026-12-28", days: ["2026-12-28", "2026-12-27"] } };
+  await A.saveReport(db, "5079", bad, JSON.stringify(bad));
+  assert.equal((await A.getReport(db, "5079")).period.days, 28);          // 기간 일수가 깨져 와도 날짜로 다시 셈
 });
 
 test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 낮춤 · 7일에 한 번 · 팔렸거나 어림만큼 쓰면 그대로", async () => {
