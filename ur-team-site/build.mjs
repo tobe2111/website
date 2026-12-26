@@ -17,6 +17,7 @@
 //   페이지마다 구조화 데이터(JSON-LD), sitemap.xml(수정일 · 언어 짝), robots.txt(AI 수집기 허용),
 //   llms.txt · llms-full.txt(AI 가 읽는 회사 요약), 블로그 RSS(/blog/rss.xml, /en/blog/rss.xml)
 import { splitCss } from "./tools/css-split.mjs";
+import { wordLinks } from "./tools/word-links.mjs";
 import { buildShop } from "./shop/build-shop.mjs";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, cpSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
@@ -1206,8 +1207,10 @@ function renderPosts(lang) {
     return p3Ask({ id: "ask", title, text, hint, from: "{{postTitle}}", fromKey: "읽고 온 글" }) + aside.slice(aside.indexOf("</aside>") + 8); };
   const askBar = (p) => `<div class="ask-bar" data-ask-bar hidden><p><b>${esc(askOf(p)[0])}</b></p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)}</a>` +
     `<button type="button" class="ask-bar__x" data-ask-x aria-label="${EN_ ? "Close" : "닫기"}">×</button></div>`;
+  const WL = EN_ ? new Map() : wordLinks(all.filter((p) => SECTION(p.category) === "p3")); // 본문 낱말 → 그 낱말을 다룬 글 (들어오는 링크가 적은 글부터)
+  if (WL.size) console.log(`본문 낱말 링크: 글 ${WL.size}편`);
   return all.map((p) => {
-    const { body: tocBody0, toc } = withToc(tldr(p.body, p)), tocBody = inlineAsk(tocBody0, p) + p3tools(p) + nextBox(p);
+    const { body: tocBody0, toc } = withToc(tldr(WL.get(p.slug) || p.body, p)), tocBody = inlineAsk(tocBody0, p) + p3tools(p) + nextBox(p);
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
       (lang === "ko" && SECTION(p.category) === "p3" ? tpl.replace("<!--@ cta -->", "<!--@ cta-p3 -->") : tpl).replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
