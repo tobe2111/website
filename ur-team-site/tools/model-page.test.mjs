@@ -63,3 +63,11 @@ test("분류 페이지: 67쪽마다 그 분류만의 '고를 때 볼 것'과 질
     }
   } finally { globalThis.HTMLRewriter = old; }
 });
+test("분류 페이지: 뜻이 여럿인 이름(새 · 배 · 성)은 풀어 쓰고, 67쪽에 똑같던 분류 목록은 뺀다", async () => {
+  const s = setup({}), old = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = class { constructor() { this.h = {}; } on(k, v) { this.h[k] = v; return this; } transform(r) { let t = "", cut = false; this.h.title.element({ setInnerContent(x) { t = x; } }); this.h['section[aria-labelledby="mm-all-h"]'].element({ remove() { cut = true; } }); assert.ok(cut); return new Response(t, r); } };
+  try {
+    const title = async (k) => (await s.get(`/3d-printing/models/${k}/`)).text();
+    assert.match(await title("animal/bird"), /^조류\(새\) 3D 모델/); assert.match(await title("vehicle/ship"), /^배 모형 3D 모델/); assert.match(await title("arch/castle"), /^성 모형 3D 모델/); assert.match(await title("figure/dino"), /^공룡 3D 모델/);
+  } finally { globalThis.HTMLRewriter = old; }
+});

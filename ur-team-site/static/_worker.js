@@ -5960,6 +5960,8 @@ const MM_POST = { "arch": ["건축 모형 3D프린팅, 축척을 정할 때 확�
   figure: ["피규어 3D프린팅, SLA와 FDM 중 무엇으로 뽑아야 할까", "2025-09-16-figure-3d-printing-sla-vs-fdm"], "figure.fantasy": ["피규어 3D프린팅, SLA와 FDM 중 무엇으로 뽑아야 할까", "2025-09-16-figure-3d-printing-sla-vs-fdm"], "figure.bust": ["피규어 3D프린팅, SLA와 FDM 중 무엇으로 뽑아야 할까", "2025-09-16-figure-3d-printing-sla-vs-fdm"],
   edu: ["3D프린팅 교구 제작, 수업에서 오래 쓰는 교구를 만드는 기준", "2025-05-05-3d-printed-educational-teaching-aids"], "edu.anatomy": ["3D프린팅 교구 제작, 수업에서 오래 쓰는 교구를 만드는 기준", "2025-05-05-3d-printed-educational-teaching-aids"], "edu.space": ["3D프린팅 교구 제작, 수업에서 오래 쓰는 교구를 만드는 기준", "2025-05-05-3d-printed-educational-teaching-aids"], "edu.math": ["3D프린팅 교구 제작, 수업에서 오래 쓰는 교구를 만드는 기준", "2025-05-05-3d-printed-educational-teaching-aids"],
   "toy.keychain": ["3D 키링 만들기, 이름 · 상호를 넣어 키링 만드는 법", "2026-02-05-name-keychain-3d-maker"], decor: ["3D프린팅 화분 · 화병, 물 새지 않게 출력하는 법", "2026-12-20-3d-printed-planter-vase"] };
+// 메뉴에서는 짧은 이름, 페이지 제목 · 본문에서는 뜻이 하나로 읽히는 이름('새 3D 모델'이 '새로운 모델'로 읽히던 것, 2026-12-27)
+const MM_NAME = { "animal.bird": "조류(새)", "vehicle.ship": "배 모형", "arch.castle": "성 모형", "wear.prop": "코스프레 소품", "home.kitchen": "주방 용품" };
 function mmCatInfo(key) { const [a, b] = String(key || "").split("."), m = MM_CATS[a]; if (!m) return null; const s = b ? m.subs[b] : null; if (b && !s) return null;
   return { k: a, sk: b || "", key: s ? a + "." + b : a, ko: s ? s[0] : m.ko, main: m.ko, en: s ? s[1] : (m.tv || m.sf || a), subs: Object.entries(m.subs).map(([sk, sv]) => ({ key: a + "." + sk, ko: sv[0] })) }; }
 async function mmItemsFor(req, env, url, key, n) { // 몰과 같은 목록 (10분 캐시를 같이 씀)
@@ -5972,12 +5974,12 @@ async function mmCatPage(req, env, url) {
   const seg = url.pathname.split("/").filter(Boolean).slice(2), c = mmCatInfo(seg.join(".")), base = "https://ur-team.com";
   const tpl = await env.ASSETS.fetch(new Request(new URL("/3d-printing/models/", url.origin), { headers: req.headers }));
   if (!c || seg.length > 2) return new Response(tpl.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } });
-  const tip = MM_TIP[c.key] || (c.sk ? MM_TIP[c.k] : "") || "", canon = base + mmCatPath(c.key), how = MM_HOW[c.k] || MM_HOW_DEF, svc = MM_SVC[c.key] || MM_SVC[c.k], ko = c.ko, full = c.sk ? `${c.main} › ${ko}` : ko;
+  const tip = MM_TIP[c.key] || (c.sk ? MM_TIP[c.k] : "") || "", canon = base + mmCatPath(c.key), how = MM_HOW[c.k] || MM_HOW_DEF, svc = MM_SVC[c.key] || MM_SVC[c.k], ko = MM_NAME[c.key] || c.ko, full = c.sk ? `${c.main} › ${c.ko}` : ko;
   const items = await mmItemsFor(req, env, url, c.key, 24).catch(() => []);
   const title = `${ko} 3D 모델 · ${ko} STL 3D프린팅 출력 | 유어팀 3D 모델 몰`;
   const pick = MM_PICK[c.key];
   const desc = `${ko} 3D 모델(STL)을 고르면 유어팀이 원하는 크기 · 색으로 출력해 택배로 보내 드립니다. ${pick ? pick[0] : "출력물 판매가 허락된 공개 모델과 유어팀 작가 모델만 모았습니다."}`;
-  const lead = `출력물 판매가 허락된 공개 ${ko} 3D 모델과 유어팀 작가 모델만 모았습니다. 마음에 드는 ${ko} 모델을 고르고 크기와 소재를 알려 주시면 파일을 확인한 뒤 견적을 드리고 3D프린팅해 보내 드려요.`;
+  const lead = `출력해도 되는 ${ko} 3D 모델만 모았습니다. 고른 뒤 크기를 알려 주시면 견적을 드리고 뽑아 보내 드려요.`;
   const qa = [ // 이름만 바꾼 같은 질문을 늘리지 않는다: 그 분류만의 질문 하나 + 모델이 없을 때
     ...(pick ? [[pick[1], pick[2]]] : [[`${ko} 모델은 어떤 방식으로 출력하나요?`, how[1]]]),
     [`찾는 ${ko} 모델이 없으면요?`, `가진 3D 파일(STL · OBJ · 3MF)을 올려 견적을 받거나, 사진 · 그림을 보내 주시면 모델링부터 상담해 드립니다.`]];
@@ -6008,6 +6010,7 @@ ${MM_POST[c.key] ? `<p class="mm-links">읽어 보기: <a href="/blog/${MM_POST[
     .on("[data-mm-grid]", { element(el) { if (items.length) el.setInnerContent(items.filter((m) => m.src !== "mk").map(mmCardHtml).join(""), { html: true }); } })
     .on("[data-mm-cur]", { element(el) { el.setInnerContent(full); } }).on("[data-mm-crumb]", { element(el) { el.setInnerContent(full); } })
     .on("section#mm", { element(el) { el.after(after, { html: true }); } })
+    .on('section[aria-labelledby="mm-all-h"]', { element(el) { el.remove(); } }) // 67쪽에 똑같이 붙던 전체 분류 목록(몰 첫 페이지에 있고, 위아래 분류 단추로도 오간다)
     .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } }));
 }
 // 모델 페이지 아래 '비슷한 모델' (같은 분류 몰 목록에서 6개)
