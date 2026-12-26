@@ -383,3 +383,17 @@ export function callName(name, title = "사장님") {
   const n = String(name || "").replace(/\s*계정\s*[A-Z0-9]+$/i, "").trim();
   return !n || /^[a-z0-9_.@-]+$/.test(n) ? title : `${n} ${title}`;
 }
+
+// 충전 안내에 쓰는 말 (연락할 고객 · 네이버 화면이 같은 말을 쓰게). al = {bizmoney, daysLeft, avgCost, stoppedDays}
+// empty: 남은 돈이 거의 없어 '멈출 수 있다'가 아니라 이미 멈췄다고 봐야 하는 때
+const about = (n) => (n >= 100000 ? `${Math.round(n / 10000).toLocaleString("ko-KR")}만 원` : `${(Math.round(n / 1000) * 1000).toLocaleString("ko-KR")}원`);
+export function chargeWords(al) {
+  const d = Math.max(0, Number(al.daysLeft) || 0), day = Number(al.avgCost) || 0, empty = d < 0.1, n = Math.floor(d);
+  return {
+    empty,
+    k: empty ? "충전금 바닥" : d < 1 ? "충전금 오늘 바닥" : `충전금 ${n}일 뒤 바닥`,
+    when: empty ? "광고가 이미 멈췄거나 곧 멈춥니다" : `${d < 1 ? "오늘 안에" : `${n}~${n + 1}일 안에`} 광고가 멈출 수 있습니다`,
+    // 얼마를 넣을지 몰라 미루지 않게. 몇 천 원 쓰는 계정에는 어림이 뜻이 없음
+    much: day >= 1000 ? `요즘 광고가 나가는 날 하루에 약 ${about(day)}씩 쓰고 있어, 7일치는 약 ${about(day * 7)}입니다.` : "",
+  };
+}
