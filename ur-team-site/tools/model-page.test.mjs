@@ -15,7 +15,8 @@ function setup(api) {
   const env = { ADMIN: kv, ASSETS: { fetch: async () => new Response("<html></html>") } };
   return { m, get: (p) => worker.fetch(new Request("https://ur-team.com" + p), env, { waitUntil() {}, passThroughOnException() {} }) };
 }
-const model = (name, tags = []) => () => new Response(JSON.stringify({ name, tags: tags.map((name) => ({ name })), license: { label: "CC Attribution" }, isDownloadable: true, user: { username: "a" }, thumbnails: { images: [{ width: 700, url: "https://i.example/x.jpg" }] } }));
+const LONG = "Printed without supports at 0.2 mm layers. The base is flat so it stands on its own, and the horns are thick enough for a resin print.";
+const model = (name, tags = [], description = LONG) => () => new Response(JSON.stringify({ name, description, faceCount: 120000, tags: tags.map((name) => ({ name })), license: { label: "CC Attribution" }, isDownloadable: true, user: { username: "a" }, thumbnails: { images: [{ width: 700, url: "https://i.example/x.jpg" }] } }));
 const P = (id) => `/3d-printing/model/sf-${id}/`;
 
 test("한글 이름이 있으면 검색에 보이고, 없으면 검색에서만 뺀다", async () => {
@@ -30,6 +31,12 @@ test("잠깐 못 읽으면 404 가 아니라 503, 지난 정보가 있으면 그
   api.cc = model("Cat"); assert.equal((await s.get(P("cc"))).status, 200); // 실패가 굳지 않는다
   T += 8 * 864e5; api.cc = () => { throw new Error("끊김"); }; assert.equal((await s.get(P("cc"))).status, 200);
   assert.equal((await s.get(P("none"))).status, 404); // 정말 없는 모델
+});
+test("사이트맵: 설명이 거의 없거나 한글 이름이 겹치는 모델은 빼고, 옛 기준(1)은 다시 볼 때까지 남긴다", async () => {
+  const api = { aa: model("Dragon"), ab: model("Dragon 3D print"), ac: model("Owl", [], "https://example.com/a/very/long/address/that/is/not/a/description/at/all/0123456789 nice"), ad: () => new Response("", { status: 500 }) }, s = setup(api);
+  s.m.set("mm:idx", JSON.stringify([["sf-aa", T], ["sf-ab", T], ["sf-ac", T, "", T - 2 * 3600e3, 1], ["sf-ad", T, "", T - 2 * 3600e3, 1]]));
+  const xml = await (await s.get("/3d-printing/model-sitemap.xml")).text();
+  assert.deepEqual([...xml.matchAll(/model\/sf-(\w+)\//g)].map((x) => x[1]), ["aa", "ad"]);
 });
 test("사이트맵: 열리고 한글 이름이 있는 모델만", async () => {
   const api = { aa: model("Dragon"), bb: model("Zorblax"), cc: model("Cat", ["pokemon"]), dd: () => new Response("", { status: 500 }) }, s = setup(api);
