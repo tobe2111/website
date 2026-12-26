@@ -248,7 +248,7 @@
     var saveKpi = function (sub) { return n(R.saving) >= 1000 ? kpi("아낄 수 있는 돈", "약 " + won(R.saving), sub, "is-up")
       : kpi("클릭률", (n(t.imp) ? Math.round(n(t.clk) / n(t.imp) * 1000) / 10 : 0) + "%", "광고가 100번 보일 때 눌린 횟수 · 지금 크게 줄일 광고비는 없습니다"); };
     var kpis = '<div class="ads-kpis">' +
-      kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회" + (PLAT && !n(t.sales) ? "" : " · 전환매출 " + won(y.sales))) +
+      kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회" + ((PLAT || (EFF && !EFFWHY)) && !n(t.sales) ? "" : " · 전환매출 " + won(y.sales))) +
       kpi(days + "일 광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0), "", spCost) +
       (LEADS && LI
         ? kpi("광고로 온 문의", cnt(LI.matched) + "건", "문의 1건에 " + won(LI.cpl) + " · 전화 · 카톡 · 신청", "is-up") +
