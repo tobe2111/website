@@ -119,46 +119,34 @@
    "statusNote": "",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/ankylosaurus-140/01",
+     "f": "/assets/shop/adeuk/ankylosaurus-140/11",
      "w": 1600,
      "h": 1067,
      "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/ankylosaurus-140/02",
+     "f": "/assets/shop/adeuk/ankylosaurus-140/12",
      "w": 1600,
      "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/ankylosaurus-140/03",
+     "f": "/assets/shop/adeuk/ankylosaurus-140/13",
      "w": 1600,
      "h": 1067,
      "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/ankylosaurus-140/04",
+     "f": "/assets/shop/adeuk/ankylosaurus-140/14",
      "w": 1600,
      "h": 1067,
      "cap": "받침판"
     },
     {
-     "f": "/assets/shop/adeuk/ankylosaurus-140/05",
+     "f": "/assets/shop/adeuk/ankylosaurus-140/17",
      "w": 1600,
      "h": 1067,
-     "cap": "콘솔 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/ankylosaurus-140/06",
-     "w": 1600,
-     "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/ankylosaurus-140/07",
-     "w": 1600,
-     "h": 1067,
-     "cap": "서재"
+     "cap": "책상 위"
     }
    ],
    "manual": "",
@@ -435,46 +423,34 @@
    "statusNote": "",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/carnotaurus-140/01",
+     "f": "/assets/shop/adeuk/carnotaurus-140/11",
      "w": 1600,
      "h": 1067,
      "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/carnotaurus-140/02",
+     "f": "/assets/shop/adeuk/carnotaurus-140/12",
      "w": 1600,
      "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/carnotaurus-140/03",
+     "f": "/assets/shop/adeuk/carnotaurus-140/13",
      "w": 1600,
      "h": 1067,
      "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/carnotaurus-140/04",
+     "f": "/assets/shop/adeuk/carnotaurus-140/14",
      "w": 1600,
      "h": 1067,
-     "cap": "받침판"
+     "cap": "받침판과 받침봉"
     },
     {
-     "f": "/assets/shop/adeuk/carnotaurus-140/05",
+     "f": "/assets/shop/adeuk/carnotaurus-140/17",
      "w": 1600,
      "h": 1067,
-     "cap": "콘솔 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/carnotaurus-140/06",
-     "w": 1600,
-     "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/carnotaurus-140/07",
-     "w": 1600,
-     "h": 1067,
-     "cap": "서재"
+     "cap": "책상 위"
     }
    ],
    "manual": "",
@@ -751,46 +727,34 @@
    "statusNote": "",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/giganotosaurus-140/01",
+     "f": "/assets/shop/adeuk/giganotosaurus-140/11",
      "w": 1600,
      "h": 1067,
      "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/giganotosaurus-140/02",
+     "f": "/assets/shop/adeuk/giganotosaurus-140/12",
      "w": 1600,
      "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/giganotosaurus-140/03",
+     "f": "/assets/shop/adeuk/giganotosaurus-140/13",
      "w": 1600,
      "h": 1067,
      "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/giganotosaurus-140/04",
+     "f": "/assets/shop/adeuk/giganotosaurus-140/14",
      "w": 1600,
      "h": 1067,
-     "cap": "받침판"
+     "cap": "받침판과 받침봉"
     },
     {
-     "f": "/assets/shop/adeuk/giganotosaurus-140/05",
+     "f": "/assets/shop/adeuk/giganotosaurus-140/17",
      "w": 1600,
      "h": 1067,
-     "cap": "콘솔 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/giganotosaurus-140/06",
-     "w": 1600,
-     "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/giganotosaurus-140/07",
-     "w": 1600,
-     "h": 1067,
-     "cap": "서재"
+     "cap": "책상 위"
     }
    ],
    "manual": "",
@@ -991,46 +955,34 @@
    "statusNote": "",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/quetzalcoatlus-140/01",
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/11",
      "w": 1600,
      "h": 1067,
      "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/quetzalcoatlus-140/02",
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/12",
      "w": 1600,
      "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/quetzalcoatlus-140/03",
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/13",
      "w": 1600,
      "h": 1067,
      "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/quetzalcoatlus-140/04",
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/14",
      "w": 1600,
      "h": 1067,
-     "cap": "받침판"
+     "cap": "받침판과 받침봉"
     },
     {
-     "f": "/assets/shop/adeuk/quetzalcoatlus-140/05",
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/17",
      "w": 1600,
      "h": 1067,
-     "cap": "콘솔 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/quetzalcoatlus-140/06",
-     "w": 1600,
-     "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/quetzalcoatlus-140/07",
-     "w": 1600,
-     "h": 1067,
-     "cap": "서재"
+     "cap": "책상 위"
     }
    ],
    "manual": "",
@@ -1229,52 +1181,34 @@
    "statusNote": "새 판을 다듬고 있어요",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/stegosaurus-140/01",
+     "f": "/assets/shop/adeuk/stegosaurus-140/11",
      "w": 1600,
-     "h": 1120,
+     "h": 1067,
      "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/stegosaurus-140/02",
+     "f": "/assets/shop/adeuk/stegosaurus-140/12",
      "w": 1600,
-     "h": 1120,
+     "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/stegosaurus-140/03",
+     "f": "/assets/shop/adeuk/stegosaurus-140/13",
      "w": 1600,
-     "h": 1120,
+     "h": 1067,
      "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/stegosaurus-140/04",
-     "w": 1600,
-     "h": 1120,
-     "cap": "다리 디테일"
-    },
-    {
-     "f": "/assets/shop/adeuk/stegosaurus-140/05",
-     "w": 1600,
-     "h": 1120,
-     "cap": "꼬리 디테일"
-    },
-    {
-     "f": "/assets/shop/adeuk/stegosaurus-140/06",
+     "f": "/assets/shop/adeuk/stegosaurus-140/14",
      "w": 1600,
      "h": 1067,
-     "cap": "콘솔 위"
+     "cap": "받침판"
     },
     {
-     "f": "/assets/shop/adeuk/stegosaurus-140/07",
+     "f": "/assets/shop/adeuk/stegosaurus-140/17",
      "w": 1600,
      "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/stegosaurus-140/08",
-     "w": 1600,
-     "h": 1067,
-     "cap": "서재"
+     "cap": "책상 위"
     }
    ],
    "manual": "/assets/shop/adeuk/stegosaurus-140/manual.webp",
@@ -1399,46 +1333,34 @@
    "statusNote": "",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/triceratops-140/01",
+     "f": "/assets/shop/adeuk/triceratops-140/11",
      "w": 1600,
      "h": 1067,
      "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/triceratops-140/02",
+     "f": "/assets/shop/adeuk/triceratops-140/12",
      "w": 1600,
      "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/triceratops-140/03",
+     "f": "/assets/shop/adeuk/triceratops-140/13",
      "w": 1600,
      "h": 1067,
      "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/triceratops-140/04",
+     "f": "/assets/shop/adeuk/triceratops-140/14",
      "w": 1600,
      "h": 1067,
      "cap": "받침판과 받침봉"
     },
     {
-     "f": "/assets/shop/adeuk/triceratops-140/05",
+     "f": "/assets/shop/adeuk/triceratops-140/17",
      "w": 1600,
      "h": 1067,
-     "cap": "콘솔 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/triceratops-140/06",
-     "w": 1600,
-     "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/triceratops-140/07",
-     "w": 1600,
-     "h": 1067,
-     "cap": "서재"
+     "cap": "책상 위"
     }
    ],
    "manual": "",
@@ -1563,52 +1485,34 @@
    "statusNote": "",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/t-rex-roaring-140/01",
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/11",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/t-rex-roaring-140/02",
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/12",
      "w": 1600,
      "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/t-rex-roaring-140/03",
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/13",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/t-rex-roaring-140/04",
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/14",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "받침판과 받침봉"
     },
     {
-     "f": "/assets/shop/adeuk/t-rex-roaring-140/05",
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/17",
      "w": 1600,
      "h": 1067,
-     "cap": "콘솔 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/t-rex-roaring-140/06",
-     "w": 1600,
-     "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/t-rex-roaring-140/07",
-     "w": 1600,
-     "h": 1067,
-     "cap": "서재"
-    },
-    {
-     "f": "/assets/shop/adeuk/t-rex-roaring-140/08",
-     "w": 1600,
-     "h": 1067,
-     "cap": ""
+     "cap": "책상 위"
     }
    ],
    "manual": "/assets/shop/adeuk/t-rex-roaring-140/manual.webp",
@@ -1733,46 +1637,34 @@
    "statusNote": "",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/t-rex-140/01",
+     "f": "/assets/shop/adeuk/t-rex-140/11",
      "w": 1600,
      "h": 1067,
      "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/t-rex-140/02",
+     "f": "/assets/shop/adeuk/t-rex-140/12",
      "w": 1600,
      "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/t-rex-140/03",
+     "f": "/assets/shop/adeuk/t-rex-140/13",
      "w": 1600,
      "h": 1067,
      "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/t-rex-140/04",
+     "f": "/assets/shop/adeuk/t-rex-140/14",
      "w": 1600,
      "h": 1067,
      "cap": "받침판과 받침봉"
     },
     {
-     "f": "/assets/shop/adeuk/t-rex-140/05",
+     "f": "/assets/shop/adeuk/t-rex-140/17",
      "w": 1600,
      "h": 1067,
-     "cap": "콘솔 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/t-rex-140/06",
-     "w": 1600,
-     "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/t-rex-140/07",
-     "w": 1600,
-     "h": 1067,
-     "cap": "서재"
+     "cap": "책상 위"
     }
    ],
    "manual": "",
@@ -1897,46 +1789,34 @@
    "statusNote": "새 판을 다듬고 있어요",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/velociraptor-140/01",
+     "f": "/assets/shop/adeuk/velociraptor-140/11",
      "w": 1600,
      "h": 1067,
      "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/velociraptor-140/02",
+     "f": "/assets/shop/adeuk/velociraptor-140/12",
      "w": 1600,
      "h": 1067,
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/velociraptor-140/03",
+     "f": "/assets/shop/adeuk/velociraptor-140/13",
      "w": 1600,
      "h": 1067,
      "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/velociraptor-140/04",
+     "f": "/assets/shop/adeuk/velociraptor-140/14",
      "w": 1600,
      "h": 1067,
      "cap": "받침판과 받침봉"
     },
     {
-     "f": "/assets/shop/adeuk/velociraptor-140/05",
-     "w": 1600,
-     "h": 1067,
-     "cap": "책장 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/velociraptor-140/06",
+     "f": "/assets/shop/adeuk/velociraptor-140/17",
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
-    },
-    {
-     "f": "/assets/shop/adeuk/velociraptor-140/07",
-     "w": 1600,
-     "h": 1067,
-     "cap": "거실"
     }
    ],
    "manual": "",
