@@ -1413,6 +1413,30 @@ export function stoppedDays(w, today = kstToday()) {
   const d = dayNum(w.last) - dayNum(w.spent);
   return d >= STOP_DAYS ? d : 0;
 }
+// 광고가 통째로 멈춘 날 (충전금 바닥 · 꺼 둠): 광고비 0원이 3일 넘게 이어진 구간의 날짜들. 주말만 쉬는 곳의 이틀은 평소 모습이라 안 셈.
+// 다시 켠 뒤 이 날들을 평균에 넣으면 '광고비 급증' · '전환 급감'으로 잘못 멈추고, 시험 기한도 광고 없이 흘러감 (12-26)
+export function haltedDays(rows) {
+  const out = new Set(); let run = [];
+  const flush = () => { if (run.length >= STOP_DAYS) run.forEach((d) => out.add(d)); run = []; };
+  for (const r of rows) { if (Number(r.cost) > 0) flush(); else run.push(String(r.date)); }
+  flush();
+  return out;
+}
+const historyOf = (db, cid) => D.all(db, "SELECT date, cost, profit, conv, sales FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 90", String(cid)).catch(() => []);
+// 최근 날부터, 멈춘 날은 빼고 n일치 (두 달보다 오래된 날과는 견주지 않음)
+async function runningDays(db, cid, n) {
+  const rows = (await historyOf(db, cid)).slice(0, 60), halted = haltedDays(rows);
+  return rows.filter((r) => !halted.has(String(r.date))).slice(0, n);
+}
+// 자동 운영이 시험 중인 새 키워드. age = 등록한 뒤 광고가 멈춘 날을 뺀 날 수, paused = 멈춘 날 수
+async function autoTrials(db, cid) {
+  const rows = await D.all(db, "SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at=''", String(cid));
+  const halted = rows.length ? [...haltedDays(await historyOf(db, cid))] : [];
+  return rows.map((a) => {
+    const from = kstToday(Date.parse(a.done_at)), paused = halted.filter((d) => d >= from).length;
+    return { ...a, paused, age: (Date.now() - Date.parse(a.done_at)) / DAY - paused };
+  });
+}
 // 최근 4주와 그 앞 4주 광고비 합 (고객별)
 export async function costWindows(db, today = kstToday(), id = "") {
   const t = dayNum(today), a = ymdOf(t - 27), b = ymdOf(t - 55), out = new Map();
@@ -1706,10 +1730,10 @@ export function newKeywordFloor(report) {
 // 예전엔 실제 쓴 돈을 28일로 나눠, 갓 넣은 키워드가 어림보다 세 배 써도 보이지 않았음 (12-26 한 고객에서 확인).
 export const TRIAL_FULL = "시험 중인 새 키워드가 이번 주 줄인 광고비만큼을 다 쓰는 중, 결과가 난 뒤 이어서";   // 기다리는 것이지 멈춤이 아님 (열흘 넘으면 QUIET_DAYS 가 알림)
 export const TRIAL_MEASURED_DAYS = 3;
-export function trialDaily(est, item, report, doneAt) {
+export function trialDaily(est, item, report, doneAt, paused = 0) {
   const until = String((report && report.period && report.period.until) || "").slice(0, 10);
   const from = doneAt ? kstToday(Date.parse(doneAt)) : "";
-  const live = item && /^\d{4}-\d{2}-\d{2}$/.test(until) && from ? dayNum(until) - dayNum(from) + 1 : 0;
+  const live = item && /^\d{4}-\d{2}-\d{2}$/.test(until) && from ? dayNum(until) - dayNum(from) + 1 - paused : 0;      // 광고가 멈춘 날은 나누지 않음
   if (live < TRIAL_MEASURED_DAYS) return Math.max(est, perDayOf(item, report));
   const days = Math.min(live, Number(report.period.days) || live);
   return Math.max((Number(item.cost) || 0) / days, est * Math.max(0, 7 - live) / 7);
@@ -1735,8 +1759,8 @@ export function costlyTrials(report, trials) {
     const it = items.get(String(ap.objId || "")), bid3 = Number(pos3[String(ap.objId || "")]) || 0, est = Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY;
     if (!it || isControl(report, it) || !(bid3 > 0) || !(Number(it.bid) > bid3)) continue;
     if (Number(it.sales) > 0 || Number(it.conv) > 0 || !(Number(it.rank) > 0 && Number(it.rank) <= 2)) continue;
-    if (dayNum(until) - dayNum(kstToday(Date.parse(a.done_at))) + 1 < TRIAL_MEASURED_DAYS) continue;
-    if (trialDaily(est, it, report, a.done_at) <= est * TRIAL_COSTLY) continue;
+    if (dayNum(until) - dayNum(kstToday(Date.parse(a.done_at))) + 1 - (a.paused || 0) < TRIAL_MEASURED_DAYS) continue;
+    if (trialDaily(est, it, report, a.done_at, a.paused || 0) <= est * TRIAL_COSTLY) continue;
     out.push({ id: String(ap.objId), name: a.item_name, bid3 });
   }
   return out;
@@ -1760,8 +1784,7 @@ export async function expandPreview(db, client, today = kstToday()) {
   const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
   if (!report) return { candidates: 0, fits: 0, why: "리포트 없음" };
   const cands = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead");
-  const live = await D.first(db, `SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at >= ?`,
-    client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
+  const live = { n: (await autoTrials(db, client.customer_id)).filter((a) => a.age < TRIAL_DAYS).length };
   const room = Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
   const warm = await isWarm(db, client, report, today);
   const stop = regulatedOf(client, report) || marginGate(client, report, "expand") || (await autoBrake(db, client)) || holidayFreeze(today) || "";
@@ -1842,15 +1865,16 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
   }                    // 하루 상한은 '부가세 포함', 부가세 빼고 계산하는 계정이면 모두 맞춰 비교
   // 상한 비교는 '최근 7일 실제 하루 광고비'와 리포트 기간 평균 중 큰 쪽으로, 28일 평균만 보면 지난주 늘린 몫이 7/28 만 반영돼
   // 매주 조금씩 상한을 넘어 올라감 (리포트의 일별 광고비 = ads_history, 리포트와 같은 기준)
-  const h = await D.first(db, "SELECT AVG(cost) AS c, COUNT(*) AS n FROM (SELECT cost FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 7)",
-    client.customer_id).catch(() => null);
-  const recent = h && Number(h.n) >= 3 ? Number(h.c) || 0 : 0;
+  // 광고가 멈춘 날은 뺌: 0원이 섞이면 상한까지 여유가 있어 보여 다시 켠 뒤 너무 많이 늘리게 됨
+  const h = await runningDays(db, client.customer_id, 7);
+  const recent = h.length >= 3 ? h.reduce((a, r) => a + (Number(r.cost) || 0), 0) / h.length : 0;
+  const pausedOf = new Map((await autoTrials(db, client.customer_id)).map((a) => [a.id, a.paused]));
   const capBase = Math.max(base, recent) * capScale;
   let up = 0, down = 0, trialEst = 0, trialNow = 0;
   // 최근 7일 네이버에 적용한 조치, 자동 운영뿐 아니라 운영사가 버튼으로 적용한 것도 함께 셈 (겹치면 한도를 넘던 것).
   // 되돌린 조치는 '되돌린 날'에 반대로 셈, 되돌려서 늘어난 광고비가 한도 밖으로 새지 않게
   const since7 = new Date(Date.now() - 7 * DAY).toISOString();
-  for (const r of await D.all(db, `SELECT op, before_json, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND applied=1
+  for (const r of await D.all(db, `SELECT id, op, before_json, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND applied=1
       AND ((undone_at='' AND done_at > ?) OR undone_at > ?)`, client.customer_id, since7, since7)) {
     let b = {}, ap = {};
     try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
@@ -1862,7 +1886,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
     // 등록할 때 어림한 값과 실제로 쓰고 있는 광고비 중 큰 쪽 (어림보다 많이 쓰는 새 키워드가 한도 밖으로 새지 않게)
     if (r.op === "add_keyword") {
       const it = ap.objId ? findItem("naver", report, null, String(ap.objId)) : null;
-      d = trialDaily(Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY, it, report, r.undone_at ? "" : r.done_at);
+      d = trialDaily(Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY, it, report, r.undone_at ? "" : r.done_at, pausedOf.get(r.id) || 0);
       if (!r.undone_at) { trialEst += Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY; trialNow += d; }
     }
     if (r.undone_at) { if (r.done_at > since7) continue; d = -d; }   // 이번 주에 하고 이번 주에 되돌림 = 0 · 지난주 조치를 이번 주에 되돌림 = 반대로
@@ -1984,7 +2008,7 @@ async function usualDrop(db, cid, dropPerDay, rows, kind) {
   return sw != null && dropPerDay <= SCORE_SWING_X * sw;
 }
 export async function autoBrake(db, client) {
-  const rows = await D.all(db, "SELECT date, cost, profit, conv, sales FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 23", client.customer_id).catch(() => []);
+  const rows = await runningDays(db, client.customer_id, 23);          // 광고가 멈춘 날은 빼고 견줌
   if (rows.length < 10) return "";
   const acts = await D.first(db, "SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?",
     client.customer_id, new Date(Date.now() - 14 * DAY).toISOString()).catch(() => null);
@@ -2629,8 +2653,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const bad = await sweepRejected(env, db, client, o, ["add_keyword"]);      // 자리를 세기 전에
     skipped.push(...bad.notes);
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
-    const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,
-      client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
+    const trials = (await autoTrials(db, client.customer_id)).filter((a) => a.age > TRIAL_DAYS);      // 광고가 멈춘 날은 시험 기간에 안 셈
     const itemOf = new Map((Array.isArray(report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
     const tracked = report.mode !== "efficiency" || effTracked(report);      // 전환이 잡히면 클릭 효율로 판단하는 계정도 '팔렸나'로 봄
     // 시험이 끝났는데 '증명되지 않은' 키워드: 끄기 검토이거나, (전환 추적이 있는 계정에서) 3주 동안 돈만 쓰고 한 번도 안 팔림.
@@ -2642,7 +2665,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
     // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것, 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
     // 표에 있어도 그동안 클릭이 한 번도 없으면 같음 (노출만 되는 키워드가 끝없이 쌓이지 않게)
-    const stale = (a, it) => !(it && Number(it.clk) > 0) && Date.now() - Date.parse(a.done_at) > TRIAL_DAYS * 2 * DAY;
+    const stale = (a, it) => !(it && Number(it.clk) > 0) && a.age > TRIAL_DAYS * 2;
     for (const a of holTail ? [] : trials) {            // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가를 수 없어 시험 끄기도 쉼
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
@@ -2654,8 +2677,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       if (r && r.ok) done.push({ name: a.item_name, op: "trial_off" }); else skipped.push({ name: a.item_name, reason: (r && r.error) || "끄기 실패" });
     }
     // 어림보다 훨씬 많이 쓰는 시험 키워드는 3위 자리 쪽으로 (한 번에 최대 30% · 7일에 한 번, 줄이기만)
-    const liveTrials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at >= ?`,
-      client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
+    const liveTrials = (await autoTrials(db, client.customer_id)).filter((a) => a.age < TRIAL_DAYS);
     for (const t of costlyTrials(report, liveTrials)) {
       if (await recentlyApplied(db, client.customer_id, t.id, true)) continue;
       const rep = { ...report, items: report.items.map((i) => (i && String(i.id) === t.id ? { ...i, verdict: "감액", suggestedBid: t.bid3 } : i)) };
@@ -2666,8 +2688,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       else skipped.push({ name: t.name, reason: (r && r.error) || "적용 실패" });
     }
     // 2) 새 키워드 시험 등록, 동시에 시험 중인 키워드는 MAX_TRIALS 개까지 (하루 5개씩 끝없이 늘지 않게)
-    const live = await D.first(db, `SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at >= ?`,
-      client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
+    const live = { n: (await autoTrials(db, client.customer_id)).filter((a) => a.age < TRIAL_DAYS).length };
     const reg = regulatedOf(client, report);
     const room = reg ? 0 : Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
     if (reg) skipped.push({ name: "새 키워드 시험", reason: `${reg}, 새 키워드는 사람이 확인 후 등록 (금지 표현 · 심의)` });

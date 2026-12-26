@@ -269,6 +269,36 @@ test("자동 운영: 제외 키워드 확인 후보가 없으면 확인용 말�
   await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
 });
 
+test("충전금이 떨어져 광고가 멈췄다 다시 켜져도: 급증 · 전환 급감으로 잘못 서지 않고, 시험 기한 · 하루 평균에 멈춘 날을 안 셈", async () => {
+  const db = env.DB, day = 86400000, date = (n) => new Date(Date.now() - n * day).toISOString().slice(0, 10);
+  assert.deepEqual([...A.haltedDays([[1, 0], [2, 0], [3, 5], [4, 0], [5, 0], [6, 0], [7, 9]].map(([d, cost]) => ({ date: `d${d}`, cost })))], ["d4", "d5", "d6"]);   // 이틀 쉼은 평소
+  await D.run(db, "DELETE FROM ads_actions");
+  await A.syncClients(db, [{ id: "5078", name: "halt" }]);
+  await D.run(db, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5078'");
+  const c = await A.getClient(db, "5078");
+  const fill = async (cost, conv) => { for (let i = 1; i <= 45; i++) await D.run(db, "INSERT OR REPLACE INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES ('5078',?,?,?,10,?,0)", date(i), cost(i), -cost(i), conv(i)); };
+  await D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5078','naver','pos:g|시험말','시험말','키워드 등록',?,'{}','auto','add_keyword',1,?)`, new Date(Date.now() - 25 * day).toISOString(), JSON.stringify({ level: "keyword", field: "userLock", created: true, objId: "nkw-h", estDaily: 300 }));
+  await D.run(db, "INSERT INTO ads_actions (customer_id, item_id, done_at, by_who, op, applied) VALUES ('5078','nkw-1',?, 'auto','bid_down',1)", new Date(Date.now() - 10 * day).toISOString());
+  const halt = (i) => i >= 4 && i <= 11;
+  await fill((i) => (halt(i) ? 0 : 10000), (i) => (halt(i) ? 0 : 2));
+  assert.equal(await A.autoBrake(db, c), "");
+  await fill((i) => (halt(i) ? 0 : i <= 3 ? 16000 : 10000), () => 2);                       // 다시 켠 뒤 진짜로 늘었으면 그대로 섬
+  assert.match(await A.autoBrake(db, c), /자동 브레이크/);
+  await fill((i) => (halt(i) ? 0 : 10000), (i) => (halt(i) ? 0 : 2));
+  // 등록 25일째지만 8일은 멈춰 있어 17일째: 아직 끄지 않음
+  const store = { "nkw-h": { nccKeywordId: "nkw-h", userLock: false } }, o = { fetchImpl: naverMock(store).fn };
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 200000 }, settings: { step: 0.2 }, alerts: [], period: { since: date(28), until: date(1), days: 28 }, positiveKeywords: [],
+    items: [{ id: "nkw-h", level: "keyword", name: "시험말", verdict: "판단 보류", cost: 3400, clk: 6, sales: 0, conv: 0, rank: 4, bid: 300 }] };
+  await A.saveReport(db, "5078", rep, JSON.stringify(rep));
+  assert.equal((await runAP(envKeys, db, c, "expand", o)).done.length, 0);
+  await fill(() => 10000, () => 2);                                                       // 멈춘 적이 없으면 25일째라 끔
+  const off = await runAP(envKeys, db, c, "expand", o);
+  assert.equal(off.done.filter((d) => d.op === "trial_off").length, 1, JSON.stringify(off));
+  assert.equal(A.trialDaily(700, { cost: 1000 }, { period: { until: "2026-12-24", days: 28 } }, "2026-12-10T03:00:00Z", 5), 100);   // 15일 중 5일 멈춤 → 10일로 나눔
+  await D.run(db, "DELETE FROM ads_actions");
+});
+
 test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 낮춤 · 7일에 한 번 · 팔렸거나 어림만큼 쓰면 그대로", async () => {
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000, date = (n) => new Date(Date.now() - n * day).toISOString().slice(0, 10);
