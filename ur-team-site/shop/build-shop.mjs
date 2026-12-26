@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { REAL, NAME_FIX } from "./adeuk-real.mjs";
+import { ONREAL } from "./ondeung-real.mjs";
 // 받침판 크기 글: 숫자가 있으면 괄호 앞에 mm ("225.9 × 278.4 mm (2조각 …)"), 숫자가 없으면 mm 를 붙이지 않는다
 const plMm = (t) => (!t ? "" : !/\d\s*×/.test(t) ? t : /\(/.test(t) ? t.replace(/\s*\(/, " mm (") : t + " mm");
 // 2026-12-22 사장님: 쇼핑몰 손님 화면에 3D 프린팅 얘기를 쓰지 않는다. 상품표(catalog.json)의 제작 용어도 여기서 거른다
@@ -22,6 +23,11 @@ const plOne = (p) => { const t = (p.plate || "") + " " + (p.plateNote || ""), m 
 // 정적 페이지에는 가격이 없으니 Thing 으로 두고, 워커(shopLdFix)가 판매 중 가격이나 후기가 있을 때만 Product 로 바꾼다.
 const LD_PROD = "Thing";
 // 온등 상품 이름: 이름이 이미 "온등 …"으로 시작하면 브랜드 이름을 또 붙이지 않는다 ("온등 온등 물방울" 막기)
+// 온등 상품 페이지의 '실제 유물 이야기' (자료: ondeung-real.mjs)
+const onReal = (p) => { const R = ONREAL[p.slug]; if (!R) return "";
+  return `<section class="axw axreal" id="real"><h2 class="axr">실제 유물 이야기</h2><p class="axreal__kind axr">${esc(R.ko)}</p>
+<ul class="axreal__g${R.size ? " axreal__g--4" : ""}">${[["시대", R.when], ["있는 곳", R.where], ["지정", R.mark], ["크기", R.size]].filter((x) => x[1]).map(([k, v]) => `<li class="axtile axr"><p class="axtile__k">${k}</p><b>${esc(v)}</b></li>`).join("")}</ul>
+<p class="axreal__fun axr">${esc(R.t)}</p><p class="axreal__note axr">온등은 유물의 모양과 무늬를 빛으로 옮긴 조명이고, 똑같이 만든 복제품은 아니에요. 참고 자료: <a href="${R.src[1]}" rel="noopener" target="_blank">${esc(R.src[0])}</a></p></section>`; };
 const onName = (p) => (/^온등/.test(p.name) ? p.name : `온등 ${p.name}`);
 
 export const SHOP = "https://shop.ur-team.com";
@@ -450,7 +456,7 @@ ${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 
     const rows = [["시리즈", `${sn} — ${sd}`], ["무늬", p.cat], dm && ["크기", `지름 ${dm.d} × 높이 ${dm.h} mm`], p.lid && ["전구 가림 뚜껑", `지름 ${p.lid.replace(/mm/, " mm")}`], ["만드는 법", "이음매 없이 한 번에 빚은 갓"], ["상품 번호", p.code]].filter(Boolean);
     page({ path: `/shop/ondeung/${p.slug}/`, brand: "ondeung", ax: true, title: `${p.name}, ${p.cat} 무늬 무드등 조명 | 온등`, desc: `${p.name}: ${p.desc}. 한국의 무늬를 빛으로 빚은 온등 조명이에요. 지금 시험 제작 중이며, 출시 알림을 신청할 수 있어요.`.slice(0, 158),
       img: main ? main[0] : p.photo, crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"], [p.name, `/shop/ondeung/${p.slug}/`]],
-      ld: [{ "@type": LD_PROD, name: onName(p), description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: shots.map((x) => SHOP + x[0]), category: "조명", keywords: [`${p.name} 조명`, `${p.cat} 무늬 조명`, "한국 전통 무늬 무드등", "전통 조명", "인테리어 조명"].join(", ") }, faqLd(p, "ondeung")],
+      ld: [{ "@type": LD_PROD, name: onName(p), description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: shots.map((x) => SHOP + x[0]), category: "조명", keywords: [`${p.name} 조명`, `${p.cat} 무늬 조명`, "한국 전통 무늬 무드등", "전통 조명", "인테리어 조명"].join(", "), ...(ONREAL[p.slug] ? { about: { "@type": "Thing", name: ONREAL[p.slug].ko, sameAs: ONREAL[p.slug].src[1] } } : {}) }, faqLd(p, "ondeung")],
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name)}</b><div class="axs__l"><a href="#spec">사양</a><a href="#how">켜는 법</a><a href="#faq">질문</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/ondeung/">온등</a> <span>/</span> <a href="/shop/ondeung/#s-${p.series}">${esc(sn)}</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="axpd axw oxpd"><div class="axpd__gal gal" data-gal><figure class="gal__main">${main ? `<img src="${main[0]}" alt="${esc(onName(p))} — ${esc(main[1])}" width="600" height="750" fetchpriority="high">` : ""}<figcaption>${main ? esc(main[1]) : ""}</figcaption></figure>
@@ -468,6 +474,7 @@ ${dm ? `<section class="axw axsize oxsz"><h2 class="axr">손에 쥐면 이만해
 <li class="axtile axr"><span>3</span><h3>불 켜기</h3><p>불을 켜면 무늬가 방 안에 번져요. 어두울수록 또렷해요.</p></li></ol></section>
 <section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">온등 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>
 <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section>
+${onReal(p)}
 ${faq(p, "ondeung")}
 ${reviewSec(p.sku)}
 <section class="axw axmore"><h2>${oneCat ? `${esc(p.cat)} 무늬 더 보기` : `${esc(sn)} 더 보기`}</h2><ul class="oxgrid oxgrid--more">${more.map(oCard).join("")}</ul></section>`,
