@@ -1,0 +1,75 @@
+// 3D프린팅 글 본문의 낱말을 그 낱말을 다룬 글로 이어 준다 (빌드 때 저절로).
+// 다른 글에서 들어오는 링크가 2~3개뿐인 글은 구글이 '발견됨'에서 멈추고 읽으러 오지 않는 일이 있어서 만들었다(2026-12-26).
+// 규칙: 글마다 최대 2곳 · 문단(p)과 목록(li)의 맨 처음 나온 낱말만 · 이미 이어진 글은 건너뜀 · 들어오는 링크가 적은 글부터 · 한 글이 받는 자동 링크는 최대 8개.
+// 낱말은 뜻이 하나로 정해지는 것만 넣는다('출력' '소재'처럼 넓은 말은 넣지 않는다).
+export const WORDS = [
+  ["2D 도면|종이 도면|손으로 그린 도면|도면만 있", "2025-05-30-2d-drawing-to-3d-printing"],
+  ["단종된 부품|단종 부품|단종된", "2025-04-29-discontinued-replacement-parts-3d-printing"],
+  ["부러진 부품|깨진 부품|교체용 부품|교체 부품|고장 난 부품|고장 난 생활용품 부품", "2025-07-16-broken-replacement-part-3d-printing"],
+  ["졸업 ?작품", "2025-02-26-graduation-project-3d-printing"],
+  ["크라우드 ?펀딩", "2025-04-11-crowdfunding-prototype-3d-printing"],
+  ["금속 3D프린팅|금속 출력|금속(?=처럼 (?:국내|공장)| 소재|은 강도|으로 만들|으로 뽑)", "2026-12-08-metal-3d-printing-outsource"],
+  ["나사산|열 ?인서트|인서트 너트", "2026-01-08-3d-printing-threads-heat-set-inserts"],
+  ["거미줄|스트링잉", "2025-07-17-3d-print-stringing"],
+  ["브리징", "2025-06-13-3d-printing-bridging-design"],
+  ["SLS|MJF", "2025-08-01-3d-printing-types-sls-mjf"],
+  ["투명 레진|일반 레진|레진 종류|강화 레진", "2025-06-18-resin-3d-printing-types"],
+  ["TPU", "2025-11-05-tpu-flexible-filament"],
+  ["PLA 필라멘트|PLA(?=는|로 )", "2025-02-03-pla-filament-3d-printing"],
+  ["출력 방향", "2026-09-17-3d-printing-print-orientation"],
+  ["후가공", "2025-03-10-3d-printing-post-processing-types"],
+  ["(?:음식|식품)[이에] 닿는(?: 물건| 그릇| 용기)?|(?:음식|식품)이 닿거나", "2025-07-29-3d-printed-food-safe-heat"],
+  ["야외|실외", "2026-06-02-outdoor-3d-printing-material"],
+  ["자외선|습기", "2026-11-11-3d-print-storage"],
+  ["레이저 ?커팅|레이저 ?가공", "2025-10-13-3d-printing-vs-laser-cutting"],
+  ["브림|래프트", "2026-12-01-3d-printing-brim-raft-first-layer"],
+  ["메시 오류|파일 오류|면이 뒤집|뒤집힌 면", "2025-07-09-stl-error-check-online"],
+  ["구멍 난 면|열린 면", "2025-09-03-stl-repair-online"],
+  ["(?:3D )?모델링 프로그램|설계 프로그램", "2025-01-17-3d-modeling-software-how-to-choose"],
+  ["층 갈라짐|층 분리|층이 갈라진|층이 갈라지는|층이 갈라졌는지|층이 벌어진", "2025-05-09-3d-print-layer-separation"],
+  ["교구", "2025-05-05-3d-printed-educational-teaching-aids"],
+  ["포장 용기|화장품 용기|용기 목업", "2025-11-14-packaging-container-mockup-3d-printing"],
+  ["아이디어 상품|장난감", "2026-12-08-toy-model-idea-prototype-3d-printing"],
+  ["업체를 고를 때|업체 고르는 (?:법|기준)|업체를 고르는 일|업체 선택", "2025-06-25-3d-printing-service-how-to-choose"],
+  ["몇 개를 뽑|시제품 수량|몇 개가 필요", "2025-04-24-how-many-prototypes-3d-printing"],
+  ["기념품", "2025-07-25-festival-souvenir-3d-printing"],
+  ["3D프린팅이란|3D프린팅(?=은 [^<]{0,40}쌓)", "2025-01-06-what-is-3d-printing"],
+  ["AI(?:로|가) 만든(?: 3D)? 모델|AI 3D 모델", "2026-12-17-ai-3d-model-generator-comparison"],
+  ["필라멘트 길이|남은 필라멘트|필라멘트 무게", "2026-07-06-filament-length-weight-calculator"],
+  ["견적 사이트|여러 업체에 견적|여러 곳에서 견적|여러 업체의 견적", "2026-12-07-3d-printing-quote-site"],
+  ["(?:중개|3D프린팅|외주) 플랫폼", "2026-12-07-3d-printing-platform"],
+  ["학교 수업", "2026-04-28-3d-printing-school-workshop"],
+  ["다림질|아이로닝", "2026-12-04-3d-printing-ironing-top-surface"],
+  ["검사용 게이지|검사 게이지|게이지", "2025-03-24-go-no-go-gauge-3d-printing"],
+];
+const inbound = (posts) => { const n = new Map(); for (const p of posts) for (const m of new Set([...p.body.matchAll(/href="\/blog\/([^"\/#?]+)\//g)].map((x) => x[1]))) if (m !== p.slug) n.set(m, (n.get(m) || 0) + 1); return n; };
+// 태그 밖 글자에서만 첫 낱말을 링크로. 제목 · 표 · 강조 상자 · 이미 링크인 곳은 건드리지 않는다
+function linkOnce(body, re, href) {
+  let from = body.search(/<h2[\s>]/); if (from < 0) return null; // 요약 상자 아래(첫 소제목 뒤)부터
+  const end = body.search(/<h2[^>]*>\s*자주 묻는 질문/), stop = end > from ? end : body.length;
+  const block = /<(p|li)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g; block.lastIndex = from; let m;
+  while ((m = block.exec(body)) && m.index < stop) {
+    if (/<(p|li|table|figure|details|ul|ol|mark)\b|\(\s+\)|: \(/.test(m[2])) continue; // 겹친 상자, 손님이 베껴 쓰는 빈칸 양식은 건너뜀
+    const at0 = m.index + m[0].indexOf(">") + 1; let deep = 0, pos = 0;
+    for (const t of m[2].split(/(<[^>]+>)/)) {
+      if (t[0] === "<") { if (/^<(a|strong|b|code|button)\b/.test(t)) deep++; else if (/^<\/(a|strong|b|code|button)>/.test(t)) deep--; }
+      else if (!deep) { const h = re.exec(t); if (h) { const i = at0 + pos + h.index; return body.slice(0, i) + `<a href="${href}">${h[0]}</a>` + body.slice(i + h[0].length); } }
+      pos += t.length;
+    }
+  }
+  return null;
+}
+export function wordLinks(posts, { per = 2, cap = 8 } = {}) { // posts: [{ slug, body }] → Map(slug → 새 body)
+  const have = new Set(posts.map((p) => p.slug)), n = inbound(posts), got = new Map(), out = new Map();
+  for (const p of posts) {
+    let body = p.body, k = 0;
+    const todo = /request-template/.test(p.slug) ? [] : WORDS.filter(([, s]) => s !== p.slug && have.has(s) && !body.includes(`/blog/${s}/`)).sort((a, b) => (n.get(a[1]) || 0) - (n.get(b[1]) || 0));
+    for (const [w, s] of todo) {
+      if (k >= per) break; if ((got.get(s) || 0) >= cap) continue;
+      const b = linkOnce(body, new RegExp(w), `/blog/${s}/`); if (!b) continue;
+      body = b; k++; got.set(s, (got.get(s) || 0) + 1); n.set(s, (n.get(s) || 0) + 1);
+    }
+    if (k) out.set(p.slug, body);
+  }
+  return out;
+}
