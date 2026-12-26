@@ -229,6 +229,7 @@ test("전화 · 예약 건수: 광고비가 1일부터 다 쌓인 달만 받고,
   const at = Date.parse("2026-12-24T03:00:00Z");
   const a = await A.callMonths(e.DB, "1", at);
   assert.deepEqual(a.open.map((x) => [x.month, x.cost, x.through, x.done]), [["2026-12", 23000, "2026-12-23", false]], "11월은 17일부터라 뺌");
+  assert.equal(a.open[0].idle, 0);
   assert.match((await A.saveCalls(e.DB, "1", "2026-11", "5", at)).error, /넣을 수 없/);
   assert.match((await A.saveCalls(e.DB, "1", "2026-12", "-3", at)).error, /숫자/);
   assert.equal((await A.saveCalls(e.DB, "1", "2026-12", "10건", at)).n, 10);

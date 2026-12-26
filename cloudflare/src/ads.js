@@ -3367,17 +3367,19 @@ export function clientPlatform(c) {
 // 광고비 기록이 1일부터 빠짐없이 있는 달만 (중간부터 쌓인 달은 1건당 비용이 싸 보여 거짓이 됨)
 export const CALLS_MAX = 20000;
 const prevMonth = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 2, 1)).toISOString().slice(0, 7);
+// idle: 그 달에 광고가 마지막으로 나간 뒤 지난 날. 일주일 넘게 멈춘 달은 전화가 광고 덕인지 알 수 없어 먼저 묻지 않는다 (넣는 칸은 그대로)
+export const CALL_IDLE = 7;
 export async function callMonths(db, id, now = Date.now()) {
   const cur = ymdOf(dayNum(new Date(now + 9 * 3600000).toISOString().slice(0, 10))).slice(0, 7), prev = prevMonth(cur);
   const [hist, saved] = await Promise.all([
-    D.all(db, "SELECT substr(date,1,7) m, COUNT(*) d, MAX(date) b, SUM(cost) c FROM ads_history WHERE customer_id=? AND date>=? GROUP BY 1", String(id), prev + "-01"),
+    D.all(db, "SELECT substr(date,1,7) m, COUNT(*) d, MAX(date) b, SUM(cost) c, MAX(CASE WHEN cost>0 THEN date END) r FROM ads_history WHERE customer_id=? AND date>=? GROUP BY 1", String(id), prev + "-01"),
     D.all(db, "SELECT month, n, cost, through FROM ads_calls WHERE customer_id=? ORDER BY month DESC LIMIT 12", String(id)).catch(() => [])]);
   const open = [];
   for (const m of [cur, prev]) {
     const h = hist.find((x) => x.m === m), last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate();
     if (!h || Number(h.d) !== Number(String(h.b).slice(8)) || !(Number(h.c) > 0) || (m === prev && Number(h.d) !== last)) continue;
     const s = saved.find((x) => x.month === m);
-    open.push({ month: m, through: h.b, cost: Math.round(Number(h.c)), done: Number(h.d) === last, saved: s ? { n: Number(s.n), cost: Number(s.cost), through: s.through } : null });
+    open.push({ month: m, through: h.b, cost: Math.round(Number(h.c)), done: Number(h.d) === last, idle: Number(String(h.b).slice(8)) - Number(String(h.r).slice(8)), saved: s ? { n: Number(s.n), cost: Number(s.cost), through: s.through } : null });
   }
   return { open, past: saved.filter((s) => !open.some((o) => o.month === s.month)).slice(0, 5).map((s) => ({ month: s.month, n: Number(s.n), cost: Number(s.cost), through: s.through })) };
 }

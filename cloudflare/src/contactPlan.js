@@ -26,7 +26,7 @@ export function asksOf(c, { win = null, urgent = null, months = null } = {}) {
     out.push({ k: `광고 ${stop || gone}일째 멈춤`, hot: true, text: `네이버 광고가 ${stop || gone}일째 나가지 않고 있습니다. ${why}${lost ? ` ${lost}` : ""} 일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
   } else if (low) {
     const w = chargeWords(bal);
-    out.push({ k: w.k, hot: true, text: `광고 충전금(비즈머니)이 ${won(bal.bizmoney)} 남아 ${w.when}. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요.${w.much ? ` ${w.much}` : ""} 이미 충전하셨다면 넘기셔도 됩니다.` });
+    out.push({ k: w.k, hot: true, text: `광고 충전금(비즈머니)이 ${w.empty ? "거의 남지 않아" : `${won(bal.bizmoney)} 남아`} ${w.when}. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요.${w.much ? ` ${w.much}` : ""} 이미 충전하셨다면 넘기셔도 됩니다.` });
   }
   const what = reviewWhat(u.review);
   if (u.review) out.push({ k: "심사 반려", hot: true, text: `네이버 심사에서 반려되어 나가지 않는 광고가 있습니다${what ? `: ${what}` : ""}. 네이버 광고시스템에서 '반려 사유'를 캡처해 보내 주시면 고치는 방법을 알려 드리겠습니다.` });
@@ -35,7 +35,7 @@ export function asksOf(c, { win = null, urgent = null, months = null } = {}) {
   const live = c.last_at && Number(c.last_cost) > 0, st = live ? A.trackState(c).key : "";
   if (st === "platform" && months) {
     const o = months.open.find((x) => x.done && !x.saved) || (months.open.some((x) => x.saved) ? null : months.open[0]);
-    if (o) out.push({ k: "전화 건수", calls: o, text: `${callSpan(o)} 전화 · 예약이 모두 몇 건쯤이었나요? 숫자만 알려 주시면 1건에 광고비가 얼마 들었는지 계산해 드립니다. 정확하지 않아도 괜찮습니다.` });
+    if (o && !(o.idle >= A.CALL_IDLE)) out.push({ k: "전화 건수", calls: o, text: `${callSpan(o)} 전화 · 예약이 모두 몇 건쯤이었나요? 숫자만 알려 주시면 1건에 광고비가 얼마 들었는지 계산해 드립니다. 정확하지 않아도 괜찮습니다.` });
   }
   // 마진율은 매출이 잡혀야 쓸모가 있다. 안 잡히는 고객에게 먼저 묻지 않는다
   if (st === "ok" && Number(c.last_sales) > 0 && !c.margin_confirmed && !c.margin_unknown) out.push({ k: "마진율", margin: "naver", text: MARGIN_ASK });
