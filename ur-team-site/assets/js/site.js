@@ -105,8 +105,9 @@
   }
 
   // ── 분류 버튼: 마케팅 상품은 고른 분류만 또렷하게, 블로그는 고른 주제만 남긴다
-  d.querySelectorAll(".pfilter").forEach((bar) => {
-    const list = bar.parentElement.querySelector("[data-prods]");
+  // 거르기 단추가 없는 목록(주제별 모음 페이지, data-solo)도 같은 '더 보기 · 찾기'를 쓴다
+  d.querySelectorAll(".pfilter, [data-prods][data-solo]").forEach((bar) => {
+    const list = bar.matches("[data-solo]") ? bar : bar.parentElement.querySelector("[data-prods]");
     if (!list) return;
     const hide = list.hasAttribute("data-hide");
     const cards = [...list.querySelectorAll("[data-cat]")];

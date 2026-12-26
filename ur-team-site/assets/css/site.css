@@ -5443,3 +5443,9 @@ img, svg, a { -webkit-user-drag: none; }
 .tl[data-simple].is-ready .tl__next { display: none; }
 .tl[data-simple] .tl__pop-body:empty { display: none; }
 .p3-nudge__b .btn { flex: 1 1 130px; justify-content: center; padding-inline: 8px; font-size: 15px; white-space: nowrap; }
+
+/* 휴대폰: 표는 옆으로 밀어 보더라도 표 아래 설명 문장은 화면 너비 안에서 줄바꿈 (2026-12-26) */
+@media (max-width: 720px) {
+  .tbl-wrap { container-type: inline-size; }
+  .tbl-wrap .tbl caption { box-sizing: border-box; position: sticky; left: 0; max-width: 100cqw; }
+}

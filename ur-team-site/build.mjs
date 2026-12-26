@@ -1020,8 +1020,7 @@ function blogList(lang) {
   const bar = cats.length > 1 ? `<div class="pfilter" role="group" aria-label="${lang === "en" ? "Filter by topic" : "주제로 거르기"}"><button type="button" aria-pressed="true" data-f="all">${lang === "en" ? "All" : "전체"} <span>${list.length}</span></button>` +
     cats.map(([c, n]) => `<button type="button" aria-pressed="false" data-f="${esc(c)}">${esc(c)} <span>${n}</span></button>`).join("") + `</div>\n    ` : "";
   const en = lang === "en";
-  const search = list.length > 12 ? `<div class="psearch"><label class="sr-only" for="psearch">${en ? "Search articles" : "글 검색"}</label><input id="psearch" type="search" placeholder="${en ? "Search articles" : "제목 · 내용으로 글 찾기"}" autocomplete="off" data-psearch><p class="psearch__n" data-pcount aria-live="polite"></p></div>\n    ` : "";
-  const more = list.length > 12 ? `\n    <p class="pmore"><button type="button" class="btn btn--ghost" data-pmore data-label="${en ? "Show more" : "글 더 보기"}">${en ? "Show more" : "글 더 보기"}</button></p>\n    <p class="empty" data-pempty hidden>${en ? "No articles match." : "찾는 글이 없습니다. 다른 낱말로 찾아보세요."}</p>` : "";
+  const search = list.length > 12 ? searchBox(en) : "", more = list.length > 12 ? moreBox(en) : "";
   // 주제별 모음 페이지로 가는 링크 줄 (검색엔진이 주제 페이지를 찾아가는 길이기도 하다)
   const hubs = HUBS[lang].slice().sort((a, b) => blogRank(a.cat) - blogRank(b.cat));
   const GROUPS = en ? [["mk", "Marketing"], ["p3", "3D printing"], ["dist", "Distribution · Export"]]
@@ -1038,6 +1037,10 @@ function blogList(lang) {
         <b>${esc(p.title)}</b><p>${esc(p.summary || "")}</p></div>
       </a>`).join("") + `\n    </div>` + more;
 }
+
+// 글 찾기 칸 · 글 더 보기 단추 (블로그 첫 화면과 주제별 모음이 함께 쓴다)
+const searchBox = (en) => `<div class="psearch"><label class="sr-only" for="psearch">${en ? "Search articles" : "글 검색"}</label><input id="psearch" type="search" placeholder="${en ? "Search articles" : "제목 · 내용으로 글 찾기"}" autocomplete="off" data-psearch><p class="psearch__n" data-pcount aria-live="polite"></p></div>\n    `;
+const moreBox = (en) => `\n    <p class="pmore"><button type="button" class="btn btn--ghost" data-pmore data-label="${en ? "Show more" : "글 더 보기"}">${en ? "Show more" : "글 더 보기"}</button></p>\n    <p class="empty" data-pempty hidden>${en ? "No articles match." : "찾는 글이 없습니다. 다른 낱말로 찾아보세요."}</p>`;
 
 // 요약이 없는 글은 본문 앞부분으로 설명을 만든다 (사이트 공통 설명이 글마다 겹치지 않게)
 const excerpt = (html, n = 150) => { const s = plain(html); return [...s].length > n ? [...s].slice(0, n - 1).join("") + "…" : s; };
@@ -1218,7 +1221,7 @@ function renderPosts(lang) {
 function renderHubs(lang) {
   const en = lang === "en", P = LANGS[lang].prefix, t = T(lang);
   const card = (p) => `
-      <a class="post-card" href="${P}/blog/${p.slug}/">
+      <a class="post-card" data-cat="1" href="${P}/blog/${p.slug}/">
         <div class="post-card__img">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : ""}</div>
         <div class="post-card__tx"><span class="k">${esc(p.category || t.blogDefaultCategory)} · <time datetime="${p.date}">${p.date.replace(/-/g, ".")}</time>${viewsTag(p, lang)}</span>
         <b>${esc(p.title)}</b><p>${esc(p.summary || "")}</p></div>
@@ -1242,8 +1245,8 @@ function renderHubs(lang) {
     <nav class="toc hub-start" aria-labelledby="hub-start"><h2 id="hub-start">${en ? "Start here" : "먼저 읽을 글"}</h2><ol>` +
       h.start.map((p) => `<li><a href="${P}/blog/${p.slug}/">${esc(p.title)}</a></li>`).join("") + `</ol></nav>
     <h2 class="h3 hub-all">${en ? `All ${h.posts.length} articles, newest first` : `${esc(h.name)} 글 ${h.posts.length}편 · 최신순`}</h2>
-    <div class="posts">` + h.posts.map(card).join("") + `
-    </div>
+    ${h.posts.length > 12 ? searchBox(en) : ""}<div class="posts" data-prods data-solo data-hide data-page="12" data-unit="${en ? "" : "편"}">` + h.posts.map(card).join("") + `
+    </div>${h.posts.length > 12 ? moreBox(en) : ""}
     ${others.length ? `<nav class="ptopics hub-others" aria-label="${en ? "Other topics" : "다른 주제"}"><b>${en ? "Other topics" : "다른 주제 보기"}</b>` +
       others.map((x) => `<a href="${x.url}">${esc(x.name)} <span>${x.posts.length}</span></a>`).join("") + `<a href="${P}/blog/">${en ? "All articles" : "블로그 전체"}</a></nav>` : ""}
   </div>
