@@ -386,6 +386,12 @@ export function callName(name, title = "사장님") {
 
 // 충전 안내에 쓰는 말 (연락할 고객 · 네이버 화면이 같은 말을 쓰게). al = {bizmoney, daysLeft, avgCost, stoppedDays}
 // empty: 남은 돈이 거의 없어 '멈출 수 있다'가 아니라 이미 멈췄다고 봐야 하는 때
+// 멈춘 광고가 놓치는 것과 다시 켜는 데 드는 돈. h = {dayCost 나간 날 하루 광고비, cpc 클릭 1번 값, charge 충전이 필요한지}
+export function haltWords(h) {
+  const day = Number(h && h.dayCost) || 0, cpc = Number(h && h.cpc) || 0, clk = cpc > 0 ? Math.round(day / cpc) : 0;
+  if (day < 1000) return "";
+  return `멈추기 전에는 광고가 나가는 날 하루에 ${clk >= 3 ? `약 ${clk.toLocaleString("ko-KR")}번 눌렸고, ` : ""}약 ${about(day)}을 썼습니다.${h.charge ? ` 7일치 충전액은 약 ${about(day * 7)}입니다.` : ""}`;
+}
 const about = (n) => (n >= 100000 ? `${Math.round(n / 10000).toLocaleString("ko-KR")}만 원` : `${(Math.round(n / 1000) * 1000).toLocaleString("ko-KR")}원`);
 export function chargeWords(al) {
   const d = Math.max(0, Number(al.daysLeft) || 0), day = Number(al.avgCost) || 0, empty = d < 0.1, n = Math.floor(d);

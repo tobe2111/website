@@ -160,14 +160,15 @@ export async function urgentOf(db, now = Date.now()) {
   const rows = await D.all(db, `SELECT customer_id, updated_at,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.alerts') END AS alerts,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.setupPlan.items') END AS setup,
-    CASE WHEN json_valid(json) THEN json_extract(json, '$.offAds.review.total') END AS offs FROM ads_reports`);
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.offAds.review.total') END AS offs,
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.totals.cost') * 1.0 / NULLIF(json_extract(json, '$.totals.clk'), 0) END AS cpc FROM ads_reports`);
   const list = (s) => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v.filter(Boolean) : []; } catch { return []; } };
   const out = new Map();
   for (const r of rows) {
     if (!(now - Date.parse(r.updated_at) < 2 * DAY)) continue;      // 오래된 리포트의 잔액은 지금과 다름
     const al = list(r.alerts), bal = al.find((a) => a.type === "balance" && Number.isFinite(Number(a.daysLeft)));
     const rv = list(r.setup).find((x) => x.area === "광고 심사" && x.status === "todo") || null;
-    out.set(String(r.customer_id), { balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null,
+    out.set(String(r.customer_id), { balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null, cpc: Number(r.cpc) || 0,
       review: rv && Number(r.offs) > 0 ? { ...rv, listed: true } : rv });     // listed: 리포트에 전체 목록이 있음
   }
   return out;
@@ -1411,13 +1412,20 @@ export function stoppedDays(w, today = kstToday()) {
   return d >= STOP_DAYS ? d : 0;
 }
 // 최근 4주와 그 앞 4주 광고비 합 (고객별)
-export async function costWindows(db, today = kstToday()) {
+export async function costWindows(db, today = kstToday(), id = "") {
   const t = dayNum(today), a = ymdOf(t - 27), b = ymdOf(t - 55), out = new Map();
   for (const r of await D.all(db, `SELECT customer_id, SUM(CASE WHEN date >= ? THEN cost ELSE 0 END) AS recent,
-      SUM(CASE WHEN date < ? THEN cost ELSE 0 END) AS prev, MIN(date) AS first, MAX(date) AS last, MAX(CASE WHEN cost > 0 THEN date END) AS spent
-      FROM ads_history WHERE date >= ? AND date <= ? GROUP BY customer_id`, a, a, b, today))
+      SUM(CASE WHEN date < ? THEN cost ELSE 0 END) AS prev, MIN(date) AS first, MAX(date) AS last, MAX(CASE WHEN cost > 0 THEN date END) AS spent,
+      SUM(CASE WHEN date >= ? AND cost > 0 THEN 1 ELSE 0 END) AS days
+      FROM ads_history WHERE date >= ? AND date <= ?${id ? " AND customer_id = ?" : ""} GROUP BY customer_id`, a, a, a, b, today, ...(id ? [String(id)] : [])))
     out.set(r.customer_id, { ...r, stopped: stoppedDays(r, today) });
   return out;
+}
+// 멈춘 고객에게 할 말(haltWords)의 재료. win = costWindows 한 줄, al = 멈춤 알림, cpc = 최근 리포트의 클릭 1번 값
+export function haltFacts(win, al, cpc = 0) {
+  if (!win || !win.stopped || !(Number(win.days) > 0)) return null;
+  const dayCost = Number(win.recent) / Number(win.days), left = al && al.bizmoney != null ? Number(al.bizmoney) : NaN;
+  return { dayCost, cpc, charge: !!al && (al.cause === "balance" || left < dayCost) };
 }
 // 고객 한 곳의 위험 표시. 무거운 순서대로.
 // 이익을 말해도 되는 고객인지: 마진율을 확인했거나, '마진율을 몰라요'로 시작 전 성과를 기준선으로 잡은 곳. 기본값 25%로 낸 손익은 임시값

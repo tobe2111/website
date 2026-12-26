@@ -656,9 +656,9 @@
       : { "좋음": "좋음, 광고로 남는 돈이 나고 있습니다", "주의": "주의, 손익분기 바로 아래", "위험": "위험, 광고비가 새고 있습니다" })[vk] || "";
     var line1 = HALT ? "광고가 " + HALT + "일" + (HALT === ALLD.length ? " 넘게" : "째") + " 멈춰 있습니다." : EFF ? "광고비 " + man(t.cost) + ", 클릭 " + cnt(t.clk) + "회." : "광고비 " + man(t.cost) + "으로 매출 " + man(t.sales) + ".";
     var line2 = HALT ? "다시 켜는 것이 먼저입니다." : planTotal * 30 >= SMALL ? "할 일 " + cnt(nPlan) + "개를 " + (nPlan > 1 ? "모두 " : "") + "하면 " + (NOMARGIN ? "<em>한 달 광고비 약 " + esc(man(planTotal * 30)) + "</em>을 줄일 수 있습니다." : "<em>한 달 +" + esc(man(planTotal * 30)) + "</em> " + (EFF ? "효과가 납니다." : "더 남습니다.")) : "";
-    var lead2 = HALT ? "멈추기 전까지 최근 " + days + "일 동안 광고비 " + won(t.cost) + ", 클릭 " + cnt(t.clk) + "회. " + (haltAlert ? "" : "비즈머니 잔액, 꺼 둔 캠페인, 네이버 검수 보류를 확인해 주세요. 일부러 끄셨다면 그대로 두셔도 됩니다.") : plan[0] ? "가장 큰 할 일: " + String(plan[0].title || "") + (plan[0].why ? ", " + String(plan[0].why) : "") : "";
+    var lead2 = HALT ? "멈추기 전까지 최근 " + days + "일 동안 광고비 " + won(t.cost) + ", 클릭 " + cnt(t.clk) + "회. " + (data.haltLine ? String(data.haltLine) + " " : "") + (haltAlert ? "" : "비즈머니 잔액, 꺼 둔 캠페인, 네이버 검수 보류를 확인해 주세요. 일부러 끄셨다면 그대로 두셔도 됩니다.") : plan[0] ? "가장 큰 할 일: " + String(plan[0].title || "") + (plan[0].why ? ", " + String(plan[0].why) : "") : "";
     if (!HALT && plan[0] && lead2.length > 110) lead2 = "가장 큰 할 일: " + String(plan[0].title || "");      // 이유까지 붙여 길어지면 잘리지 않게 제목만 (이유는 아래 할 일에 있음)
-    if (lead2.length > 110) lead2 = lead2.slice(0, 108) + "…";
+    if (!HALT && lead2.length > 110) lead2 = lead2.slice(0, 108) + "…";
     if (BL && NOMARGIN && !EFF) be = n(BL.roas) / 100;
     var gauge = !HALT && !EFF && (!NOMARGIN || BL) && be > 0 ? (function () {
       var max = Math.max(be * 1.5, roas * 1.1, 1), at = Math.min(100, roas / max * 100), bp = be / max * 100, gap = Math.round((roas - be) * 100);

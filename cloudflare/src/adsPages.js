@@ -9,7 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
-import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, reviewWhat } from "./util.js";
+import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
 import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse, redirect } from "./http.js";
@@ -329,12 +329,15 @@ export async function adsDashboard(ctx) {
   }
   // 본 횟수 기록(쓰기)은 읽기와 상관없어 함께 보낸다(예전엔 다 읽은 뒤 따로 한 번 더 기다렸다)
   const viewP = isOperator(ctx) ? null : A.recordView(ctx.db, c.customer_id).catch(() => {});
-  const [report, coupang, actions, months, experiment, leads, weekly, calls] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
+  const [report, coupang, actions, months, experiment, leads, weekly, calls, wins] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
     A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id),
     c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => []),
-    A.clientPlatform(c) ? A.callMonths(ctx.db, c.customer_id).catch(() => null) : null]);
+    A.clientPlatform(c) ? A.callMonths(ctx.db, c.customer_id).catch(() => null) : null,
+    A.costWindows(ctx.db, undefined, c.customer_id).catch(() => new Map())]);
   const title = `${c.name} 광고 리포트`;
   if (viewP) await viewP;
+  // 멈춘 고객에게: 멈추기 전에 하루 몇 번 눌렸는지 · 7일치 충전액 (리포트에는 14일치 날짜뿐이라 쌓아 둔 광고비 기록으로)
+  const rt = (report && report.totals) || {}, haltLine = haltWords(A.haltFacts(wins.get(String(c.customer_id)), ((report && report.alerts) || []).find((a) => a && a.type === "stopped"), Number(rt.clk) > 0 ? Number(rt.cost) / Number(rt.clk) : 0));
   if (report) { delete report.diagnostics; report.tracking = A.honestTracking(report.tracking); } // 운영사용 점검 메모는 고객에게 보내지 않는다
   const note = flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok");
   if (!report && !coupang) {
@@ -367,7 +370,7 @@ export async function adsDashboard(ctx) {
   }
   const body = `<div class="ads ads-app"><div class="container">${note}
     <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), calls, experiment: experiment ? A.experimentLine(experiment) : "",
-      ...leadData(c, leads, weekly) })}</script>
+      ...leadData(c, leads, weekly), haltLine })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
@@ -1167,12 +1170,12 @@ export function reviewAsk(c, link, item = null) {
   const what = reviewWhat(item);
   return `[유어팀 광고 리포트] ${callName(c.name)}, 네이버 심사에서 반려되어 나가지 않는 광고가 있습니다.${what ? `\n${what}` : ""}\n\n네이버 광고시스템에서 해당 광고의 '반려 사유'를 확인해 주세요. 사유를 캡처해 답장 주시면 어떻게 고치면 되는지 함께 봐 드리겠습니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
-export function stoppedAsk(c, days, link, alert = null) {
+export function stoppedAsk(c, days, link, alert = null, lost = "") {
   const cause = alert && alert.type === "stopped" ? alert.cause : "";
   const how = cause === "balance" ? "비즈머니(광고 충전금)가 거의 남지 않아 멈춘 것으로 보입니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전하시면 다시 나갑니다."
     : cause === "off" ? "켜져 있는 광고가 하나도 없는 상태입니다. 꺼 두셨거나 네이버 검수에서 막힌 것일 수 있습니다."
       : "비즈머니(광고 충전금)가 떨어졌거나, 광고가 꺼졌거나, 네이버 검수에서 막혔을 수 있습니다.";
-  return `[유어팀 광고 리포트] ${callName(c.name)}, 네이버 광고가 ${days}일째 나가지 않고 있습니다.\n\n${how}\n\n일부러 끄신 거라면 그대로 두셔도 됩니다. 아니라면 이 메시지에 답장 주세요, 함께 확인해 드리겠습니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
+  return `[유어팀 광고 리포트] ${callName(c.name)}, 네이버 광고가 ${days}일째 나가지 않고 있습니다.\n\n${how}${lost ? `\n\n${lost}` : ""}\n\n일부러 끄신 거라면 그대로 두셔도 됩니다. 아니라면 이 메시지에 답장 주세요, 함께 확인해 드리겠습니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 const askButton = (c, link, csrf) => `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(startGuide(c, link))}" data-asked="${esc(c.customer_id)}" data-csrf="${esc(csrf)}" title="카톡 · 문자로 보낼 부탁 문구, 고객이 아직 안 넣은 것만 들어갑니다">부탁 문구 복사</button>`;
 
@@ -1322,7 +1325,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <ul class="ads-todo">${halted.map((c) => {
       const al = (urgent.get(c.customer_id) || {}).stopped || null, days = wins.get(c.customer_id).stopped;
       return `<li><span class="ads-todo-k">${days}일째</span><div><b>${esc(c.name)}</b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)}${al && CAUSE[al.cause] ? ` · ${CAUSE[al.cause]}` : ""}</span></div>
-      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al))}">안내 문구 복사</button></li>`;
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">안내 문구 복사</button></li>`;
     }).join("")}</ul></section>` : "";
   // 멈추기 전에: 잔액이 곧 떨어질 고객(적게 남은 순) · 심사에서 반려된 광고가 있는 고객
   const byU = (k) => clients.filter((c) => (urgent.get(c.customer_id) || {})[k]).map((c) => ({ c, u: urgent.get(c.customer_id)[k], link: `${origin}/ads/r/${c.token}` }));
