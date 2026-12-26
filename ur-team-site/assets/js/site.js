@@ -254,6 +254,12 @@
   d.querySelectorAll("video[autoplay]").forEach((v) => { if (reduce) v.pause(); });
 
   // ── 상담 신청: 담당자 메일(FormSubmit) 또는 엔진의 상담 DB(/lead-in/<조직>)로 보낸다
+  // 3D 뷰어에서 모델에 번호로 표시한 그림: 문의서에 작게 보여 주고, 보낼 때 함께 보낸다 (빼기 가능)
+  const utShot = window.utShot = (f, blob) => {
+    f.querySelector(".p3-mshot")?.remove(); f._shot = blob || null; if (!blob) return;
+    const w = d.createElement("div"), im = d.createElement("img"), t = d.createElement("p"), x = d.createElement("button"); w.className = "p3-mshot"; im.src = URL.createObjectURL(blob); im.alt = EN ? "Your marked picture" : "모델에 표시한 그림"; t.textContent = EN ? "Your marked picture goes with this message." : "표시한 그림을 함께 보냅니다."; x.type = "button"; x.textContent = EN ? "Remove" : "빼기";
+    x.addEventListener("click", () => utShot(f, null)); w.append(im, t, x); const up = f.querySelector('input[type="file"]')?.closest("label"); if (up) up.before(w); else f.prepend(w);
+  };
   d.querySelectorAll("form[data-lead]").forEach((f) => {
     const out = f.querySelector("[data-msg]");
     // 접수가 끝나면 '카톡으로 바로 상담하기' 단추를 붙인다 — 답은 카카오톡 채널 채팅방 한 곳에서 한다
@@ -331,6 +337,7 @@
             x.addEventListener("click", () => { fileIn.value = ""; note.remove(); }); note.appendChild(x);
           }
           fileIn.closest("label").after(note);
+          utShot(f, h.shot);
         };
       } catch (e) {} };
     } catch (e) {}
@@ -414,10 +421,11 @@
       const toInbox = () => { try {
         const fd = new FormData();
         for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0]) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
+        if (f._shot) fd.append("shot", f._shot, "marked.jpg"); // 3D 뷰어에서 모델에 표시한 그림
         fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
         { const src = utSrc(); for (const k of ["referrer", "utm_source", "utm_medium", "utm_campaign"]) if (src[k] && !fd.get(k)) fd.append(k, src[k]); }
         try { const ab = localStorage.getItem("ut-qab"); if (ab === "open" || ab === "gate") fd.append("ab", ab); } catch (e5) {} // 3D 견적 A/B 시험: 어느 쪽 손님의 문의인지
-        return post("/api/lead", { body: fd, keepalive: !picked }, picked ? 60000 : 20000).then(({ j }) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); return true; } return false; }).catch(() => { offline = true; return false; });
+        return post("/api/lead", { body: fd, keepalive: !picked && !f._shot }, picked || f._shot ? 60000 : 20000).then(({ j }) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); return true; } return false; }).catch(() => { offline = true; return false; });
       } catch (e3) { return Promise.resolve(false); } };
       if (f.getAttribute("action") === "#") {
         e.preventDefault();
@@ -460,7 +468,7 @@
               }
               f.removeAttribute("target"); f.action = ajax; f.removeAttribute("enctype"); back();
               for (const n of ["_subject", "_template", "_captcha", "_next", "_replyto"]) f.querySelector(`input[type="hidden"][name="${n}"]`)?.remove();
-              if (leadNo) { f.reset(); say(L.done, true); } else say(L.fail, false); // 인터넷이 끊겼으면 다른 화면으로 넘기지 않고 적은 내용을 지킨다
+              if (leadNo) { f.reset(); utShot(f, null); say(L.done, true); } else say(L.fail, false); // 인터넷이 끊겼으면 다른 화면으로 넘기지 않고 적은 내용을 지킨다
               if (btn) { btn.classList.remove("is-sending"); btn.disabled = false; btn.textContent = label || L.submit; }
               return;
             }
@@ -494,7 +502,7 @@
           .then(({ ok, j }) => ok && String(j.success) === "true").catch(() => false);
         // 문의함과 메일 중 하나라도 들어가면 접수된 것이다(먼저 끝난 쪽에서 바로 알린다). 둘 다 안 됐을 때만 실패로 알린다
         new Promise((yes, no) => { const both = [inbox, mail]; both.forEach((x) => x.then((ok) => ok && yes())); Promise.all(both).then((a) => a.some(Boolean) || no(new Error("lead"))); })
-          .then(() => { f.reset(); say(L.done, true); })
+          .then(() => { f.reset(); utShot(f, null); say(L.done, true); })
           .catch(() => say(L.fail, false))
           .finally(() => { if (btn) { btn.classList.remove("is-sending"); btn.disabled = false; btn.textContent = label || L.submit; } });
       }

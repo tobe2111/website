@@ -21,3 +21,8 @@ test("이메일 없이 휴대폰만 있어도 접수된다", async () => { const
 test("이메일을 적으면 그대로 저장된다", async () => { const r = await send({ ...F, email: "a@b.co" }); assert.equal(r.leads[0].email, "a@b.co"); });
 test("휴대폰이 없거나 너무 짧으면 받지 않는다", async () => { for (const phone of ["", "010"]) { const r = await send({ ...F, phone, email: "a@b.co" }); assert.equal(r.status, 400); assert.equal(r.leads.length, 0); } });
 test("잘못 적은 이메일은 문의 내용에 남기고 접수한다", async () => { const r = await send({ ...F, email: "abc" }); assert.equal(r.status, 200); assert.equal(r.leads[0].email, undefined); assert.match(r.leads[0].message, /키링 10개\n\[이메일 확인 필요\] abc/); });
+test("뷰어에서 표시한 그림은 두 번째 파일로 남고, 그림이 아니면 버린다", async () => {
+  const jpg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2])], "marked.jpg", { type: "image/jpeg" }), r = await send({ ...F, shot: jpg });
+  assert.equal(r.status, 200); assert.equal(r.leads[0].files.length, 1); assert.equal(r.leads[0].files[0].n, 2); assert.equal(r.leads[0].files[0].shot, 1);
+  const bad = await send({ ...F, shot: new File(["<script>"], "a.jpg", { type: "image/jpeg" }) }); assert.equal(bad.status, 200); assert.equal(bad.leads[0].files, undefined);
+});

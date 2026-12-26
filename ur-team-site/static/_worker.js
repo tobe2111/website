@@ -346,6 +346,7 @@ async function admin(req, env, url) {
     const fn = Math.max(1, Math.min(10, Math.round(+url.searchParams.get("n") || 1)));
     const r = await vfGet(env, kv, "leadfile:" + id + (fn > 1 ? "-" + fn : "")); if (!r) return new Response("", { status: 404 });
     const name = (r.metadata && r.metadata.name) || "file";
+    if (url.searchParams.get("show") === "1" && r.metadata && r.metadata.type === "image/jpeg") return new Response(r.body, { headers: { "content-type": "image/jpeg", "cache-control": "no-store", "x-content-type-options": "nosniff" } }); // 문의 상세에 바로 보이는 표시 그림
     return new Response(r.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
   }
   if (p === "/api/admin/qdocs") { // 견적서
@@ -1570,6 +1571,12 @@ async function leadIn(req, env) {
     lead.file = { name: String(file.name || "file").slice(0, 120), size: file.size, type: file.type || "" };
     await vfPut(env, kv, "leadfile:" + id, await file.arrayBuffer(), lead.file, { expirationTtl: LEAD_TTL });
   } else if (file instanceof Blob && file.size > 0) lead.fileDrop = { name: String(file.name || "file").slice(0, 120), size: file.size }; // 너무 커서 못 받음 → 관리자 화면 · 알림에 보인다
+  const shot = f.get("shot"); // 3D 뷰어에서 모델에 번호로 표시한 그림 (JPEG 만, 3MB 까지) → 두 번째 파일로 남긴다
+  if (shot instanceof Blob && shot.size > 3 && shot.size <= 3 * 1024 * 1024) {
+    const b = await shot.arrayBuffer(), h = new Uint8Array(b, 0, 3);
+    if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) { const meta = { name: "표시한 그림.jpg", size: shot.size, type: "image/jpeg" };
+      await vfPut(env, kv, "leadfile:" + id + "-2", b, meta, { expirationTtl: LEAD_TTL }); lead.files = [{ n: 2, ...meta, shot: 1 }]; }
+  }
   await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
   if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify" && is3dLead(lead)) { // 3D프린팅 문의만 접수 알림톡 (꺼져 있으면 아무것도 안 함)
     const k = await leadKakao(env, kv, lead).catch(() => ({ ok: false, why: "err" }));
