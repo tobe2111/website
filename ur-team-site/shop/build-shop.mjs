@@ -358,7 +358,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const pTip = [plMm(p.plate), /한 조각/.test(p.plateNote || "") && "한 조각"].filter(Boolean).join(", ");
     const pWt = (String(p.plateNote || "").match(/약?\s*([\d.]+)\s*g/) || [])[1];
     const plate2 = ph.find((x) => x.f.endsWith("/14"));
-    const plateImg = plate2 ? { ...plate2, alt: `${p.name} ${plate2.cap}` } : existsSync(join(ROOT, `assets/shop/adeuk/plate/${p.code.toLowerCase()}-1600.webp`)) ? { f: `/assets/shop/adeuk/plate/${p.code.toLowerCase()}`, w: 1600, h: 1067, alt: `${p.name} 받침판에 새긴 학명과 시대, 가까이 본 모습` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
+    const plateImg = plate2 ? { ...plate2, alt: `${p.name} ${plate2.cap}` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
     const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", standOf(p)]].filter(([, v]) => v);
     const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${plateImg.f}-1600.webp" srcset="${plateImg.f}-640.webp 640w, ${plateImg.f}-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(plateImg.alt)}" width="${plateImg.w}" height="${plateImg.h}" loading="lazy" decoding="async"></figure>
 <div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "크기" && pTip ? ` title="${esc(pTip)}"` : ""}>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
