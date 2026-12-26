@@ -71,3 +71,16 @@ test("분류 페이지: 뜻이 여럿인 이름(새 · 배 · 성)은 풀어 쓰
     assert.match(await title("animal/bird"), /^조류\(새\) 3D 모델/); assert.match(await title("vehicle/ship"), /^배 모형 3D 모델/); assert.match(await title("arch/castle"), /^성 모형 3D 모델/); assert.match(await title("figure/dino"), /^공룡 3D 모델/);
   } finally { globalThis.HTMLRewriter = old; }
 });
+test("모델 분류: 이름의 쓰임새를 먼저 보고, 태그나 글자 일부로 엉뚱한 분류에 넣지 않는다", async () => {
+  const T1 = [["Rat Talisman", ["dog", "cat", "talisman"], "야생 동물"], ["Wireframe Skull Pencil Holder", ["dog"], "책상 정리"], ["card holder", ["cards"], "거치대 · 공구"], ["Dragon Head Sculpture", [], "드래곤"], ["Cat Keychain", ["cat"], "키링"],
+    ["Hen 3d model", [], "새"], ["Toy Airplane", ["car"], "비행기"], ["Two Speed Gears", [], "기어 · 기계"], ["Zorblax", ["owl"], "새"], ["Zorblax", ["owl", "car"], ""], ["Carpet", [], ""], ["Moka pot", [], "주방"], ["Vslot Gantry Plate", [], "거치대 · 공구"]];
+  const old = globalThis.HTMLRewriter; // 새 본문(section 여러 개를 합친 것)만 모아 본다
+  globalThis.HTMLRewriter = class { constructor() { this.t = ""; } on(k, v) { const el = new Proxy({}, { get: (_, p) => (x) => { if (typeof x === "string") this.t += x; return el; } }); try { v.element && v.element(el); } catch {} return this; } transform(r) { return new Response(this.t, r); } };
+  try {
+    for (const [i, [name, tags, want]] of T1.entries()) { const id = "k" + i, s = setup({ [id]: model(name, tags) }), t = await (await s.get(P(id))).text(), got = (/<dt>분류<\/dt><dd>(?:<a[^>]*>)?(?:[^<]*? › )?([^<]*)</.exec(t) || [])[1] || ""; assert.equal(got === "3D 프린팅 모델" ? "" : got, want, name + " [" + tags + "]"); }
+  } finally { globalThis.HTMLRewriter = old; }
+});
+test("금지 낱말이 늘면 저장해 둔 모델도 바로 닫힌다", async () => {
+  const s = setup({}); s.m.set("mm:one2:sf-zz", JSON.stringify({ at: T, o: { id: "sf-zz", src: "sf", uid: "zz", name: "Pusheen lamp", by: "a", tags: [], desc: "", lic: "by" } }));
+  assert.equal((await s.get(P("zz"))).status, 404);
+});
