@@ -55,6 +55,12 @@ def caption(key):
     return ""
 
 
+def age14(v):
+    """아득은 모두 만 14세 이상 (2026-12-27 사장님). 상품표에 빠져 있어도 앞에 붙인다. '도구 없음' 같은 다른 말은 남긴다."""
+    v = clean(v)
+    return v if "만 14세 이상" in v else ", ".join(x for x in ("만 14세 이상", v) if x)
+
+
 def clean(s):
     """문서 출처 표시(…md, …txt 등)가 든 괄호를 걷어 낸다."""
     s = str(s or "").strip()
@@ -126,7 +132,7 @@ def adeuk():
             "pieces": p["total_pieces_incl_plate"], "weight": clean(p["assembled_weight_g"]),
             "pins": p["metal_pins_count"], "pinsDetail": clean(p["metal_pins_detail"]),
             "rods": p["support_rods_count"], "rodsDetail": clean(p["support_rods_detail"]),
-            "time": clean(p["assembly_time"]), "age": clean(p["difficulty_or_age"]), "glue": clean(p["glue_needed"]),
+            "time": clean(p["assembly_time"]), "age": age14(p["difficulty_or_age"]), "glue": clean(p["glue_needed"]),
             "realLen": clean(p["real_length"]), "era": clean(p["real_era"]),
             "desc": p["description"], "colors": [c.replace("(기본)", "") for c in p["color_options"]],
             "color": p["color_default"].replace("(기본)", ""),
