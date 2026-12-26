@@ -1,45 +1,47 @@
 {
  "ankylosaurus": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "ankylosaurus-140": [
   "01",
   "03"
  ],
  "brachiosaurus-quadruped": [
-  "01"
+  "11",
+  "13"
  ],
  "brachiosaurus-rearing": [
-  "01"
+  "11",
+  "13"
  ],
  "carnotaurus": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "carnotaurus-140": [
   "01",
   "03"
  ],
  "diplodocus": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "giganotosaurus": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "giganotosaurus-140": [
   "01",
   "03"
  ],
  "woolly-mammoth": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "quetzalcoatlus": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "quetzalcoatlus-140": [
   "01",
@@ -50,23 +52,24 @@
   "03"
  ],
  "stegosaurus": [
-  "01"
+  "11",
+  "13"
  ],
  "triceratops": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "triceratops-140": [
   "01",
   "03"
  ],
  "t-rex": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "velociraptor": [
-  "01",
-  "03"
+  "11",
+  "13"
  ],
  "t-rex-roaring-140": [
   "01",
@@ -77,13 +80,14 @@
   "03"
  ],
  "deinonychus": [
-  "01"
+  "11",
+  "13"
  ],
  "stegosaurus-140": [
   "01"
  ],
  "t-rex-roaring": [
-  "01",
-  "03"
+  "11",
+  "13"
  ]
 }
