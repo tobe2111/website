@@ -974,6 +974,14 @@ test("적용 확장: 새 키워드 등록(되돌리면 끔) · 진 문구 끄기
   assert.deepEqual([post.path, post.query, post.body], ["/ncc/keywords", "?nccAdgroupId=grp-p1", [{ keyword: "새 검색어" }]]);
   assert.equal(post.h["X-Signature"], createHmac("sha256", "secret-xyz").update(`${post.h["X-Timestamp"]}.POST./ncc/keywords`).digest("base64"));
   assert.match((await go("pos:|그룹없음", "add_keyword")).error, /직접 등록/);
+  // 3위 예상 입찰가가 그룹 기본값보다 싸면 그 값으로 시작, 비싸면 그룹 기본값 그대로
+  rep.positiveKeywords.push({ term: "싼말", campaign: "캠", adgroup: "g", adgroupId: "grp-p1", bid: 420 }, { term: "비싼말", campaign: "캠", adgroup: "g", adgroupId: "grp-p1", bid: 5000 });
+  store["grp-p1"] = { nccAdgroupId: "grp-p1", bidAmt: 900 };
+  assert.equal((await go("pos:grp-p1|싼말", "add_keyword")).ok, true);
+  assert.deepEqual(calls.filter((x) => x.m === "POST").at(-1).body, [{ keyword: "싼말", bidAmt: 420, useGroupBidAmt: false }]);
+  assert.equal((await go("pos:grp-p1|비싼말", "add_keyword")).ok, true);
+  assert.deepEqual(calls.filter((x) => x.m === "POST").at(-1).body, [{ keyword: "비싼말" }]);
+  assert.deepEqual([A.newKeywordBid(425, 900), A.newKeywordBid(30, 900), A.newKeywordBid(0, 900), A.newKeywordBid(0, 900, 500), A.newKeywordBid(800, 900, 500), A.newKeywordBid(420, 0)], [420, 70, 0, 500, 500, 0]);
   // 진 문구 끄기
   assert.equal((await go("nad-l1", "off")).ok, true);
   const putAd = calls.filter((x) => x.m === "PUT").at(-1);
@@ -988,7 +996,7 @@ test("적용 확장: 새 키워드 등록(되돌리면 끔) · 진 문구 끄기
   assert.match((await go("cmp-b1", "bid_down")).error, /7일|예산 올리기만/);
   // 기록 · 되돌리기
   const acts = await A.listActions(env.DB, "1001");
-  const add = acts.find((x) => x.op === "add_keyword"), bud = acts.find((x) => x.op === "budget_up");
+  const add = acts.find((x) => x.op === "add_keyword" && JSON.parse(x.apply_json).afterValue === "새 검색어"), bud = acts.find((x) => x.op === "budget_up");
   assert.equal(JSON.parse(add.apply_json).objId, "nkw-new1");
   assert.equal((await A.undoAction(env2, env.DB, c, add.id, o)).ok, true);
   assert.equal(store["nkw-new1"].userLock, 1, "새로 만든 키워드는 되돌리면 꺼진다");
