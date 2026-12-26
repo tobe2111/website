@@ -5442,3 +5442,4 @@ img, svg, a { -webkit-user-drag: none; }
 .tl[data-simple] .tl__parts.is-one:has([data-islands][hidden]) { display: none; }
 .tl[data-simple].is-ready .tl__next { display: none; }
 .tl[data-simple] .tl__pop-body:empty { display: none; }
+.p3-nudge__b .btn { flex: 1 1 130px; justify-content: center; padding-inline: 8px; font-size: 15px; white-space: nowrap; }
