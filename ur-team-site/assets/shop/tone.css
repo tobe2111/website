@@ -259,3 +259,18 @@
 
 /* 온등 유물 이야기: 칸이 넷이면 휴대폰에서 두 칸씩 */
 @media (max-width:720px){ .ax .axreal__g--4 > li:first-child{grid-column:auto} }
+/* PC: 세로 영상과 3D 보기를 나란히. 따로 두면 영상 옆이 텅 비었다 (2026-12-27) */
+@media (min-width: 1001px) {
+  .axduo { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 48px; padding-top: clamp(48px, 5.5vw, 80px); }
+  .axduo > .axw { width: auto; max-width: none; margin: 0; padding: 0; }
+  .axduo .axvid__in { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+  .axduo .axvid__t { order: -1; } .axduo .axvid__box { width: 100%; }
+  .axduo > .ax3dsec { display: flex; flex-direction: column; }
+  .axduo .ax3d:not(.is-fb) { flex: 1 1 auto; height: auto; min-height: 420px; margin-top: 16px; }
+  .axduo .ax3d canvas { position: absolute; inset: 0; }
+}
+@media (max-width: 1000px) { .axduo { max-width: none; padding-inline: 0; } }
+/* 온등: 바탕 상자를 없앤 뒤에도 남아 있던 안쪽 여백. 다른 글과 왼쪽 줄을 맞춘다 */
+.ax.ox .axpd__buy .axbox, .ax.ox .axbox { padding-inline: 0; }
+@media (max-width: 860px) { .ax .oxlight__txt { padding: 24px 0 0; } }
+@media (min-width: 901px) { .ax .oxpd .gal__main { margin-left: 0; } } /* 사진 왼쪽을 위 경로 글과 같은 줄에 */

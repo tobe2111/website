@@ -95,7 +95,24 @@ export function buildShop({ ROOT, DIST, site }) {
   // 색 미리보기 사진 목록 (tools 가 만든 assets/shop/adeuk/colors.json: { slug: ["01", …] }) — 실제 색 사진이 생기기 전까지 쓴다
   const CPH = existsSync(join(ROOT, "assets/shop/adeuk/colors.json")) ? JSON.parse(readFileSync(join(ROOT, "assets/shop/adeuk/colors.json"), "utf8")) : {};
   const ver = (f) => createHash("sha1").update(readFileSync(join(ROOT, f))).digest("hex").slice(0, 8);
-  const cssV = ver("assets/shop/shop.css"), jsV = ver("assets/shop/shop.js"), axCssV = ver("assets/shop/adeuk.css"), oxCssV = ver("assets/shop/ondeung.css"), axJsV = ver("assets/shop/adeuk.js"), luxV = ver("assets/shop/lux.css");
+  const cssV = ver("assets/shop/shop.css"), jsV = ver("assets/shop/shop.js"), axJsV = ver("assets/shop/adeuk.js");
+  // 아득 · 온등 화면의 CSS 는 순서대로 한 파일로 묶는다 (휴대폰에서 5~6개를 따로 받던 것을 한 번에).
+  // 원래 파일은 그대로 고치면 된다. 묶음은 dist 에만 생긴다: ax.css, ax-ondeung-shop.css, ax-partner.css
+  const CSSB = {};
+  const cssBundle = (head) => {
+    const extra = [...head.matchAll(/<link rel="stylesheet" href="\/assets\/shop\/([\w-]+)\.css\?v=\w+">/g)].map((m) => m[1]);
+    const name = ["ax", ...extra].join("-") + ".css";
+    if (!CSSB[name]) {
+      const css = ["shop", "adeuk", "ondeung", ...extra, "lux", "tone"].map((n) => {
+        const c = readFileSync(join(ROOT, `assets/shop/${n}.css`), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "\n").trim();
+        if (c.split("{").length !== c.split("}").length) throw new Error(`assets/shop/${n}.css 의 괄호 { } 수가 맞지 않아요`); // 합치면 뒤 파일까지 죽는다
+        return c;
+      }).join("\n");
+      writeFileSync(join(DIST, "assets/shop", name), css);
+      CSSB[name] = createHash("sha1").update(css).digest("hex").slice(0, 8);
+    }
+    return { link: `<link rel="stylesheet" href="/assets/shop/${name}?v=${CSSB[name]}">`, head: head.replace(/<link rel="stylesheet" href="\/assets\/shop\/[\w-]+\.css\?v=\w+">/g, "") };
+  };
   const org = site.org, addr = `${org.address.ko.addressRegion} ${org.address.ko.addressLocality} ${org.address.ko.streetAddress}`;
   const mailOrder = (site.shop && site.shop.mailOrderNo) || "";
   const urls = [], urlImgs = {}; // urlImgs: 이미지 사이트맵 (페이지 주소 → 사진 주소들)
@@ -151,6 +168,7 @@ export function buildShop({ ROOT, DIST, site }) {
     if (crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SHOP + u.replace(/^\/shop/, "") })) });
     const jpg = img ? img.replace(/^\/assets\/shop\/(adeuk|ondeung)\/(.+?)(\/\d+)?(-1600)?\.webp$/, (_, b, s) => `/assets/shop/og/${b}-${s}.jpg`) : "/assets/shop/og/adeuk-t-rex.jpg";
     const ogJ = existsSync(join(ROOT, jpg)), og = ogJ ? SHOP + jpg + "?v=" + ver(jpg) : img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp"; // 카톡 · 블로그용 JPG 가 있으면 그것
+    const axc = ax ? cssBundle(head) : null;
     const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${SHOP_VERIFY}
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${noindex ? '\n<meta name="robots" content="noindex,nofollow">' : ""}
 <link rel="canonical" href="${url}"><link rel="alternate" hreflang="ko" href="${url}"><link rel="alternate" hreflang="x-default" href="${url}">
@@ -158,8 +176,8 @@ export function buildShop({ ROOT, DIST, site }) {
 <meta name="theme-color" content="${ax ? "#ffffff" : brand === "ondeung" ? "#f3ede2" : "#15130f"}"><link rel="icon" href="/favicon.ico">
 ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+KR:wght@400;600;700&display=swap">
-`}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">${ax ? `<link rel="stylesheet" href="/assets/shop/adeuk.css?v=${axCssV}">` : ""}${ax ? `<link rel="stylesheet" href="/assets/shop/ondeung.css?v=${oxCssV}">` : ""}
-${head}${ax ? `<link rel="stylesheet" href="/assets/shop/lux.css?v=${luxV}"><link rel="stylesheet" href="/assets/shop/tone.css?v=${ver("assets/shop/tone.css")}">` : ""}<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${site.ga ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}'${/\/(order|cart)\//.test(path) ? ",{page_location:location.origin+location.pathname}" : ""});</script>` : ""}
+`}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css">${ax ? axc.link + "\n" + axc.head : `<link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">
+${head}`}<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${site.ga ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}'${/\/(order|cart)\//.test(path) ? ",{page_location:location.origin+location.pathname}" : ""});</script>` : ""}
 </head><body class="t-${brand || "home"}${ax ? " ax" + TONE : ""}${ax && brand === "ondeung" ? " ox" : ""}">${ax ? axHeader(brand) : header(brand)}<main id="main">${body}</main>${ax ? axFooter(brand) : footer(brand)}<script src="/assets/shop/shop.js?v=${jsV}" defer></script>${ax ? `<script src="/assets/shop/adeuk.js?v=${axJsV}" defer></script>` : ""}</body></html>`;
     const out = join(DIST, file || join(path, "index.html"));
     mkdirSync(dirname(out), { recursive: true });
@@ -352,6 +370,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const vMore = Object.entries(VIDEOS).filter(([, v]) => v.of === p.slug);
     const vF = `assets/shop/video/${p.slug}`, vidSec = existsSync(join(ROOT, vF + ".mp4")) && existsSync(join(ROOT, vF + ".webp")) ? `<section class="axw axvid" id="video"><div class="axvid__in${vMore.length ? " axvid__in--2" : ""}"><div class="axvid__f"><div class="axvid__box" data-axvid><video src="/${vF}.mp4?v=${ver(vF + ".mp4")}" poster="/${vF}.webp?v=${ver(vF + ".webp")}" width="720" height="1280" muted loop playsinline preload="none" aria-label="${esc(p.name)} 3D 연출 영상, 소리 없음"></video><button type="button" class="axvid__b" data-axvid-b>재생</button></div>${VIDEOS[p.slug]?.cg ? `<small class="axcg">3D 연출 화면</small>` : ""}</div>${vMore.map(([k, v]) => { const f = `assets/shop/video/${k}`; return `<div class="axvid__f"><div class="axvid__box" data-axvid><video src="/${f}.mp4?v=${ver(f + ".mp4")}" poster="/${f}.webp?v=${ver(f + ".webp")}" width="720" height="1280" muted loop playsinline preload="none" aria-label="${esc(p.name)} 그림자 3D 연출 영상, 소리 없음"></video><button type="button" class="axvid__b" data-axvid-b>재생</button></div>${v.cg ? `<small class="axcg">3D 연출 화면</small>` : ""}</div>`; }).join("")}
 <div class="axvid__t"><h2 class="axr">영상으로 보기</h2><p class="axsec__sub axr">실물 촬영이 아니라 3D로 만든 연출 화면이에요.</p></div></div></section>` : "";
+    const duo = vidSec && mdl && !vMore.length; // PC 에서는 세로 영상과 3D 보기를 나란히 (tone.css .axduo)
     // 받침판 크기: 'cm 두 자리 + 두께' 로 짧게, mm 원래 값과 덧붙임 설명은 마우스를 올리면(title)
     const pm = String(p.plate || "").match(/^([\d.]+)\s*×\s*([\d.]+)\s*×\s*([\d.]+)/), c1 = (v) => (+v / 10).toFixed(1).replace(/\.0$/, "");
     const pSize = pm ? `약 ${c1(pm[1])} × ${c1(pm[2])} cm, 두께 ${c1(pm[3])} cm` : plMm(p.plate);
@@ -378,9 +397,9 @@ ${swatches}<div class="gal__thumbs">${gal.map((x, i) => `<button type="button"${
 ${buyArea}
 <p class="axsw__fine">화면의 색은 실제와 조금 다르게 보일 수 있어요. 색상 레진은 제작처 사정으로 바뀔 수 있고, 안 되면 바로 연락드려요.</p>
 <p class="axpd__upd">업데이트 <time datetime="${kday}">${kday}</time></p></div></section>
-${vidSec}
+${duo ? '<div class="axw axduo">' : ""}${vidSec}
 <section class="axw ax3dsec" id="view">${mdl ? `<h2 class="axr" data-fbt="실제 크기 비교">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr" data-fbt="옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요.">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. '휴대폰과 비교'를 누르면 71.5 × 146.6 mm 휴대폰이 같은 비율로 옆에 서요.</p>` : `<h2 class="axr">실제 크기 비교</h2><p class="axsec__sub axr">옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요. 3D 보기는 준비 중이에요.</p>`}
-${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div>${mdl ? sw3d : ""}</section>
+${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div>${mdl ? sw3d : ""}</section>${duo ? "</div>" : ""}
 ${realSec}
 ${shots}
 <div class="axw axfs"><details class="axf"><summary>받침판</summary>${plateSec}</details>
