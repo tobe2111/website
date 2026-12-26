@@ -366,12 +366,20 @@ function listPage(ds) {
 try{cb.checked=localStorage.getItem(k)==="1"}catch(e){}li.classList.toggle("on",cb.checked);
 cb.addEventListener("change",function(){try{cb.checked?localStorage.setItem(k,"1"):localStorage.removeItem(k)}catch(e){}li.classList.toggle("on",cb.checked);count()})});
 function count(){var n=document.querySelectorAll("[data-id] input:not(:checked)").length;document.getElementById("left").textContent=n?"아직 안 올린 원고 "+n+"개":"모두 올렸어요"}count()})();`;
+  const first = ds.filter((d) => d.order).sort((a, b) => a.order - b.order); // 원고 첫 줄의 order · why = 먼저 올릴 순서와 까닭
+  const row = (d, n = "") => `<li data-id="${esc(d.id)}"><input type="checkbox" aria-label="${esc(d.title)} — 올렸어요"><a href="/admin/naver/${esc(d.id)}/">${n}${esc(d.title)}<span class="d">${d.why ? `${esc(d.why)}<br>` : ""}${esc(d.date)} · 사진 ${d.blocks.filter((b) => b.type === "image").length}장 · 태그 ${d.tags.length}개</span></a></li>`;
   return `${head("원고 목록")}
 <main>
 <h1>네이버 블로그 원고</h1>
-<p class="lead">원고를 누르면 제목 · 본문 · 사진 · 태그를 단추로 복사할 수 있어요. 최신 원고가 위에 있어요. <b id="left"></b></p>
+<p class="lead">원고를 누르면 제목 · 본문 · 사진 · 태그를 단추로 복사할 수 있어요. <b id="left"></b></p>
+${first.length ? `<h2>먼저 올릴 순서</h2>
+<p class="muted">하루에 하나씩, 위에서부터 올려 주세요.</p>
+<ol class="list">
+${first.map((d) => row(d, `${d.order}. `)).join("\n")}
+</ol>
+<h2 style="margin-top:32px">나머지 원고</h2>` : ""}
 <ul class="list">
-${ds.map((d) => `<li data-id="${esc(d.id)}"><input type="checkbox" aria-label="${esc(d.title)} — 올렸어요"><a href="/admin/naver/${esc(d.id)}/">${esc(d.title)}<span class="d">${esc(d.date)} · 사진 ${d.blocks.filter((b) => b.type === "image").length}장 · 태그 ${d.tags.length}개</span></a></li>`).join("\n")}
+${ds.filter((d) => !d.order).map((d) => row(d)).join("\n")}
 </ul>
 <p class="muted" style="margin-top:16px">체크(올렸어요)는 이 기기에만 기억돼요.</p>
 </main>
