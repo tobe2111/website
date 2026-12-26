@@ -161,14 +161,16 @@ export async function urgentOf(db, now = Date.now()) {
     CASE WHEN json_valid(json) THEN json_extract(json, '$.alerts') END AS alerts,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.setupPlan.items') END AS setup,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.offAds.review.total') END AS offs,
-    CASE WHEN json_valid(json) THEN json_extract(json, '$.totals.cost') * 1.0 / NULLIF(json_extract(json, '$.totals.clk'), 0) END AS cpc FROM ads_reports`);
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.totals.cost') * 1.0 / NULLIF(json_extract(json, '$.totals.clk'), 0) END AS cpc,
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.expansion.terms') END AS terms,
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.weekly.this.cost') END AS week FROM ads_reports`);
   const list = (s) => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v.filter(Boolean) : []; } catch { return []; } };
   const out = new Map();
   for (const r of rows) {
     if (!(now - Date.parse(r.updated_at) < 2 * DAY)) continue;      // 오래된 리포트의 잔액은 지금과 다름
     const al = list(r.alerts), bal = al.find((a) => a.type === "balance" && Number.isFinite(Number(a.daysLeft)));
     const rv = list(r.setup).find((x) => x.area === "광고 심사" && x.status === "todo") || null;
-    out.set(String(r.customer_id), { balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null, cpc: Number(r.cpc) || 0,
+    out.set(String(r.customer_id), { balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null, cpc: Number(r.cpc) || 0, terms: list(r.terms), week: Number(r.week) || 0,
       review: rv && Number(r.offs) > 0 ? { ...rv, listed: true } : rv });     // listed: 리포트에 전체 목록이 있음
   }
   return out;
@@ -1420,6 +1422,18 @@ export async function costWindows(db, today = kstToday(), id = "") {
       FROM ads_history WHERE date >= ? AND date <= ?${id ? " AND customer_id = ?" : ""} GROUP BY customer_id`, a, a, a, b, today, ...(id ? [String(id)] : [])))
     out.set(r.customer_id, { ...r, stopped: stoppedDays(r, today) });
   return out;
+}
+// 등록하지 않은 검색어 몇 개에 광고비가 몰렸는지 (최근 7일). 살 손님인지는 고객만 알아 물어본다. 상호가 든 말은 당연히 손님이라 뺀다
+export const TERM_ASK_SHARE = 0.25, TERM_ASK_MIN = 5000;
+export function heavyTerms(name, terms, week) {
+  const norm = (s) => String(s || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, ""), own = norm(name);
+  // '강남가나다' 와 '가나다강남' 처럼 앞뒤가 바뀐 상호도: 상호의 절반(세 글자 이상)이 그대로 들어 있으면 같은 이름으로 봄
+  const half = Math.max(3, Math.ceil(own.length / 2)), mine = (k) => { for (let i = 0; i + half <= own.length; i++) if (k.includes(own.slice(i, i + half))) return true; return false; };
+  if (!(week > 0)) return null;
+  const big = (terms || []).filter((t) => t && t.term && Number(t.cost) >= week * 0.05)
+    .filter((t) => { const k = norm(t.term); return k.length > 1 && !(own.length > 1 && (own.includes(k) || k.includes(own) || mine(k))); }).slice(0, 3);
+  const cost = big.reduce((s, t) => s + Number(t.cost), 0);
+  return cost >= TERM_ASK_MIN && cost >= week * TERM_ASK_SHARE ? { terms: big.map((t) => String(t.term)), cost, share: Math.min(1, cost / week) } : null;
 }
 // 멈춘 고객에게 할 말(haltWords)의 재료. win = costWindows 한 줄, al = 멈춤 알림, cpc = 최근 리포트의 클릭 1번 값
 export function haltFacts(win, al, cpc = 0) {
