@@ -56,7 +56,6 @@
     "/product/*",
     "/product-*",
     "/favicon.ico",
-    "/llms-full.txt",
-    "/sitemap.xml"
+    "/llms-full.txt"
   ]
 }

@@ -135,6 +135,8 @@ if (existsSync(join(DIST, "shop"))) {
     for (const u of indexable.keys()) if (u.startsWith(SHOP + "/") && !locs.includes(u)) bad.push(`shop/sitemap.xml 에 ${u} 가 빠짐`);
   }
 }
+// shop.ur-team.com/sitemap.xml 은 프로그램(_worker.js)이 쇼핑몰 목록으로 답한다. 여기서 빼면 본 사이트 목록이 쇼핑몰 주소로 나간다 (2026-12-26 서치콘솔)
+if (JSON.parse(readFileSync(join(ROOT, "static", "_routes.json"), "utf8")).exclude.includes("/sitemap.xml")) bad.push("_routes.json: /sitemap.xml 은 빼 두면 안 됨 (쇼핑몰 주소에서 본 사이트 목록이 나감)");
 for (const f of ["robots.txt", "llms.txt", "llms-full.txt", "blog/rss.xml"]) if (!existsSync(join(DIST, f))) bad.push(`${f} 없음`);
 if (existsSync(join(DIST, "robots.txt")) && !/^Sitemap: https?:\/\//m.test(readFileSync(join(DIST, "robots.txt"), "utf8"))) bad.push("robots.txt 에 Sitemap 줄이 없음");
 
