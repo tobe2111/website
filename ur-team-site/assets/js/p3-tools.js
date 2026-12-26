@@ -21,6 +21,7 @@
   const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep", "wrl", "wrz", "vrml", "x3d", "x3dv", "dae", "zip"];
   // 모델에 딸린 파일: 재질(.mtl) · 데이터(.bin) · 겉면 그림. 모델과 함께 고르거나 ZIP으로 묶어 올린다
   const IMGX = ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tga"], SIDEX = ["mtl", "bin", ...IMGX];
+  const SIMPLE = root.hasAttribute("data-simple"); // 화면을 줄인 도구: 결과가 옆에 바로 보여 팝업과 견적 권유를 띄우지 않는다
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
   // ── zip 읽기 · 쓰기 (3MF는 zip 이다) ─────────────────────────────
@@ -1782,13 +1783,14 @@
     const view = root.querySelector(".tl__view"), NS = "http://www.w3.org/2000/svg", mkE = (n, c, t) => { const e = d.createElement(n); if (c) e.className = c; if (t) e.textContent = t; if (n === "button") e.type = "button"; return e; }, ga = (n) => window.gtag && gtag("event", n, { lead_page: location.pathname });
     // 화면과 단추들을 한 덩어리로 묶는다 (전체 화면일 때 함께 커지게)
     const stage = mkE("div", "tl__stage"), side = mkE("div", "tl__side"), top = root.querySelector(".tl__dm"); top.before(stage); stage.append(top, view, side); root.querySelectorAll(".tl__vm, .tl__dx, .tl__ms").forEach((e) => side.append(e));
+    const fold = SIMPLE && mkE("details", "tl__fold"); if (fold) { fold.append(mkE("summary", "", EN ? "Inspect the model: layers, cross-section, defects" : "모델 자세히 살펴보기 (출력 층 · 하자 · 크기 비교)"), ...side.children); side.append(fold); }
     const hush = () => { if (nudgeEl) nudgeEl.remove(); }; cv.addEventListener("pointerdown", () => view.classList.add("is-used")); // 한 번 만져 봤으면 사용법 글을 지운다
 
     // 전체 화면: 화면을 꽉 채우고, 되는 기기에서는 브라우저 테두리도 숨긴다. 뒤로 가기 · Esc 로도 닫힌다
     const fs = mkE("button", "tl__fs"), IC = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`; view.append(fs);
     const fsUI = (on) => { fs.innerHTML = IC(on ? "M6 6l12 12M18 6 6 18" : "M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5") + `<span>${on ? T.shut : T.full}</span>`; fs.setAttribute("aria-label", on ? T.shut : T.full); }; fsUI(false);
     xt.full = (on, stay) => { // stay: 닫고 바로 다른 곳으로 옮겨 갈 때 (뒤로 가면 스크롤이 되돌아간다)
-      if (on === stage.classList.contains("is-full")) return; stage.classList.toggle("is-full", on); d.documentElement.classList.toggle("is-tlfull", on); fsUI(on); hush(); kick();
+      if (on === stage.classList.contains("is-full")) return; stage.classList.toggle("is-full", on); if (fold && on) fold.open = true; d.documentElement.classList.toggle("is-tlfull", on); fsUI(on); hush(); kick();
       if (on) { ga("p3_fullscreen"); history.pushState({ tlfull: 1 }, ""); d.documentElement.requestFullscreen?.().catch(() => {}); }
       else { if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); if (history.state && history.state.tlfull) { if (stay) history.replaceState(null, ""); else history.back(); } }
     };
@@ -1962,7 +1964,7 @@
   // 결과 창(무게 계산 · 출력 검사): 모델이 아주 작게 읽혀 크기를 묻는 중이면, 손님이 크기를 정한 뒤에 띄운다
   // (그 전에 띄우면 몇 mm 짜리로 계산한 '0 g · 최소 금액'이 나와 말이 안 된다)
   let popLater = false;
-  const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }; // 무게 계산 페이지: 무게를 먼저 보여 주고, 금액은 그 창의 단추를 누를 때 (그때 파일을 보낸다)
+  const popResult = () => { if (SIMPLE) return; if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }; // 무게 계산 페이지: 무게를 먼저 보여 주고, 금액은 그 창의 단추를 누를 때 (그때 파일을 보낸다)
   function popNow() { if (!popLater) return; popLater = false; setTimeout(popResult, 350); }
   async function load(files, opt) {
     files = [...files].filter(Boolean); if (!files.length) return;
@@ -2045,6 +2047,7 @@
       if (!parts.length || qdlg) return; // 견적 창을 이미 본 손님에게는 다시 권하지 않는다
       { const q = d.querySelector("#inq form[data-lead], #quote form[data-lead]"), r = q && q.getBoundingClientRect(); if (r && r.top < innerHeight && r.bottom > 0) return; } // 문의를 적는 중이면 가리지 않는다
       if (vm.busy && n < 4) return nudge(n + 1); // 자동 검사가 끝나면 그 결과에 맞는 안내를 띄운다
+      if (SIMPLE && !(vm.pk && vm.pk[vm.how].fix.length)) return; // 금액 단추가 이미 보인다. 고칠 곳이 있을 때만 알린다
       if (d.querySelector("dialog[open]")) return nudge(n + 1); // 결과 · 견적 창이 떠 있으면 닫힌 뒤에
       try { sessionStorage.setItem(key, "1"); } catch (e) {}
       if (!nudgeEl) {
@@ -2060,7 +2063,7 @@
         if (pk) { const l = pk.fix.slice(0, 3).join(", "), t = EN ? ["Automatic file check", "This model needs a fix before printing. Shall we fix and print it?", `Found: ${l}. We send your model and this result together, and tell you how we would fix it before printing.`, "Ask to fix and print", "Show me where"] : ["파일 자동 검사 결과", "출력 전에 고칠 곳이 있습니다. 고쳐서 출력해 드릴까요?", `찾은 곳: ${l}. 보시던 모델과 검사 결과를 그대로 담아 문의합니다. 어떻게 고칠지 출력 전에 알려 드려요.`, "고쳐서 출력 문의", "어디인지 보기"]; [".p3-nudge__k", ".p3-nudge__h", ".p3-nudge__s"].forEach((q, i) => { nudgeEl.querySelector(q).textContent = t[i]; }); yes.textContent = t[3]; no.textContent = t[4]; window.gtag && gtag("event", "p3_nudge_defect", { lead_page: location.pathname }); }
         const close = () => nudgeEl.classList.remove("is-on");
         yes.addEventListener("click", () => { close(); window.gtag && gtag("event", "p3_nudge_yes", { lead_page: location.pathname }); if (pk) vm.ask(pk.all); else if (fix && dm.fix) dm.fix(); else openQuote(); });
-        no.addEventListener("click", () => { close(); if (pk) { showView(); vm.badOn(); } }); nudgeEl.querySelector(".p3-nudge__x").addEventListener("click", close);
+        no.addEventListener("click", () => { close(); if (pk) { const f = root.querySelector(".tl__side > details"); if (f) f.open = true; showView(); vm.badOn(); } }); nudgeEl.querySelector(".p3-nudge__x").addEventListener("click", close);
         d.body.appendChild(nudgeEl);
       }
       requestAnimationFrame(() => nudgeEl.classList.add("is-on"));
@@ -2083,7 +2086,7 @@
   }
   function list() {
     const box = $("[data-parts]"), wrap = $("[data-parts-wrap]");
-    wrap.hidden = !parts.length; box.textContent = "";
+    wrap.hidden = !parts.length; wrap.classList.toggle("is-one", parts.length < 2); box.textContent = "";
     $("[data-parts-count]").textContent = parts.length > 1 ? `${parts.length}${L.partsUnit} · ${L.showing} ${chosen().length}` : "";
     $("[data-each-wrap]").hidden = chosen().length < 2;
     parts.forEach((p, i) => {
@@ -2240,6 +2243,8 @@
   function calc() {
     const box = $("[data-calc]"); if (!box) return;
     const out = $("[data-calc-out]");
+    const big = $("[data-calc-big]"), pb = $("[data-calc-price]"); if (pb) pb.hidden = !info;
+    if (!info && big) return;
     if (!info) { out.textContent = EN ? "Open a model to see the estimate." : "모델을 열면 계산됩니다."; return; }
     const m = $("[data-mat]").value, fill = +$("[data-fill]").value / 100, walls = +$("[data-walls]").value, qty = Math.max(1, +$("[data-qty]").value || 1);
     const resin = m === "resin", t = resin ? 2 : skin(walls);
@@ -2254,7 +2259,8 @@
     else if (off) rows.push([EN ? "Price" : "금액", EN ? "See prices by material" : "소재별 금액 바로 보기", 1]);
     lastCalc = { g: g * qty, one: g, mat: MAT[m][1], qty, price, min: price > 0 && price === (+PRICE.min || 0) };
     out.textContent = "";
-    for (const [a, b, go] of rows) {
+    if (big) { big.textContent = `${g * qty < 0.1 ? "" : EN ? "about " : "약 "}${gram(g * qty)}`; out.textContent = [qty > 1 ? `${rows[1][0]} ${rows[1][1]}` : "", `${rows[2][0]} ${rows[2][1]}${qty > 1 && !resin ? (EN ? " each" : " (1개)") : ""}`, price ? rows[rows.length - 1].join(" ") : ""].filter(Boolean).join(" · "); }
+    else for (const [a, b, go] of rows) {
       const r2 = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a;
       if (go) { r2.dataset.go = ""; const bt = d.createElement("button"); bt.type = "button"; bt.className = "tl__golink"; bt.textContent = b; bt.addEventListener("click", () => openQuote()); dd.appendChild(bt); } else dd.textContent = b; // 금액은 누르면 바로 견적 창
       r2.append(dt, dd); out.appendChild(r2);
@@ -2326,6 +2332,7 @@
   root.querySelectorAll("[data-result-close]").forEach((b) => b.addEventListener("click", () => $("[data-result]").close()));
   $("[data-result]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   $("[data-calc-go]")?.addEventListener("click", resultCalc);
+  $("[data-calc-price]")?.addEventListener("click", () => openQuote());
   $("[data-check-go]")?.addEventListener("click", resultCheck);
 
   // ── 사용 기록 (도구별 파일 연 수 · 내려받기 · 견적 클릭). 같은 페이지에서 같은 일은 한 번만 센다 ──
