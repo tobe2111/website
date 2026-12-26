@@ -21,7 +21,7 @@
   const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep", "wrl", "wrz", "vrml", "x3d", "x3dv", "dae", "zip"];
   // 모델에 딸린 파일: 재질(.mtl) · 데이터(.bin) · 겉면 그림. 모델과 함께 고르거나 ZIP으로 묶어 올린다
   const IMGX = ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tga"], SIDEX = ["mtl", "bin", ...IMGX];
-  const SIMPLE = root.hasAttribute("data-simple"); // 화면을 줄인 도구: 결과가 옆에 바로 보여 팝업과 견적 권유를 띄우지 않는다
+  const SIMPLE = root.hasAttribute("data-simple"); // 화면을 줄인 도구: 결과 창은 짧게(무게 · 금액 단추 · 문의 단추) 늘 띄우고, 견적 권유 상자를 겹쳐 띄우지 않는다
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
   // ── zip 읽기 · 쓰기 (3MF는 zip 이다) ─────────────────────────────
@@ -1964,7 +1964,7 @@
   // 결과 창(무게 계산 · 출력 검사): 모델이 아주 작게 읽혀 크기를 묻는 중이면, 손님이 크기를 정한 뒤에 띄운다
   // (그 전에 띄우면 몇 mm 짜리로 계산한 '0 g · 최소 금액'이 나와 말이 안 된다)
   let popLater = false;
-  const popResult = () => { if (SIMPLE) return; if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }; // 무게 계산 페이지: 무게를 먼저 보여 주고, 금액은 그 창의 단추를 누를 때 (그때 파일을 보낸다)
+  const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }; // 무게 계산 페이지: 무게를 먼저 보여 주고, 금액은 그 창의 단추를 누를 때 (그때 파일을 보낸다)
   function popNow() { if (!popLater) return; popLater = false; setTimeout(popResult, 350); }
   async function load(files, opt) {
     files = [...files].filter(Boolean); if (!files.length) return;
@@ -2022,7 +2022,7 @@
         say(EN ? `Some texture images were not included (${ms}), so those surfaces show the base color. Choose the images together with the model, or upload everything as one .zip.` : `겉면 그림 파일(${ms})이 없어 그 부분은 기본 색으로 보입니다. 그림 파일을 모델과 함께 고르거나 ZIP 하나로 묶어 올려 주세요.`); }
       busy(false); showView();
       root.dispatchEvent(new CustomEvent("p3:ready"));
-      if (!root.hasAttribute("data-compare")) { if (QCHECK || QBAD) popLater = false; else if (root.querySelector(".tl__unit")) popLater = true; else { popLater = false; setTimeout(popResult, 350); } }
+      if (!root.hasAttribute("data-compare")) { if (QCHECK || QBAD) popLater = false; else if (root.querySelector(".tl__unit")) { popLater = true; if (SIMPLE) setTimeout(popNow, 8000); } else { popLater = false; setTimeout(popResult, 350); } }
     } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
   }
   function showView() { // 파일을 열면 3D 화면이 보이게 올린다 (휴대폰에서 모델이 화면 아래에 걸리고 안내 카드에 가리던 것)
@@ -2047,7 +2047,7 @@
       if (!parts.length || qdlg) return; // 견적 창을 이미 본 손님에게는 다시 권하지 않는다
       { const q = d.querySelector("#inq form[data-lead], #quote form[data-lead]"), r = q && q.getBoundingClientRect(); if (r && r.top < innerHeight && r.bottom > 0) return; } // 문의를 적는 중이면 가리지 않는다
       if (vm.busy && n < 4) return nudge(n + 1); // 자동 검사가 끝나면 그 결과에 맞는 안내를 띄운다
-      if (SIMPLE && !(vm.pk && vm.pk[vm.how].fix.length)) return; // 금액 단추가 이미 보인다. 고칠 곳이 있을 때만 알린다
+      if (SIMPLE && !(vm.pk && vm.pk[vm.how].fix.length)) return; // 결과 창에서 이미 금액 · 문의를 권했다. 고칠 곳이 있을 때만 한 번 더 알린다
       if (d.querySelector("dialog[open]")) return nudge(n + 1); // 결과 · 견적 창이 떠 있으면 닫힌 뒤에
       try { sessionStorage.setItem(key, "1"); } catch (e) {}
       if (!nudgeEl) {
@@ -2316,6 +2316,9 @@
   }
   function resultCalc() {
     if (!info || !lastCalc) return;
+    if (SIMPLE) return showResult(EN ? "Estimate" : "계산 결과", EN ? `About ${gram(lastCalc.g)} of ${lastCalc.mat}` : `${lastCalc.mat} ${lastCalc.g < 0.1 ? "" : "약 "}${gram(lastCalc.g)}`, null,
+      EN ? "See what this file costs in each material, or ask us anything about it." : "이 파일 그대로 소재별 금액을 보거나, 궁금한 점을 바로 물어보세요.",
+      QS.jlc ? (EN ? "See prices by material" : "소재별 금액 바로 보기") : EN ? "Get a print quote" : "이 무게로 출력 견적 받기");
     const list = $("[data-calc-out]").cloneNode(true); list.querySelector("[data-go]")?.remove(); // 창에는 아래 큰 단추가 있어 금액 줄을 겹쳐 두지 않는다
     showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${gram(lastCalc.g)} of ${lastCalc.mat}` : `${lastCalc.mat} ${lastCalc.g < 0.1 ? "" : "약 "}${gram(lastCalc.g)}`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), list,
       EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. " + (QS.jlc ? "The button below shows what this model costs in each material, shipping included." : "Send the file and we will review it before quoting.") : (lastCalc.min ? "아주 작은 모델이라 최소 금액이 적용되었습니다. " : "") + (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. 상세한 견적은 문의 부탁드립니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. " + (QS.jlc ? "아래 단추를 누르면 이 모델을 맡겼을 때의 금액이 소재별로 바로 나옵니다. 배송비까지 넣은 금액입니다." : "파일을 보내 주시면 출력 전에 검토하고 견적을 드립니다."),
@@ -2333,6 +2336,11 @@
   $("[data-result]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   $("[data-calc-go]")?.addEventListener("click", resultCalc);
   $("[data-calc-price]")?.addEventListener("click", () => openQuote());
+  $("[data-result-ask]")?.addEventListener("click", () => { // 보던 모델과 무게를 그대로 담아 문의 칸으로
+    window.gtag && gtag("event", "p3_result_ask", { lead_page: location.pathname }); $("[data-result]").close();
+    const t = EN ? `Question about this model (${lastCalc.mat}, about ${gram(lastCalc.g)})` : `이 모델 문의 (${lastCalc.mat} 약 ${gram(lastCalc.g)})`;
+    handoff().catch(() => null).then((h) => { if (!formHere(t, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; });
+  });
   $("[data-check-go]")?.addEventListener("click", resultCheck);
 
   // ── 사용 기록 (도구별 파일 연 수 · 내려받기 · 견적 클릭). 같은 페이지에서 같은 일은 한 번만 센다 ──

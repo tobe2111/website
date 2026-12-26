@@ -5441,3 +5441,4 @@ img, svg, a { -webkit-user-drag: none; }
 .tl[data-simple] .tl__parts { margin-top: 18px; }
 .tl[data-simple] .tl__parts.is-one:has([data-islands][hidden]) { display: none; }
 .tl[data-simple].is-ready .tl__next { display: none; }
+.tl[data-simple] .tl__pop-body:empty { display: none; }
