@@ -962,7 +962,11 @@ export async function adsMonthly(ctx) {
     return html(layout({ title: "월간 보고서", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
   }
   const eff = m.mode === "efficiency" || m.mode === "leads";
+  // 마진율을 아직 받지 않은 고객: 임시 마진으로 낸 이익 · 손해 금액은 보이지 않고 매출까지만 (메일 · 대시보드와 같게)
+  const noMargin = !eff && !!m.settings && m.settings.marginConfirmed === false;
+  const showProfit = !eff && !noMargin;
   const t = m.totals || {}, pv = m.prevMonth || {};
+  const times = (s, k) => (num0(k) ? `${(num0(s) / num0(k)).toFixed(1)}배` : "-");
   const [yy, mo] = ym.split("-");
   const kpi = (k, v, d, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${d}${s ? ` ${esc(s)}` : ""}</span></div>`;
   const pct = (v) => `${Math.round(num0(v) * 100).toLocaleString("ko-KR")}%`;
@@ -990,20 +994,25 @@ export async function adsMonthly(ctx) {
     ${kpi("광고비", won(t.cost), dl("cost"))}
     ${kpi("클릭", `${Math.round(num0(t.clk)).toLocaleString("ko-KR")}회`, dl("clk"))}
     ${leadsMode ? kpi("판단 기준", "홈페이지 문의", "", "광고로 온 문의 수 · 문의 1건 비용으로 판단")
-      : A.effTracked(m) ? kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `${A.effWhy(m)} 클릭 효율로 판단`)
-      : eff ? kpi("전환 추적", A.clientPlatform(c) ? "코드 못 붙임" : "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
-      : kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `ROAS ${pct(t.roas)}`)}
+      : A.effTracked(m) ? kpi("전환매출", won(t.sales), dl("sales"), `${A.effWhy(m)} 클릭 효율로 판단`)
+      : eff ? kpi("문의 · 매출", A.clientPlatform(c) ? "셀 수 없음" : "세지 않음", "", A.clientPlatform(c) ? "플레이스 · 블로그 광고라 전화 · 예약은 잡히지 않음" : "홈페이지에 전환 추적이 없음")
+      : kpi("전환매출", won(t.sales), dl("sales"), noMargin ? "" : `ROAS ${pct(t.roas)}`)}
     ${eff && !leadsMode && !A.effTracked(m) ? kpi("클릭 1번 비용", num0(t.clk) ? won(num0(t.cost) / num0(t.clk)) : "-", num0(t.clk) && num0(pv.clk) ? delta(num0(t.cost) / num0(t.clk), num0(pv.cost) / num0(pv.clk), true) : "")
       : eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
+      : noMargin ? kpi("매출 ÷ 광고비", times(t.sales, t.cost), "", "마진율을 주시면 남은 돈까지 계산")
       : kpi("광고로 실제 남은 돈", won(t.profit), dl("profit"))}
-  </div>${leadKpis}${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다${dThis && dPrev && dThis !== dPrev ? ` (두 달 일수가 달라 하루 평균으로 견줌: ${dThis}일 · ${dPrev}일)` : ""}.</p>` : ""}`;
+  </div>`;
+  // 견줄 전달 숫자가 없으면(전달에 쉼) 화살표도 없으니 설명도 뺌
+  const kpiBlock = `${kpis}${leadKpis}${pv.month && /[▲▼]|지난달과 같음/.test(kpis) ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다${dThis && dPrev && dThis !== dPrev ? ` (두 달 일수가 달라 하루 평균으로 견줌: ${dThis}일 · ${dPrev}일)` : ""}.</p>` : ""}`;
   const rowsOf = (list) => (Array.isArray(list) ? list : []);
+  // 매출을 세지 못하는 계정: 캠페인 판단은 매출 0원을 손해로 본 것이라 틀림, 칸째 뺌
+  const noJudge = m.mode === "efficiency";
   const campRows = rowsOf(m.campaigns).slice(0, 30).map((x) => `<tr><td class="ads-name">${esc(x.name)}</td><td>${won(x.cost)}</td><td>${Math.round(num0(x.clk)).toLocaleString("ko-KR")}</td>
-    ${eff ? "" : `<td>${pct(x.realRoas)}</td><td class="${num0(x.profit) >= 0 ? "ads-up" : "ads-down"}">${won(x.profit)}</td>`}<td class="ads-l">${x.verdict ? `<span class="badge ${{ 증액: "badge-ok", 감액: "badge-wait", "중단 검토": "badge-no" }[x.verdict] || "badge-muted"}">${esc(x.verdict)}</span>` : ""}</td></tr>`).join("");
+    ${eff ? "" : noMargin ? `<td>${won(x.sales)}</td><td>${times(x.sales, x.cost)}</td>` : `<td>${pct(x.realRoas)}</td><td class="${num0(x.profit) >= 0 ? "ads-up" : "ads-down"}">${won(x.profit)}</td>`}${noJudge ? "" : `<td class="ads-l">${x.verdict ? `<span class="badge ${{ 증액: "badge-ok", 감액: "badge-wait", "중단 검토": "badge-no" }[x.verdict] || "badge-muted"}">${esc(x.verdict)}</span>` : ""}</td>`}</tr>`).join("");
   const top = (v) => rowsOf(m.items).filter((i) => i.verdict === v).sort((a, b) => num0(b.cost) - num0(a.cost)).slice(0, 5);
   const topBlock = ["증액", "감액", "중단 검토"].map((v) => {
     const list = top(v);
-    return list.length ? `<div class="ads-print-top"><h3 class="ads-h3">${esc(v)} 추천 상위</h3><ol>${list.map((i) => `<li><b>${esc(i.name)}</b> <span class="ads-muted">${esc(i.campaign || "")}</span>, 광고비 ${won(i.cost)}${eff ? "" : ` · 실제 이익 ${won(i.profit)}`}${i.action ? ` · ${esc(i.action)}` : ""}</li>`).join("")}</ol></div>` : "";
+    return list.length ? `<div class="ads-print-top"><h3 class="ads-h3">${{ 증액: "광고비를 늘릴 키워드", 감액: "입찰가를 낮출 키워드", "중단 검토": "끄기를 검토할 키워드" }[v]}</h3><ol>${list.map((i) => `<li><b>${esc(i.name)}</b> <span class="ads-muted">${esc(i.campaign || "")}</span>, 광고비 ${won(i.cost)}${eff ? "" : noMargin ? ` · 매출 ${won(i.sales)}` : ` · 실제 이익 ${won(i.profit)}`}${i.action ? ` · ${esc(i.action)}` : ""}</li>`).join("")}</ol></div>` : "";
   }).join("");
   const latest = await A.getReport(ctx.db, c.customer_id);
   const acts = A.actionsWithEffect(actions.filter((a) => String(a.done_at).slice(0, 7) === ym), latest, coupang);
@@ -1022,7 +1031,7 @@ export async function adsMonthly(ctx) {
     const w = (v) => won(v), c1 = (v) => `${Math.round(num0(v)).toLocaleString("ko-KR")}회`;
     return `<section class="ads-print-sec"><h2 class="ads-h3">서비스 전 vs 이번 달 (하루 평균)</h2>
       <table class="ads-table"><thead><tr><th>항목</th><th>서비스 전${base.since ? ` (${esc(base.since)} ~ ${esc(base.until)})` : ""}</th><th>이번 달</th><th class="ads-l">변화</th></tr></thead><tbody>
-      ${row("cost", "광고비", w)}${row("clk", "클릭", c1)}${row("cpc", "클릭 1번 비용", w)}${eff ? "" : row("sales", "전환매출", w) + row("profit", "실제 이익", w)}</tbody></table>
+      ${row("cost", "광고비", w)}${row("clk", "클릭", c1)}${row("cpc", "클릭 1번 비용", w)}${eff ? "" : row("sales", "전환매출", w) + (showProfit ? row("profit", "실제 이익", w) : "")}</tbody></table>
       ${appliedSaved > 0 ? `<p class="ads-saving">이번 달에 네이버에 적용한 조치로 아낀 광고비 약 ${won(appliedSaved)} <span class="ads-muted ads-small">(조치한 날부터 최대 28일 동안 잰 값, 다음 달에 걸친 몫 포함)</span></p>` : ""}</section>`;
   })() : "";
   const cpInMonth = coupang && coupang.period && coupang.period.since && String(coupang.period.since).slice(0, 7) <= ym && String(coupang.period.until).slice(0, 7) >= ym;
@@ -1036,24 +1045,24 @@ export async function adsMonthly(ctx) {
       <p class="ads-eyebrow">유어팀 광고 리포트</p>
       <h1 class="ads-h1">${esc(c.name)} 님</h1>
       <p class="ads-print-title">${esc(yy)}년 ${Number(mo)}월 네이버 광고 결산</p>
-      ${m.period && m.period.since ? `<p class="ads-muted">${esc(m.period.since)} ~ ${esc(m.period.until)}${!eff && m.settings && m.settings.margin != null ? ` · 마진 ${esc(m.settings.margin)}% 기준` : ""}</p>` : ""}
+      ${m.period && m.period.since ? `<p class="ads-muted">${esc(m.period.since)} ~ ${esc(m.period.until)}${noMargin ? " · 마진율 입력 전" : !eff && m.settings && m.settings.margin != null ? ` · 마진 ${esc(m.settings.margin)}% 기준` : ""}</p>` : ""}
     </section>
     ${rowsOf(m.proof).length ? `<section class="ads-print-sec ads-proof"><h2 class="ads-h3">유어팀 운영 전과 비교 (하루 평균)</h2><ul>${rowsOf(m.proof).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
       <p class="ads-muted ads-small">서비스 시작 전 30일과 견준 단순 비교입니다. 계절 · 광고비 변화가 함께 섞여 있습니다.</p></section>` : ""}
-    <section class="ads-print-sec">${kpis}</section>
+    <section class="ads-print-sec">${kpiBlock}</section>
     ${m.aiComment || rowsOf(m.summary).length ? `<section class="ads-print-sec"><h2 class="ads-h3">한 달 요약</h2><div class="ads-summary">${esc(m.aiComment || rowsOf(m.summary).join("\n"))}</div></section>` : ""}
-    ${rowsOf(m.daily).length ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${eff ? "" : " · 실제 이익"}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), eff)}</section>` : ""}
-    ${campRows ? `<section class="ads-print-sec"><h2 class="ads-h3">캠페인별</h2><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>${eff ? "" : "<th>실제 ROAS</th><th>실제 이익</th>"}<th class="ads-l">판단</th></tr></thead><tbody>${campRows}</tbody></table></section>` : ""}
+    ${rowsOf(m.daily).some((d) => num0(d.cost) > 0) ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${showProfit ? " · 실제 이익" : ""}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), !showProfit)}</section>` : ""}
+    ${campRows ? `<section class="ads-print-sec"><h2 class="ads-h3">캠페인별</h2><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>${eff ? "" : noMargin ? "<th>매출</th><th>매출 ÷ 광고비</th>" : "<th>실제 ROAS</th><th>실제 이익</th>"}${noJudge ? "" : '<th class="ads-l">판단</th>'}</tr></thead><tbody>${campRows}</tbody></table></section>` : ""}
     ${baseBlock}
     ${(() => { const bt = A.backtestOf(m.backtest ? m : latest || {}); const b = bt ? JSON.parse(bt) : null; return b ? `<section class="ads-print-sec"><h2 class="ads-h3">추천 적중률 (지난 4주 검증)</h2>
       <p>${esc(A.backtestLine(b))}${b.summary ? `, ${esc(b.summary)}` : ""}</p>
       <p class="ads-muted ads-small">지난 4주 동안 '끄기 검토' · '증액' 으로 판정한 항목이 그 뒤 실제로 손해 · 이익이었는지 다시 맞춰 본 비율입니다.</p></section>` : ""; })()}
-    ${topBlock ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 추천</h2>${topBlock}</section>` : ""}
+    ${topBlock ? `<section class="ads-print-sec"><h2 class="ads-h3">한 달 결과로 본 추천</h2>${topBlock}</section>` : ""}
     ${actRows ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 실행한 조치와 효과</h2><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">효과</th></tr></thead><tbody>${actRows}</tbody></table></section>` : ""}
     ${cpInMonth ? `<section class="ads-print-sec"><h2 class="ads-h3">쿠팡 광고 (올린 보고서 ${esc(coupang.period.since)} ~ ${esc(coupang.period.until)})</h2>
       <div class="ads-kpis">${kpi("광고비", won(ct.cost), "")}${kpi("쿠팡 표시 ROAS", pct(ct.roas), "")}${kpi("실제 ROAS", pct(ct.realRoas), "", `허수 ${pct(ct.fakeRatio)}`)}${kpi("실제 남은 돈", won(ct.profit), "")}</div></section>` : ""}
     <p class="ads-print-foot">유어팀 · ${c.autopilot ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 대시보드 조치 기록에 남고, 말씀하시면 담당자가 되돌립니다."
-      : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다."}${eff ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비"}</p>
+      : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다."}${showProfit ? " · 실제 이익 = 전환매출 × 마진율 − 광고비" : ""}</p>
   </div></div>`;
   return html(layout({ title: `${yy}년 ${Number(mo)}월 광고 결산`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
     scripts: js("/js/ads-print.js") }), 200, PRIVATE_HEADERS);

@@ -2757,6 +2757,8 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     }
   } else if (task === "budget") {
     if (!isMonday(today)) return { ok: true, skipped: "예산은 월요일에만", done: [] };
+    // 매출을 세지 못하는 계정은 '손해'도 알 수 없음, 예산을 줄이지도 늘리지도 않음
+    if (report.mode === "efficiency") return { ok: true, skipped: effWhy(report) + " 예산을 바꾸지 않음", done: [] };
     // 손해 나는데 예산에 늘 걸리는 캠페인은 예산을 줄임 (광고비를 줄이는 쪽이라 계정 흑자 여부와 상관없이)
     for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "중단 검토" && x.steady === true).slice(0, AUTO_LIMIT.budget))
       await run(String(b.campaignId), "budget_down", b.campaign || "");

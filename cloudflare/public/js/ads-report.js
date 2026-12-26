@@ -468,10 +468,12 @@
       (lag ? '<p class="ads-muted ads-small">' + (PLAT ? "" : "전환이 며칠 늦게 잡혀 ") + "최근 " + cnt(lag) + "일은 '집계 중' 으로 옅게 그리고 판정에서 뺐습니다.</p>" : "");
     if (n(OFFK.cost) > 0) charts += '<p class="ads-muted ads-small">\'키워드 밖\' ' + won(OFFK.cost) + ": 등록한 말과 비슷한 검색어까지 네이버가 넓혀 보여 준 '확장 검색'이나, 지금은 꺼진 키워드 · 광고그룹에서 나간 돈입니다. 아래 키워드 표에는 나오지 않습니다.</p>";
     var camps = arr(R.campaigns);
-    var campTable = camps.length ? panel('<h2 class="ads-h3">캠페인별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>' + (EFF ? "" : NOMARGIN ? "<th>실제 ROAS</th><th>이익(임시)</th>" : "<th>실제 ROAS</th><th>실제 이익</th>") + '<th class="ads-l">판단</th></tr></thead><tbody>' +
+    // 매출을 세지 못하는 계정의 캠페인 판단은 매출 0원을 손해로 본 것이라 틀림, 칸째 뺌
+    var NOJUDGE = R.mode === "efficiency";
+    var campTable = camps.length ? panel('<h2 class="ads-h3">캠페인별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>' + (EFF ? "" : NOMARGIN ? "<th>실제 ROAS</th><th>이익(임시)</th>" : "<th>실제 ROAS</th><th>실제 이익</th>") + (NOJUDGE ? "" : '<th class="ads-l">판단</th>') + "</tr></thead><tbody>" +
       camps.map(function (c) {
         return '<tr><td class="ads-name">' + esc(c.name) + "</td><td>" + won(c.cost) + "</td><td>" + cnt(c.clk) + "</td>" +
-          (EFF ? "" : "<td>" + pct(c.realRoas) + '</td><td class="' + ptone(c.profit) + '"><b>' + won(c.profit) + "</b></td>") + '<td class="ads-l">' + badge(c.verdict) + "</td></tr>";
+          (EFF ? "" : "<td>" + pct(c.realRoas) + '</td><td class="' + ptone(c.profit) + '"><b>' + won(c.profit) + "</b></td>") + (NOJUDGE ? "" : '<td class="ads-l">' + badge(c.verdict) + "</td>") + "</tr>";
       }).join("") + "</tbody></table></div>") : "";
     var items = arr(R.items), total = n(R.itemCount);
     var leadCols = LI ? [["문의", function (i) { return i.leads != null ? "<b>" + cnt(i.leads) + "</b>" : '<span class="ads-muted">0</span>'; }],

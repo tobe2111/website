@@ -489,6 +489,12 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   assert.equal(Number(store["cmp-1"].dailyBudget), 10000);
   const steady = { ...rep, budgetLimited: [{ ...rep.budgetLimited[0], steady: true }] };
   await A.saveReport(env.DB, "5004", steady, JSON.stringify(steady));
+  // 매출을 못 세는 계정: 옛 리포트에 '중단 검토'가 남아 있어도 예산을 줄이지 않음
+  const blind = { ...steady, mode: "efficiency", budgetLimited: [{ ...steady.budgetLimited[0], verdict: "중단 검토" }] };
+  await A.saveReport(env.DB, "5004", blind, JSON.stringify(blind));
+  assert.match(JSON.stringify(await runAP(envKeys, env.DB, c, "budget", o, "2026-11-30")), /예산을 바꾸지 않음/);
+  assert.equal(Number(store["cmp-1"].dailyBudget), 10000);
+  await A.saveReport(env.DB, "5004", steady, JSON.stringify(steady));
   const bu = await runAP(envKeys, env.DB, c, "budget", o, "2026-11-30");
   assert.equal(bu.done.length, 1, JSON.stringify(bu));
   assert.ok(Number(store["cmp-1"].dailyBudget) > 10000 && Number(store["cmp-1"].dailyBudget) <= 13000);

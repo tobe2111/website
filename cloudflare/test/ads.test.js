@@ -927,6 +927,36 @@ test("상품별 마진율: 마진 계산기 CSV(BOM · 따옴표) · 한 줄 추
   assert.equal((await A.getClient(env.DB, "1002")).product_margins, "");
 });
 
+test("월간 보고서: 매출을 못 세는 계정은 캠페인 판단을, 마진율을 안 받은 계정은 이익 금액을 보이지 않음", async () => {
+  const c = await A.getClient(env.DB, "1001");
+  const url = `/ads/r/${await tokenOf("1001")}/m/2026-07`;
+  const base = { ...REPORT, kind: "monthly", month: "2026-07", period: { since: "2026-07-01", until: "2026-07-31", days: 31 },
+    totals: { cost: 100000, clk: 200, sales: 270000, profit: -32500, roas: 2.7 }, summary: ["요약"], daily: [{ date: "2026-07-01", cost: 100000, profit: -32500 }],
+    campaigns: [{ id: "cmp-a", name: "지어낸캠페인", cost: 100000, clk: 200, sales: 270000, realRoas: 2.7, profit: -32500, verdict: "중단 검토" }],
+    items: [{ id: "k1", name: "지어낸키워드", campaign: "지어낸캠페인", cost: 100000, clk: 200, sales: 270000, profit: -32500, verdict: "감액", action: "입찰가 −20% 낮추기" }] };
+  const show = async (m) => { await D.run(env.DB, "DELETE FROM ads_monthly WHERE customer_id=? AND month='2026-07'", c.customer_id);
+    await D.run(env.DB, "INSERT INTO ads_monthly (customer_id, month, json, updated_at) VALUES (?,?,?,?)", c.customer_id, "2026-07", JSON.stringify(m), "2026-08-01T00:00:00Z");
+    return (await f(url)).text(); };
+  // 추적 없음
+  const e = await show({ ...base, mode: "efficiency", prevMonth: { month: "2026-06", days: 30, cost: 0, clk: 0, sales: 0 } });
+  assert.ok(e.includes("지어낸캠페인"));
+  assert.doesNotMatch(e, /중단 검토|판단<\/th>/);
+  assert.match(e, /세지 않음/);
+  assert.match(e, /입찰가를 낮출 키워드/);
+  assert.doesNotMatch(e, /견준 변화입니다/, "견줄 숫자가 없으면 화살표 설명도 없음");
+  // 쉰 달: 빈 그래프를 그리지 않음
+  assert.doesNotMatch(await show({ ...base, mode: "efficiency", daily: [{ date: "2026-07-01", cost: 0 }] }), /일별 광고비/);
+  // 마진율 입력 전
+  const n = await show({ ...base, mode: "profit", settings: { margin: 25, marginConfirmed: false }, prevMonth: { month: "2026-06", days: 30, cost: 100000, clk: 200, sales: 270000, profit: 1 } });
+  assert.doesNotMatch(n, /실제 이익|남은 돈<|32,500|마진 25%/);
+  assert.match(n, /마진율 입력 전/);
+  assert.match(n, /2\.7배/);
+  assert.match(n, /270,000원<\/b><span class="ads-kpi-s"><span class="ads-delta-down">▼ 3%/, "매출도 하루 평균으로 견줌");
+  // 마진율 확인됨: 그대로 이익을 보임
+  assert.match(await show({ ...base, mode: "profit", settings: { margin: 25, marginConfirmed: true } }), /광고로 실제 남은 돈/);
+  await D.run(env.DB, "DELETE FROM ads_monthly WHERE customer_id=? AND month='2026-07'", c.customer_id);
+});
+
 test("추천 적중률: 운영사 콘솔 · 월간 보고서에 (숫자 검사 · 이스케이프)", async () => {
   const backtest = { stopPrecision: 0.82, upPrecision: 1.7, summary: "끄기 추천 11건 중 9건 <맞음>", windows: [{ verdict: "1주 전", outcome: "손해 줄어듦", stop: { n: 11, correct: 9 }, up: { n: 4, correct: 3 } }] };
   await api("PUT", "/ads/api/reports/1001", { ...REPORT, backtest });
