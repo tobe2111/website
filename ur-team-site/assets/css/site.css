@@ -5421,3 +5421,24 @@ img, svg, a { -webkit-user-drag: none; }
   #notes ~ .topicposts .post-card { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
   #notes ~ .topicposts .post-card__img { margin: 0; } #notes ~ .topicposts .post-card__tx { padding: 0; margin: 0; } #notes ~ .topicposts .post-card b { font-size: 15.5px; line-height: 1.45; }
 }
+
+/* 화면을 줄인 도구 (data-simple): 답 하나 · 단추 하나만 앞에, 나머지는 접어 둔다 */
+.tl__sum { padding: 22px; border-radius: 14px; background: var(--ton); }
+.tl__right .tl__sum .tl__h { margin: 0; font-size: 14.5px; color: var(--muted); }
+.tl__sum-n { margin: 4px 0 0; font-size: 34px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tl:not(.is-ready) .tl__sum-n { font-size: 20px; }
+.tl__sum-s { margin: 4px 0 0; font-size: 14.5px; color: var(--muted); }
+.tl__sum .tl__form { margin-top: 16px; }
+.tl .tl__sum > .btn { width: 100%; margin-top: 14px; border-radius: calc(var(--tr) + 1px); }
+.tl .tl__sum > .btn[hidden] { display: none; }
+.tl__sum .tl__small { margin: 12px 0 0; }
+.tl__fold { border-bottom: 1px solid var(--line); }
+.tl__fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer; font-size: 15px; font-weight: 600; list-style: none; }
+.tl__fold > summary::-webkit-details-marker { display: none; }
+.tl__fold > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.tl__fold[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.tl__fold[open] { padding-bottom: 18px; }
+.tl[data-simple] .tl__parts { margin-top: 18px; }
+.tl[data-simple] .tl__parts.is-one:has([data-islands][hidden]) { display: none; }
+.tl[data-simple].is-ready .tl__next { display: none; }
+.tl[data-simple] .tl__pop-body:empty { display: none; }
