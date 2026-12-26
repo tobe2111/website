@@ -9,7 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
-import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords } from "./util.js";
+import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, reviewWhat } from "./util.js";
 import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse, redirect } from "./http.js";
@@ -1163,8 +1163,9 @@ export function balanceAsk(c, al, link) {
   if (gone) return `[유어팀 광고 리포트] ${callName(c.name)}, 네이버 광고 충전금(비즈머니)이 ${won(al.bizmoney)} 남아 광고가 ${gone}일째 나가지 않고 있습니다.\n\n네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전하시면 다시 나갑니다. ${w.much ? `${w.much} ` : ""}'자동 충전'을 켜 두면 다시 멈추지 않습니다.\n\n이미 충전하셨다면 이 메시지는 넘기셔도 됩니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
   return `[유어팀 광고 리포트] ${callName(c.name)}, 네이버 광고 충전금(비즈머니)이 ${won(al.bizmoney)} 남았습니다.\n\n${w.when.replace(/^광고가/, "그래서 광고가")}. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요. ${w.much ? `${w.much} ` : ""}'자동 충전'을 켜 두면 다시 걱정하지 않으셔도 됩니다.\n\n이미 충전하셨다면 이 메시지는 넘기셔도 됩니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
-export function reviewAsk(c, link) {
-  return `[유어팀 광고 리포트] ${callName(c.name)}, 네이버 심사에서 반려되어 나가지 않는 광고가 있습니다.\n\n네이버 광고시스템에서 해당 광고의 '반려 사유'를 확인해 주세요. 사유를 캡처해 답장 주시면 어떻게 고치면 되는지 함께 봐 드리겠습니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
+export function reviewAsk(c, link, item = null) {
+  const what = reviewWhat(item);
+  return `[유어팀 광고 리포트] ${callName(c.name)}, 네이버 심사에서 반려되어 나가지 않는 광고가 있습니다.${what ? `\n${what}` : ""}\n\n네이버 광고시스템에서 해당 광고의 '반려 사유'를 확인해 주세요. 사유를 캡처해 답장 주시면 어떻게 고치면 되는지 함께 봐 드리겠습니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 export function stoppedAsk(c, days, link, alert = null) {
   const cause = alert && alert.type === "stopped" ? alert.cause : "";
@@ -1332,7 +1333,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <h2 class="panel-title">미리 연락할 고객 <span class="badge badge-wait">${new Set([...low, ...rej].map((x) => x.c.customer_id)).size}곳</span></h2>
     <p class="panel-hint">마지막 리포트 기준입니다. 그 뒤에 충전했거나 고친 고객도 다음 리포트까지는 보일 수 있습니다.</p>
     <ul class="ads-todo">${low.map((x) => soonRow(Number(x.u.stoppedDays) > 0 ? "멈춤" : chargeWords(x.u).empty ? "바닥" : Number(x.u.daysLeft) < 1 ? "오늘" : `${Math.floor(Number(x.u.daysLeft))}일 뒤`, x, `충전금 ${won(x.u.bizmoney)} 남음${Number(x.u.stoppedDays) > 0 ? ` · 광고가 ${Number(x.u.stoppedDays)}일째 안 나감` : ""} · 하루 광고비 ${won(x.u.avgCost)}`, balanceAsk(x.c, x.u, x.link))).join("")}
-    ${rej.map((x) => soonRow("반려", x, String(x.u.title || "네이버 심사에서 반려된 광고가 있음"), reviewAsk(x.c, x.link))).join("")}</ul></section>` : "";
+    ${rej.map((x) => soonRow("반려", x, String(x.u.title || "네이버 심사에서 반려된 광고가 있음"), reviewAsk(x.c, x.link, x.u))).join("")}</ul></section>` : "";
   // 오늘 손볼 곳, 고객마다 가장 급한 한 가지(높은 경고 · 끌 키워드 · 예산 옮기기 · 올릴 키워드). 광고비 큰 순서로 10곳
   const todoRows = [];
   const poolReps = await poolP;
