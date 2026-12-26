@@ -131,3 +131,13 @@ test("구글 태그가 조용하면 태그부터 묻고, 마진율을 모른다�
   const r = await fetchSite("https://shop.example.com", { fetchImpl: async () => new Response("", { status: 526 }) });
   assert.match(r.error, /보안 인증서/);
 });
+
+test("충전 안내: 0원이면 이미 멈췄다고 말하고, 7일치가 얼마인지 알려 준다", async () => {
+  const { chargeWords } = await import("../src/util.js");
+  const zero = chargeWords({ daysLeft: 0, avgCost: 21000 }), some = chargeWords({ daysLeft: 0.4, avgCost: 312345 }), later = chargeWords({ daysLeft: 2.6, avgCost: 500 });
+  assert.equal(zero.k, "충전금 바닥"); assert.match(zero.when, /이미 멈췄거나/); assert.match(zero.much, /약 21,000원씩.*약 15만 원/);
+  assert.equal(some.k, "충전금 오늘 바닥"); assert.match(some.much, /약 31만 원씩.*약 219만 원/);
+  assert.match(later.when, /2~3일 안에/); assert.equal(later.much, "");
+  const t = balanceAsk({ name: "가게" }, { bizmoney: 0, daysLeft: 0, avgCost: 21000 }, "L");
+  assert.match(t, /0원 남았습니다.*그래서 광고가 이미 멈췄거나.*7일치는 약 15만 원/s); assert.doesNotMatch(t, /멈출 수/);
+});

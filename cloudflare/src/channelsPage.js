@@ -115,7 +115,7 @@ export async function channelRows(db, now = Date.now()) {
 function cellHtml(c, label = "") {
   const l = label ? ` data-l="${label}"` : "";
   if (!c) return `<td class="ads-muted ch-empty"${l}>-</td>`;
-  const al = !c.alert ? "" : ` · <b class="ch-loss">${c.alert.type === "stopped" ? (c.alert.days > 1 ? `광고 ${c.alert.days}일째 멈춤` : "광고 멈춤") : c.alert.gone ? "충전금 바닥, 멈춤" : c.alert.days < 1 ? "충전금 오늘 바닥" : `충전금 ${Math.floor(c.alert.days)}일치`}</b>`;
+  const al = !c.alert ? "" : ` · <b class="ch-loss">${c.alert.type === "stopped" ? (c.alert.days > 1 ? `광고 ${c.alert.days}일째 멈춤` : "광고 멈춤") : c.alert.gone ? "충전금 바닥, 멈춤" : c.alert.days < 0.1 ? "충전금 바닥" : c.alert.days < 1 ? "충전금 오늘 바닥" : `충전금 ${Math.floor(c.alert.days)}일치`}</b>`;
   const p = c.profit == null ? `<span class="ads-muted">${esc(c.why || "이익 계산 전")}</span>`
     : `<span class="${c.profit < 0 ? "ch-loss" : "ch-gain"}">${won(c.profit)}</span>`;
   return `<td${l}><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${al}${c.pending ? ` · 제안 ${c.pending}건` : ""}${c.worse ? ` · <b class="ch-loss">나빠짐 ${c.worse}건</b>` : ""}</span></td>`;

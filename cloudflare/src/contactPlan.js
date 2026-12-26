@@ -6,7 +6,7 @@ import * as D from "./db.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { back } from "./http.js";
-import { esc, KAKAO_CHAT, callName } from "./util.js";
+import { esc, KAKAO_CHAT, callName, chargeWords } from "./util.js";
 import { askedLine } from "./adsPages.js";
 import { callSpan, sameOrigin } from "./gadsPages.js";
 
@@ -24,9 +24,8 @@ export function asksOf(c, { win = null, urgent = null, months = null } = {}) {
       : cause === "off" ? "켜져 있는 광고가 하나도 없습니다." : "충전금(비즈머니)이 떨어졌거나 광고가 꺼진 것일 수 있습니다.";
     out.push({ k: `광고 ${stop || gone}일째 멈춤`, hot: true, text: `네이버 광고가 ${stop || gone}일째 나가지 않고 있습니다. ${why} 일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
   } else if (low) {
-    const d = Math.max(0, Number(bal.daysLeft) || 0);
-    out.push({ k: d < 1 ? "충전금 오늘 바닥" : `충전금 ${Math.floor(d)}일 뒤 바닥`, hot: true,
-      text: `광고 충전금(비즈머니)이 ${won(bal.bizmoney)} 남아 ${d < 1 ? "오늘 안에" : `${Math.floor(d)}~${Math.floor(d) + 1}일 안에`} 광고가 멈출 수 있습니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요. 이미 충전하셨다면 넘기셔도 됩니다.` });
+    const w = chargeWords(bal);
+    out.push({ k: w.k, hot: true, text: `광고 충전금(비즈머니)이 ${won(bal.bizmoney)} 남아 ${w.when}. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요.${w.much ? ` ${w.much}` : ""} 이미 충전하셨다면 넘기셔도 됩니다.` });
   }
   if (u.review) out.push({ k: "심사 반려", hot: true, text: "네이버 심사에서 반려되어 나가지 않는 광고가 있습니다. 네이버 광고시스템에서 '반려 사유'를 캡처해 보내 주시면 고치는 방법을 알려 드리겠습니다." });
   const live = c.last_at && Number(c.last_cost) > 0, st = live ? A.trackState(c).key : "";
