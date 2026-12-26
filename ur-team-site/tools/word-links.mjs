@@ -27,6 +27,7 @@ export const WORDS = [
   ["구멍 난 면|열린 면", "2025-09-03-stl-repair-online"],
   ["(?:3D )?모델링 프로그램|설계 프로그램", "2025-01-17-3d-modeling-software-how-to-choose"],
   ["층 갈라짐|층 분리|층이 갈라진|층이 갈라지는|층이 갈라졌는지|층이 벌어진", "2025-05-09-3d-print-layer-separation"],
+  ["아트토이|피규어 (?:소량|여러 개)|캐릭터 굿즈", "2026-12-26-figure-small-batch-production"],
   ["교구", "2025-05-05-3d-printed-educational-teaching-aids"],
   ["포장 용기|화장품 용기|용기 목업", "2025-11-14-packaging-container-mockup-3d-printing"],
   ["아이디어 상품|장난감", "2026-12-08-toy-model-idea-prototype-3d-printing"],
