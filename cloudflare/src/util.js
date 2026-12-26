@@ -403,5 +403,5 @@ export function chargeWords(al) {
 export function reviewWhat(item) {
   const s = String((item && item.action) || ""), i = s.indexOf(". 등록은");
   if (i < 1) return "";
-  return s.slice(0, i).replace(/\s+/g, " ").replace(/ +([,)])/g, "$1").trim();
+  return s.slice(0, i).replace(/\s+/g, " ").replace(/ +([,)])/g, "$1").trim() + (item.listed ? ". 전체 목록은 아래 리포트의 '나가지 않는 광고'에 있습니다" : "");
 }
