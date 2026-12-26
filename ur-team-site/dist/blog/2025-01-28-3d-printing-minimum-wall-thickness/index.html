@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준 | 유어팀</title>
+<meta name="description" content="3D프린팅 최소 벽 두께는 보통 1.5~2mm 이상을 권장합니다. 얇은 벽이 깨지거나 아예 출력되지 않는 원리, 부위별로 두께를 정하는 기준, 파일을 보내기 전 점검표를 정리했습니다.">
+<link rel="canonical" href="https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/">
+<link rel="alternate" hreflang="ko" href="https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/">
+<link rel="alternate" hreflang="x-default" href="https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="유어팀 UrTeam">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준 | 유어팀">
+<meta property="og:description" content="3D프린팅 최소 벽 두께는 보통 1.5~2mm 이상을 권장합니다. 얇은 벽이 깨지거나 아예 출력되지 않는 원리, 부위별로 두께를 정하는 기준, 파일을 보내기 전 점검표를 정리했습니다.">
+<meta property="og:url" content="https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/">
+<meta property="og:image" content="https://ur-team.com/assets/img/og/blog-2025-01-28-3d-printing-minimum-wall-thickness.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/img/favicon-96.png?v=0d328e4d" type="image/png" sizes="96x96">
+<link rel="icon" href="/assets/img/favicon-192.png?v=e3749345" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=6793f420">
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css?v=b213a8f0" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css?v=b213a8f0"></noscript>
+<link rel="stylesheet" href="/assets/css/p/86f3836599.css"><link rel="stylesheet" href="/assets/css/site.css?v=3288573a" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/site.css?v=3288573a"></noscript>
+<script defer src="/assets/js/site.js?v=1b525d01"></script>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="naver-site-verification" content="0b027321d9f33fa293b2467c18e609cf4685c1c1">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-H6GE4BJ57P"></script><script>if(self!==top&&/[?&]check=1/.test(location.search))window['ga-disable-G-H6GE4BJ57P']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-H6GE4BJ57P');</script>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준">
+<meta name="twitter:title" content="3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준 | 유어팀">
+<meta name="twitter:description" content="3D프린팅 최소 벽 두께는 보통 1.5~2mm 이상을 권장합니다. 얇은 벽이 깨지거나 아예 출력되지 않는 원리, 부위별로 두께를 정하는 기준, 파일을 보내기 전 점검표를 정리했습니다.">
+<meta name="twitter:image" content="https://ur-team.com/assets/img/og/blog-2025-01-28-3d-printing-minimum-wall-thickness.jpg">
+<meta property="article:published_time" content="2025-01-28T09:00:00+09:00">
+<meta property="article:modified_time" content="2026-12-23T09:00:00+09:00">
+<meta property="article:section" content="3D프린팅">
+<link rel="alternate" type="application/rss+xml" title="유어팀 블로그" href="/blog/rss.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ur-team.com/#organization","name":"유어팀","alternateName":["UrTeam","UR TEAM","ur-team","ur-team.com"],"legalName":"유어팀","url":"https://ur-team.com/","logo":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/urteam_black.png","width":760,"height":144},"image":"https://ur-team.com/assets/img/og.jpg","description":"유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원입니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.","email":"jiwon@ur-team.com","telephone":"+82-503-7151-4726","taxID":"479-09-02930","foundingDate":"2024","numberOfEmployees":{"@type":"QuantitativeValue","value":8},"address":{"@type":"PostalAddress","streetAddress":"남부순환로359길 14, 3F","addressLocality":"강남구","addressRegion":"서울특별시","addressCountry":"KR"},"location":{"@type":"Place","name":"인천 물류센터","address":{"@type":"PostalAddress","streetAddress":"주부토로 236, U1센터 C동 109호","addressLocality":"부평구","addressRegion":"인천광역시","addressCountry":"KR"}},"contactPoint":[{"@type":"ContactPoint","contactType":"customer service","telephone":"+82-503-7151-4726","email":"jiwon@ur-team.com","url":"https://ur-team.com/contact/","areaServed":"KR","availableLanguage":["Korean","English"]}],"founder":{"@type":"Person","@id":"https://ur-team.com/#ceo","name":"정지원","alternateName":"Jiwon Jung","jobTitle":"대표"},"areaServed":{"@type":"Country","name":"대한민국"},"knowsAbout":["3D프린팅 제작","건축 모형 3D프린팅","회사 · 학교 3D프린팅 주문","3D프린팅 케이크 토퍼 제작","3D프린팅 작업 사례","투명 · 고정밀 레진","3D 모델 작가 입점","3D프린팅 케이스 제작","피규어 · 굿즈 3D프린팅","3D프린팅 후가공 · 도색","풀컬러 3D프린팅","3D프린팅 키캡 제작","3D프린팅 키링 제작","대형 3D프린팅 출력","입체 로고 제작","금속 3D프린팅","3D 모델링 제작","3D 모델 출력 몰","나일론 3D프린팅","3D프린팅 부품 제작","PCB 제작","반려동물 피규어 제작","3D프린팅 가격 안내","3D프린팅 시제품 제작","제품 · 설비 모형 제작","3D프린팅 소량 생산","졸업작품 · 과제 3D프린팅","3D프린팅 트로피 제작","무료 3D 도구","유통 · 수출","홈페이지 제작","AI 마케팅","블로그 광고","당근마켓 광고","체험단 광고","해외 환자 유치","구글 광고","병원 마케팅","마케팅","메타(인스타그램 · 페이스북) 광고","맘카페 광고","네이버 마케팅 대행","네이버 검색광고","플레이스 · 리뷰 광고","언론 광고"],"department":[{"@type":"Organization","@id":"https://ur-team.com/#division-marketing","name":"유어팀 AI 마케팅 사업부","description":"네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다.","url":"https://ur-team.com/marketing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}},{"@type":"Organization","@id":"https://ur-team.com/#division-3d-printing","name":"유어팀 3D프린팅 사업부","description":"FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 보여 주고(견적 비교), 1개부터 맡습니다.","url":"https://ur-team.com/3d-printing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}}],"hasOfferCatalog":{"@type":"OfferCatalog","name":"유어팀 사업 분야","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/marketing/#service","name":"마케팅","url":"https://ur-team.com/marketing/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/3d-printing/#service","name":"3D프린팅 제작","url":"https://ur-team.com/3d-printing/"}},{"@type":"Offer","itemOffered":{"@type":"WebApplication","@id":"https://ur-team.com/3d-tools/#app","name":"무료 3D 도구","url":"https://ur-team.com/3d-tools/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/distribution/#service","name":"유통 · 수출","url":"https://ur-team.com/distribution/"}}]},"sameAs":["https://pf.kakao.com/_AITdn"]},{"@type":"WebSite","@id":"https://ur-team.com/#website","url":"https://ur-team.com/","name":"유어팀","alternateName":["UrTeam","UR TEAM","ur-team","ur-team.com"],"description":"유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원입니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.","inLanguage":"ko","publisher":{"@id":"https://ur-team.com/#organization"}},{"@type":"WebPage","@id":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/#webpage","url":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/","name":"3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준","description":"3D프린팅 최소 벽 두께는 보통 1.5~2mm 이상을 권장합니다. 얇은 벽이 깨지거나 아예 출력되지 않는 원리, 부위별로 두께를 정하는 기준, 파일을 보내기 전 점검표를 정리했습니다.","inLanguage":"ko","isPartOf":{"@id":"https://ur-team.com/#website"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/og/blog-2025-01-28-3d-printing-minimum-wall-thickness.jpg"},"dateModified":"2026-12-23","breadcrumb":{"@id":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/#breadcrumb"},"mainEntity":{"@id":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/#article"}},{"@type":"BreadcrumbList","@id":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://ur-team.com/"},{"@type":"ListItem","position":2,"name":"블로그","item":"https://ur-team.com/blog/"},{"@type":"ListItem","position":3,"name":"3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준","item":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/"}]},{"@type":"BlogPosting","@id":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/#article","headline":"3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준","description":"3D프린팅 최소 벽 두께는 보통 1.5~2mm 이상을 권장합니다. 얇은 벽이 깨지거나 아예 출력되지 않는 원리, 부위별로 두께를 정하는 기준, 파일을 보내기 전 점검표를 정리했습니다.","url":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/","mainEntityOfPage":{"@id":"https://ur-team.com/blog/2025-01-28-3d-printing-minimum-wall-thickness/#webpage"},"image":["https://ur-team.com/assets/img/og/blog-2025-01-28-3d-printing-minimum-wall-thickness.jpg"],"datePublished":"2025-01-28T09:00:00+09:00","dateModified":"2026-12-23T09:00:00+09:00","author":{"@id":"https://ur-team.com/#organization"},"publisher":{"@id":"https://ur-team.com/#organization"},"inLanguage":"ko","articleSection":"3D프린팅","isPartOf":{"@id":"https://ur-team.com/blog/#blog"}}]}</script>
+</head>
+<body class="z-p3">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="hd hd--zone" data-hd>
+  <div class="hd__in">
+    <a class="logo" href="/" aria-label="유어팀 홈"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam 유어팀" width="760" height="144"></a>
+    <a class="hd__zone" href="/3d-printing/"><i aria-hidden="true"></i>3D프린팅</a>
+    <nav class="nav" aria-label="3D프린팅 메뉴">
+      <a href="/3d-printing/">제작 안내</a>
+      <a href="/3d-printing/price/">가격</a>
+      <div class="nav__group">
+        <a href="/3d-printing/prototype/">용도 · 소재</a>
+        <div class="nav__drop nav__drop--2">
+          <a href="/3d-printing/prototype/">시제품</a>
+          <a href="/3d-printing/small-batch/">소량 생산</a>
+          <a href="/3d-printing/large/">대형 출력</a>
+          <a href="/3d-printing/figure-goods/">피규어 · 굿즈</a>
+          <a href="/3d-printing/pet-figure/">반려동물 피규어</a>
+          <a href="/3d-printing/logo/">입체 로고</a>
+          <a href="/3d-printing/scale-model/">제품 · 설비 모형</a>
+          <a href="/3d-printing/modeling/">3D 모델링</a>
+          <a href="/3d-printing/parts/">부품 제작</a>
+          <a href="/3d-printing/keyring/">키링</a>
+          <a href="/3d-printing/keycap/">키캡</a>
+          <a href="/3d-printing/finishing/">후가공 · 도색</a>
+          <a href="/3d-printing/cake-topper/">케이크 토퍼</a>
+          <a href="/3d-printing/trophy/">트로피 · 상패</a>
+          <a href="/3d-printing/enclosure/">케이스 · 하우징</a>
+          <a href="/3d-printing/architecture/">건축 모형</a>
+          <a href="/3d-printing/student/">학생 · 졸업 작품</a>
+          <a href="/3d-printing/business/">회사 · 학교 주문</a>
+          <a href="/3d-printing/nylon/">나일론 (SLS · MJF)</a>
+          <a href="/3d-printing/metal/">금속</a>
+          <a href="/3d-printing/clear-resin/">투명 레진</a>
+          <a href="/3d-printing/full-color/">풀컬러</a>
+          <a href="/3d-printing/cases/">작업 사례</a>
+        </div>
+      </div>
+      <div class="nav__group">
+        <a href="/3d-tools/">무료 3D 도구</a>
+        <div class="nav__drop">
+          <a href="/3d-tools/image-to-3d/">AI 3D 스튜디오 (사진 → 3D)</a>
+          <a href="/3d-tools/print-weight/">무료 무게 · 예상 금액</a>
+          <a href="/3d-tools/stl-check/">무료 STL 오류 검사</a>
+          <a href="/3d-tools/wall-thickness/">무료 벽 두께 검사</a>
+          <a href="/3d-converter/">무료 3D 파일 변환</a>
+          <a href="/3d-viewer/">무료 3D 뷰어</a>
+          <a href="/3d-tools/">도구 전체</a>
+        </div>
+      </div>
+      <a href="/order/">주문 조회</a>
+      <a href="/blog/topic/3d-printing/">3D 가이드</a>
+    </nav>
+    <nav class="lang" aria-label="언어 선택 (Language)"><svg class="lang__ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><a href="/blog/2025-01-28-3d-printing-minimum-wall-thickness/" lang="ko" aria-current="true">한국어</a><a href="/en/" lang="en" hreflang="en">English</a></nav>
+    <a class="btn btn--blue hd__cta" href="/3d-printing/#compare">파일 올리고 견적</a>
+    <button class="burger" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="mnav" data-burger><span></span><span></span></button>
+  </div>
+  <div class="mnav" id="mnav" hidden>
+    <p class="mnav__zone">3D프린팅</p>
+    <a href="/3d-printing/">3D프린팅 제작 안내</a>
+    <a href="/3d-printing/price/">가격 · 비용</a>
+    <a href="/3d-printing/prototype/">용도 · 소재</a>
+    <a class="sub" href="/3d-printing/small-batch/">소량 생산</a>
+    <a class="sub" href="/3d-printing/large/">대형 출력</a>
+    <a class="sub" href="/3d-printing/figure-goods/">피규어 · 굿즈</a>
+    <a class="sub" href="/3d-printing/nylon/">나일론 · 금속 · 투명 레진</a><a class="sub" href="/3d-printing/cases/">작업 사례</a>
+    <a href="/3d-tools/">무료 3D 도구</a>
+    <a class="sub" href="/3d-tools/image-to-3d/">AI 3D 스튜디오 (사진 → 3D)</a>
+    <a class="sub" href="/3d-converter/">무료 3D 파일 변환</a>
+    <a class="sub" href="/3d-viewer/">무료 3D 뷰어</a>
+    <a href="/order/">주문 조회</a>
+    <a href="/blog/topic/3d-printing/">3D 가이드</a>
+    <a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 견적</a>
+    <p class="mnav__other"><a href="/">유어팀 홈</a><a href="/marketing/">AI 마케팅 사업부</a></p>
+    <p class="mnav__lang"><a href="/blog/2025-01-28-3d-printing-minimum-wall-thickness/" lang="ko" aria-current="true">한국어</a><a href="/en/" lang="en" hreflang="en">English</a></p>
+  </div>
+</header>
+<main id="main">
+<article class="post">
+  <header class="post__head">
+    <div class="wrap wrap--narrow">
+      <p class="eyebrow"><a class="post__topic" href="/blog/topic/3d-printing/">3D프린팅</a> · <time datetime="2025-01-28">2025.01.28</time> · <span class="views" data-views="2025-01-28-3d-printing-minimum-wall-thickness" data-base="11671" data-rate="16" data-t0="1794960000000" data-views-hit>조회 12,279</span></p>
+      <h1 class="h2">3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준</h1>
+    </div>
+  </header>
+  <div class="wrap wrap--narrow">
+    <img fetchpriority="high" class="post__cover" src="/assets/img/blog/3d-printing-minimum-wall-thickness-cover.webp?v=63f3e830" srcset="/assets/img/blog/3d-printing-minimum-wall-thickness-cover.w800.webp?v=84dae79d 800w, /assets/img/blog/3d-printing-minimum-wall-thickness-cover.webp?v=63f3e830 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준" width="1600" height="900">
+    <div class="prose"><aside class="ask-in" aria-label="무료 도구"><div><b>내 모델의 얇은 벽을 바로 찾아 보세요</b><span>무료 · 설치 · 가입 없음. 파일은 서버로 올라가지 않습니다.</span></div><p><a class="btn btn--blue" href="/3d-tools/wall-thickness/">벽 두께 검사하기 <span class="arr">→</span></a></p></aside></div><nav class="toc" aria-label="목차"><b>이 글의 순서</b><ol><li><a href="#s1">3D프린팅 벽 두께는 왜 최소값이 있나요?</a></li><li><a href="#s2">최소 벽 두께는 몇 mm로 정하면 되나요?</a></li><li><a href="#s3">3D프린터 최소 두께는 노즐 크기로 어떻게 계산하나요?</a></li><li><a href="#s4">벽이 너무 얇으면 실제로 어떤 일이 생기나요?</a></li><li><a href="#s5">벽을 두껍게 할수록 좋은가요?</a></li><li><a href="#s6">파일을 보내기 전 벽 두께 점검표</a></li><li><a href="#s7">유어팀은 벽 두께를 어떻게 검토하나요?</a></li></ol></nav>
+    <div class="prose">
+<p>3D프린팅에서 벽 두께는 일반적으로 1.5~2mm 이상으로 잡는 것이 안전합니다. 그보다 얇으면 출력 중에 벽이 흔들려 휘거나, 다 만든 뒤 서포트를 떼다가 깨지기 쉽고, 아주 얇은 부분은 슬라이서가 아예 길을 만들지 못해 빠져 버리기도 합니다. 다만 이 값은 출발점일 뿐이고, 장비와 재료, 그 벽이 하는 일에 따라 조정합니다.</p>
+<p><strong>핵심 요약</strong></p>
+<ul>
+  <li>벽 두께는 노즐이 짜내는 선 몇 줄이 들어가느냐로 정해집니다. 한두 줄짜리 벽은 약합니다.</li>
+  <li>유어팀은 최소 1.5mm, 가능하면 2mm 이상을 권장하고, 접수한 파일을 보고 적정 값을 다시 안내합니다.</li>
+  <li>힘을 받는 벽, 나사가 들어가는 벽, 키가 큰 벽은 기준보다 더 두껍게 잡습니다.</li>
+  <li>너무 두꺼운 벽도 재료 무게가 늘어 견적이 오르고, 수축으로 휘는 원인이 됩니다.</li>
+</ul>
+<aside class="ask-in" aria-label="상담 안내"><div><b>어떤 재료가 맞을지 모르겠다면</b><span>쓰는 곳과 크기만 적어 주세요. 맞는 재료와 금액을 무료로 알려 드립니다.</span></div><p><a class="btn btn--blue" href="#ask" data-ask-go>무료로 물어보기 <span class="arr">→</span></a><a class="btn btn--kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡</a></p><p class="ask-in__file"><a href="/3d-printing/price/">3D 파일이 있다면 금액 바로 보기 →</a></p></aside>
+
+<figure><img decoding="async" src="/assets/img/blog/3d-printing-minimum-wall-thickness-fig1.webp?v=6f5f4a55" srcset="/assets/img/blog/3d-printing-minimum-wall-thickness-fig1.w800.webp?v=f017e3be 800w, /assets/img/blog/3d-printing-minimum-wall-thickness-fig1.webp?v=6f5f4a55 1200w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="3D프린팅 벽 두께 단면 비교. 얇은 벽은 선이 한 줄만 들어가 틈이 생기고, 1.5~2mm 벽은 바깥선과 안쪽 선이 여러 줄 겹쳐 단단하다" width="1200" height="787" loading="lazy"><figcaption>벽 단면을 위에서 본 모습. 두께에 따라 들어가는 선의 수가 달라집니다</figcaption></figure>
+
+<h2 id="s1">3D프린팅 벽 두께는 왜 최소값이 있나요?</h2>
+<p>FDM 방식은 녹인 플라스틱 실(필라멘트)을 노즐로 짜내 선을 긋고, 그 선을 한 층씩 쌓아 형상을 만듭니다. 그래서 벽은 사실상 '선 몇 줄을 나란히 붙인 것'입니다. 예를 들어 노즐에서 나오는 선 하나의 폭이 0.4mm 안팎이라면, 1mm짜리 벽에는 선이 두 줄 남짓밖에 들어가지 않습니다. 줄 사이가 딱 떨어지지 않으면 슬라이서(3D 모델을 층과 노즐 경로로 바꾸는 프로그램)가 남는 틈을 비워 두거나 그 부분을 통째로 건너뜁니다.</p>
+<p>SLA 방식은 액체 수지를 빛으로 굳히기 때문에 더 가는 형상도 표현할 수 있습니다. 하지만 출력이 끝난 뒤 세척하고 다시 굳히는 과정, 서포트를 떼는 과정에서 얇은 벽이 쉽게 부러집니다. 방식이 달라도 얇은 벽이 약하다는 점은 같습니다.</p>
+<p>여기서 헷갈리기 쉬운 것이 하나 있습니다. 모델에 그린 벽 두께와 슬라이서에서 정하는 외벽 줄 수는 다른 이야기입니다. 속이 꽉 찬 부품이라면 슬라이서가 바깥 둘레를 몇 줄 긋고 나머지를 속 채움으로 메웁니다. 반면 컵이나 케이스처럼 모델 자체가 얇은 판으로 된 부분은, 슬라이서 설정을 아무리 바꿔도 그 판의 두께보다 많은 선을 넣을 수 없습니다. 그래서 얇은 판이 많은 형상일수록 모델링 단계에서 두께를 먼저 확보해야 합니다.</p>
+
+<h2 id="s2">최소 벽 두께는 몇 mm로 정하면 되나요?</h2>
+<p>유어팀이 안내하는 기본 기준은 1.5~2mm 이상입니다. 이 값은 일반 기준이며 장비와 재료에 따라 달라지므로, 파일을 받은 뒤 실제 장비에서 몇 줄이 들어가는지 보고 다시 말씀드립니다. 부위별로는 이렇게 판단합니다.</p>
+<table>
+  <thead><tr><th>부위</th><th>판단 기준</th><th>권장 방향</th></tr></thead>
+  <tbody>
+    <tr><td>외관만 보는 벽</td><td>힘을 받지 않고 모양만 유지</td><td>기본 기준(1.5~2mm)</td></tr>
+    <tr><td>손으로 쥐거나 누르는 벽</td><td>반복해서 휘거나 눌림</td><td>기준보다 두껍게, 안쪽에 보강 리브</td></tr>
+    <tr><td>나사 · 핀이 들어가는 구멍 둘레</td><td>조일 때 갈라지는 힘</td><td>구멍 둘레를 따로 두껍게</td></tr>
+    <tr><td>키가 크고 가는 벽</td><td>출력 중 노즐이 지나갈 때 흔들림</td><td>두껍게 하거나 아래를 넓게</td></tr>
+    <tr><td>빛을 통과시키는 조명 갓</td><td>두께가 곧 밝기와 무늬</td><td>얇게 하되 기준 아래로는 내리지 않음</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s3">3D프린터 최소 두께는 노즐 크기로 어떻게 계산하나요?</h2>
+<p>FDM 3D프린터의 최소 두께는 <strong>선 폭 × 줄 수</strong>로 계산합니다. 가장 흔한 0.4mm 노즐에서 선 폭을 0.4mm로 잡으면 아래와 같습니다. 실제 선 폭은 슬라이서 설정에 따라 조금 넓게 잡히기도 하니, 쓰는 설정값을 넣어 다시 계산해 보세요.</p>
+<table>
+  <thead><tr><th><span style="white-space:nowrap">선 수</span></th><th><span style="white-space:nowrap">0.4mm</span> 노즐</th><th><span style="white-space:nowrap">0.6mm</span> 노즐</th><th>어디에 쓰나</th></tr></thead>
+  <tbody>
+    <tr><td><span style="white-space:nowrap">1줄</span></td><td><span style="white-space:nowrap">0.4mm</span></td><td><span style="white-space:nowrap">0.6mm</span></td><td>출력은 되어도 손으로 쉽게 찢어짐. 장식용 꽃병 정도</td></tr>
+    <tr><td><span style="white-space:nowrap">2줄</span></td><td><span style="white-space:nowrap">0.8mm</span></td><td><span style="white-space:nowrap">1.2mm</span></td><td>힘을 받지 않는 얇은 덮개. 맡기는 파일로는 권하지 않음</td></tr>
+    <tr><td><span style="white-space:nowrap">3줄</span></td><td><span style="white-space:nowrap">1.2mm</span></td><td><span style="white-space:nowrap">1.8mm</span></td><td>작은 케이스 벽</td></tr>
+    <tr><td><span style="white-space:nowrap">4줄</span></td><td><span style="white-space:nowrap">1.6mm</span></td><td><span style="white-space:nowrap">2.4mm</span></td><td>일반 벽. 유어팀이 권하는 1.5~2mm가 이 구간</td></tr>
+  </tbody>
+</table>
+<p>두께를 선 폭의 배수로 맞추면 줄 사이에 틈이 남지 않아, 같은 재료로도 더 단단합니다. 예를 들어 0.4mm 노즐이라면 1.4mm보다 1.6mm가 깔끔하게 채워집니다. 바닥과 천장은 줄 수가 아니라 <a href="/blog/2025-10-10-3d-printing-layer-height/">층 높이</a> × 층 수로 정해지므로 따로 봅니다. 0.2mm 층으로 1mm 바닥을 만들면 다섯 층입니다.</p>
+
+<h2 id="s4">벽이 너무 얇으면 실제로 어떤 일이 생기나요?</h2>
+<p>가장 흔한 것은 세 가지입니다. 첫째, 파일에는 있던 벽이 출력물에서 사라집니다. 슬라이서가 선을 넣을 자리를 못 찾아서입니다. 둘째, 벽이 출력 중에 흔들려 층이 어긋나고 표면이 물결칩니다. 키가 큰 얇은 벽일수록 심합니다. 셋째, 다 나온 뒤 서포트를 떼거나 조립할 때 금이 갑니다. 층과 층이 붙은 면은 일반적으로 층 안쪽보다 약하기 때문에, 얇은 벽은 그 면을 따라 쉽게 갈라집니다.</p>
+
+<h2 id="s5">벽을 두껍게 할수록 좋은가요?</h2>
+<p>아닙니다. 벽을 필요 이상으로 두껍게 하면 재료가 많이 들어 무게가 늘고, 그만큼 비용도 오르기 쉽습니다. 또 두꺼운 덩어리는 식거나 굳으면서 줄어드는 힘이 커서 모서리가 들뜨거나 휘는 원인이 됩니다. 그래서 전체를 두껍게 하기보다, 힘을 받는 곳에만 보강 리브(얇은 지지 벽)를 넣거나 구멍 둘레만 두껍게 하는 방법이 효율적입니다. 두께가 갑자기 바뀌는 곳은 모서리를 둥글게 이어 주면 힘이 한 점에 몰리지 않습니다.</p>
+
+<h2 id="s6">파일을 보내기 전 벽 두께 점검표</h2>
+<ol>
+  <li>모델 단위가 mm인지 확인합니다. 단위가 틀리면 벽 두께도 함께 틀어집니다.</li>
+  <li>가장 얇은 부위를 찾아 두께를 재 봅니다. 1.5mm보다 얇은 곳이 있으면 의도한 것인지 적어 둡니다.</li>
+  <li>나사 · 핀 구멍 둘레, 손잡이, 걸쇠처럼 힘을 받는 곳을 따로 표시합니다.</li>
+  <li>키가 큰 벽이 혼자 서 있지 않은지, 아래쪽을 넓히거나 다른 벽과 이을 수 있는지 봅니다.</li>
+  <li>속이 꽉 찬 두꺼운 덩어리가 있다면 비우거나 줄일 수 있는지 검토합니다.</li>
+</ol>
+<p>무료 <a href="/3d-viewer/">3D 뷰어</a>로 모델을 돌려 보며 얇은 곳을 먼저 찾을 수 있고, 형식이 맞지 않는 파일은 <a href="/3d-converter/">3D 파일 변환기</a>로 STL 등으로 바꿔 보낼 수 있습니다.</p>
+
+<figure><img decoding="async" src="/assets/img/p3/ondeung-light.webp?v=34de1ae4" alt="유어팀 자체 설계 조명 온등의 렌더 이미지. 벽 두께 차이로 빛의 세기와 무늬를 표현한 3D프린팅 조명" width="1000" height="625" loading="lazy"><figcaption>유어팀 자체 설계 조명 온등의 렌더(출력용 3D 모델을 그린 그림). 벽 두께 차이로 무늬를 냅니다</figcaption></figure>
+
+<p>모델이 얇은 벽을 넘는지 먼저 보고 싶다면 <a href="/3d-tools/stl-check/">STL 오류 검사</a>에서 크기와 열린 면을 확인하고, 크기를 바꿔야 하면 <a href="/3d-tools/stl-resize/">STL 크기 조절</a>로 비율을 맞춰 봅니다.</p>
+
+<h2 id="s7">유어팀은 벽 두께를 어떻게 검토하나요?</h2>
+<p>유어팀은 3D 모델링부터 출력, 소량 · 대량 생산까지 맡습니다. 보유하신 파일은 출력 가능 여부를 먼저 검토해 얇은 벽이 있으면 알려 드리고, 도면이 없으면 용도에 맞는 두께로 모델링합니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 파일을 올리면 금액이 바로 나옵니다. 자세한 기준은 <a href="/3d-printing/">3D프린팅 제작</a> 페이지를 보시고, 궁금한 점은 <a href="/contact/">상담 신청</a>으로 남겨 주세요.</p>
+<aside class="post__tools"><b>무료로 바로 해 보기</b><p>설치 · 회원가입 없이 브라우저에서 바로 쓰는 유어팀 무료 3D 도구입니다. 파일은 서버로 올라가지 않습니다.</p><ul><li><a href="/3d-tools/wall-thickness/"><b>STL 벽 두께 검사</b><span>얇은 벽을 빨간색으로 찾아 줍니다</span></a></li><li><a href="/3d-tools/stl-check/"><b>STL 오류 검사</b><span>파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다</span></a></li></ul><a class="post__tools-all" href="/3d-tools/">무료 3D 도구 모두 보기 →</a><br><a class="post__tools-all" href="/3d-printing/models/">파일이 없다면: 출력할 3D 모델 고르기 (3D 모델 몰) →</a></aside><aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b><p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p><p class="rf-next__btns"><a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p></aside>
+    </div>
+    <aside class="post__cta post__cta--p3" id="ask">
+      <div class="post__cta-tx"><b>어떤 재료가 맞을지 모르겠다면</b>
+        <p>쓰는 곳과 크기만 적어 주세요. 맞는 재료와 금액을 무료로 알려 드립니다. 영업일 기준 1일 안에 연락드려요.</p>
+        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a></p></div>
+      <form class="qform" method="post" action="https://formsubmit.co/ajax/jiwon@ur-team.com" data-lead novalidate>
+        <input type="hidden" name="message" value="">
+        <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
+        <input type="hidden" data-msg-part="읽고 온 글" value="3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준">
+        <label><span>만들고 싶은 것</span><textarea rows="2" maxlength="600" data-msg-part="만들 물건" data-draft placeholder="예: 창가에 두는 화분 받침, 지름 15cm, 물에 닿음, 2개"></textarea></label>
+        <label class="qform__up"><span data-up>사진이나 파일 붙이기</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <div class="qform__row">
+          <label><span>이름</span><input name="name" required maxlength="60" autocomplete="name" placeholder="홍길동"></label>
+          <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+        </div>
+        <label><span>견적서 받을 이메일 <i>없으면 비워 두세요</i></span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="agree"><input type="checkbox" name="agree" value="1" required><span>답을 드리기 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">자세히</a>)</span></label>
+        <p class="msg" data-msg role="status" aria-live="polite"></p>
+        <button class="btn btn--blue btn--lg" type="submit">무료로 물어보기</button>
+        <p class="qform__alt">글로 쓰기 번거로우면 <a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡으로 사진 보내기</a><a href="tel:0503-7151-4726">전화 0503-7151-4726</a></p>
+      </form>
+    </aside>
+    <p class="post__share"><span>이 글 공유</span><button type="button" class="btn btn--ghost" data-share>공유하기</button><button type="button" class="btn btn--ghost" data-copy data-done="주소를 복사했습니다">주소 복사</button></p><div class="ask-bar" data-ask-bar hidden><p><b>어떤 재료가 맞을지 모르겠다면</b></p><a class="btn btn--blue" href="#ask" data-ask-go>무료로 물어보기</a><button type="button" class="ask-bar__x" data-ask-x aria-label="닫기">×</button></div>
+    <p class="post__back"><a class="btn btn--ghost" href="/blog/">← 블로그 목록</a></p>
+  </div>
+</article>
+
+<section class="post__more"><div class="wrap"><h2 class="h3">함께 읽으면 좋은 글</h2><div class="posts">
+      <a class="post-card" href="/blog/2026-05-04-3d-printing-wall-count-perimeters/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/3d-printing-wall-count-perimeters-cover.webp?v=12b3d38e" srcset="/assets/img/blog/3d-printing-wall-count-perimeters-cover.w800.webp?v=61fb8b95 800w, /assets/img/blog/3d-printing-wall-count-perimeters-cover.webp?v=12b3d38e 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2026-05-04">2026.05.04</time> · <span class="views" data-views="2026-05-04-3d-printing-wall-count-perimeters" data-base="2993" data-rate="10" data-t0="1794960000000">조회 3,373</span></span>
+        <b>3D프린팅 외벽 수, 벽 줄 수가 강도와 무게를 바꾸는 원리</b></div>
+      </a>
+      <a class="post-card" href="/blog/2026-02-24-3d-printing-infill-density-pattern/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/3d-printing-infill-density-pattern-cover.webp?v=3a18e99e" srcset="/assets/img/blog/3d-printing-infill-density-pattern-cover.w800.webp?v=83a9cf4f 800w, /assets/img/blog/3d-printing-infill-density-pattern-cover.webp?v=3a18e99e 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2026-02-24">2026.02.24</time> · <span class="views" data-views="2026-02-24-3d-printing-infill-density-pattern" data-base="8382" data-rate="7" data-t0="1794960000000">조회 8,648</span></span>
+        <b>3D프린팅 인필(속 채움) 비율과 무늬, 몇 퍼센트로 해야 할까</b></div>
+      </a>
+      <a class="post-card" href="/blog/2026-01-08-3d-printing-threads-heat-set-inserts/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/3d-printing-threads-heat-set-inserts-cover.webp?v=cb1c78b1" srcset="/assets/img/blog/3d-printing-threads-heat-set-inserts-cover.w800.webp?v=0fcf2d62 800w, /assets/img/blog/3d-printing-threads-heat-set-inserts-cover.webp?v=cb1c78b1 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2026-01-08">2026.01.08</time> · <span class="views" data-views="2026-01-08-3d-printing-threads-heat-set-inserts" data-base="19857" data-rate="16" data-t0="1794960000000">조회 20,465</span></span>
+        <b>3D프린팅 나사산과 인서트, 볼트로 조이는 부품을 설계하는 4가지 방법</b></div>
+      </a>
+    </div><p class="post__more-all"><a class="btn btn--ghost" href="/blog/topic/3d-printing/">이 주제 모아 보기 · 3D프린팅 글 182편 →</a></p><ul class="tl__links"><li><a href="/3d-printing/prototype/">시제품 제작</a></li><li><a href="/3d-viewer/">무료 3D 뷰어</a></li><li><a href="/3d-converter/">3D 파일 변환기</a></li><li><a href="/3d-tools/print-weight/">무게 · 견적 계산기</a></li><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-printing/">3D프린팅 출력 대행 · 무료 즉시 견적</a></li><li><a href="/3d-printing/models/">3D 모델 출력 몰</a></li><li><a href="/3d-printing/cases/">3D프린팅 작업 사례</a></li></ul></div></section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2" data-reveal>파일을 올리면,<br>예상 금액이 바로 나옵니다.</h2>
+    <p class="lead" data-reveal style="--i:1">FDM · SLA 장비 62대로 출력합니다. 파일을 올리면 소재별 금액이 바로 나오고, 견적 요청은 무료입니다.</p>
+    <div class="btns" data-reveal style="--i:2">
+      <a class="btn btn--blue btn--lg" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr" aria-hidden="true">→</span></a>
+      <a class="btn btn--ghost btn--lg" href="/3d-printing/#quote">3D프린팅 견적 문의</a>
+    </div>
+  </div>
+</section>
+
+
+</main>
+<aside class="float" aria-label="빠른 상담">
+  <a class="float__btn float__btn--kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener" aria-label="카카오톡 실시간 상담">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.4.3.7.6.5l4.4-2.9c.4 0 .9.1 1.3.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>
+    <span>카톡 상담</span>
+  </a>
+  <a class="float__btn float__btn--call" href="tel:0503-7151-4726" aria-label="전화 상담 0503-7151-4726">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+    <span>전화 상담</span>
+  </a>
+</aside>
+<footer class="ft">
+  <div class="wrap ft__in">
+    <div class="ft__brand">
+      <a class="logo" href="/" aria-label="유어팀 홈"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam 유어팀" width="760" height="144"></a>
+      <p>AI 마케팅 · 3D프린팅 · 유통 · 수출<br>고객사의 순수익을 설계하는 팀</p>
+      <a class="ft__join" href="/partners/"><span>3D 출력소 입점 신청 <span aria-hidden="true">→</span></span><small>월 1만 원으로 손님 견적 요청 받기</small></a>
+    </div>
+    <nav class="ft__nav" aria-label="바닥 메뉴">
+      <div><b>사업</b><a href="/marketing/">AI 마케팅</a><a href="/marketing/naver-marketing/">네이버 광고 대행비 0원</a><a href="/3d-printing/">3D프린터 출력 대행</a><a href="/3d-printing/price/">3D프린팅 가격</a><a href="/distribution/">국내 유통</a><a href="/distribution/#export">해외 수출</a><a href="/3d-tools/">무료 3D 도구</a><a href="/3d-tools/image-to-3d/">AI 3D 스튜디오</a><a href="/order/">주문 조회</a><a href="/3d-converter/">무료 3D 파일 변환</a><a href="/3d-viewer/">무료 3D 뷰어</a></div>
+      <div><b>마케팅</b><a href="/marketing/hospital/">병원 마케팅</a><a href="/marketing/global-patients/">해외 환자 유치</a><a href="/marketing/naver-marketing/">네이버 마케팅</a><a href="/marketing/#products">마케팅 상품</a></div>
+      <div><b>유어팀</b><a href="/about/">회사 소개</a><a href="/cases/">성공 사례</a><a href="/blog/">블로그</a><a href="/glossary/">용어 사전</a><a href="/forms/">계약서 양식</a><a href="/brochures/">소개서</a><a href="/contact/">상담 신청</a></div>
+      <div class="ft__family"><b>패밀리 사이트</b><a href="https://urdeal.kr/" target="_blank" rel="noopener" class="ft__urdeal"><img decoding="async" src="/assets/img/urdeal_white.webp?v=ef281137" alt="유어딜" width="400" height="87" loading="lazy"><small>urdeal.kr ↗</small></a><span class="ft__note">우리 동네 맛집·카페·뷰티 이용권 할인</span></div>
+    </nav>
+    <address class="ft__info">
+      <b>유어팀</b>
+      <span class="ft__row"><span>대표자 정지원</span></span>
+      <span class="ft__row"><span>본사(서울 사무소) 서울특별시 강남구 남부순환로359길 14, 3F</span><span>사업장 소재지 부산광역시 금정구 놀이마당로 26, 1402호</span><span>인천 물류센터 인천광역시 부평구 주부토로 236, U1센터 C동 109호</span></span>
+      <span class="ft__row"><span>통신판매업 신고번호 제2025-부산금정-0540호</span><span>사업자등록번호 479-09-02930</span></span>
+      <span class="ft__row"><span>대표번호 <a href="tel:0503-7151-4726">0503-7151-4726</a></span><span>고객센터 및 제휴문의 <a href="mailto:jiwon@ur-team.com">jiwon@ur-team.com</a></span></span>
+    </address>
+    <p class="ft__copy"><a href="/terms/">이용약관</a> · <a href="/refund/">환불 정책</a> · <a href="/privacy/"><strong>개인정보처리방침</strong></a> · © 2026 UrTeam. All rights reserved.</p>
+  </div>
+</footer>
+</body>
+</html>

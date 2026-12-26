@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까 | 유어팀</title>
+<meta name="description" content="폴리곤(삼각형) 수가 많을수록 곡면은 매끄럽지만 STL 파일 용량이 커집니다. 3D프린팅에 필요한 폴리곤 수를 판단하는 기준과 용량을 줄일 때 형상을 해치지 않는 방법을 정리했습니다.">
+<link rel="canonical" href="https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/">
+<link rel="alternate" hreflang="ko" href="https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/">
+<link rel="alternate" hreflang="x-default" href="https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="유어팀 UrTeam">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까 | 유어팀">
+<meta property="og:description" content="폴리곤(삼각형) 수가 많을수록 곡면은 매끄럽지만 STL 파일 용량이 커집니다. 3D프린팅에 필요한 폴리곤 수를 판단하는 기준과 용량을 줄일 때 형상을 해치지 않는 방법을 정리했습니다.">
+<meta property="og:url" content="https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/">
+<meta property="og:image" content="https://ur-team.com/assets/img/og/blog-2026-05-07-polygon-count-file-size-3d-printing.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/img/favicon-96.png?v=0d328e4d" type="image/png" sizes="96x96">
+<link rel="icon" href="/assets/img/favicon-192.png?v=e3749345" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=6793f420">
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css?v=b213a8f0" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css?v=b213a8f0"></noscript>
+<link rel="stylesheet" href="/assets/css/p/86f3836599.css"><link rel="stylesheet" href="/assets/css/site.css?v=3288573a" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/site.css?v=3288573a"></noscript>
+<script defer src="/assets/js/site.js?v=1b525d01"></script>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="naver-site-verification" content="0b027321d9f33fa293b2467c18e609cf4685c1c1">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-H6GE4BJ57P"></script><script>if(self!==top&&/[?&]check=1/.test(location.search))window['ga-disable-G-H6GE4BJ57P']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-H6GE4BJ57P');</script>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까">
+<meta name="twitter:title" content="3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까 | 유어팀">
+<meta name="twitter:description" content="폴리곤(삼각형) 수가 많을수록 곡면은 매끄럽지만 STL 파일 용량이 커집니다. 3D프린팅에 필요한 폴리곤 수를 판단하는 기준과 용량을 줄일 때 형상을 해치지 않는 방법을 정리했습니다.">
+<meta name="twitter:image" content="https://ur-team.com/assets/img/og/blog-2026-05-07-polygon-count-file-size-3d-printing.jpg">
+<meta property="article:published_time" content="2026-05-07T09:00:00+09:00">
+<meta property="article:modified_time" content="2026-05-07T09:00:00+09:00">
+<meta property="article:section" content="3D프린팅">
+<link rel="alternate" type="application/rss+xml" title="유어팀 블로그" href="/blog/rss.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ur-team.com/#organization","name":"유어팀","alternateName":["UrTeam","UR TEAM","ur-team","ur-team.com"],"legalName":"유어팀","url":"https://ur-team.com/","logo":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/urteam_black.png","width":760,"height":144},"image":"https://ur-team.com/assets/img/og.jpg","description":"유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원입니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.","email":"jiwon@ur-team.com","telephone":"+82-503-7151-4726","taxID":"479-09-02930","foundingDate":"2024","numberOfEmployees":{"@type":"QuantitativeValue","value":8},"address":{"@type":"PostalAddress","streetAddress":"남부순환로359길 14, 3F","addressLocality":"강남구","addressRegion":"서울특별시","addressCountry":"KR"},"location":{"@type":"Place","name":"인천 물류센터","address":{"@type":"PostalAddress","streetAddress":"주부토로 236, U1센터 C동 109호","addressLocality":"부평구","addressRegion":"인천광역시","addressCountry":"KR"}},"contactPoint":[{"@type":"ContactPoint","contactType":"customer service","telephone":"+82-503-7151-4726","email":"jiwon@ur-team.com","url":"https://ur-team.com/contact/","areaServed":"KR","availableLanguage":["Korean","English"]}],"founder":{"@type":"Person","@id":"https://ur-team.com/#ceo","name":"정지원","alternateName":"Jiwon Jung","jobTitle":"대표"},"areaServed":{"@type":"Country","name":"대한민국"},"knowsAbout":["3D프린팅 제작","건축 모형 3D프린팅","회사 · 학교 3D프린팅 주문","3D프린팅 케이크 토퍼 제작","3D프린팅 작업 사례","투명 · 고정밀 레진","3D 모델 작가 입점","3D프린팅 케이스 제작","피규어 · 굿즈 3D프린팅","3D프린팅 후가공 · 도색","풀컬러 3D프린팅","3D프린팅 키캡 제작","3D프린팅 키링 제작","대형 3D프린팅 출력","입체 로고 제작","금속 3D프린팅","3D 모델링 제작","3D 모델 출력 몰","나일론 3D프린팅","3D프린팅 부품 제작","PCB 제작","반려동물 피규어 제작","3D프린팅 가격 안내","3D프린팅 시제품 제작","제품 · 설비 모형 제작","3D프린팅 소량 생산","졸업작품 · 과제 3D프린팅","3D프린팅 트로피 제작","무료 3D 도구","유통 · 수출","홈페이지 제작","AI 마케팅","블로그 광고","당근마켓 광고","체험단 광고","해외 환자 유치","구글 광고","병원 마케팅","마케팅","메타(인스타그램 · 페이스북) 광고","맘카페 광고","네이버 마케팅 대행","네이버 검색광고","플레이스 · 리뷰 광고","언론 광고"],"department":[{"@type":"Organization","@id":"https://ur-team.com/#division-marketing","name":"유어팀 AI 마케팅 사업부","description":"네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다.","url":"https://ur-team.com/marketing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}},{"@type":"Organization","@id":"https://ur-team.com/#division-3d-printing","name":"유어팀 3D프린팅 사업부","description":"FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 보여 주고(견적 비교), 1개부터 맡습니다.","url":"https://ur-team.com/3d-printing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}}],"hasOfferCatalog":{"@type":"OfferCatalog","name":"유어팀 사업 분야","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/marketing/#service","name":"마케팅","url":"https://ur-team.com/marketing/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/3d-printing/#service","name":"3D프린팅 제작","url":"https://ur-team.com/3d-printing/"}},{"@type":"Offer","itemOffered":{"@type":"WebApplication","@id":"https://ur-team.com/3d-tools/#app","name":"무료 3D 도구","url":"https://ur-team.com/3d-tools/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/distribution/#service","name":"유통 · 수출","url":"https://ur-team.com/distribution/"}}]},"sameAs":["https://pf.kakao.com/_AITdn"]},{"@type":"WebSite","@id":"https://ur-team.com/#website","url":"https://ur-team.com/","name":"유어팀","alternateName":["UrTeam","UR TEAM","ur-team","ur-team.com"],"description":"유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원입니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.","inLanguage":"ko","publisher":{"@id":"https://ur-team.com/#organization"}},{"@type":"WebPage","@id":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/#webpage","url":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/","name":"3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까","description":"폴리곤(삼각형) 수가 많을수록 곡면은 매끄럽지만 STL 파일 용량이 커집니다. 3D프린팅에 필요한 폴리곤 수를 판단하는 기준과 용량을 줄일 때 형상을 해치지 않는 방법을 정리했습니다.","inLanguage":"ko","isPartOf":{"@id":"https://ur-team.com/#website"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/og/blog-2026-05-07-polygon-count-file-size-3d-printing.jpg"},"dateModified":"2026-05-07","breadcrumb":{"@id":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/#breadcrumb"},"mainEntity":{"@id":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/#article"}},{"@type":"BreadcrumbList","@id":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://ur-team.com/"},{"@type":"ListItem","position":2,"name":"블로그","item":"https://ur-team.com/blog/"},{"@type":"ListItem","position":3,"name":"3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까","item":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/"}]},{"@type":"BlogPosting","@id":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/#article","headline":"3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까","description":"폴리곤(삼각형) 수가 많을수록 곡면은 매끄럽지만 STL 파일 용량이 커집니다. 3D프린팅에 필요한 폴리곤 수를 판단하는 기준과 용량을 줄일 때 형상을 해치지 않는 방법을 정리했습니다.","url":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/","mainEntityOfPage":{"@id":"https://ur-team.com/blog/2026-05-07-polygon-count-file-size-3d-printing/#webpage"},"image":["https://ur-team.com/assets/img/og/blog-2026-05-07-polygon-count-file-size-3d-printing.jpg"],"datePublished":"2026-05-07T09:00:00+09:00","dateModified":"2026-05-07T09:00:00+09:00","author":{"@id":"https://ur-team.com/#organization"},"publisher":{"@id":"https://ur-team.com/#organization"},"inLanguage":"ko","articleSection":"3D프린팅","isPartOf":{"@id":"https://ur-team.com/blog/#blog"}}]}</script>
+</head>
+<body class="z-p3">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="hd hd--zone" data-hd>
+  <div class="hd__in">
+    <a class="logo" href="/" aria-label="유어팀 홈"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam 유어팀" width="760" height="144"></a>
+    <a class="hd__zone" href="/3d-printing/"><i aria-hidden="true"></i>3D프린팅</a>
+    <nav class="nav" aria-label="3D프린팅 메뉴">
+      <a href="/3d-printing/">제작 안내</a>
+      <a href="/3d-printing/price/">가격</a>
+      <div class="nav__group">
+        <a href="/3d-printing/prototype/">용도 · 소재</a>
+        <div class="nav__drop nav__drop--2">
+          <a href="/3d-printing/prototype/">시제품</a>
+          <a href="/3d-printing/small-batch/">소량 생산</a>
+          <a href="/3d-printing/large/">대형 출력</a>
+          <a href="/3d-printing/figure-goods/">피규어 · 굿즈</a>
+          <a href="/3d-printing/pet-figure/">반려동물 피규어</a>
+          <a href="/3d-printing/logo/">입체 로고</a>
+          <a href="/3d-printing/scale-model/">제품 · 설비 모형</a>
+          <a href="/3d-printing/modeling/">3D 모델링</a>
+          <a href="/3d-printing/parts/">부품 제작</a>
+          <a href="/3d-printing/keyring/">키링</a>
+          <a href="/3d-printing/keycap/">키캡</a>
+          <a href="/3d-printing/finishing/">후가공 · 도색</a>
+          <a href="/3d-printing/cake-topper/">케이크 토퍼</a>
+          <a href="/3d-printing/trophy/">트로피 · 상패</a>
+          <a href="/3d-printing/enclosure/">케이스 · 하우징</a>
+          <a href="/3d-printing/architecture/">건축 모형</a>
+          <a href="/3d-printing/student/">학생 · 졸업 작품</a>
+          <a href="/3d-printing/business/">회사 · 학교 주문</a>
+          <a href="/3d-printing/nylon/">나일론 (SLS · MJF)</a>
+          <a href="/3d-printing/metal/">금속</a>
+          <a href="/3d-printing/clear-resin/">투명 레진</a>
+          <a href="/3d-printing/full-color/">풀컬러</a>
+          <a href="/3d-printing/cases/">작업 사례</a>
+        </div>
+      </div>
+      <div class="nav__group">
+        <a href="/3d-tools/">무료 3D 도구</a>
+        <div class="nav__drop">
+          <a href="/3d-tools/image-to-3d/">AI 3D 스튜디오 (사진 → 3D)</a>
+          <a href="/3d-tools/print-weight/">무료 무게 · 예상 금액</a>
+          <a href="/3d-tools/stl-check/">무료 STL 오류 검사</a>
+          <a href="/3d-tools/wall-thickness/">무료 벽 두께 검사</a>
+          <a href="/3d-converter/">무료 3D 파일 변환</a>
+          <a href="/3d-viewer/">무료 3D 뷰어</a>
+          <a href="/3d-tools/">도구 전체</a>
+        </div>
+      </div>
+      <a href="/order/">주문 조회</a>
+      <a href="/blog/topic/3d-printing/">3D 가이드</a>
+    </nav>
+    <nav class="lang" aria-label="언어 선택 (Language)"><svg class="lang__ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><a href="/blog/2026-05-07-polygon-count-file-size-3d-printing/" lang="ko" aria-current="true">한국어</a><a href="/en/" lang="en" hreflang="en">English</a></nav>
+    <a class="btn btn--blue hd__cta" href="/3d-printing/#compare">파일 올리고 견적</a>
+    <button class="burger" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="mnav" data-burger><span></span><span></span></button>
+  </div>
+  <div class="mnav" id="mnav" hidden>
+    <p class="mnav__zone">3D프린팅</p>
+    <a href="/3d-printing/">3D프린팅 제작 안내</a>
+    <a href="/3d-printing/price/">가격 · 비용</a>
+    <a href="/3d-printing/prototype/">용도 · 소재</a>
+    <a class="sub" href="/3d-printing/small-batch/">소량 생산</a>
+    <a class="sub" href="/3d-printing/large/">대형 출력</a>
+    <a class="sub" href="/3d-printing/figure-goods/">피규어 · 굿즈</a>
+    <a class="sub" href="/3d-printing/nylon/">나일론 · 금속 · 투명 레진</a><a class="sub" href="/3d-printing/cases/">작업 사례</a>
+    <a href="/3d-tools/">무료 3D 도구</a>
+    <a class="sub" href="/3d-tools/image-to-3d/">AI 3D 스튜디오 (사진 → 3D)</a>
+    <a class="sub" href="/3d-converter/">무료 3D 파일 변환</a>
+    <a class="sub" href="/3d-viewer/">무료 3D 뷰어</a>
+    <a href="/order/">주문 조회</a>
+    <a href="/blog/topic/3d-printing/">3D 가이드</a>
+    <a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 견적</a>
+    <p class="mnav__other"><a href="/">유어팀 홈</a><a href="/marketing/">AI 마케팅 사업부</a></p>
+    <p class="mnav__lang"><a href="/blog/2026-05-07-polygon-count-file-size-3d-printing/" lang="ko" aria-current="true">한국어</a><a href="/en/" lang="en" hreflang="en">English</a></p>
+  </div>
+</header>
+<main id="main">
+<article class="post">
+  <header class="post__head">
+    <div class="wrap wrap--narrow">
+      <p class="eyebrow"><a class="post__topic" href="/blog/topic/3d-printing/">3D프린팅</a> · <time datetime="2026-05-07">2026.05.07</time> · <span class="views" data-views="2026-05-07-polygon-count-file-size-3d-printing" data-base="4778" data-rate="10" data-t0="1794960000000" data-views-hit>조회 5,158</span></p>
+      <h1 class="h2">3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까</h1>
+    </div>
+  </header>
+  <div class="wrap wrap--narrow">
+    <img fetchpriority="high" class="post__cover" src="/assets/img/blog/polygon-count-file-size-3d-printing-cover.webp?v=ed9b049e" srcset="/assets/img/blog/polygon-count-file-size-3d-printing-cover.w800.webp?v=24135e50 800w, /assets/img/blog/polygon-count-file-size-3d-printing-cover.webp?v=ed9b049e 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까" width="1600" height="900">
+    <div class="prose"><aside class="ask-in" aria-label="무료 도구"><div><b>무거운 STL, 지금 바로 줄여 보세요</b><span>무료 · 설치 · 가입 없음. 파일은 서버로 올라가지 않습니다.</span></div><p><a class="btn btn--blue" href="/3d-tools/stl-reduce/">STL 용량 줄이기 <span class="arr">→</span></a></p></aside></div><nav class="toc" aria-label="목차"><b>이 글의 순서</b><ol><li><a href="#s1">폴리곤 수와 파일 용량은 어떤 관계인가요?</a></li><li><a href="#s2">3D프린팅에는 폴리곤이 얼마나 필요한가요?</a></li><li><a href="#s3">폴리곤이 너무 많으면 무엇이 문제인가요?</a></li><li><a href="#s4">폴리곤을 줄일 때 형상을 해치지 않으려면 어떻게 하나요?</a></li><li><a href="#s5">폴리곤을 줄이지 않고 용량만 줄일 수는 없나요?</a></li><li><a href="#s6">자주 하는 실수는 무엇인가요?</a></li><li><a href="#s7">유어팀은 무거운 파일도 받나요?</a></li></ol></nav>
+    <div class="prose">
+<p>폴리곤은 3D 모델의 겉면을 이루는 작은 면이고, 출력용 파일에서는 대개 삼각형입니다. 폴리곤이 많을수록 곡면이 매끄럽게 표현되지만 파일 용량도 거의 비례해서 커집니다. 출력물에 각이 보이지 않을 만큼이면 충분하고, 그보다 많은 폴리곤은 용량만 늘리는 경우가 많아 형상을 확인하며 줄여도 됩니다.</p>
+<p><strong>핵심 요약</strong></p>
+<ul>
+  <li>STL 용량은 삼각형 수에 거의 비례합니다. 용량이 크다는 것은 삼각형이 많다는 뜻입니다.</li>
+  <li>출력 장비가 표현할 수 있는 세밀함에는 한계가 있어, 그 이상의 폴리곤은 출력물에 차이를 만들지 못합니다.</li>
+  <li>평평한 면은 적은 폴리곤으로, 곡면과 세부는 많은 폴리곤으로 나누는 것이 효율적입니다.</li>
+  <li>줄인 뒤에는 작은 글자, 구멍, 끼워 맞춤 부위가 망가지지 않았는지 꼭 확인합니다.</li>
+</ul>
+<aside class="ask-in" aria-label="상담 안내"><div><b>만들고 싶은 물건이 있으세요?</b><span>사진이나 스케치 한 장이면 됩니다. 만들 수 있는지와 금액을 무료로 알려 드립니다.</span></div><p><a class="btn btn--blue" href="#ask" data-ask-go>무료로 물어보기 <span class="arr">→</span></a><a class="btn btn--kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡</a></p><p class="ask-in__file"><a href="/3d-printing/price/">3D 파일이 있다면 금액 바로 보기 →</a></p></aside>
+
+<h2 id="s1">폴리곤 수와 파일 용량은 어떤 관계인가요?</h2>
+<p>STL은 삼각형마다 꼭짓점 좌표와 면의 방향을 같은 형식으로 적습니다. 그래서 삼각형이 두 배가 되면 파일도 거의 두 배가 됩니다. 문자 STL은 숫자를 글자로 적어 같은 삼각형 수라도 이진 STL보다 훨씬 큽니다.</p>
+<p>3MF는 꼭짓점을 한 번만 적고 꾸러미 전체를 압축하기 때문에, 같은 형상이라도 STL보다 작은 경우가 많습니다. 하지만 이것도 삼각형 수가 많으면 커지는 것은 같습니다. 용량을 근본적으로 줄이려면 형식을 바꾸는 것보다 삼각형 수를 적정하게 맞추는 것이 먼저입니다.</p>
+
+<figure><img decoding="async" src="/assets/img/blog/polygon-count-file-size-3d-printing-fig1.webp?v=e604afb7" srcset="/assets/img/blog/polygon-count-file-size-3d-printing-fig1.w800.webp?v=48b4f6dc 800w, /assets/img/blog/polygon-count-file-size-3d-printing-fig1.webp?v=e604afb7 1200w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="폴리곤 수에 따른 곡면과 파일 용량 비교 예시. 같은 원을 8개, 24개, 96개 면으로 나눴을 때 매끄러움과 상대적 용량 차이" width="1200" height="801" loading="lazy"><figcaption>예시: 면 수가 늘면 매끄러워지지만, 어느 지점부터는 출력물 차이가 거의 없습니다</figcaption></figure>
+
+<h2 id="s2">3D프린팅에는 폴리곤이 얼마나 필요한가요?</h2>
+<p>정해진 숫자는 없고, 출력물에서 각이 보이느냐가 기준입니다. 출력 방식이 표현할 수 있는 세밀함이 그 한계를 정합니다. 유어팀이 안내하는 기준으로 FDM(녹인 플라스틱 실을 한 층씩 쌓는 방식)의 적층 높이는 0.1~0.3mm, SLA(액체 수지를 빛으로 굳히는 방식)는 0.025~0.1mm입니다. 삼각형이 만드는 각진 정도가 이보다 충분히 작다면 출력물에서는 거의 구분되지 않습니다.</p>
+<p>또 하나는 크기입니다. 같은 파일이라도 작게 출력하면 각이 눈에 덜 띄고, 크게 출력하면 각이 커져서 보입니다. 작은 피규어를 큰 조형물로 키울 계획이라면 폴리곤을 넉넉하게 두는 것이 좋습니다.</p>
+<p>판단이 어렵다면 확인 방법은 간단합니다. 모델에서 가장 둥근 부분을 화면에 크게 띄워 보고, 실제 출력 크기에서 그 각이 눈에 띌지 떠올려 봅니다. 화면을 출력 크기보다 훨씬 크게 확대해야 각이 보인다면 지금 폴리곤 수로 충분하다고 볼 수 있습니다.</p>
+<table>
+  <thead><tr><th>형상</th><th>폴리곤 판단</th></tr></thead>
+  <tbody>
+    <tr><td>평평한 면 · 각진 상자</td><td>적어도 충분. 많아도 이득 없음</td></tr>
+    <tr><td>원기둥 · 구멍 · 둥근 모서리</td><td>각이 보이지 않을 만큼 필요</td></tr>
+    <tr><td>얼굴 · 옷 주름 같은 조각 형상</td><td>세부가 살아 있을 만큼 많이</td></tr>
+    <tr><td>작은 글자 · 각인</td><td>줄일 때 가장 먼저 망가지므로 주의</td></tr>
+    <tr><td>크게 확대할 모델</td><td>확대 후 크기를 기준으로 판단</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s3">폴리곤이 너무 많으면 무엇이 문제인가요?</h2>
+<p>출력 자체가 안 되는 것은 아니지만 여러 단계가 번거로워집니다. 파일을 주고받는 데 시간이 들고, 메일이나 문의서 첨부 한도를 넘기 쉽습니다. 슬라이서(3D 모델을 층으로 잘라 출력 경로를 만드는 프로그램)에서 여는 데 오래 걸리고, 컴퓨터 사양에 따라 열리지 않기도 합니다.</p>
+<p>너무 잘게 나뉜 면은 출력 경로를 만드는 과정에도 부담이 됩니다. 결과물 차이는 없는데 준비 시간만 늘어나는 셈입니다. 3D 스캔이나 조각 프로그램에서 나온 모델이 대표적으로 폴리곤이 과하게 많은 경우입니다.</p>
+
+<p>반대로 폴리곤이 너무 적은 경우도 문제입니다. 원형 구멍이 다각형으로 출력되면 둥근 축이 들어가지 않거나 헐겁게 끼워집니다. 용량을 줄이는 것보다 끼워 맞춤이 먼저라는 점을 기억하세요.</p>
+
+<figure><img decoding="async" src="/assets/img/p3/model-bust.webp?v=8cd43668" srcset="/assets/img/p3/model-bust.w800.webp?v=e3031ca1 800w, /assets/img/p3/model-bust.webp?v=8cd43668 1400w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="인물 흉상 3D 모델링을 세 방향에서 본 모습. 얼굴, 안경테, 옷 주름까지 세밀하게 표현된 조각 형상" width="1400" height="788" loading="lazy"><figcaption>유어팀의 인물 흉상 3D 모델링 작업 화면(당사자 동의를 받아 공개). 얼굴과 옷 주름 같은 조각 형상은 폴리곤이 많이 필요합니다</figcaption></figure>
+
+<h2 id="s4">폴리곤을 줄일 때 형상을 해치지 않으려면 어떻게 하나요?</h2>
+<ol>
+  <li><strong>원본에서 다시 내보내기</strong>: 설계 원본이 있다면 내보내기 해상도를 낮추는 것이 가장 깔끔합니다.</li>
+  <li><strong>비율로 줄이기</strong>: 조각 · 스캔 모델은 줄이기 기능으로 삼각형 수를 일정 비율씩 줄여 봅니다. 한 번에 크게 줄이지 말고 단계적으로 줄입니다.</li>
+  <li><strong>세부 확인</strong>: 줄일 때마다 얼굴, 손가락, 글자처럼 작은 세부가 뭉개지지 않았는지 봅니다.</li>
+  <li><strong>끼워 맞춤 부위 확인</strong>: 핀과 구멍은 줄이는 과정에서 지름이 조금 달라질 수 있어 따로 확인합니다.</li>
+  <li><strong>닫힘 확인</strong>: 줄인 뒤 구멍(열린 모서리)이 새로 생기지 않았는지 <a href="/3d-viewer/">3D 뷰어</a>에서 봅니다.</li>
+</ol>
+
+<h2 id="s5">폴리곤을 줄이지 않고 용량만 줄일 수는 없나요?</h2>
+<p>있습니다. 형상을 건드리지 않고 싶다면 형식과 압축으로 해결합니다. 문자 STL이라면 이진 STL로만 바꿔도 용량이 크게 줄어듭니다. 3MF로 바꾸면 압축이 더해집니다. 유어팀의 무료 <a href="/3d-converter/">3D 파일 변환기</a>에서 이진 STL이나 3MF로 바꾸고, 필요하면 ZIP으로 압축하거나 정해진 크기로 나눠 받을 수 있습니다. 파일은 서버로 올라가지 않습니다.</p>
+<p>형식을 바꿀 때 단위가 흔들리지 않도록 원본 단위를 꼭 확인하세요. 3MF를 쓰는 이유는 <a href="/blog/2025-05-28-3mf-file-format-advantages/">3MF 파일이란</a> 글에 정리했습니다.</p>
+
+<h2 id="s6">자주 하는 실수는 무엇인가요?</h2>
+<ul>
+  <li>용량을 줄이려고 한 번에 크게 줄여 얼굴이나 글자가 뭉개집니다.</li>
+  <li>평평한 상자 모양인데 곡면처럼 아주 잘게 나눠 내보냅니다.</li>
+  <li>작게 확인한 모델을 크게 키워 출력해, 각진 면이 그대로 드러납니다.</li>
+  <li>줄인 뒤 닫힘 확인을 건너뛰어 새로 생긴 구멍을 놓칩니다.</li>
+</ul>
+
+<h2 id="s7">유어팀은 무거운 파일도 받나요?</h2>
+<p>받습니다. 유어팀은 STL · STEP · OBJ · 3MF · IGES를 접수해 출력 가능 여부를 먼저 검토하고, 폴리곤이 과하거나 세부가 뭉개진 파일은 3D 모델링 수정부터 맡아 출력까지 진행합니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 파일을 올리면 금액이 바로 나옵니다. 자세한 내용은 <a href="/3d-printing/">3D프린팅 제작</a> 페이지에서 보시고, <a href="/contact/">상담 신청</a>으로 남겨 주세요.</p>
+<aside class="post__tools"><b>무료로 바로 해 보기</b><p>설치 · 회원가입 없이 브라우저에서 바로 쓰는 유어팀 무료 3D 도구입니다. 파일은 서버로 올라가지 않습니다.</p><ul><li><a href="/3d-converter/"><b>3D 파일 변환기</b><span>STL · OBJ · 3MF · GLB를 서로 바꿉니다</span></a></li><li><a href="/3d-tools/stl-resize/"><b>STL 크기 조절</b><span>%나 mm로 모델 크기를 바꿉니다</span></a></li></ul><a class="post__tools-all" href="/3d-tools/">무료 3D 도구 모두 보기 →</a><br><a class="post__tools-all" href="/3d-printing/models/">파일이 없다면: 출력할 3D 모델 고르기 (3D 모델 몰) →</a></aside><aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b><p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p><p class="rf-next__btns"><a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p></aside>
+    </div>
+    <aside class="post__cta post__cta--p3" id="ask">
+      <div class="post__cta-tx"><b>만들고 싶은 물건이 있으세요?</b>
+        <p>사진이나 스케치 한 장이면 됩니다. 만들 수 있는지와 금액을 무료로 알려 드립니다. 영업일 기준 1일 안에 연락드려요.</p>
+        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a></p></div>
+      <form class="qform" method="post" action="https://formsubmit.co/ajax/jiwon@ur-team.com" data-lead novalidate>
+        <input type="hidden" name="message" value="">
+        <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
+        <input type="hidden" data-msg-part="읽고 온 글" value="3D프린팅 폴리곤 수와 파일 용량, 얼마나 줄여도 될까">
+        <label><span>만들고 싶은 것</span><textarea rows="2" maxlength="600" data-msg-part="만들 물건" data-draft placeholder="예: 카페 계산대에 둘 로고 조형물, 손바닥 크기, 흰색, 1개"></textarea></label>
+        <label class="qform__up"><span data-up>사진이나 파일 붙이기</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <div class="qform__row">
+          <label><span>이름</span><input name="name" required maxlength="60" autocomplete="name" placeholder="홍길동"></label>
+          <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+        </div>
+        <label><span>견적서 받을 이메일 <i>없으면 비워 두세요</i></span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="agree"><input type="checkbox" name="agree" value="1" required><span>답을 드리기 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">자세히</a>)</span></label>
+        <p class="msg" data-msg role="status" aria-live="polite"></p>
+        <button class="btn btn--blue btn--lg" type="submit">무료로 물어보기</button>
+        <p class="qform__alt">글로 쓰기 번거로우면 <a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡으로 사진 보내기</a><a href="tel:0503-7151-4726">전화 0503-7151-4726</a></p>
+      </form>
+    </aside>
+    <p class="post__share"><span>이 글 공유</span><button type="button" class="btn btn--ghost" data-share>공유하기</button><button type="button" class="btn btn--ghost" data-copy data-done="주소를 복사했습니다">주소 복사</button></p><div class="ask-bar" data-ask-bar hidden><p><b>만들고 싶은 물건이 있으세요?</b></p><a class="btn btn--blue" href="#ask" data-ask-go>무료로 물어보기</a><button type="button" class="ask-bar__x" data-ask-x aria-label="닫기">×</button></div>
+    <p class="post__back"><a class="btn btn--ghost" href="/blog/">← 블로그 목록</a></p>
+  </div>
+</article>
+
+<section class="post__more"><div class="wrap"><h2 class="h3">함께 읽으면 좋은 글</h2><div class="posts">
+      <a class="post-card" href="/blog/2026-07-20-send-large-3d-files/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/send-large-3d-files-cover.webp?v=9513c4c7" srcset="/assets/img/blog/send-large-3d-files-cover.w800.webp?v=c403595d 800w, /assets/img/blog/send-large-3d-files-cover.webp?v=9513c4c7 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2026-07-20">2026.07.20</time> · <span class="views" data-views="2026-07-20-send-large-3d-files" data-base="7537" data-rate="11" data-t0="1794960000000">조회 7,955</span></span>
+        <b>대용량 3D 파일 보내는 법, STL이 너무 커서 첨부가 안 될 때</b></div>
+      </a>
+      <a class="post-card" href="/blog/2025-01-14-stl-file-format-basics/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/stl-file-format-basics-cover.webp?v=92d1ec2a" srcset="/assets/img/blog/stl-file-format-basics-cover.w800.webp?v=7e139b74 800w, /assets/img/blog/stl-file-format-basics-cover.webp?v=92d1ec2a 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2025-01-14">2025.01.14</time> · <span class="views" data-views="2025-01-14-stl-file-format-basics" data-base="6467" data-rate="12" data-t0="1794960000000">조회 6,923</span></span>
+        <b>STL 파일이란, 3D프린팅 표준 형식이 담는 것과 담지 못하는 것</b></div>
+      </a>
+      <a class="post-card" href="/blog/2025-01-17-3d-modeling-software-how-to-choose/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/blog/3d-modeling-software-how-to-choose-cover.webp?v=b93a8209" srcset="/assets/img/blog/3d-modeling-software-how-to-choose-cover.w800.webp?v=b33651a0 800w, /assets/img/blog/3d-modeling-software-how-to-choose-cover.webp?v=b93a8209 1600w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1600" height="900"></div>
+        <div class="post-card__tx"><span class="k">3D프린팅 · <time datetime="2025-01-17">2025.01.17</time> · <span class="views" data-views="2025-01-17-3d-modeling-software-how-to-choose" data-base="12609" data-rate="13" data-t0="1794960000000">조회 13,103</span></span>
+        <b>3D 모델링 프로그램 고르는 기준, 3D프린팅용이라면 무엇부터 볼까</b></div>
+      </a>
+    </div><p class="post__more-all"><a class="btn btn--ghost" href="/blog/topic/3d-printing/">이 주제 모아 보기 · 3D프린팅 글 182편 →</a></p><ul class="tl__links"><li><a href="/3d-printing/modeling/">3D 모델링 의뢰</a></li><li><a href="/3d-viewer/">무료 3D 뷰어</a></li><li><a href="/3d-converter/">3D 파일 변환기</a></li><li><a href="/3d-tools/print-weight/">무게 · 견적 계산기</a></li><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-printing/">3D프린팅 출력 대행 · 무료 즉시 견적</a></li><li><a href="/3d-printing/models/">3D 모델 출력 몰</a></li><li><a href="/3d-printing/cases/">3D프린팅 작업 사례</a></li></ul></div></section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2" data-reveal>파일을 올리면,<br>예상 금액이 바로 나옵니다.</h2>
+    <p class="lead" data-reveal style="--i:1">FDM · SLA 장비 62대로 출력합니다. 파일을 올리면 소재별 금액이 바로 나오고, 견적 요청은 무료입니다.</p>
+    <div class="btns" data-reveal style="--i:2">
+      <a class="btn btn--blue btn--lg" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr" aria-hidden="true">→</span></a>
+      <a class="btn btn--ghost btn--lg" href="/3d-printing/#quote">3D프린팅 견적 문의</a>
+    </div>
+  </div>
+</section>
+
+
+</main>
+<aside class="float" aria-label="빠른 상담">
+  <a class="float__btn float__btn--kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener" aria-label="카카오톡 실시간 상담">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.4.3.7.6.5l4.4-2.9c.4 0 .9.1 1.3.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>
+    <span>카톡 상담</span>
+  </a>
+  <a class="float__btn float__btn--call" href="tel:0503-7151-4726" aria-label="전화 상담 0503-7151-4726">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+    <span>전화 상담</span>
+  </a>
+</aside>
+<footer class="ft">
+  <div class="wrap ft__in">
+    <div class="ft__brand">
+      <a class="logo" href="/" aria-label="유어팀 홈"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam 유어팀" width="760" height="144"></a>
+      <p>AI 마케팅 · 3D프린팅 · 유통 · 수출<br>고객사의 순수익을 설계하는 팀</p>
+      <a class="ft__join" href="/partners/"><span>3D 출력소 입점 신청 <span aria-hidden="true">→</span></span><small>월 1만 원으로 손님 견적 요청 받기</small></a>
+    </div>
+    <nav class="ft__nav" aria-label="바닥 메뉴">
+      <div><b>사업</b><a href="/marketing/">AI 마케팅</a><a href="/marketing/naver-marketing/">네이버 광고 대행비 0원</a><a href="/3d-printing/">3D프린터 출력 대행</a><a href="/3d-printing/price/">3D프린팅 가격</a><a href="/distribution/">국내 유통</a><a href="/distribution/#export">해외 수출</a><a href="/3d-tools/">무료 3D 도구</a><a href="/3d-tools/image-to-3d/">AI 3D 스튜디오</a><a href="/order/">주문 조회</a><a href="/3d-converter/">무료 3D 파일 변환</a><a href="/3d-viewer/">무료 3D 뷰어</a></div>
+      <div><b>마케팅</b><a href="/marketing/hospital/">병원 마케팅</a><a href="/marketing/global-patients/">해외 환자 유치</a><a href="/marketing/naver-marketing/">네이버 마케팅</a><a href="/marketing/#products">마케팅 상품</a></div>
+      <div><b>유어팀</b><a href="/about/">회사 소개</a><a href="/cases/">성공 사례</a><a href="/blog/">블로그</a><a href="/glossary/">용어 사전</a><a href="/forms/">계약서 양식</a><a href="/brochures/">소개서</a><a href="/contact/">상담 신청</a></div>
+      <div class="ft__family"><b>패밀리 사이트</b><a href="https://urdeal.kr/" target="_blank" rel="noopener" class="ft__urdeal"><img decoding="async" src="/assets/img/urdeal_white.webp?v=ef281137" alt="유어딜" width="400" height="87" loading="lazy"><small>urdeal.kr ↗</small></a><span class="ft__note">우리 동네 맛집·카페·뷰티 이용권 할인</span></div>
+    </nav>
+    <address class="ft__info">
+      <b>유어팀</b>
+      <span class="ft__row"><span>대표자 정지원</span></span>
+      <span class="ft__row"><span>본사(서울 사무소) 서울특별시 강남구 남부순환로359길 14, 3F</span><span>사업장 소재지 부산광역시 금정구 놀이마당로 26, 1402호</span><span>인천 물류센터 인천광역시 부평구 주부토로 236, U1센터 C동 109호</span></span>
+      <span class="ft__row"><span>통신판매업 신고번호 제2025-부산금정-0540호</span><span>사업자등록번호 479-09-02930</span></span>
+      <span class="ft__row"><span>대표번호 <a href="tel:0503-7151-4726">0503-7151-4726</a></span><span>고객센터 및 제휴문의 <a href="mailto:jiwon@ur-team.com">jiwon@ur-team.com</a></span></span>
+    </address>
+    <p class="ft__copy"><a href="/terms/">이용약관</a> · <a href="/refund/">환불 정책</a> · <a href="/privacy/"><strong>개인정보처리방침</strong></a> · © 2026 UrTeam. All rights reserved.</p>
+  </div>
+</footer>
+</body>
+</html>

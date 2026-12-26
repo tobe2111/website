@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D Print Weight Calculator · filament and resin usage</title>
+<meta name="description" content="Free 3D print weight calculator. Upload STL, OBJ or 3MF to get weight in PLA, PETG, ABS, TPU or resin, plus filament length and resin volume.">
+<link rel="canonical" href="https://ur-team.com/en/3d-tools/print-weight/">
+<link rel="alternate" hreflang="ko" href="https://ur-team.com/3d-tools/print-weight/">
+<link rel="alternate" hreflang="en" href="https://ur-team.com/en/3d-tools/print-weight/">
+<link rel="alternate" hreflang="x-default" href="https://ur-team.com/3d-tools/print-weight/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="UrTeam">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="3D Print Weight Calculator · filament and resin usage">
+<meta property="og:description" content="Free 3D print weight calculator. Upload STL, OBJ or 3MF to get weight in PLA, PETG, ABS, TPU or resin, plus filament length and resin volume.">
+<meta property="og:url" content="https://ur-team.com/en/3d-tools/print-weight/">
+<meta property="og:image" content="https://ur-team.com/assets/img/og/en-3d-tools-print-weight.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/img/favicon-96.png?v=0d328e4d" type="image/png" sizes="96x96">
+<link rel="icon" href="/assets/img/favicon-192.png?v=e3749345" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=6793f420">
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css?v=b213a8f0">
+<link rel="stylesheet" href="/assets/css/p/b2db7762c2.css"><link rel="stylesheet" href="/assets/css/site.css?v=3288573a" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/site.css?v=3288573a"></noscript>
+<script defer src="/assets/js/site.js?v=1b525d01"></script>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="naver-site-verification" content="0b027321d9f33fa293b2467c18e609cf4685c1c1">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-H6GE4BJ57P"></script><script>if(self!==top&&/[?&]check=1/.test(location.search))window['ga-disable-G-H6GE4BJ57P']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-H6GE4BJ57P');</script>
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="3D Print Weight Calculator · filament and resin usage">
+<meta name="twitter:title" content="3D Print Weight Calculator · filament and resin usage">
+<meta name="twitter:description" content="Free 3D print weight calculator. Upload STL, OBJ or 3MF to get weight in PLA, PETG, ABS, TPU or resin, plus filament length and resin volume.">
+<meta name="twitter:image" content="https://ur-team.com/assets/img/og/en-3d-tools-print-weight.jpg">
+<link rel="alternate" type="application/rss+xml" title="UrTeam Insights" href="/en/blog/rss.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ur-team.com/#organization","name":"UrTeam","alternateName":["유어팀","UR TEAM","ur-team","ur-team.com"],"legalName":"UrTeam","url":"https://ur-team.com/","logo":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/urteam_black.png","width":760,"height":144},"image":"https://ur-team.com/assets/img/og.jpg","description":"UrTeam is a Korean company running AI-operated Naver ad marketing, 3D printing with 62 FDM and SLA printers, and distribution and export, each with its own team.","email":"jiwon@ur-team.com","telephone":"+82-503-7151-4726","taxID":"479-09-02930","foundingDate":"2024","numberOfEmployees":{"@type":"QuantitativeValue","value":8},"address":{"@type":"PostalAddress","streetAddress":"3F, 14 Nambusunhwan-ro 359-gil","addressLocality":"Gangnam-gu","addressRegion":"Seoul","addressCountry":"KR"},"location":{"@type":"Place","name":"Incheon logistics center","address":{"@type":"PostalAddress","streetAddress":"C-109, U1 Center, 236 Jubuto-ro","addressLocality":"Bupyeong-gu","addressRegion":"Incheon","addressCountry":"KR"}},"contactPoint":[{"@type":"ContactPoint","contactType":"customer service","telephone":"+82-503-7151-4726","email":"jiwon@ur-team.com","url":"https://ur-team.com/en/contact/","areaServed":"KR","availableLanguage":["Korean","English"]}],"founder":{"@type":"Person","@id":"https://ur-team.com/#ceo","name":"Jiwon Jung","alternateName":"정지원","jobTitle":"CEO"},"areaServed":{"@type":"Country","name":"South Korea"},"knowsAbout":["3D Printing","3D printing examples","Clear and high-detail resin","3D printed enclosures","Figure and merchandise 3D printing","Full color 3D printing","Custom 3D printed keychains","Large-format 3D printing","Metal 3D printing","Nylon 3D printing","3D printed replacement parts","3D printing quote comparison","3D printed prototypes","Small-batch 3D printing","3D printing for student projects","Free 3D tools","Distribution & Export","Blog Marketing","Daangn (Karrot) Ads","Reviewer Programs","International Patients","Google ads","Hospital Marketing","Marketing","Mom Cafe Marketing","Naver ads","Place and Reviews Marketing","Press Marketing"],"department":[{"@type":"Organization","@id":"https://ur-team.com/#division-marketing","name":"UrTeam AI Marketing Division","description":"Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back.","url":"https://ur-team.com/en/marketing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}},{"@type":"Organization","@id":"https://ur-team.com/#division-3d-printing","name":"UrTeam 3D Printing Division","description":"3D printing production with 62 FDM and SLA printers for prototypes, parts and goods, with instant, published prices by process, material and shipping (quote comparison).","url":"https://ur-team.com/en/3d-printing/","parentOrganization":{"@id":"https://ur-team.com/#organization"}}],"hasOfferCatalog":{"@type":"OfferCatalog","name":"UrTeam services","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/en/marketing/#service","name":"Marketing","url":"https://ur-team.com/en/marketing/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/en/3d-printing/#service","name":"3D Printing","url":"https://ur-team.com/en/3d-printing/"}},{"@type":"Offer","itemOffered":{"@type":"WebApplication","@id":"https://ur-team.com/en/3d-tools/#app","name":"Free 3D tools","url":"https://ur-team.com/en/3d-tools/"}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://ur-team.com/en/distribution/#service","name":"Distribution & Export","url":"https://ur-team.com/en/distribution/"}}]},"sameAs":["https://pf.kakao.com/_AITdn"]},{"@type":"WebSite","@id":"https://ur-team.com/en/#website","url":"https://ur-team.com/en/","name":"UrTeam","alternateName":["유어팀","UR TEAM","ur-team","ur-team.com"],"description":"UrTeam is a Korean company running AI-operated Naver ad marketing, 3D printing with 62 FDM and SLA printers, and distribution and export, each with its own team.","inLanguage":"en","publisher":{"@id":"https://ur-team.com/#organization"}},{"@type":"WebPage","@id":"https://ur-team.com/en/3d-tools/print-weight/#webpage","url":"https://ur-team.com/en/3d-tools/print-weight/","name":"3D Print Weight Calculator · filament and resin usage","description":"Free 3D print weight calculator. Upload STL, OBJ or 3MF to get weight in PLA, PETG, ABS, TPU or resin, plus filament length and resin volume.","inLanguage":"en","isPartOf":{"@id":"https://ur-team.com/en/#website"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://ur-team.com/assets/img/og/en-3d-tools-print-weight.jpg"},"dateModified":"2026-12-26","breadcrumb":{"@id":"https://ur-team.com/en/3d-tools/print-weight/#breadcrumb"},"mainEntity":{"@id":"https://ur-team.com/en/3d-tools/print-weight/#app"}},{"@type":"BreadcrumbList","@id":"https://ur-team.com/en/3d-tools/print-weight/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ur-team.com/en/"},{"@type":"ListItem","position":2,"name":"Free 3D tools","item":"https://ur-team.com/en/3d-tools/"},{"@type":"ListItem","position":3,"name":"3D print weight calculator","item":"https://ur-team.com/en/3d-tools/print-weight/"}]},{"@type":"WebApplication","@id":"https://ur-team.com/en/3d-tools/print-weight/#app","name":"3D print weight calculator","url":"https://ur-team.com/en/3d-tools/print-weight/","description":"Free 3D print weight calculator. Upload STL, OBJ or 3MF to get weight in PLA, PETG, ABS, TPU or resin, plus filament length and resin volume.","applicationCategory":"UtilitiesApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript and WebGL 2","image":"https://ur-team.com/assets/img/og/en-3d-tools-print-weight.jpg","offers":[{"@type":"Offer","name":"Free","price":0,"priceCurrency":"KRW","url":"https://ur-team.com/en/3d-tools/print-weight/","description":"Free and unlimited, no sign-up"}],"provider":{"@id":"https://ur-team.com/#organization"},"inLanguage":"en","isAccessibleForFree":true,"keywords":"3d print weight calculator, filament usage calculator, how much filament, resin usage calculator, stl weight"},{"@type":"FAQPage","@id":"https://ur-team.com/en/3d-tools/print-weight/#faq","inLanguage":"en","mainEntity":[{"@type":"Question","name":"Are my files uploaded?","acceptedAnswer":{"@type":"Answer","text":"No. Everything runs inside your browser and your files are not sent anywhere. The model is sent only when you ask to see a print quote."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory."}},{"@type":"Question","name":"What if a file has several parts?","acceptedAnswer":{"@type":"Answer","text":"Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too."}},{"@type":"Question","name":"Can you print it for me?","acceptedAnswer":{"@type":"Answer","text":"Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Upload a file to see prices by material."}},{"@type":"Question","name":"Is the 3D printing price based on weight?","acceptedAnswer":{"@type":"Answer","text":"Sometimes. Online quotes depend on size, material and quantity. Quotes we prepare by hand are sometimes based on the weight of material used (in grams). Use this calculator for a rough weight, then send us the file for the exact weight including supports and the price."}},{"@type":"Question","name":"What infill percentage should I use?","acceptedAnswer":{"@type":"Answer","text":"We suggest 10–15% for displays and mock-ups, 20–30% for things that are handled often, and 40% or more for parts that carry load. 100% is heavy and slow, so use it only when you need it."}},{"@type":"Question","name":"Why is the real print heavier than the estimate?","acceptedAnswer":{"@type":"Answer","text":"Supports, the bed adhesion layer, print orientation and each slicer's infill pattern add material. Real prints usually come out 10–30% heavier than the estimate."}},{"@type":"Question","name":"How many prints can I get from 1 kg of filament?","acceptedAnswer":{"@type":"Answer","text":"A 5 cm PLA cube at 15% infill weighs about 43 g and uses about 14 m of filament. Allowing 10–30% extra for supports and brims, a 1 kg spool makes roughly 17 to 21 of them. For your own model, open the file and divide 1,000 by the weight shown."}}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="hd" data-hd>
+  <div class="hd__in">
+    <a class="logo" href="/en/" aria-label="UrTeam home"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam" width="760" height="144"></a>
+    <nav class="nav" aria-label="Main menu">
+      <div class="nav__group">
+        <a href="/en/marketing/" data-nav="marketing">Marketing</a>
+        <div class="nav__drop">
+          <a href="/en/marketing/hospital/">Hospital Marketing</a>
+          <a href="/en/marketing/global-patients/">International Patients</a>
+          <a href="/en/marketing/#products">Marketing Services</a>
+        </div>
+      </div>
+      <a href="/en/3d-printing/" data-nav="print3d" aria-current="page">3D Printing</a>
+      <a href="/en/distribution/" data-nav="distribution">Distribution &amp; Export</a>
+      <a href="/en/cases/" data-nav="cases">Case studies</a>
+      <a href="/en/blog/" data-nav="blog">Insights</a>
+      <a href="/en/brochures/" data-nav="brochures">Brochures</a>
+      <a href="https://urdeal.kr/" target="_blank" rel="noopener" title="UrDeal, local deals platform (opens in a new window)">UrDeal <span aria-hidden="true">↗</span></a>
+    </nav>
+    <nav class="lang" aria-label="Language (언어 선택)"><svg class="lang__ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><a href="/3d-tools/print-weight/" lang="ko" hreflang="ko">한국어</a><a href="/en/3d-tools/print-weight/" lang="en" aria-current="true">English</a></nav>
+    <a class="btn btn--blue hd__cta" href="/en/contact/" data-nav="contact">Contact us</a>
+    <button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav" data-burger data-label-open="Open menu" data-label-close="Close menu"><span></span><span></span></button>
+  </div>
+  <div class="mnav" id="mnav" hidden>
+    <a href="/en/marketing/">Marketing</a>
+    <a class="sub" href="/en/marketing/hospital/">Hospital Marketing</a>
+    <a class="sub" href="/en/marketing/global-patients/">International Patients</a>
+    <a class="sub" href="/en/marketing/#products">Marketing Services</a>
+    <a href="/en/3d-printing/">3D Printing</a>
+    <a href="/en/distribution/">Distribution &amp; Export</a>
+    <a href="/en/cases/">Case studies</a>
+    <a href="/en/blog/">Insights</a>
+    <a href="/en/brochures/">Brochures</a>
+    <a href="https://urdeal.kr/" target="_blank" rel="noopener">UrDeal ↗</a>
+    <a class="btn btn--blue" href="/en/contact/">Contact us</a>
+    <p class="mnav__lang"><a href="/3d-tools/print-weight/" lang="ko" hreflang="ko">한국어</a><a href="/en/3d-tools/print-weight/" lang="en" aria-current="true">English</a></p>
+  </div>
+</header>
+<main id="main">
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">3D print weight calculator</h1>
+    <p class="lead">Upload a model to get the print weight, filament length and resin volume for each material. Change infill, walls and quantity to compare.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-simple data-preset="stl">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>Drop 3D files here or click to choose</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. Full color and textures show as they are: pick the texture images with the model, or upload one .zip.</span>
+        </label>
+        <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Your files never leave this browser.</p>
+        <dialog class="tl__pop" data-offer aria-labelledby="tl-pop-h">
+          <button type="button" class="tl__pop-x" data-offer-close aria-label="Close">×</button>
+          <p class="tl__pop-k">Done</p>
+          <h2 id="tl-pop-h">Have it 3D printed by UrTeam, properly and at a fair price</h2>
+          <p>We review your model before printing, point out problems such as holes, walls that are too thin or areas that need support, and print the corrected model.</p>
+          <ul>
+            <li>File review and feedback before printing</li>
+            <li>3D modeling or repair when the file needs more work</li>
+            <li>62 FDM and SLA printers, most orders arrive in 8–15 days</li>
+            <li>Upload a file to see prices by material</li>
+          </ul>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/en/3d-printing/#quote" autofocus>Get a review and print quote</a><button type="button" class="btn btn--ghost" data-offer-close>Not now</button></div>
+        </dialog>
+        <dialog class="tl__pop" data-result aria-labelledby="tl-res-h">
+          <button type="button" class="tl__pop-x" data-result-close aria-label="Close">×</button>
+          <p class="tl__pop-k" data-result-k></p>
+          <h2 id="tl-res-h" data-result-h></h2>
+          <div class="tl__pop-body" data-result-body></div>
+          <p data-result-p></p>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/en/3d-printing/#quote" autofocus data-result-cta>Get a print quote</a><button type="button" class="btn btn--ghost" data-result-ask>Ask about this model</button></div>
+        </dialog>
+      </div>
+      <div class="tl__right">
+        <div class="tl__sum" data-calc>
+          <h2 class="tl__h">Print weight</h2>
+          <p class="tl__sum-n" data-calc-big>Open a file to see its weight</p>
+          <p class="tl__sum-s" data-calc-out></p>
+          <div class="tl__form"><div class="tl__two"><label>Material<select data-mat><option value="pla">PLA (1.24 g/cm³)</option><option value="petg">PETG (1.27 g/cm³)</option><option value="abs">ABS (1.04 g/cm³)</option><option value="asa">ASA (1.07 g/cm³)</option><option value="tpu">TPU (1.21 g/cm³)</option><option value="resin">Resin · SLA (1.12 g/cm³)</option></select></label><label>Quantity<input type="number" data-qty value="1" min="1" step="1" inputmode="numeric"></label></div></div>
+          <button type="button" class="btn btn--blue" data-calc-price hidden>See prices by material</button>
+          <p class="tl__small">Supports are not included. Real prints are usually 10–30% heavier.</p>
+        </div>
+        <details class="tl__fold"><summary>Infill, walls, filament diameter</summary><div class="tl__form"><div class="tl__two"><label>Infill<select data-fill><option value="10">10%</option><option value="15" selected>15% (typical)</option><option value="20">20%</option><option value="30">30% (strong)</option><option value="50">50%</option><option value="100">100% (solid)</option></select></label><label data-walls-wrap>Walls<select data-walls><option value="2">2 lines</option><option value="3" selected>3 lines (typical)</option><option value="4">4 lines</option></select></label></div><label>Filament diameter<select data-dia><option value="1.75">1.75 mm</option><option value="2.85">2.85 mm</option></select></label></div></details>
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <details class="tl__fold"><summary>Model details</summary><dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when you open a file</dd></div></dl></details>
+        <details class="tl__fold"><summary>Convert, resize and download</summary><div class="tl__form">
+          <label>Convert to<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option><option value="100">100 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Convert and download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <p class="tl__small">3MF · OBJ · GLB · ASCII STL keep parts separate inside one file. Split archives (.001) open in 7-Zip or Bandizip.</p></details>
+        <div class="tl__next">
+          <b>Have it 3D printed by UrTeam</b>
+          <p>We review the file, send feedback, and print it. Size and volume are filled into the quote form for you, and the model is attached.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js?v=1584a8d9"></script>
+<script defer src="/assets/js/p3-tools.js?v=b6b4bf4c"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How print weight is calculated</h2>
+    <p class="lead">A filament print is not solid. The outer walls are solid and the inside is only partly filled (infill), so volume alone does not give the weight.</p>
+    <ol class="tl__steps">
+      <li>Surface area × shell thickness gives the volume of the outer shell. The thickness depends on the number of walls (about 1.05 mm on average for 3 walls) and was matched against weights from a full slicer.</li>
+      <li>The remaining inner volume is multiplied by the infill percentage, for example 15%.</li>
+      <li>The two volumes are added and multiplied by the density of the material (PLA is 1.24 g/cm³).</li>
+      <li>Filament length is the material volume divided by the cross-section of the filament. Resin is calculated as a hollow print with 2 mm walls.</li>
+    </ol>
+    <h3 class="tl__h3" id="examples">How many grams does a print use? (PLA cube examples)</h3>
+    <p>These values come from this calculator with PLA and 3 walls. Going from a 5 cm cube to a 10 cm cube makes the print about 6.3 times heavier, so a small cut in size saves a lot of material.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table><thead><tr><th scope="col">Cube size</th><th scope="col">15% infill</th><th scope="col">30% infill</th><th scope="col">100% solid</th></tr></thead><tbody><tr><th scope="row">2 cm</th><td>4.1 g</td><td>5.2 g</td><td>9.9 g</td></tr><tr><th scope="row">3 cm</th><td>11 g</td><td>15 g</td><td>33.5 g</td></tr><tr><th scope="row">5 cm</th><td>39.9 g</td><td>60.2 g</td><td>155 g</td></tr><tr><th scope="row">8 cm</th><td>138 g</td><td>226 g</td><td>635 g</td></tr><tr><th scope="row">10 cm</th><td>252 g</td><td>427 g</td><td>1,240 g</td></tr></tbody></table></div></div>
+    <h3 class="tl__h3">Filament density and length of a 1 kg spool</h3>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table><thead><tr><th scope="col">Material</th><th scope="col">Density</th><th scope="col">1 kg at 1.75 mm</th></tr></thead><tbody><tr><th scope="row">PLA</th><td>1.24 g/cm³</td><td>about 335 m</td></tr><tr><th scope="row">PETG</th><td>1.27 g/cm³</td><td>about 327 m</td></tr><tr><th scope="row">ABS</th><td>1.04 g/cm³</td><td>about 400 m</td></tr><tr><th scope="row">ASA</th><td>1.07 g/cm³</td><td>about 389 m</td></tr><tr><th scope="row">TPU</th><td>1.21 g/cm³</td><td>about 344 m</td></tr></tbody></table></div></div>
+    <p class="tl__small" style="margin-top:12px">Supports, brims and rafts are not included. They usually add 10–30%, depending on print orientation.</p>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. The model is sent only when you ask to see a print quote.</p></div></details>
+      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Upload a file to see prices by material.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is the 3D printing price based on weight?</summary><div class="acc__body"><p>Sometimes. Online quotes depend on size, material and quantity. Quotes we prepare by hand are sometimes based on the weight of material used (in grams). Use this calculator for a rough weight, then send us the file for the exact weight including supports and the price.</p></div></details>
+      <details><summary><span class="l">Q6</span>What infill percentage should I use?</summary><div class="acc__body"><p>We suggest 10–15% for displays and mock-ups, 20–30% for things that are handled often, and 40% or more for parts that carry load. 100% is heavy and slow, so use it only when you need it.</p></div></details>
+      <details><summary><span class="l">Q7</span>Why is the real print heavier than the estimate?</summary><div class="acc__body"><p>Supports, the bed adhesion layer, print orientation and each slicer's infill pattern add material. Real prints usually come out 10–30% heavier than the estimate.</p></div></details>
+      <details><summary><span class="l">Q8</span>How many prints can I get from 1 kg of filament?</summary><div class="acc__body"><p>A 5 cm PLA cube at 15% infill weighs about 43 g and uses about 14 m of filament. Allowing 10–30% extra for supports and brims, a 1 kg spool makes roughly 17 to 21 of them. For your own model, open the file and divide 1,000 by the weight shown.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-converter/">3D file converter</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li></ul>
+  </div>
+</section>
+<section class="sec sec--soft topicposts"><div class="wrap">
+    <div class="topicposts__head"><div><p class="eyebrow">Guides</p><h2 class="h3">Guides and next steps</h2></div></div>
+    <div class="posts">
+      <a class="post-card" href="/en/blog/2026-12-20-filament-weight-calculation/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/p3/ws-filament-wall.webp?v=f1fa3975" alt="" loading="lazy" width="960" height="1280"></div>
+        <div class="post-card__tx"><span class="k">3D printing · <time datetime="2026-12-20">2026.12.20</time></span>
+        <b>Filament weight calculator: how to work out the weight of a PLA print</b></div>
+      </a>
+      <a class="post-card" href="/en/blog/2026-12-22-windows-3d-viewer-alternative/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/p3/ws-diorama.webp?v=bd30ef19" alt="" loading="lazy" width="737" height="1280"></div>
+        <div class="post-card__tx"><span class="k">3D printing · <time datetime="2026-12-22">2026.12.22</time></span>
+        <b>Windows 3D Viewer is gone: how to open STL, GLB and 3MF files now</b></div>
+      </a>
+      <a class="post-card" href="/en/blog/2026-12-22-get-something-3d-printed-in-korea/">
+        <div class="post-card__img"><img decoding="async" src="/assets/img/p3/ws-large-format-row.webp?v=3cc8a634" srcset="/assets/img/p3/ws-large-format-row.w800.webp?v=a0909f5d 800w, /assets/img/p3/ws-large-format-row.webp?v=3cc8a634 1063w" sizes="(max-width: 430px) and (min-resolution: 2.5dppx) 266px, (max-width: 760px) 100vw, 50vw" alt="" loading="lazy" width="1063" height="1280"></div>
+        <div class="post-card__tx"><span class="k">3D printing · <time datetime="2026-12-22">2026.12.22</time></span>
+        <b>How to get something 3D printed in Korea when you don't own a printer</b></div>
+      </a>
+    </div>
+    <ul class="tl__links"><li><a href="/en/3d-printing/">3D printing service</a></li><li><a href="/en/3d-printing/price/">3D printing price · instant quote</a></li><li><a href="/en/3d-printing/nylon/">Nylon SLS · MJF</a></li><li><a href="/en/3d-printing/metal/">Metal 3D printing</a></li><li><a href="/en/3d-printing/clear-resin/">Clear resin</a></li></ul>
+    <ul class="tl__links"><li><a href="/en/3d-converter/step-to-stl/">STEP to STL</a></li><li><a href="/en/3d-converter/step-to-3mf/">STEP to 3MF</a></li><li><a href="/en/3d-converter/iges-to-stl/">IGES to STL</a></li><li><a href="/en/3d-converter/3mf-to-stl/">3MF to STL</a></li><li><a href="/en/3d-converter/obj-to-stl/">OBJ to STL</a></li><li><a href="/en/3d-converter/glb-to-stl/">GLB to STL</a></li><li><a href="/en/3d-converter/gltf-to-stl/">glTF to STL</a></li><li><a href="/en/3d-converter/stl-to-obj/">STL to OBJ</a></li><li><a href="/en/3d-converter/stl-to-3mf/">STL to 3MF</a></li><li><a href="/en/3d-converter/stl-to-glb/">STL to GLB</a></li><li><a href="/en/3d-converter/obj-to-glb/">OBJ to GLB</a></li><li><a href="/en/3d-converter/ply-to-stl/">PLY to STL</a></li><li><a href="/en/3d-converter/step-to-obj/">STEP to OBJ</a></li><li><a href="/en/3d-converter/3mf-to-obj/">3MF to OBJ</a></li><li><a href="/en/3d-converter/3mf-to-glb/">3MF to GLB</a></li><li><a href="/en/3d-converter/glb-to-obj/">GLB to OBJ</a></li><li><a href="/en/3d-converter/obj-to-3mf/">OBJ to 3MF</a></li><li><a href="/en/3d-converter/stl-to-ply/">STL to PLY</a></li><li><a href="/en/3d-converter/amf-to-stl/">AMF to STL</a></li><li><a href="/en/3d-converter/off-to-stl/">OFF to STL</a></li><li><a href="/en/3d-viewer/stl/">STL viewer</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-viewer/3mf/">3MF viewer</a></li><li><a href="/en/3d-viewer/obj/">OBJ viewer</a></li><li><a href="/en/3d-viewer/glb/">GLB viewer</a></li><li><a href="/en/3d-viewer/ply/">PLY viewer</a></li></ul>
+  </div></section>
+
+<section class="sec sec--light"><div class="wrap"><aside class="post__cta post__cta--p3" id="inq">
+      <div class="post__cta-tx"><b>Want this model made for real?</b>
+        <p>Tell us the size and quantity. If you attach the file, we check whether it can be printed and what needs fixing, then send you the price. We reply within one business day.</p>
+        <p class="qform__file">Have a 3D file? <a href="/en/3d-printing/price/">See the price now</a></p></div>
+      <form class="qform" method="post" action="https://formsubmit.co/ajax/jiwon@ur-team.com" data-lead novalidate>
+        <input type="hidden" name="message" value="">
+        <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
+        <input type="hidden" data-msg-part="보고 온 페이지" value="3D print weight calculator">
+        <label><span>What would you like made?</span><textarea rows="2" maxlength="600" data-msg-part="Item" data-draft placeholder="e.g. the file I just opened, 10 cm tall, 2 pieces, white. If you are outside Korea, tell us the country"></textarea></label>
+        <label class="qform__up"><span data-up>Attach a photo or file</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <div class="qform__row">
+          <label><span>Name</span><input name="name" required maxlength="60" autocomplete="name" placeholder="Alex Kim"></label>
+          <label><span>Phone <i>with country code</i></span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="+82 10-0000-0000"></label>
+        </div>
+        <label><span>Email for your quote <i>recommended if you are outside Korea</i></span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="agree"><input type="checkbox" name="agree" value="1" required><span>I agree to the collection and use of my personal information so you can reply (<a href="/en/privacy/" target="_blank">details</a>)</span></label>
+        <p class="msg" data-msg role="status" aria-live="polite"></p>
+        <button class="btn btn--blue btn--lg" type="submit">Ask for a free quote</button>
+        <p class="qform__alt">Rather not type? <a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">Chat on KakaoTalk</a><a href="tel:0503-7151-4726">Call 0503-7151-4726</a></p>
+      </form>
+    </aside></div></section>
+<div class="ask-bar" data-ask-bar data-after="section.tl" data-end="#inq" hidden><p><b>Want this model made for real?</b></p><a class="btn btn--blue" href="#inq">Get a quote</a><button type="button" class="ask-bar__x" data-ask-x aria-label="Close">×</button></div>
+
+</main>
+<aside class="float" aria-label="Quick contact">
+  <a class="float__btn float__btn--kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener" aria-label="Chat with us on KakaoTalk">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.4.3.7.6.5l4.4-2.9c.4 0 .9.1 1.3.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>
+    <span>KakaoTalk</span>
+  </a>
+  <a class="float__btn float__btn--call" href="tel:+8250371514726" aria-label="Call +82 503-7151-4726">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+    <span>Call us</span>
+  </a>
+</aside>
+<footer class="ft">
+  <div class="wrap ft__in">
+    <div class="ft__brand">
+      <a class="logo" href="/en/" aria-label="UrTeam home"><img src="/assets/img/urteam_white.webp?v=bb30e49c" alt="UrTeam" width="760" height="144"></a>
+      <p>Distribution, global export and marketing.<br>We design for your net profit.</p>
+    </div>
+    <nav class="ft__nav" aria-label="Footer menu">
+      <div><b>Business</b><a href="/en/distribution/">Distribution</a><a href="/en/distribution/#export">Global Export</a><a href="/en/marketing/">Marketing</a><a href="/en/3d-printing/">3D Printing Service in Korea</a><a href="/en/3d-tools/">Free 3D tools</a></div>
+      <div><b>Marketing</b><a href="/en/marketing/hospital/">Hospital Marketing</a><a href="/en/marketing/global-patients/">International Patients</a><a href="/en/marketing/#products">Marketing Services</a></div>
+      <div><b>UrTeam</b><a href="/en/cases/">Case studies</a><a href="/en/blog/">Insights</a><a href="/en/brochures/">Brochures</a><a href="/en/contact/">Contact us</a><a href="/3d-tools/print-weight/" lang="ko" hreflang="ko">한국어</a></div>
+      <div class="ft__family"><b>Family sites</b><a href="https://urdeal.kr/" target="_blank" rel="noopener" class="ft__urdeal"><img decoding="async" src="/assets/img/urdeal_white.webp?v=ef281137" alt="UrDeal" width="400" height="87" loading="lazy"><small>urdeal.kr ↗</small></a><span class="ft__note">Local deals on restaurants, cafes and beauty</span></div>
+    </nav>
+    <address class="ft__info">
+      <b>UrTeam</b>
+      <span class="ft__row"><span>CEO Jiwon Jung</span></span>
+      <span class="ft__row"><span>Head office (Seoul) 3F, 14 Nambusunhwan-ro 359-gil, Gangnam-gu, Seoul, Korea</span><span>Registered address 1402, 26 Norimadang-ro, Geumjeong-gu, Busan, Korea</span><span>Incheon logistics center C-109, U1 Center, 236 Jubuto-ro, Bupyeong-gu, Incheon, Korea</span></span>
+      <span class="ft__row"><span>Mail-order business report 2025-부산금정-0540</span><span>Business registration 479-09-02930</span></span>
+      <span class="ft__row"><span>Tel <a href="tel:+8250371514726">+82 503-7151-4726</a></span><span>Partnerships <a href="mailto:jiwon@ur-team.com">jiwon@ur-team.com</a></span></span>
+    </address>
+    <p class="ft__copy"><a href="/en/privacy/"><strong>Privacy Policy</strong></a> · © 2026 UrTeam. All rights reserved.</p>
+  </div>
+</footer>
+</body>
+</html>
