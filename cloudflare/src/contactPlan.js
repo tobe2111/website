@@ -6,7 +6,7 @@ import * as D from "./db.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { back } from "./http.js";
-import { esc, KAKAO_CHAT, callName, chargeWords, reviewWhat } from "./util.js";
+import { esc, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
 import { askedLine } from "./adsPages.js";
 import { callSpan, sameOrigin } from "./gadsPages.js";
 
@@ -22,7 +22,8 @@ export function asksOf(c, { win = null, urgent = null, months = null } = {}) {
   if (stop || gone) {
     const why = cause === "balance" || gone ? "광고 충전금(비즈머니)이 거의 남지 않아 멈춘 것으로 보입니다. 충전하시면 다시 나갑니다."
       : cause === "off" ? "켜져 있는 광고가 하나도 없습니다." : "충전금(비즈머니)이 떨어졌거나 광고가 꺼진 것일 수 있습니다.";
-    out.push({ k: `광고 ${stop || gone}일째 멈춤`, hot: true, text: `네이버 광고가 ${stop || gone}일째 나가지 않고 있습니다. ${why} 일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
+    const lost = haltWords(stop ? A.haltFacts(win, u.stopped, u.cpc) : { dayCost: bal.avgCost, cpc: u.cpc, charge: true });
+    out.push({ k: `광고 ${stop || gone}일째 멈춤`, hot: true, text: `네이버 광고가 ${stop || gone}일째 나가지 않고 있습니다. ${why}${lost ? ` ${lost}` : ""} 일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
   } else if (low) {
     const w = chargeWords(bal);
     out.push({ k: w.k, hot: true, text: `광고 충전금(비즈머니)이 ${won(bal.bizmoney)} 남아 ${w.when}. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요.${w.much ? ` ${w.much}` : ""} 이미 충전하셨다면 넘기셔도 됩니다.` });

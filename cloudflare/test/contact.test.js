@@ -162,3 +162,27 @@ test("나가지 않는 광고: 리포트에 전체 목록이 있을 때만 거�
   assert.match(say("1"), /책장\)\. 전체 목록은 아래 리포트의 '나가지 않는 광고'에 있습니다\. 네이버/);
   assert.doesNotMatch(say("2"), /전체 목록/);
 });
+
+test("멈춘 고객: 멈추기 전에 하루 몇 번 눌렸는지와 7일치 충전액을 말한다", async () => {
+  const { haltWords } = await import("../src/util.js"), A = await import("../src/ads.js");
+  const line = "멈추기 전에는 광고가 나가는 날 하루에 약 50번 눌렸고, 약 10,000원을 썼습니다. 7일치 충전액은 약 70,000원입니다.";
+  assert.equal(haltWords({ dayCost: 10000, cpc: 200, charge: true }), line);
+  assert.doesNotMatch(haltWords({ dayCost: 10000, cpc: 0, charge: false }), /눌렸|충전액/); assert.equal(haltWords({ dayCost: 500, cpc: 10 }), ""); assert.equal(haltWords(null), "");
+  // 꺼 둔 광고에는 충전 이야기를 하지 않고, 잔액이 하루치도 안 되면 까닭을 몰라도 한다
+  const win = { stopped: 5, recent: 30000, days: 3 };
+  assert.equal(A.haltFacts(win, { cause: "off", bizmoney: 90000 }, 1).charge, false); assert.equal(A.haltFacts(win, { cause: "unknown", bizmoney: 2000 }, 1).charge, true);
+  assert.equal(A.haltFacts(win, null, 1).charge, false); assert.equal(A.haltFacts({ ...win, stopped: 0 }, null), null);
+  // 실제 흐름: 쌓인 광고비 기록 → 카톡 문구
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const day = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+  for (const id of ["1", "2"]) for (let n = 1; n <= 9; n++) await D.run(e.DB, "INSERT INTO ads_history (customer_id,date,cost) VALUES (?,?,?)", id, day(n), n > 6 ? 10000 : 0);
+  const one = await A.costWindows(e.DB, undefined, "1"); assert.deepEqual([...one.keys()], ["1"]);
+  await D.run(e.DB, "INSERT INTO ads_reports (customer_id,json,updated_at) VALUES ('1',?,?)", JSON.stringify({ totals: { cost: 30000, clk: 150 }, alerts: [{ type: "stopped", cause: "balance", bizmoney: 100 }] }), new Date().toISOString());
+  await D.run(e.DB, "INSERT INTO ads_clients (customer_id,name,added_at,token) VALUES ('1','가게','2026-12-01','tokhaltAAAAAAAAAAAAAAAAA')");
+  await D.createUser(e.DB, { email: "s@e.kr", passwordHash: "x", salt: "x", name: "s", role: "SUPERADMIN", associationId: null });      // 운영자가 없으면 첫 설정 화면으로 보냄
+  const { default: worker } = await import("../src/index.js");      // 고객이 여는 리포트 화면에도 같은 말이 실린다
+  const page = await (await worker.fetch(new Request("https://app.ur-team.com/ads/r/tokhaltAAAAAAAAAAAAAAAAA"), e, { waitUntil() {}, passThroughOnException() {} })).text();
+  assert.ok(page.includes(`"haltLine":"${line}"`));
+  const [ask] = asksOf({}, { win: one.get("1"), urgent: (await A.urgentOf(e.DB)).get("1") });
+  assert.ok(ask.text.includes(line), ask.text); assert.ok(stoppedAsk({}, 6, "L", null, line).includes(`\n\n${line}\n\n일부러`));
+});
