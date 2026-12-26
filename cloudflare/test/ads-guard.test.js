@@ -269,6 +269,33 @@ test("자동 운영: 제외 키워드 확인 후보가 없으면 확인용 말�
   await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
 });
 
+test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 낮춤 · 7일에 한 번 · 팔렸거나 어림만큼 쓰면 그대로", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000, date = (n) => new Date(Date.now() - n * day).toISOString().slice(0, 10);
+  await A.syncClients(env.DB, [{ id: "5077", name: "trial" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5077'");
+  const c = await A.getClient(env.DB, "5077");
+  const store = { "nkw-t": { nccKeywordId: "nkw-t", nccAdgroupId: "grp-t", bidAmt: 70, useGroupBidAmt: true, userLock: false }, "grp-t": { nccAdgroupId: "grp-t", bidAmt: 1000 } };
+  const o = { fetchImpl: naverMock(store).fn };
+  await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5077','naver','pos:grp-t|가짜말','가짜말','키워드 등록',?,'{}','auto','add_keyword',1,?)`, new Date(Date.now() - 5 * day).toISOString(), JSON.stringify({ objId: "nkw-t", estDaily: 300 }));
+  const item = { id: "nkw-t", level: "keyword", name: "가짜말", adgroupId: "grp-t", verdict: "판단 보류", cost: 6000, clk: 3, sales: 0, conv: 0, rank: 1.2, bid: 1000 };
+  const rep = (x, extra = {}) => ({ generatedAt: new Date().toISOString(), totals: { cost: 280000 }, settings: { step: 0.2 }, alerts: [], mode: "efficiency",
+    period: { since: date(14), until: date(0), days: 14 }, items: [{ ...item, ...x }], pos3Bids: { "nkw-t": 400 }, positiveKeywords: [], ...extra });
+  const trials = await D.all(env.DB, "SELECT * FROM ads_actions WHERE customer_id='5077'");
+  assert.equal(A.costlyTrials(rep({}), trials).length, 1);
+  for (const [x, extra] of [[{ conv: 1 }], [{ sales: 100 }], [{ rank: 3.1 }], [{ cost: 1500 }], [{ bid: 390 }], [{ experiment: "control" }], [{}, { pos3Bids: undefined }]])
+    assert.equal(A.costlyTrials(rep(x, extra), trials).length, 0, JSON.stringify([x, extra]));
+  await A.saveReport(env.DB, "5077", rep({}), JSON.stringify(rep({})));
+  const r = await runAP(envKeys, env.DB, c, "expand", o);
+  assert.deepEqual(r.done.map((d) => [d.op, d.before, d.after]), [["bid_down", 1000, 700]], JSON.stringify(r));
+  assert.equal(store["nkw-t"].bidAmt, 700);
+  assert.equal(store["grp-t"].bidAmt, 1000);                                          // 그룹의 다른 키워드는 그대로
+  assert.equal((await A.spendGuard(env.DB, c, rep({}))).used.down, 0);                 // '줄인 돈'으로 세지 않음
+  assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.length, 0);         // 7일 안에는 다시 안 함
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
 test("자동 운영: 손해 키워드는 월요일에 끔 · 대조군·광고그룹은 제외 · 손해가 절반 넘으면(추적 고장 의심) 안 끔", async () => {
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000;

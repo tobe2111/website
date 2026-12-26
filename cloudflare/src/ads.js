@@ -1708,6 +1708,25 @@ export function newKeywordBid(suggested, groupBid, maxBid = 0) {
   const bid = Math.max(BID_FLOOR, Math.floor(Math.min(...lim) / 10) * 10);
   return bid < g ? bid : 0;
 }
+// 시험 중인 새 키워드 가운데 자리값이 지나친 것: 등록 때 어림의 두 배 넘게 쓰고 · 1~2위이고 · 아직 안 팔렸고 · 3위 예상 입찰가가 지금보다 쌈.
+// 성과가 나쁘다는 판정이 아니라(클릭이 적어 모름) 시험을 3위 자리에서 이어가게 하는 것. 줄인 돈으로 다른 후보도 시험함.
+export const TRIAL_COSTLY = 2;
+export function costlyTrials(report, trials) {
+  const pos3 = (report && report.pos3Bids) || {}, items = new Map((Array.isArray(report && report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
+  const until = String((report && report.period && report.period.until) || "").slice(0, 10), out = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return out;
+  for (const a of trials) {
+    let ap = {};
+    try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+    const it = items.get(String(ap.objId || "")), bid3 = Number(pos3[String(ap.objId || "")]) || 0, est = Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY;
+    if (!it || isControl(report, it) || !(bid3 > 0) || !(Number(it.bid) > bid3)) continue;
+    if (Number(it.sales) > 0 || Number(it.conv) > 0 || !(Number(it.rank) > 0 && Number(it.rank) <= 2)) continue;
+    if (dayNum(until) - dayNum(kstToday(Date.parse(a.done_at))) + 1 < TRIAL_MEASURED_DAYS) continue;
+    if (trialDaily(est, it, report, a.done_at) <= est * TRIAL_COSTLY) continue;
+    out.push({ id: String(ap.objId), name: a.item_name, bid3 });
+  }
+  return out;
+}
 export function newKeywordDaily(report, itemId) {
   const pk = (Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
   if (!pk) return NEW_KEYWORD_MIN_DAILY;
@@ -1822,6 +1841,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
     let b = {}, ap = {};
     try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
+    if (ap.tag === "trial") continue;          // 시험 키워드 자리 낮추기: 그 키워드의 실제 광고비로 이미 셈, '줄인 돈'으로 두 번 세지 않음
     if (ap.tag === "shift") continue;          // 예산 옮기기는 같은 금액을 빼고 더함, 늘림 · 줄임 어느 쪽 한도도 쓰지 않음
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
     if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
@@ -2618,6 +2638,18 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
           || controlUnder(report, { adgroupId: ap.adgroupId || "" })) continue;     // 실험 대조군은 손대지 않음
       const r = await undoAction(env, db, client, a.id, opts);
       if (r && r.ok) done.push({ name: a.item_name, op: "trial_off" }); else skipped.push({ name: a.item_name, reason: (r && r.error) || "끄기 실패" });
+    }
+    // 어림보다 훨씬 많이 쓰는 시험 키워드는 3위 자리 쪽으로 (한 번에 최대 30% · 7일에 한 번, 줄이기만)
+    const liveTrials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at >= ?`,
+      client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
+    for (const t of costlyTrials(report, liveTrials)) {
+      if (await recentlyApplied(db, client.customer_id, t.id, true)) continue;
+      const rep = { ...report, items: report.items.map((i) => (i && String(i.id) === t.id ? { ...i, verdict: "감액", suggestedBid: t.bid3 } : i)) };
+      const o2 = { ...o, tag: "trial" };
+      const pv = await applyAction(env, db, client, { itemId: t.id, op: "bid_down", preview: true }, rep, o2);
+      const r = pv && pv.preview ? await applyAction(env, db, client, { itemId: t.id, op: "bid_down", expected: String(pv.after) }, rep, o2) : pv;
+      if (r && r.ok) done.push({ name: t.name, op: "bid_down", before: pv.before, after: pv.after });
+      else skipped.push({ name: t.name, reason: (r && r.error) || "적용 실패" });
     }
     // 2) 새 키워드 시험 등록, 동시에 시험 중인 키워드는 MAX_TRIALS 개까지 (하루 5개씩 끝없이 늘지 않게)
     const live = await D.first(db, `SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at >= ?`,
