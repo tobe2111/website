@@ -23,7 +23,7 @@ for p in json.load(open(R + "/shop/catalog.json"))["adeuk"]:
     if sys.argv[1:] and p["slug"] not in sys.argv[1:]: continue
     im = Image.open(R + f + "-1600.webp").convert("RGB"); W, H = im.size
     a = np.asarray(im.resize((640, 640 * H // W))).astype(float); h, w = a.shape[:2]
-    lum = a.mean(2); m = (lum > 150) if p["slug"].startswith("spino") else (lum > 150) if f.endswith("/11") else (lum > 95) & (a[..., 0] - a[..., 2] > 4)
+    lum = a.mean(2); m = (lum > 150) if p["slug"].startswith("spino") else (lum > 150) if f.endswith(("/11", "/31")) else (lum > 95) & (a[..., 0] - a[..., 2] > 4)
     m = nd.binary_opening(m); ys, xs = np.where(m)
     x0, x1 = np.percentile(xs, [.3, 99.7]) / w * W; y0, y1 = np.percentile(ys, [.3, 99.7]) / h * H
     y1 = min(H, y1 + .1 * H)  # 받침판까지
@@ -41,4 +41,4 @@ for p in json.load(open(R + "/shop/catalog.json"))["adeuk"]:
         mk = np.full((c.height, W), 255, np.uint8); t = np.linspace(0, 1, n); r = (255 * t * t * (3 - 2 * t)).astype(np.uint8); mk[:, :n] = r; mk[:, -n:] = r[::-1]
         pi.paste(c, (ox, 0), Image.fromarray(mk)); out = pi
     out = out.resize((960, 640), Image.LANCZOS)
-    (out if f.endswith("/11") else tone(out, p["slug"])).save(f"{R}{os.path.dirname(f)}/card.webp", quality=84, method=6)
+    (out if f.endswith(("/11", "/31")) else tone(out, p["slug"])).save(f"{R}{os.path.dirname(f)}/card.webp", quality=84, method=6)
