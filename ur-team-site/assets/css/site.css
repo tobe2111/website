@@ -5045,63 +5045,40 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 @media (prefers-reduced-motion: reduce) { :is(.tl__pop, .cmp-res) .tl__qt tr.is-calc td.n { animation: none; } }
 
 
-/* ── 가격 비교 페이지 첫 화면 (pqh) — 2026-12-08 사장님 확정 시안 '최종 1' 그대로
-   제목 | 움직이는 그림 | 소개 → 넓은 업로드 칸 → 01 · 02 · 03. 모서리 각지게, 장식 없이 */
-.pqh { padding: calc(var(--hd) + clamp(20px, 3.4vw, 48px)) 0 clamp(40px, 5vw, 64px); background: #fff; }
-.pqh__top { display: grid; grid-template-columns: auto 240px minmax(0, 1fr); gap: 32px; align-items: end; margin-top: 8px; }
-.pqh__h { margin: 0; font-size: clamp(36px, 4.4vw, 58px); line-height: 1.12; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
-.pqh__ln { display: block; animation: pqhRise .7s var(--ease) both; }
-.pqh__ln--b { color: var(--accent); animation-delay: .1s; }
+/* ── 3D프린팅 첫 화면 (pqh) — 2026-12-27 새 시안: 왼쪽 두 갈래(파일 · 사진) | 오른쪽 스케치 ↔ 실물 사진 ── */
+@property --cut { syntax: "<percentage>"; inherits: true; initial-value: 46%; }
+.pqh { padding: var(--hd) 0 clamp(40px, 5vw, 64px); background: #fff; overflow-x: clip; }
+.pqh__g { position: relative; display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: clamp(28px, 4.6vw, 60px); margin-right: calc(50% - 50vw); }
+.pqh__t { padding: clamp(36px, 5vw, 68px) 0 clamp(32px, 4.4vw, 60px); }
+.pqh__h { margin: 0; font-size: clamp(38px, 4.4vw, 56px); line-height: 1.16; font-weight: 800; letter-spacing: -.04em; color: var(--ink); }
+.pqh__ln { display: block; }
 .pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 500; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
-.pqh__lead { margin: 0 0 6px; font-size: 16px; line-height: 1.65; color: var(--muted); text-align: end; word-break: keep-all; }
-.pqh__lead-k { display: block; margin-bottom: 10px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; color: var(--ink); }
-.pqh__lead em { font-style: normal; font-weight: 700; color: var(--accent); }
-@keyframes pqhUp { from { opacity: 0; transform: translateY(14px); } }
-/* 제목은 처음부터 보이게(투명 → 불투명 없이 올라오기만): 휴대폰 첫 화면 측정(LCP)이 1.7초 늦어지던 원인 */
-@keyframes pqhRise { from { transform: translateY(14px); } }
-
-/* 움직이는 그림 (8초 반복): STL 파일이 떨어짐 → 한 층씩 출력 → '소재별 견적' 줄이 차고 ✓ */
-.pqh__mg { display: block; width: 240px; height: auto; overflow: visible; color: var(--accent); animation: pqhUp .7s .2s var(--ease) both; }
-.pqh__mg text { font-family: inherit; }
-.pqh__f { animation: pqhFile 8s var(--ease) infinite; }
-@keyframes pqhFile { 0% { opacity: 0; transform: translateY(-20px); } 7% { opacity: 1; transform: none; } 13% { opacity: 1; transform: translateY(36px) scale(.9); } 17%, 100% { opacity: 0; transform: translateY(48px) scale(.6); } }
-.pqh__part rect { fill: var(--ink); transform-box: fill-box; transform-origin: left center; opacity: 0; animation: pqhLay 8s infinite; animation-delay: calc(var(--k) * .4s); }
-.pqh__part rect:nth-child(odd) { fill: var(--accent); }
-@keyframes pqhLay { 0%, 16% { opacity: 0; transform: scaleX(0); } 23%, 84% { opacity: 1; transform: scaleX(1); } 92%, 100% { opacity: 0; } }
-.pqh__ny { animation: pqhNozY 8s infinite; }
-.pqh__nx { animation: pqhNozX .9s ease-in-out infinite alternate; }
-@keyframes pqhNozY { 0%, 16% { transform: translateY(84px); } 50%, 100% { transform: translateY(0); } }
-@keyframes pqhNozX { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
-.pqh__cd { opacity: 0; animation: pqhCard 8s infinite; }
-@keyframes pqhCard { 0%, 46% { opacity: 0; transform: translateY(10px); } 54%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
-.pqh__fl { transform-box: fill-box; transform-origin: left center; animation: pqhFill 8s infinite; }
-.pqh__cd > g:nth-of-type(2) .pqh__fl, .pqh__cd > g:nth-of-type(2) .pqh__ck { animation-delay: .25s; }
-.pqh__cd > g:nth-of-type(3) .pqh__fl, .pqh__cd > g:nth-of-type(3) .pqh__ck { animation-delay: .5s; }
-@keyframes pqhFill { 0%, 54% { transform: scaleX(0); } 66%, 100% { transform: scaleX(1); } }
-.pqh__ck { transform-box: fill-box; transform-origin: center; opacity: 0; animation: pqhChk 8s infinite; }
-@keyframes pqhChk { 0%, 64% { opacity: 0; transform: scale(.4); } 69%, 100% { opacity: 1; transform: none; } }
-
-/* 업로드 칸: 둘레 점선이 천천히 흐르고 화살표가 살짝 움직인다 */
-.pqh__drop { position: relative; margin-top: clamp(28px, 3.6vw, 44px); min-height: 220px; box-sizing: border-box; padding: 24px 48px; display: flex; align-items: center; gap: 32px; background: var(--bg-2); cursor: pointer; transition: background .2s; animation: pqhUp .7s .3s var(--ease) both; }
-.pqh__drop:hover, .pqh__drop.is-over { background: color-mix(in srgb, var(--accent) 6%, var(--bg-2)); }
-.pqh__drop:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
-.pqh__ants { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.pqh__ants rect { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 8 4; animation: pqhAnts 1.6s linear infinite; }
-.pqh__drop.is-over .pqh__ants rect { stroke-width: 2.5; stroke-dasharray: none; }
-@keyframes pqhAnts { to { stroke-dashoffset: -24; } }
-.pqh__ic { flex-shrink: 0; width: 80px; height: 80px; border: 1.5px solid var(--ink); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--ink); }
-.pqh__ic svg { animation: pqhBob 1.8s ease-in-out infinite; }
-@keyframes pqhBob { 50% { transform: translateY(-5px); } }
-.pqh__tx { flex-grow: 1; min-width: 0; }
-.pqh__dt { margin: 0; font-size: clamp(20px, 2vw, 26px); font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
-.pqh__dd { margin: 8px 0 0; font-size: 15px; color: var(--muted); }
-.pqh__drop.is-got .pqh__dt::after { content: " ✓"; color: var(--accent); }
-.pqh__act { position: relative; display: flex; align-items: center; gap: 10px; }
-.pqh__qty { display: flex; align-items: center; gap: 8px; height: 56px; box-sizing: border-box; padding: 0 14px; background: #fff; border: 1px solid var(--line-2); font-size: 16px; color: var(--ink-2); }
-.pqh__qty input { width: 56px; height: 36px; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--ink); font: inherit; text-align: center; background: transparent; }
-.pqh__pick { display: inline-flex; align-items: center; justify-content: center; height: 56px; padding: 0 30px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; transition: background .2s; }
-.pqh__pick:hover { background: var(--accent-ink); }
-.pqh__note { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.pqh__lead { margin: 20px 0 clamp(26px, 3vw, 38px); font-size: 18px; line-height: 1.6; color: var(--ink-2); word-break: keep-all; }
+.pqh__op { display: grid; grid-template-columns: minmax(0, 1fr) 184px; gap: 16px; align-items: center; padding: 20px 0; border-top: 1px solid var(--line-2); }
+.pqh__op:last-child { padding-bottom: 0; }
+.pqh__op h2 { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
+.pqh__op p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+.pqh__b { display: flex; align-items: center; justify-content: center; gap: 9px; height: 56px; padding: 0 12px; font-size: 16.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.pqh__b svg { flex: none; }
+.pqh__b--k { background-color: var(--ink); color: #fff; }
+.pqh__b--k:hover { color: #fff; background-color: #2a3038; }
+.pqh:has(#pq-file:focus-visible) .btn--blue { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* 스케치 ↔ 실물: 손잡이를 밀면 나뉘는 자리가 움직인다. 두 갈래에 손을 올리면 그쪽 그림이 넓어진다 */
+.pqh__ba { position: relative; min-height: 420px; overflow: hidden; background: #f7f6f3; --cut: 46%; transition: --cut .6s var(--ease); }
+.pqh__ba.is-drag { transition: none; }
+.pqh__ba img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pqh__ba .pqh__sk { clip-path: inset(0 calc(100% - var(--cut)) 0 0); }
+.pqh__bar { position: absolute; top: 0; bottom: 0; left: var(--cut); width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .16); pointer-events: none; }
+.pqh__bar::before { content: ""; position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 46' fill='none' stroke='%230f1216' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 17l-6 6 6 6M28 17l6 6-6 6'/%3E%3C/svg%3E") center / 46px; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); transition: transform .16s var(--ease); }
+.pqh__ba.is-drag .pqh__bar::before { transform: scale(.9); }
+.pqh__ba input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.pqh__ba:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
+.pqh__cap { position: absolute; left: 20px; bottom: 16px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.pqh__cap--r { left: auto; right: 20px; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
+/* 3D 파일을 화면 위로 끌고 왔을 때만 */
+.pqh__over { position: absolute; inset: 12px 12px 12px -20px; z-index: 3; display: none; align-items: center; justify-content: center; margin: 0; background: rgba(255, 255, 255, .97); border: 2px solid var(--accent); font-size: clamp(20px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.03em; color: var(--ink); pointer-events: none; }
+.pqh.is-over .pqh__over { display: flex; }
+.pqh__note { margin: 20px 0 0; font-size: 14.5px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
 
 /* 01 · 02 · 03 */
 .pqh__pts { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: clamp(36px, 4.4vw, 56px) 0 0; padding: 0; border-top: 1.5px solid var(--ink); }
@@ -5112,57 +5089,35 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 .pqh__pts b { font-size: 20px; letter-spacing: -.02em; color: var(--ink); }
 .pqh__pts p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
 .pqh__pts .is-key span, .pqh__pts .is-key b { color: var(--accent); }
-.pqh__more { margin: 6px 0 0; font-size: 15px; color: var(--ink-2); }
-.pqh__more a { padding-bottom: 3px; border-bottom: 1px solid var(--ink); font-size: 15px; font-weight: 600; color: var(--ink); text-decoration: none; }
-.pqh__more a:hover { color: var(--accent); border-color: var(--accent); }
 .pq-tool { padding-top: clamp(28px, 4vw, 48px); }
 .pq-tool .tl__drop { display: none; }
 .pq-tool .tl__view { margin-top: 0; }
 
-@media (max-width: 1100px) {
-  .pqh__top { grid-template-columns: auto 200px minmax(0, 1fr); gap: 24px; }
-  .pqh__mg { width: 200px; }
-  .pqh__drop { flex-wrap: wrap; padding: 28px 32px; }
-  .pqh__act { width: 100%; justify-content: flex-end; }
-}
-/* 휴대폰: 시안 '최종 1 · 휴대폰' — 제목 → 그림 → 소개 → 업로드(가운데) → 01 · 02 · 03 세로 */
+/* 휴대폰: 제목 → 사진 → 두 갈래 (단추 둘이 첫 화면에 다 보이게) */
 @media (max-width: 860px) {
-  /* 휴대폰: 업로드 칸이 첫 화면에 보이게 그림은 업로드 아래로 (2026-12-08 확정 2 시안) */
-  .pqh > .wrap { display: flex; flex-direction: column; }
-  .pqh__top { display: contents; }
-  .pqh__h { order: 1; }
-  .pqh__lead { order: 2; }
-  .pqh__drop { order: 3; }
-  .pqh__note { order: 4; }
-  .pqh__mg { order: 6; }
-  .pqh__pts { order: 7; }
-  .pqh__more { order: 5; }
-  .pqh__h { font-size: clamp(34px, 10.6vw, 48px); line-height: 1.1; text-align: center; }
-  .pqh__ln--k { margin-bottom: 10px; font-size: 14px; }
-  .pqh__mg { width: min(240px, 100%); margin: 32px auto 0; }
-  .pqh__lead { margin: 16px 0 0; font-size: 16px; text-align: center; }
-  .pqh__lead-k { font-size: 20px; }
-  .pqh__drop { flex-direction: column; align-items: stretch; gap: 12px; padding: 28px 20px 22px; text-align: center; }
-  .pqh__ic { width: 64px; height: 64px; margin: 0 auto; }
-  .pqh__ic svg { width: 28px; height: 28px; }
-  .pqh__dt { font-size: 19px; margin-top: 4px; }
-  .pqh__dd { font-size: 14px; line-height: 1.5; }
-  .pqh__act { flex-direction: column-reverse; align-items: stretch; margin-top: 6px; }
-  .pqh__pick { height: 54px; }
-  .pqh__qty { justify-content: center; height: 50px; }
-  .pqh__note { font-size: 13px; line-height: 1.5; text-align: center; }
+  .pqh__g { display: flex; flex-direction: column; gap: 0; margin: 0; }
+  .pqh__t { display: contents; }
+  .pqh__h { order: 1; padding: 16px 0 18px; font-size: clamp(33px, 9.8vw, 46px); }
+  .pqh__ln--k { margin-bottom: 8px; font-size: 13.5px; }
+  .pqh__lead { display: none; }
+  .pqh__ba { order: 2; min-height: 0; height: clamp(210px, 62vw, 420px); margin: 0 calc(var(--gut) * -1); }
+  .pqh__cap { bottom: 12px; font-size: 13px; }
+  .pqh__ops { order: 3; }
+  .pqh__op, .pqh__op:last-child { grid-template-columns: minmax(0, 1fr); gap: 11px; padding: 18px 0; }
+  .pqh__op:first-child { border-top: 0; }
+  .pqh__op:last-child { padding-bottom: 0; }
+  .pqh__op h2 { font-size: 20px; }
+  .pqh__op p { margin-top: 2px; font-size: 14.5px; }
+  .pqh__b { height: 52px; }
+  .pqh__note { font-size: 13.5px; }
   .pqh__pts { grid-template-columns: minmax(0, 1fr); }
-  .pqh__pts li, .pqh__pts li:first-child, .pqh__pts li:last-child { padding: 18px 0; border-left: 0; border-bottom: 1px solid var(--line); gap: 6px; align-items: center; text-align: center; }
+  .pqh__pts li, .pqh__pts li:first-child, .pqh__pts li:last-child { padding: 18px 0; border-left: 0; border-bottom: 1px solid var(--line); gap: 6px; }
   .pqh__pts b { font-size: 18px; }
   .pqh__pts p { font-size: 14.5px; }
-  .pqh__more { margin-top: 10px; text-align: center; }
+  /* 첫 화면의 두 단추가 보이는 동안에는 아래 고정 띠를 내려 둔다 */
+  .rf-mbar.is-top:not(:focus-within) { transform: translateY(110%); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pqh__ln, .pqh__mg, .pqh__drop, .pqh__f, .pqh__ny, .pqh__nx, .pqh__ants rect, .pqh__ic svg { animation: none; }
-  .pqh__f { opacity: 0; }
-  .pqh__part rect, .pqh__cd, .pqh__ck { animation: none; opacity: 1; transform: none; }
-  .pqh__fl { animation: none; transform: none; }
-}
+@media (prefers-reduced-motion: reduce) { .pqh__ba, .pqh__bar::before { transition: none; } }
 
 /* 3D 메인 통합 (2026-12-08 사장님 확정 시안): 가격 비교 첫 화면 아래로 지금 메인의 특징 4칸 · 소재 띠 · 슬라이스 미리보기 */
 .p3-top--rest { padding-top: clamp(8px, 1.5vw, 16px); }
@@ -5202,18 +5157,14 @@ img, svg, a { -webkit-user-drag: none; }
 /* ── 누르는 반응 (2026-12-23 사장님 요청: 움직이는 그림이 아니라 버튼 · 입력칸이 손님 동작에 답하게). 저절로 움직이는 것은 두지 않는다 ── */
 /* 버튼: 마우스를 올리면 왼쪽부터 색이 차오르고, 누르면 살짝 눌린다 */
 .btn { transition: background-size .38s var(--ease), background-color .25s, color .25s, border-color .25s, transform .16s var(--ease); }
-.btn:active, .pqh__pick:active, .kdone__chat:active, .kdone__friend:active { transform: scale(.97); }
-.btn--blue, .btn--ghost, .pqh__pick { background-image: linear-gradient(var(--accent-ink), var(--accent-ink)); background-size: 0 100%; background-repeat: no-repeat; background-origin: border-box; }
+.btn:active, .kdone__chat:active, .kdone__friend:active { transform: scale(.97); }
+.btn--blue, .btn--ghost { background-image: linear-gradient(var(--accent-ink), var(--accent-ink)); background-size: 0 100%; background-repeat: no-repeat; background-origin: border-box; }
 .btn--ghost { background-image: linear-gradient(var(--ink), var(--ink)); }
-.pqh__pick { transition: background-size .38s var(--ease), transform .16s var(--ease); }
 @media (hover: hover) {
-  .btn--blue:hover, .pqh__pick:hover { background: linear-gradient(var(--accent-ink), var(--accent-ink)) 0 0 / 100% 100% no-repeat border-box var(--accent); }
+  .btn--blue:hover { background: linear-gradient(var(--accent-ink), var(--accent-ink)) 0 0 / 100% 100% no-repeat border-box var(--accent); }
   .btn--ghost:hover { background: linear-gradient(var(--ink), var(--ink)) 0 0 / 100% 100% no-repeat border-box transparent; }
 }
-@media (hover: none) { .btn--blue:active, .pqh__pick:active { background-size: 100% 100%; } }
-/* 파일 칸: 파일을 끌고 오면 화살표가 올라가 '여기에 놓으세요'를 알린다 */
-.pqh__ic { transition: transform .3s var(--ease); }
-.pqh__drop:is(:hover, .is-over) .pqh__ic { transform: translateY(-5px); }
+@media (hover: none) { .btn--blue:active { background-size: 100% 100%; } }
 /* 보내는 중: 버튼 안에서 도는 표시 */
 .btn.is-sending { cursor: progress; }
 .btn.is-sending::before { content: ""; flex: none; width: 17px; height: 17px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: btn-spin .8s linear infinite; }
@@ -5233,9 +5184,9 @@ img, svg, a { -webkit-user-drag: none; }
 }
 @media (hover: hover) { .acc summary .t, .acc summary > :not(.l) { transition: color .2s; } .acc summary:hover > :not(.l) { color: var(--accent); } }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .pqh__pick, .pqh__ic { transition: none; }
+  .btn { transition: none; }
   .is-miss, .agree input:checked { animation: none; }
-  .btn:active, .pqh__pick:active, .kdone__chat:active, .kdone__friend:active, .pqh__drop:is(:hover, .is-over) .pqh__ic { transform: none; }
+  .btn:active, .kdone__chat:active, .kdone__friend:active { transform: none; }
   .btn.is-sending::before { animation-duration: 2.4s; }
   :is(.acc details, .fmore)::details-content { transition: none; }
 }
