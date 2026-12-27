@@ -939,7 +939,7 @@ function svgDaily(rows, eff) {
   rows.forEach((r, i) => {
     const y0 = y(0), y1 = y(r.cost), bw = Math.max(2, band * 0.6);
     out.push(`<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" fill="#cbd5e1"/>`);
-    if (i % every === 0 || i === rows.length - 1) out.push(`<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(String(r.date).slice(5))}</text>`);
+    if (i % every === 0 || i === rows.length - 1) out.push(`<text${i !== rows.length - 1 && (i / every) % 2 ? ' class="ads-svg-extra"' : ""} x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}">${esc(String(r.date).slice(5))}</text>`);
   });
   if (!eff) out.push(`<polyline fill="none" stroke="#059669" stroke-width="2" points="${rows.map((r, i) => `${x(i).toFixed(1)},${y(r.profit).toFixed(1)}`).join(" ")}"/>`);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="일별 광고비${eff ? "" : " · 실제 이익"}" class="ads-print-svg">${out.join("")}</svg>
@@ -953,6 +953,14 @@ function delta(cur, prev, neutral = false) {
   if (!Number.isFinite(d)) return "";
   const p = Math.round(d * 100);
   return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${neutral ? "ads-delta-flat" : p > 0 ? "ads-delta-up" : "ads-delta-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
+}
+export const lastMonthKst = (now = Date.now()) => { const d = new Date(now + 9 * 3600e3); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7); };
+// 월간 보고서의 '다음 달에 먼저 할 일' (앞의 4가지)
+export function nextTodos(list, autopilot) {
+  const rows = (Array.isArray(list) ? list : []).filter((x) => x && x.title).slice(0, 4);
+  if (!rows.length) return "";
+  return `<section class="ads-print-sec"><h2 class="ads-h3">다음 달에 먼저 할 일</h2><ol class="ads-print-next">${rows.map((x) => `<li><b>${esc(x.title)}</b>
+    ${x.why ? `<span class="ads-sub2">${esc(x.why)}</span>` : ""}<span class="ads-sub2">${[x.effect ? esc(x.effect) : "", x.how === "auto" && autopilot ? "자동 운영이 알아서 합니다" : "담당자와 상의해 진행합니다"].filter(Boolean).join(" · ")}</span></li>`).join("")}</ol></section>`;
 }
 export async function adsMonthly(ctx) {
   const c = await clientFromToken(ctx);
@@ -1022,6 +1030,9 @@ export async function adsMonthly(ctx) {
   const actRows = acts.map((a) => `<tr><td>${esc(String(a.doneAt).slice(5, 10))}</td><td class="ads-name">${esc(a.itemName)}<span class="ads-sub2">${a.platform === "coupang" ? "쿠팡" : "네이버"} · ${esc(a.campaign)}</span></td>
     <td>${esc(a.action)}${a.memo ? `<span class="ads-sub2">${esc(a.memo)}</span>` : ""}</td>
     <td class="ads-l">${a.effect.unmeasured ? "광고그룹 전체 설정, 기기별 표로 봅니다" : a.effect.measuring ? `효과 측정 중 (${a.effect.daysLeft}일 남음)` : `하루 광고비 ${won(a.effect.before.cost)} → ${won(a.effect.after.cost)}${a.effect.saved >= 0 ? ` · 아낀 광고비 약 ${won(a.effect.saved)}` : ` · 광고비 ${won(-a.effect.saved)} 증가`}`}</td></tr>`).join("");
+  // 다음 달에 먼저 할 일: 보고서를 만든 날의 할 일 목록. 그 칸이 없는 보고서는 바로 지난달 것일 때만 지금 목록으로 (오래된 달에 지금 할 일이 붙지 않게)
+  const isLast = ym === lastMonthKst();
+  const nextBlock = nextTodos(rowsOf(m.next).length ? m.next : isLast ? rowsOf(latest && latest.plan) : [], !!c.autopilot);
   // 서비스 전 vs 이번 달 (하루 평균), 기준은 이 달 보고서의 baseline, 없으면 최신 리포트의 것
   const base = (m.baseline && m.baseline.perDay) ? m.baseline : (latest && latest.baseline && latest.baseline.perDay ? latest.baseline : null);
   const md = Number((m.period || {}).days) || 30;
@@ -1054,6 +1065,7 @@ export async function adsMonthly(ctx) {
       <p class="ads-muted ads-small">서비스 시작 전 30일과 견준 단순 비교입니다. 계절 · 광고비 변화가 함께 섞여 있습니다.</p></section>` : ""}
     <section class="ads-print-sec">${kpiBlock}</section>
     ${m.aiComment || rowsOf(m.summary).length ? `<section class="ads-print-sec"><h2 class="ads-h3">한 달 요약</h2><div class="ads-summary">${esc(m.aiComment || rowsOf(m.summary).join("\n"))}</div></section>` : ""}
+    ${nextBlock}
     ${rowsOf(m.daily).some((d) => num0(d.cost) > 0) ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${showProfit ? " · 실제 이익" : ""}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), !showProfit)}</section>` : ""}
     ${campRows ? `<section class="ads-print-sec"><h2 class="ads-h3">캠페인별</h2><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>${eff ? "" : noMargin ? "<th>매출</th><th>매출 ÷ 광고비</th>" : "<th>실제 ROAS</th><th>실제 이익</th>"}${noJudge ? "" : '<th class="ads-l">판단</th>'}</tr></thead><tbody>${campRows}</tbody></table></section>` : ""}
     ${baseBlock}

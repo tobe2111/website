@@ -861,6 +861,20 @@ test("서비스 시작일: 처음 발송을 켤 때 오늘로 · 운영사가 �
   assert.equal(j.clients["1002"].tuning, null);
 });
 
+test("월간 보고서: 다음 달에 먼저 할 일은 그 보고서 것, 없으면 바로 지난달만 지금 목록으로", async () => {
+  const { nextTodos, lastMonthKst } = await import("../src/adsPages.js");
+  assert.equal(lastMonthKst(Date.parse("2026-12-31T15:30:00Z")), "2026-12", "한국 시각으로 1월 1일이면 12월");
+  assert.equal(nextTodos([], true), "");
+  const plan = [{ title: "광고 <b>충전</b>하기", why: "이틀치 남음", how: "manual" }, { title: "입찰가 낮추기", effect: "한 달 약 1만원 절약", how: "auto" }];
+  assert.match(nextTodos(plan, true), /&lt;b&gt;충전[\s\S]*담당자와 상의[\s\S]*한 달 약 1만원 절약 · 자동 운영이 알아서/);
+  assert.doesNotMatch(nextTodos(plan, false), /자동 운영이/);
+  const url = async (ym) => (await f(`/ads/r/${await tokenOf("1001")}/m/${ym}`)).text();
+  await api("PUT", "/ads/api/reports/1001/monthly/2025-02", { ...MONTHLY, month: "2025-02", next: plan });
+  assert.match(await url("2025-02"), /다음 달에 먼저 할 일/);
+  await api("PUT", "/ads/api/reports/1001/monthly/2025-01", { ...MONTHLY, month: "2025-01" });
+  assert.doesNotMatch(await url("2025-01"), /다음 달에 먼저 할 일/, "오래된 달에 지금 할 일이 붙지 않음");
+});
+
 test("월간 보고서: 서비스 전 vs 이번 달 하루 평균", async () => {
   await api("PUT", "/ads/api/reports/1001/monthly/2026-11", { ...MONTHLY, month: "2026-11", period: { since: "2026-11-01", until: "2026-11-30", days: 30 }, totals: { cost: 240000, clk: 1500, sales: 900000, profit: 30000 },
     baseline: { since: "2026-09-01", until: "2026-09-30", perDay: { cost: 10000, clk: 40, sales: 30000, profit: -500 } } });
