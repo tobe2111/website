@@ -87,7 +87,7 @@
     });
     var svg = '<svg xmlns="' + NS + '" viewBox="0 0 140 140" role="img" aria-label="판단별 광고비 비중">' + arcs.join("") +
       '<text x="70" y="66" text-anchor="middle">광고비</text><text x="70" y="84" text-anchor="middle" style="font-weight:700;fill:#161a17">' + esc(short(total)) + "원</text></svg>";
-    var list = '<ul class="ads-legend">' + parts.map(function (p) {
+    var list = '<ul class="ads-legend">' + parts.filter(function (p) { return Number(p.value) > 0; }).map(function (p) {      // '0% · 0원' 줄은 빼고
       var v = Math.max(0, Number(p.value) || 0);
       return '<li><i style="background:' + p.color + '"></i>' + esc(p.label) + "<b>" + Math.round((v / total) * 100) + "% · " + esc(short(v)) + "원</b></li>";
     }).join("") + "</ul>";
