@@ -575,6 +575,14 @@ test("리포트를 받을 때 날짜별 광고비를 쌓고(같은 날은 덮어
   assert.match(con, /현황판/);
 });
 
+test("카톡 미리보기: 그림과 설명이 있고, 같은 말이 겹치지 않고, 숫자는 새지 않음", async () => {
+  const c = await A.getClient(env.DB, "1001"), h = await (await f(`/ads/r/${c.token}`)).text(), og = (k) => (h.match(new RegExp(`og:${k}" content="([^"]*)"`)) || [])[1] || "";
+  assert.match(og("image"), /^https?:\/\/[^/]+\/img\/ads-og\.png/);
+  assert.match(og("description"), /로그인 없이/); assert.doesNotMatch(og("description") + og("title"), /\d+원/);
+  assert.equal(og("title").split("광고 리포트").length, 2);
+  assert.match(h, /noindex/);
+});
+
 test("대시보드 조회 수: 고객이 열면 세고, 운영사가 미리 보면 세지 않는다", async () => {
   const c0 = await A.getClient(env.DB, "1001");
   await f(`/ads/r/${c0.token}`);

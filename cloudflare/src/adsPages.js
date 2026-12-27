@@ -25,7 +25,9 @@ import { back } from "./http.js";
 import { cap, EMAIL_RE, maskEmail } from "./util.js";
 
 // 머리글: 파란 기본 마크 대신 유어팀 글자 로고 + '광고 리포트'
-const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false, logo: "/img/urteam-logo.png", logoLabel: "광고 리포트" };
+const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false, logo: "/img/urteam-logo.png", logoLabel: "광고 리포트",
+  og: "/img/ads-og.png" };      // 카톡 미리보기 그림 (고객 이름 · 숫자는 넣지 않음: 단체방에 올라가도 새지 않게)
+const OG_REPORT = "매일 아침 새로 바뀌는 우리 가게 광고 리포트입니다. 로그인 없이 바로 열립니다.";
 const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
 const js = (...files) => files.map((f) => `<script src="${assetUrl(f)}" defer></script>`).join("");
 
@@ -366,7 +368,7 @@ export async function adsDashboard(ctx) {
       <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true, pending: !!c.naver_creds, ...leadData(c, leads, weekly) })}</script>
       <div id="adsApp"></div></div></section></div>`;
     // 리포트가 없어도 쿠팡 보고서는 사장님이 직접 올릴 수 있다, 그 칸만 그린다
-    return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+    return html(layout({ title, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
   const body = `<div class="ads ads-app"><div class="container">${note}
@@ -375,7 +377,7 @@ export async function adsDashboard(ctx) {
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
-  return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+  return html(layout({ title, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
     scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
 }
 
@@ -583,7 +585,7 @@ export async function adsSetupPage(ctx) {
         <div class="ads-actions"><button class="btn btn-primary">저장</button><a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a></div>
       </form></section>
     ${await trackSection(ctx, c, base)}</div></div>`;
-  return html(layout({ title: `${c.name} 광고 설정`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD, csrf: ctx.csrf,
+  return html(layout({ title: `${c.name} 광고 설정`, description: "광고 리포트를 시작하는 데 필요한 것만 넣는 화면입니다. 5분이면 됩니다.", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD, csrf: ctx.csrf,
     scripts: js("/js/ads-console.js") }), 200, PRIVATE_HEADERS);
 }
 // 고객 설정 화면의 '문의 추적' 칸, 사장님이 코드를 직접 받아 홈페이지에 붙이고, 문의 1건 가치 · 새 문의 메일을 정함
@@ -1065,7 +1067,7 @@ export async function adsMonthly(ctx) {
     <p class="ads-print-foot">유어팀 · ${c.autopilot ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 대시보드 조치 기록에 남고, 말씀하시면 담당자가 되돌립니다."
       : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다."}${showProfit ? " · 실제 이익 = 전환매출 × 마진율 − 광고비" : ""}</p>
   </div></div>`;
-  return html(layout({ title: `${yy}년 ${Number(mo)}월 광고 결산`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+  return html(layout({ title: `${c.name} ${yy}년 ${Number(mo)}월 광고 결산`, description: "한 달 동안 쓴 광고비와 결과, 다음 달에 할 일을 정리했습니다. 로그인 없이 바로 열립니다.", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
     scripts: js("/js/ads-print.js") }), 200, PRIVATE_HEADERS);
 }
 

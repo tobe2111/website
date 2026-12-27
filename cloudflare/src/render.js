@@ -99,13 +99,13 @@ export function layout({ title, assoc, base = "", user = null, body, activeNav =
   // ogImage: R2 키 또는 URL. 미지정 시 상인회 로고 사용.
   const bundled = bundledBrand(assoc);
   // 공유 미리보기는 정사각 마크보다 가로형 로고(1200×630)가 낫다, 꾸러미가 있으면 그것을 쓴다
-  const ogRaw = ogImage || (bundled ? bundled.og : "") || (assoc && assoc.logo) || ""; // 제품 화면은 assoc 가 없으므로 상인회 로고가 붙지 않는다
+  const ogRaw = ogImage || (bundled ? bundled.og : "") || (assoc && assoc.logo) || (product && product.og) || ""; // 제품 화면은 assoc 가 없으므로 상인회 로고가 붙지 않는다
   const ogUrl = ogRaw ? mediaUrl(ogRaw) : "";
   const ogImgAbs = ogUrl ? (/^https?:\/\//.test(ogUrl) ? ogUrl : ORIGIN + ogUrl) : "";
   const og = `
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="${brand}" />
-<meta property="og:title" content="${esc(title || "")}${title ? " · " : ""}${brand}" />
+<meta property="og:title" content="${esc(title || "")}${title && product && product.og ? "" : `${title ? " · " : ""}${brand}`}" />
 ${description ? `<meta property="og:description" content="${esc(description)}" />` : ""}
 ${ogImgAbs ? `<meta property="og:image" content="${esc(ogImgAbs)}" />` : ""}
 <meta name="twitter:card" content="${ogImgAbs ? "summary_large_image" : "summary"}" />`;
