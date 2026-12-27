@@ -957,6 +957,20 @@ test("월간 보고서: 매출을 못 세는 계정은 캠페인 판단을, 마�
   await D.run(env.DB, "DELETE FROM ads_monthly WHERE customer_id=? AND month='2026-07'", c.customer_id);
 });
 
+test("할 일 표가 빠진 리포트: 콘솔에 모아 보이고 단추 하나로 그 고객들만 다시 분석", async () => {
+  const con = async () => (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  const { plan: _p, ...none } = REPORT;
+  await api("PUT", "/ads/api/reports/1001", { ...none, totals: { ...REPORT.totals, cost: 100000 } });
+  assert.ok((await A.noPlanIds(env.DB)).includes("1001"));
+  assert.match(await con(), /id="ads-noplan"[\s\S]*?name="only" value="[\d,]*1001/);
+  await postForm("/super/ads/run", superJar, { mode: "test", only: "1001,1002,1003,1004,1005,1006,1007" });
+  assert.equal(JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY)).only.split(",").length, 7);
+  assert.match(await con(), /다시 분석을 요청했습니다/);
+  // 할 일이 정말 없는 날(빈 표)은 알리지 않음
+  await api("PUT", "/ads/api/reports/1001", { ...none, totals: { ...REPORT.totals, cost: 100000 }, plan: [] });
+  assert.ok(!(await A.noPlanIds(env.DB)).includes("1001"));
+});
+
 test("추천 적중률: 운영사 콘솔 · 월간 보고서에 (숫자 검사 · 이스케이프)", async () => {
   const backtest = { stopPrecision: 0.82, upPrecision: 1.7, summary: "끄기 추천 11건 중 9건 <맞음>", windows: [{ verdict: "1주 전", outcome: "손해 줄어듦", stop: { n: 11, correct: 9 }, up: { n: 4, correct: 3 } }] };
   await api("PUT", "/ads/api/reports/1001", { ...REPORT, backtest });

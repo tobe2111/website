@@ -327,6 +327,17 @@ test("조치 효과 · 되돌리기 · 성적표: 광고가 멈춘 날은 빼고
   assert.equal((await A.getReport(db, "5079")).halted.length, 10);
   const bad = { totals: {}, period: { since: "2026-12-01", until: "2026-12-28", days: ["2026-12-28", "2026-12-27"] } };
   await A.saveReport(db, "5079", bad, JSON.stringify(bad));
+  // 문장에 날짜 목록이 그대로 들어간 것도 날 수로 (고객이 읽는 글)
+  assert.equal(A.plainDays("최근 ['2026-12-28', '2026-12-27', '2026-12-26']일 광고비", 28), "최근 28일 광고비");
+  assert.equal(A.plainDays("['가', '나'] 2026-12-28", 28), "['가', '나'] 2026-12-28");
+  // 할 일 표를 못 만든 날이 끼어도 '며칠째'를 이어 셈
+  const p1 = { totals: {}, generatedAt: "2026-12-01", plan: [{ id: "down:a", firstSeen: "2026-11-28", title: "t" }] };
+  const p2 = { totals: {}, generatedAt: "2026-12-02" };
+  assert.equal(A.keepPlanSeen(JSON.stringify(p1), p2), true);
+  const p3 = { totals: {}, generatedAt: "2026-12-03", plan: [{ id: "down:a", firstSeen: "2026-12-03", title: "t" }] };
+  A.carryPlan(JSON.stringify(p2), p3);
+  assert.deepEqual([p3.plan[0].firstSeen, p3.plan[0].pendingDays], ["2026-11-28", 5]);
+  assert.equal(A.keepPlanSeen(JSON.stringify(p1), { plan: [] }), false);              // 할 일이 정말 없는 날은 그대로
   assert.equal((await A.getReport(db, "5079")).period.days, 28);          // 기간 일수가 깨져 와도 날짜로 다시 셈
 });
 
