@@ -955,7 +955,7 @@ function postSvc(lang, slug) {
   return r ? [`${LANGS[lang].prefix}/3d-printing/${r[1]}/`, r[2]] : lang === "en" ? null : ["/3d-printing/prototype/", "시제품 제작"];
 }
 // 둘째 제작 페이지: 새로 만든 페이지가 글에서 거의 이어지지 않아(3~6개) 구글이 읽고도 등록을 미뤄, 주제가 맞는 글에서 한 줄 더 잇는다 (2026-12-24)
-const POST_SVC2 = [[/로고|입체 사인|간판|진열|명판/, "logo", "입체 로고 · 글자 제작"], [/사진으로 3D|피규어 만들기|피규어 도색|피규어 3D (모델링|프린팅)|흉상|AI 3D/, "pet-figure", "반려동물 피규어 제작"],
+const POST_SVC2 = [[/흉상|피규어 도색|캐릭터 조형물/, "bust", "인물 흉상 제작"], [/로고|입체 사인|간판|진열|명판/, "logo", "입체 로고 · 글자 제작"], [/사진으로 3D|피규어 만들기|피규어 도색|피규어 3D (모델링|프린팅)|흉상|AI 3D/, "pet-figure", "반려동물 피규어 제작"],
   [/목업|모형|미니어처|교구|수업|전시|공모전|분할/, "scale-model", "축소 모형 제작"], [/외주|업체|소량|대량|양산|금형|견적서|부품표|재주문|보안|구매 vs|대행|플랫폼|굿즈|검수|납기|크라우드펀딩|플라스틱 주문/, "business", "기업 · 기관 3D프린팅"]];
 function postSvc2(slug, first) {
   const title = posts("ko").find((x) => x.slug === slug)?.title || "", r = POST_SVC2.find(([re]) => re.test(title));

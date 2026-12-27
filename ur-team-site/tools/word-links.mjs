@@ -4,6 +4,7 @@
 // 낱말은 뜻이 하나로 정해지는 것만 넣는다('출력' '소재'처럼 넓은 말은 넣지 않는다).
 export const WORDS = [
   ["자동차 (?:내장 )?부품|차량 부품|차 안(?=은|에 |의 )", "2026-12-27-car-parts-3d-printing"],
+  ["보드게임(?: 말| 제작|을 만드)", "2026-12-27-board-game-making-prototype"],
   ["2D 도면|종이 도면|손으로 그린 도면|도면만 있", "2025-05-30-2d-drawing-to-3d-printing"],
   ["단종된 부품|단종 부품|단종된", "2025-04-29-discontinued-replacement-parts-3d-printing"],
   ["부러진 부품|깨진 부품|교체용 부품|교체 부품|고장 난 부품|고장 난 생활용품 부품", "2025-07-16-broken-replacement-part-3d-printing"],
