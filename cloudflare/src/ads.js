@@ -1794,6 +1794,7 @@ export function newKeywordBid(suggested, groupBid, maxBid = 0) {
 // 성과가 나쁘다는 판정이 아니라(클릭이 적어 모름) 시험을 3위 자리에서 이어가게 하는 것. 줄인 돈으로 다른 후보도 시험함.
 // 다만 시험할 돈이 다 차서 다른 후보가 기다리는 동안(blocked)에는 두 배가 안 돼도 그 돈의 절반 이상을 혼자 쓰면 낮춤.
 // 예전엔 두 배를 넘지 않는 한 1위에 붙은 하나가 시험할 돈을 몇 주씩 다 차지해도 그대로였고, 왜 그대로인지도 남지 않았음 (12-28).
+// 이때는 3위 예상 입찰가가 없어도 낮춤: 12-28 한 고객은 1~2위인데 예상치가 없거나 지금 입찰가보다 비싸게 나와 계속 못 낮추고 있었음.
 export const TRIAL_COSTLY = 2;
 export const TRIAL_HOG = 0.5;
 // 시험 키워드마다 { 하루 광고비, 낮출 것인지, 아니면 그 이유 }. 광고비 많은 순
@@ -1814,12 +1815,14 @@ export function trialSeats(report, trials, { blocked = false } = {}) {
     if (Number(it.sales) > 0 || Number(it.conv) > 0) return "팔린 적이 있어 자리를 그대로 둠";
     if (dayNum(until) - dayNum(kstToday(Date.parse(a.done_at))) + 1 - (a.paused || 0) < TRIAL_MEASURED_DAYS) return "등록한 지 며칠 안 돼 지켜보는 중";
     if (!(Number(it.rank) > 0 && Number(it.rank) <= 2)) return "이미 비싼 자리(위쪽 두 자리)가 아님";
-    if (!(bid3 > 0)) return "세 번째 자리 예상 입찰가를 못 받았거나 지금 입찰가보다 쌀 것이 없음";
-    if (!(Number(it.bid) > bid3)) return "이미 세 번째 자리 예상 입찰가 이하";
-    if (daily > est * TRIAL_COSTLY || (blocked && daily >= total * TRIAL_HOG)) return "";
+    if (!(Number(it.bid) > BID_FLOOR)) return "지금 입찰가를 모르거나 이미 가장 낮은 입찰가";
+    const hog = blocked && daily >= total * TRIAL_HOG;
+    if (!(bid3 > 0 && Number(it.bid) > bid3)) return hog ? "" : "세 번째 자리 예상 입찰가를 못 받았거나 지금 입찰가보다 쌀 것이 없음";
+    if (daily > est * TRIAL_COSTLY || hog) return "";
     return "어림한 만큼만 쓰는 중";
   };
-  return rows.map((r) => ({ id: r.id, name: r.name, bid3: r.bid3, daily: r.daily, why: whyNot(r) }));
+  // 예상 입찰가가 없거나 지금보다 비싸게 나오면 bid3 = 0: 평소 한 걸음만 낮춤 (실제로 1~2위에 있다는 사실이 예상치보다 확실함)
+  return rows.map((r) => ({ id: r.id, name: r.name, bid3: r.it && r.bid3 < Number(r.it.bid) ? r.bid3 : 0, daily: r.daily, why: whyNot(r) }));
 }
 export const costlyTrials = (report, trials, o = {}) => trialSeats(report, trials, o).filter((t) => !t.why).map(({ id, name, bid3 }) => ({ id, name, bid3 }));
 export function newKeywordDaily(report, itemId) {

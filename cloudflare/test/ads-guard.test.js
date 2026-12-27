@@ -364,6 +364,12 @@ test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 
   assert.equal(A.costlyTrials(hog, trials, { blocked: true }).length, 1);
   assert.equal(A.costlyTrials(rep({ cost: 2500, conv: 1 }), trials, { blocked: true }).length, 0);
   assert.match(A.trialSeats(rep({ cost: 2500, rank: 3.1 }), trials, { blocked: true })[0].why, /비싼 자리/);
+  // 예상치가 없거나 지금 입찰가보다 비싸게 나와도, 실제로 1~2위에서 돈을 혼자 쓰면 평소 한 걸음(20%)만 낮춤. 기다리는 후보가 없으면 그대로
+  for (const p3 of [undefined, { "nkw-t": 1500 }]) {
+    assert.deepEqual(A.costlyTrials(rep({ cost: 2500 }, { pos3Bids: p3 }), trials, { blocked: true }).map((t) => t.bid3), [0]);
+    assert.equal(A.costlyTrials(rep({}, { pos3Bids: p3 }), trials).length, 0);
+  }
+  assert.equal(A.costlyTrials(rep({ cost: 2500, bid: 70 }, { pos3Bids: undefined }), trials, { blocked: true }).length, 0);      // 이미 최저 입찰가
   const other = { ...trials[0], item_name: "큰말", apply_json: JSON.stringify({ objId: "nkw-big", estDaily: 5000 }) };
   assert.equal(A.costlyTrials(hog, [...trials, other], { blocked: true }).length, 0);      // 돈의 절반을 쓰는 것이 아니면 그대로
   // 후보가 있고 줄인 돈이 시험 키워드로 다 찬 날: 실제로 낮추고, 못 낮춘 날은 이유가 막힌 이유 뒤에 남음
@@ -371,12 +377,15 @@ test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 
     VALUES ('5077','naver','nkw-x','줄인말','입찰가 내림',?,?,'auto','bid_down',1,?)`, new Date(Date.now() - 2 * day).toISOString(),
     JSON.stringify({ perDay: { cost: 1000 } }), JSON.stringify({ beforeValue: 1000, afterValue: 700 }));
   const cand = { positiveKeywords: [{ term: "새후보", adgroupId: "grp-t", monthly: 100 }] };
-  for (const [x, want] of [[{ cost: 2500, rank: 3.1 }, 0], [{ cost: 2500 }, 1]]) {
-    const rp = rep(x, cand);
+  for (const [x, want, extra, bid] of [[{ cost: 2500, rank: 3.1 }, 0], [{ cost: 2500 }, 1, {}, 700], [{ cost: 2500 }, 1, { pos3Bids: undefined }, 800]]) {
+    await env.DB.prepare("DELETE FROM ads_actions WHERE op='bid_down' AND item_id='nkw-t'").run();
+    store["nkw-t"].bidAmt = 70; store["nkw-t"].useGroupBidAmt = true;
+    const rp = rep(x, { ...cand, ...extra });
     await A.saveReport(env.DB, "5077", rp, JSON.stringify(rp));
     const h = await runAP(envKeys, env.DB, c, "expand", o);
     assert.equal(h.done.filter((d) => d.op === "bid_down").length, want, JSON.stringify(h));
     assert.equal(h.skipped[0].reason, A.TRIAL_FULL, JSON.stringify(h));
+    if (want) assert.equal(store["nkw-t"].bidAmt, bid);
     if (!want) assert.match(h.skipped.at(-1).reason, /가장 많이 쓰는 시험 키워드: 이미 비싼 자리/);
   }
   await env.DB.prepare("DELETE FROM ads_actions WHERE op='bid_down'").run();
