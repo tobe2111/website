@@ -427,7 +427,7 @@ function jsonld(ctx) {
     }
     // 3D프린팅: 맡길 수 있는 일을 기계가 읽게
     if (path === "/3d-printing/") {
-      svc.serviceType = lang === "en" ? "3D printing service" : "3D프린팅 출력 대행";
+      svc.serviceType = lang === "en" ? ["3D printing service", "3D modeling service"] : ["3D프린팅 출력 대행", "3D 모델링 제작"];
       // 금액은 적지 않는다 (사용자 결정 2026-12-22 '전체 모두'): 화면에서 뺀 시작 가격이 검색 자료에만 남지 않게
       svc.offers = [["3D프린팅", "3D printing", "3D 파일을 올리면 크기 · 소재 · 수량에 맞춘 금액이 회원가입 없이 바로 나옵니다.", "Upload a 3D file and see the price for your size, material and quantity right away. No sign-up."],
         ["3D 모델링 + 프린팅", "3D modeling + printing", "자료(스케치 · 사진 · 도면)를 보고 무료 견적. 수정 무제한.", "Free quote from your sketches, photos or drawings. Unlimited revisions."]].map(([ko, en, dKo, dEn]) => ({
