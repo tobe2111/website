@@ -2234,8 +2234,8 @@
       if (part && blob.size > part) {
         const n = Math.ceil(blob.size / part);
         for (let i = 0; i < n; i++) { save(blob.slice(i * part, (i + 1) * part), `${name}.${String(i + 1).padStart(3, "0")}`); await new Promise((r) => setTimeout(r, 350)); }
-        say(`${L.saved}: ${name}.001 ~ .${String(n).padStart(3, "0")} (${n}${L.files})`);
-      } else { save(blob, name); say(`${L.saved}: ${name} (${fmt(blob.size / 1048576, 2)} MB)${on.length > 1 && !each && !KEEPS[to] ? " · " + L.merged : ""}`); }
+        say(`${L.saved}: ${name}.001 ~ .${String(n).padStart(3, "0")} (${n}${L.files})`); savedTick();
+      } else { save(blob, name); say(`${L.saved}: ${name} (${fmt(blob.size / 1048576, 2)} MB)${on.length > 1 && !each && !KEEPS[to] ? " · " + L.merged : ""}`); savedTick(); }
       root.classList.add("is-done"); offer(true); beacon("export");
     } catch (e) { say(L.fail + (e.message || e), true); }
   }
@@ -2275,6 +2275,9 @@
     box.querySelector("button").onclick = async () => { e.prompt(); await e.userChoice; box.hidden = true; };
   });
   $("[data-go]").addEventListener("click", exportIt);
+  // 저장이 끝나면 내려받기 단추가 잠깐 '저장했어요 ✓'로 바뀐다 (누른 것이 됐는지 단추에서 바로 보이게)
+  const savedTick = () => { const b = $("[data-go]"); if (!b || b.dataset.t) return; const t = b.dataset.t = b.textContent; b.classList.add("is-saved"); b.textContent = EN ? "Saved" : "저장했어요";
+    setTimeout(() => { b.classList.remove("is-saved"); if (/^(Saved|저장했어요)$/.test(b.textContent)) b.textContent = t; delete b.dataset.t; }, 1900); };
   $("[data-png]").addEventListener("click", async () => { if (!info || (!paid && !(await gate()))) return; paid = true; if (dm.on && xt.png) return xt.png(); draw(); cv.toBlob((b) => b && save(b, baseName + ".png"), "image/png"); });
   $("[data-all]").addEventListener("click", () => { parts.forEach((p) => { p.on = true; }); refresh(); });
   $("[data-none]").addEventListener("click", () => { parts.forEach((p) => { p.on = false; }); refresh(); });

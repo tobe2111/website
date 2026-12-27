@@ -5519,3 +5519,19 @@ body.is-tlnear .float { display: none; }
 .tl--tidy .tl__ckbox { display: grid; } .tl--tidy .tl__ckbox .tl__fix { order: -1; }
 .tl--tidy.tl--get .tl__res-b .btn--ghost { display: none; }
 .tl--tidy .tl__side > .tl__was { margin: 0 0 20px; }
+
+/* 도구 화면의 반응 (누를 때만 움직인다): 접은 칸은 부드럽게 열리고, 칸을 바꾸면 새 칸이 살짝 떠오르고, 저장하면 단추에 체크가 그려진다 */
+@keyframes tl-in { from { opacity: 0; transform: translateY(6px); } }
+.tl [data-go].is-saved { background: #1b7a43; border-color: #1b7a43; color: #fff; }
+.tl [data-go].is-saved::after { content: ""; display: inline-block; width: 18px; height: 14px; margin-left: 9px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 7.5 7 12 16 2'/%3E%3C/svg%3E"); animation: tl-draw .32s ease-out; }
+@keyframes tl-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .tl [data-go] { transition: background .2s, border-color .2s; }
+  .tl--tidy .tl__pn:not([hidden]) { animation: tl-in .2s ease-out; }
+  @supports (interpolate-size: allow-keywords) {
+    .tl--tidy .tl__fold { interpolate-size: allow-keywords; }
+    .tl--tidy .tl__fold::details-content { height: 0; overflow: clip; transition: height .28s var(--ease), content-visibility .28s allow-discrete; }
+    .tl--tidy .tl__fold[open]::details-content { height: auto; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .tl [data-go].is-saved::after { animation: none; } }
