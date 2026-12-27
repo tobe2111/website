@@ -1792,23 +1792,36 @@ export function newKeywordBid(suggested, groupBid, maxBid = 0) {
 }
 // 시험 중인 새 키워드 가운데 자리값이 지나친 것: 등록 때 어림의 두 배 넘게 쓰고 · 1~2위이고 · 아직 안 팔렸고 · 3위 예상 입찰가가 지금보다 쌈.
 // 성과가 나쁘다는 판정이 아니라(클릭이 적어 모름) 시험을 3위 자리에서 이어가게 하는 것. 줄인 돈으로 다른 후보도 시험함.
+// 다만 시험할 돈이 다 차서 다른 후보가 기다리는 동안(blocked)에는 두 배가 안 돼도 그 돈의 절반 이상을 혼자 쓰면 낮춤.
+// 예전엔 두 배를 넘지 않는 한 1위에 붙은 하나가 시험할 돈을 몇 주씩 다 차지해도 그대로였고, 왜 그대로인지도 남지 않았음 (12-28).
 export const TRIAL_COSTLY = 2;
-export function costlyTrials(report, trials) {
+export const TRIAL_HOG = 0.5;
+// 시험 키워드마다 { 하루 광고비, 낮출 것인지, 아니면 그 이유 }. 광고비 많은 순
+export function trialSeats(report, trials, { blocked = false } = {}) {
   const pos3 = (report && report.pos3Bids) || {}, items = new Map((Array.isArray(report && report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
-  const until = String((report && report.period && report.period.until) || "").slice(0, 10), out = [];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return out;
-  for (const a of trials) {
+  const until = String((report && report.period && report.period.until) || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return [];
+  const rows = trials.map((a) => {
     let ap = {};
     try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
-    const it = items.get(String(ap.objId || "")), bid3 = Number(pos3[String(ap.objId || "")]) || 0, est = Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY;
-    if (!it || isControl(report, it) || !(bid3 > 0) || !(Number(it.bid) > bid3)) continue;
-    if (Number(it.sales) > 0 || Number(it.conv) > 0 || !(Number(it.rank) > 0 && Number(it.rank) <= 2)) continue;
-    if (dayNum(until) - dayNum(kstToday(Date.parse(a.done_at))) + 1 - (a.paused || 0) < TRIAL_MEASURED_DAYS) continue;
-    if (trialDaily(est, it, report, a.done_at, a.paused || 0) <= est * TRIAL_COSTLY) continue;
-    out.push({ id: String(ap.objId), name: a.item_name, bid3 });
-  }
-  return out;
+    const id = String(ap.objId || ""), est = Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY, it = items.get(id);
+    return { a, id, est, it, bid3: Number(pos3[id]) || 0, name: a.item_name, daily: trialDaily(est, it, report, a.done_at, a.paused || 0) };
+  }).sort((x, y) => y.daily - x.daily);
+  const total = rows.reduce((n, r) => n + r.daily, 0);
+  const whyNot = ({ a, est, it, bid3, daily }) => {
+    if (!it) return "아직 광고비가 거의 없어 지켜보는 중";
+    if (isControl(report, it)) return "실험 대조군이라 그대로 둠";
+    if (Number(it.sales) > 0 || Number(it.conv) > 0) return "팔린 적이 있어 자리를 그대로 둠";
+    if (dayNum(until) - dayNum(kstToday(Date.parse(a.done_at))) + 1 - (a.paused || 0) < TRIAL_MEASURED_DAYS) return "등록한 지 며칠 안 돼 지켜보는 중";
+    if (!(Number(it.rank) > 0 && Number(it.rank) <= 2)) return "이미 비싼 자리(위쪽 두 자리)가 아님";
+    if (!(bid3 > 0)) return "세 번째 자리 예상 입찰가를 못 받았거나 지금 입찰가보다 쌀 것이 없음";
+    if (!(Number(it.bid) > bid3)) return "이미 세 번째 자리 예상 입찰가 이하";
+    if (daily > est * TRIAL_COSTLY || (blocked && daily >= total * TRIAL_HOG)) return "";
+    return "어림한 만큼만 쓰는 중";
+  };
+  return rows.map((r) => ({ id: r.id, name: r.name, bid3: r.bid3, daily: r.daily, why: whyNot(r) }));
 }
+export const costlyTrials = (report, trials, o = {}) => trialSeats(report, trials, o).filter((t) => !t.why).map(({ id, name, bid3 }) => ({ id, name, bid3 }));
 export function newKeywordDaily(report, itemId) {
   const pk = (Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
   if (!pk) return NEW_KEYWORD_MIN_DAILY;
@@ -2750,8 +2763,15 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     }
     // 어림보다 훨씬 많이 쓰는 시험 키워드는 3위 자리 쪽으로 (한 번에 최대 30% · 7일에 한 번, 줄이기만)
     const liveTrials = (await autoTrials(db, client.customer_id)).filter((a) => a.age < TRIAL_DAYS);
-    for (const t of costlyTrials(report, liveTrials)) {
-      if (await recentlyApplied(db, client.customer_id, t.id, true)) continue;
+    // 새 후보가 있는데 시험할 돈이 다 차서 못 넣는 중인가 (자리가 남은 업체 · 심의 업종 아님)
+    const waiting = !regulatedOf(client, report) && liveTrials.length < MAX_TRIALS
+      ? (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead" && !bad.texts.has(String(x.term))) : [];
+    const checks = waiting.map((k) => guard.check(`pos:${k.adgroupId}|${k.term}`, "add_keyword", {}));
+    const blocked = checks.length > 0 && checks.every((g) => !g.ok) && checks.some((g) => g.reason === TRIAL_FULL);
+    let seatNote = "";
+    for (const t of trialSeats(report, liveTrials, { blocked })) {
+      if (t.why) { if (blocked && !seatNote) seatNote = t.why; continue; }
+      if (await recentlyApplied(db, client.customer_id, t.id, true)) { seatNote ||= "이번 주에 이미 자리를 낮춤, 결과를 보는 중"; continue; }
       const rep = { ...report, items: report.items.map((i) => (i && String(i.id) === t.id ? { ...i, verdict: "감액", suggestedBid: t.bid3 } : i)) };
       const o2 = { ...o, tag: "trial" };
       const pv = await applyAction(env, db, client, { itemId: t.id, op: "bid_down", preview: true }, rep, o2);
@@ -2779,6 +2799,8 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       await run(id, "add_keyword", k.term);
     }
     if (!tries) skipped.push(...held.slice(0, AUTO_LIMIT.expand));
+    // 시험할 돈이 막혀 있으면 돈을 가장 많이 쓰는 시험 키워드를 왜 안 낮췄는지도 남김 (조용히 지나가지 않게, 막힌 이유 뒤에 붙임)
+    if (!tries && held.length && seatNote) skipped.push({ name: "시험 자리값", reason: `가장 많이 쓰는 시험 키워드: ${seatNote}` });
   } else if (task === "shift") {
     // 예산 옮기기 (총액 그대로, 매일): 손해 나는 캠페인 하루 예산을 줄인 만큼, 늘 예산이 모자라는 잘 되는 캠페인에 더함.
     // 광고비 합계가 늘지 않아 기본 자동 운영에서 · 켠 뒤 2주에도 함. 줄이기가 성공해야만 올림. 캠페인마다 7일에 한 번(잠금).

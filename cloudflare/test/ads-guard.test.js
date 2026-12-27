@@ -358,6 +358,29 @@ test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 
   assert.equal(A.costlyTrials(rep({}), trials).length, 1);
   for (const [x, extra] of [[{ conv: 1 }], [{ sales: 100 }], [{ rank: 3.1 }], [{ cost: 1500 }], [{ bid: 390 }], [{ experiment: "control" }], [{}, { pos3Bids: undefined }]])
     assert.equal(A.costlyTrials(rep(x, extra), trials).length, 0, JSON.stringify([x, extra]));
+  // 어림의 두 배가 안 돼도, 다른 후보가 기다리는데 시험할 돈의 절반 이상을 혼자 쓰면 낮춤 (팔렸거나 이미 낮은 자리면 그대로 · 이유를 남김)
+  const hog = rep({ cost: 2500 });
+  assert.equal(A.costlyTrials(hog, trials).length, 0);
+  assert.equal(A.costlyTrials(hog, trials, { blocked: true }).length, 1);
+  assert.equal(A.costlyTrials(rep({ cost: 2500, conv: 1 }), trials, { blocked: true }).length, 0);
+  assert.match(A.trialSeats(rep({ cost: 2500, rank: 3.1 }), trials, { blocked: true })[0].why, /비싼 자리/);
+  const other = { ...trials[0], item_name: "큰말", apply_json: JSON.stringify({ objId: "nkw-big", estDaily: 5000 }) };
+  assert.equal(A.costlyTrials(hog, [...trials, other], { blocked: true }).length, 0);      // 돈의 절반을 쓰는 것이 아니면 그대로
+  // 후보가 있고 줄인 돈이 시험 키워드로 다 찬 날: 실제로 낮추고, 못 낮춘 날은 이유가 막힌 이유 뒤에 남음
+  await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5077','naver','nkw-x','줄인말','입찰가 내림',?,?,'auto','bid_down',1,?)`, new Date(Date.now() - 2 * day).toISOString(),
+    JSON.stringify({ perDay: { cost: 1000 } }), JSON.stringify({ beforeValue: 1000, afterValue: 700 }));
+  const cand = { positiveKeywords: [{ term: "새후보", adgroupId: "grp-t", monthly: 100 }] };
+  for (const [x, want] of [[{ cost: 2500, rank: 3.1 }, 0], [{ cost: 2500 }, 1]]) {
+    const rp = rep(x, cand);
+    await A.saveReport(env.DB, "5077", rp, JSON.stringify(rp));
+    const h = await runAP(envKeys, env.DB, c, "expand", o);
+    assert.equal(h.done.filter((d) => d.op === "bid_down").length, want, JSON.stringify(h));
+    assert.equal(h.skipped[0].reason, A.TRIAL_FULL, JSON.stringify(h));
+    if (!want) assert.match(h.skipped.at(-1).reason, /가장 많이 쓰는 시험 키워드: 이미 비싼 자리/);
+  }
+  await env.DB.prepare("DELETE FROM ads_actions WHERE op='bid_down'").run();
+  store["nkw-t"].bidAmt = 70; store["nkw-t"].useGroupBidAmt = true;
   await A.saveReport(env.DB, "5077", rep({}), JSON.stringify(rep({})));
   const r = await runAP(envKeys, env.DB, c, "expand", o);
   assert.deepEqual(r.done.map((d) => [d.op, d.before, d.after]), [["bid_down", 1000, 700]], JSON.stringify(r));
