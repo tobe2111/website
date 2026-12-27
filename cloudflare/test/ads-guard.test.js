@@ -328,8 +328,8 @@ test("조치 효과 · 되돌리기 · 성적표: 광고가 멈춘 날은 빼고
   const bad = { totals: {}, period: { since: "2026-12-01", until: "2026-12-28", days: ["2026-12-28", "2026-12-27"] } };
   await A.saveReport(db, "5079", bad, JSON.stringify(bad));
   // 문장에 날짜 목록이 그대로 들어간 것도 날 수로 (고객이 읽는 글)
-  assert.equal(A.plainDays("최근 ['2026-12-28', '2026-12-27', '2026-12-26']일 광고비"), "최근 3일 광고비");
-  assert.equal(A.plainDays("['가', '나'] 2026-12-28"), "['가', '나'] 2026-12-28");
+  assert.equal(A.plainDays("최근 ['2026-12-28', '2026-12-27', '2026-12-26']일 광고비", 28), "최근 28일 광고비");
+  assert.equal(A.plainDays("['가', '나'] 2026-12-28", 28), "['가', '나'] 2026-12-28");
   // 할 일 표를 못 만든 날이 끼어도 '며칠째'를 이어 셈
   const p1 = { totals: {}, generatedAt: "2026-12-01", plan: [{ id: "down:a", firstSeen: "2026-11-28", title: "t" }] };
   const p2 = { totals: {}, generatedAt: "2026-12-02" };
