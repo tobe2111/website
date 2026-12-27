@@ -175,11 +175,13 @@ export async function urgentOf(db, now = Date.now()) {
   }
   return out;
 }
+// 기간 일수가 숫자가 아닌 리포트는 시작 · 끝 날짜로 다시 셈 (12-27: 분석 쪽 오류로 날짜 목록이 들어와 광고비 한도 계산이 0일로 됨)
+const fixDays = (rep) => (rep.period && !(typeof rep.period.days === "number" && rep.period.days > 0) ? { period: { ...rep.period, days: periodDays({ since: rep.period.since, until: rep.period.until }) } } : {});
 export async function getReport(db, id) {
   const [r, hist] = await Promise.all([D.first(db, "SELECT json, updated_at FROM ads_reports WHERE customer_id=?", String(id)), historyOf(db, id)]);
   if (!r) return null;
   // halted = 광고가 통째로 멈춘 날들. 조치 효과를 '하루 평균'으로 견줄 때 이 날들은 나누는 날 수에서 뺌
-  try { const rep = JSON.parse(r.json); return rep && typeof rep === "object" ? { ...rep, halted: [...haltedDays(hist)] } : rep; } catch { return null; }
+  try { const rep = JSON.parse(r.json); return rep && typeof rep === "object" ? { ...rep, ...fixDays(rep), halted: [...haltedDays(hist)] } : rep; } catch { return null; }
 }
 
 // 화면 · 자동 실행에 내보내는 모양 (옛 KV 대시보드와 같은 키 이름)
