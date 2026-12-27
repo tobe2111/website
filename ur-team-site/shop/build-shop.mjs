@@ -623,7 +623,7 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
     const Q = [];
     if (brand === "adeuk") {
       Q.push(["조립이 어렵나요?", [p.pins === 0 ? `부품이 ${p.parts}개뿐이라 꼬리를 끼우고 받침봉에 올리면 돼요.` : p.parts && `부품 ${p.parts}개에 모두 번호가 있어, 부품 배치 그림의 순서대로 핀을 끼우면 돼요.`, p.glue && `접착제: ${p.glue}.`, p.time && `조립 시간: ${p.time}.`, p.age && `권장: ${p.age}.`].filter(Boolean).join(" ")]);
-      if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, 실물의 ${p.scale}` : ""}${p.realLen ? `. 실제 ${p.name}는 ${p.realLen}예요` : ""}.`]);
+      if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, ${/^기본판/.test(p.scale) ? "" : "실물의 "}${p.scale}` : ""}${p.realLen ? `. 실제 ${p.name}는 ${p.realLen}예요` : ""}.`]);
       if ((p.colors || []).length) Q.push(["색상은 어떻게 고르나요?", `구매 상자에서 ${p.colors.join(" · ")} 중에 골라요. 받침판은 모든 색상에서 검정이에요.`]);
     } else if (p.size) Q.push(["크기가 얼마나 되나요?", `지름 ${p.size.split("×")[0]} × 높이 ${p.size.split("×")[1] || ""} mm 예요.`]);
     Q.push(["언제 받을 수 있나요?", (brand === "adeuk" ? "주문 제작 상품이라 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고). 우체국 택배로 보내 드려요. " : "") + "주문을 받은 뒤 하나씩 만들고 검수해서 보내요. 발송 예정 기간은 위 구매 상자에 적혀 있고, 보내는 날 택배사와 송장 번호를 문자로 알려 드려요."]);
