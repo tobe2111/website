@@ -15,6 +15,10 @@ import { ONREAL } from "./ondeung-real.mjs";
 const plMm = (t) => (!t ? "" : !/\d\s*×/.test(t) ? t : /\(/.test(t) ? t.replace(/\s*\(/, " mm (") : t + " mm");
 // 2026-12-22 사장님: 쇼핑몰 손님 화면에 3D 프린팅 얘기를 쓰지 않는다. 상품표(catalog.json)의 제작 용어도 여기서 거른다
 // 손님에게 필요 없는 제작 메모(도면 판 번호 · 계산 근거 · 부품 코드 · 등급)를 뺀다
+// 사양표의 핀 줄: "21개 — A핀 …, B핀 … — 그 밖에 …" 를 종류마다 한 줄로 (글은 그대로, 줄만 나눈다)
+const pinRows = (v) => { const [n, d, more] = v.split(" — "); return `<b class="axpin__n">${esc(n)}</b>` + [...d.split(/, (?=(?:작은 )?[A-Z](?:\([A-Z]\))?(?:핀|봉)[ (])/), more].filter(Boolean).map((x) => `<span class="axpin">${esc(x)}</span>`).join(""); };
+// 숫자와 단위가 줄 끝에서 갈라지지 않게 (약 280 g, 566 mm, 5,000만 년 전)
+const keep = (v) => v.replace(/약 (?=\d)/g, "약\u00a0").replace(/(\d) (?=(?:mm|cm|m|g)(?![a-z]))/g, "$1\u00a0").replace(/년 전/g, "년\u00a0전").replace(/만 년/g, "만\u00a0년").replace(/억 (?=\d)/g, "억\u00a0");
 const memo = (t) => String(t || "").replace(/\s*\([^)]*\brev[^)]*\)/g, "").replace(/레진 키 [A-Z]{2}-\d+, /g, "").replace(/\s*\((?:L등급[^)]*|통일 규격)\)/g, "").replace(/,\s*L등급/g, "").trim();
 const plNote = (t) => String(t || "").replace(/밤부\s*/g, "").replace(/FDM\s*/g, "").replace(/\s*직접 출력/g, "").replace(/\(?채움\s*\d+\s*%\)?,?\s*/g, "").replace(/^2단, /, "2단 구성, ").replace(/,\s*$/, "").trim();
 const noPrint = (t) => String(t || "").replace(/한 번에 뽑음/g, "한 번에 빚음").replace(/직접 뽑아/g, "하나씩 빚어").replace(/따로 뽑아/g, "따로 빚어");
@@ -278,7 +282,7 @@ ${lifeA()}
 <section class="axw axfeat" aria-label="아득의 특징"><div class="axfeat__g">
 <div class="axtile axtile--big axr"><p class="axtile__k">접착제</p><p class="axtile__num"><span class="ax-shine">0</span></p><p>풀도, 마를 때까지 기다릴 시간도 필요 없어요. 모든 뼈를 스테인리스 핀과 끼움으로 맞춰요.</p></div>
 <div class="axtile axr"><p class="axtile__k">번호 새긴 뼈</p><p class="axtile__num">${txParts}<small>개</small></p><p>티라노사우루스 기준. 부품마다 번호가 새겨져 있어 그림 순서대로 끼우면 돼요.</p></div>
-<div class="axtile axr"><p class="axtile__k">실제 골격 비율</p><p class="axtile__num">1:${esc(String(tx.scale || "").match(/1\s*:\s*(\d+)/)?.[1] || "10")}</p><p>표본의 비율을 따라 줄이고, 작은 뼈까지 나눠 만들었어요. 받침판에는 학명과 시대를 새겼어요.</p></div></div></section>
+<div class="axtile axr"><p class="axtile__k">실제 골격 비율</p><p class="axtile__num">1:${Math.round((tx.real.lenM * 1000) / tx.dims[0])}</p><p>표본의 비율을 따라 줄이고, 작은 뼈까지 나눠 만들었어요. 받침판에는 학명과 시대를 새겼어요.</p></div></div></section>
 `,
   });
   for (const p of A) adeukPage(p);
@@ -411,7 +415,7 @@ ${realSec}
 ${shots}
 <div class="axw axfs"><details class="axf"><summary>받침판</summary>${plateSec}</details>
 <details class="axf"><summary>사양</summary><section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">아득 소장품 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>${p.sci ? `<p class="axspec__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
-<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section></details>
+<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${k === "스테인리스 핀" ? pinRows(v) : esc(keep(v))}</dd></div>`).join("")}</dl></div></section></details>
 <details class="axf"><summary>조립 순서</summary><section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
 <li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}${p.pins === 0 ? "와 받침봉을" : "와 핀을"} 확인해요.</p></li>
 <li class="axtile axr"><span>2</span><h3>번호대로 끼우기</h3><p>${p.pins === 0 ? "꼬리를 몸통 홈에 맞춰 눌러 끼워요." : "배치 그림의 번호 순서대로 핀을 꽂아 뼈를 이어요."} 접착제는 쓰지 않아요.</p></li>
