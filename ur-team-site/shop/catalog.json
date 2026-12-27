@@ -71,6 +71,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/ankylosaurus/manual.webp",
@@ -223,6 +247,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/brachiosaurus-quadruped/manual.webp",
@@ -299,6 +347,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/brachiosaurus-rearing/manual.webp",
@@ -375,6 +447,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "",
@@ -527,6 +623,24 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/deinonychus/manual.webp",
@@ -587,7 +701,7 @@
      "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/diplodocus/13",
+     "f": "/assets/shop/adeuk/diplodocus/25",
      "w": 1600,
      "h": 1067,
      "cap": "머리 디테일"
@@ -603,6 +717,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "",
@@ -679,6 +817,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/giganotosaurus/manual.webp",
@@ -831,6 +993,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/woolly-mammoth/manual.webp",
@@ -907,6 +1093,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/quetzalcoatlus/manual.webp",
@@ -1031,32 +1241,58 @@
    "statusNote": "",
    "photos": [
     {
-     "f": "/assets/shop/adeuk/spinosaurus/01",
+     "f": "/assets/shop/adeuk/spinosaurus/11",
      "w": 1600,
      "h": 1067,
-     "cap": "박물관 전시",
-     "alt": "받침판 위에 선 스피노사우루스 화석 골격 전체"
+     "cap": "박물관 전시"
     },
     {
-     "f": "/assets/shop/adeuk/spinosaurus/02",
+     "f": "/assets/shop/adeuk/spinosaurus/12",
      "w": 1600,
      "h": 1067,
-     "cap": "등 돛 디테일",
-     "alt": "등에 부채처럼 솟은 가시뼈와 갈비뼈"
+     "cap": "스튜디오"
     },
     {
-     "f": "/assets/shop/adeuk/spinosaurus/03",
+     "f": "/assets/shop/adeuk/spinosaurus/13",
      "w": 1600,
      "h": 1067,
-     "cap": "머리 디테일",
-     "alt": "길고 뾰족한 주둥이와 이빨"
+     "cap": "머리 디테일"
     },
     {
-     "f": "/assets/shop/adeuk/spinosaurus/04",
+     "f": "/assets/shop/adeuk/spinosaurus/14",
      "w": 1600,
      "h": 1067,
-     "cap": "서재",
-     "alt": "나무 책상 위에 놓인 스피노사우루스 화석 골격"
+     "cap": "받침판과 받침봉"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/17",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "",
@@ -1133,6 +1369,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/stegosaurus/manual.webp",
@@ -1285,6 +1545,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/triceratops/manual.webp",
@@ -1437,6 +1721,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/t-rex-roaring/manual.webp",
@@ -1589,6 +1897,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "/assets/shop/adeuk/t-rex/manual.webp",
@@ -1741,6 +2073,30 @@
      "w": 1600,
      "h": 1067,
      "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/21",
+     "w": 1600,
+     "h": 1067,
+     "cap": "정면에서 비스듬히 본 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/22",
+     "w": 1600,
+     "h": 1067,
+     "cap": "반대쪽 옆모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/23",
+     "w": 1600,
+     "h": 1067,
+     "cap": "발 가까이"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/24",
+     "w": 1600,
+     "h": 1067,
+     "cap": "갈비와 등뼈 가까이"
     }
    ],
    "manual": "",
