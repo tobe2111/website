@@ -1747,34 +1747,84 @@ const SHIP = { cj: ["CJ대한통운", "https://trace.cjlogistics.com/next/tracki
   hanjin: ["한진택배", "https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2="], lotte: ["롯데택배", "https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo="],
   logen: ["로젠택배", "https://www.ilogen.com/web/personal/trace/"], quick: ["퀵 · 직접 전달", ""] };
 const payable = (env) => !!(String(env.TOSS_CLIENT_KEY || "").trim() && String(env.TOSS_SECRET_KEY || "").trim());
+// 관리자 '입금 안내' 글에서 은행 · 계좌번호 · 예금주를 나눈다(손님 화면의 '복사' 단추용). 못 나누면 null → 적은 글을 그대로 보여 준다. 계좌번호는 공개 저장소에 적지 않는다
+function bankOf(t) {
+  const s = String(t || "").replace(/\s+/g, " ").trim(), no = (s.match(/\d[\d-]{8,}\d/g) || []); if (no.length !== 1) return null;
+  const rest = s.replace(no[0], " "), bk = (rest.match(/[가-힣A-Za-z]+(?:은행|뱅크)|농협|신협|수협|새마을금고|우체국/) || [""])[0];
+  const who = rest.replace(bk, " ").replace(/예금주|계좌번호|계좌|은행/g, " ").replace(/^[\s:,·/|(]+|[\s:,·/|]+$/g, "").replace(/\s+/g, " ").trim(), w = /\)$/.test(who) && !who.includes("(") ? who.slice(0, -1).trim() : who;
+  return w.length > 24 ? null : { bank: bk, no: no[0], who: w };
+}
+// 견적서 화면 (2026-12-27 사장님이 고른 '밝은 버전' 시안): 왼쪽 금액 · 오른쪽 결제, 휴대폰은 위아래. PDF · 인쇄는 화면과 다른 A4 서류(.pr)로 나온다
+const QDOC_CSS = `*{box-sizing:border-box}:root{--e:cubic-bezier(.22,.8,.2,1);--m:#646b75;--ln:#dfe3e8}body{margin:0;background:#fff;color:#0f1216;font:15px/1.6 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}a{color:inherit;text-underline-offset:4px}button{font:inherit;letter-spacing:inherit;cursor:pointer;color:inherit}:focus-visible{outline:2px solid #1747e6;outline-offset:3px}.num{font-variant-numeric:tabular-nums}.vh,.hp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.w{display:grid;grid-template-columns:44% 56%;min-height:100vh}.l{background:#f4f5f7;padding:40px 56px 40px 40px;display:flex;justify-content:flex-end}.l>div{width:100%;max-width:420px}.r{padding:40px 40px 56px 72px}.r>div{max-width:440px;margin-top:64px}
+.top{display:flex;justify-content:space-between;align-items:center}.top img{display:block;height:20px;width:auto}.lk{border:0;background:none;padding:6px 0;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.who{margin-top:76px;font-size:16px;font-weight:400;color:var(--m)}.amt{display:flex;align-items:baseline;font-size:60px;font-weight:700;letter-spacing:-.045em;line-height:1.2;white-space:nowrap}.amt>span:not(.vh){display:inline-block;overflow:hidden;padding-right:.045em;margin-right:-.045em}.amt i{display:inline-block;font-style:normal;animation:up .7s var(--e) both;animation-delay:calc(var(--i)*45ms + 80ms)}.amt small{font-size:.54em;font-weight:500;margin-left:4px;animation:fd .5s .5s both}@keyframes up{from{transform:translateY(105%)}}@keyframes fd{from{opacity:0}}
+.til{font-size:14px;color:var(--m);margin-top:6px}.item{display:none}.x{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:0fr;transition:grid-template-rows .38s var(--e)}.x>div{overflow:hidden;visibility:hidden;opacity:0;transition:opacity .25s,visibility .38s}.x.on{grid-template-rows:1fr}.x.on>div{visibility:visible;opacity:1}
+.its{margin-top:36px;border-top:1px solid #d5dae1}.its li{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid #d5dae1}.its b{display:block;font-weight:600}.its div span{font-size:13px;color:var(--m)}.its li>span{white-space:nowrap}.sum{padding:12px 0}.sum div{display:flex;justify-content:space-between;font-size:14px;color:var(--m);padding:3px 0}.vin{font-size:13px;color:var(--m)}.no{margin-top:14px;font-size:13px;color:var(--m)}
+h2{font-size:24px;line-height:1.35;letter-spacing:-.03em}.seg{position:relative;display:grid;grid-template-columns:1fr 1fr;margin-top:20px;padding:4px;background:#eef0f3;border-radius:6px}.seg:before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(15,18,22,.16);transition:transform .34s var(--e)}.bank .seg:before{transform:translateX(100%)}.seg button{position:relative;height:50px;border:0;background:none;font-weight:600;font-size:16px;color:#5a616b;transition:color .2s}.seg [aria-pressed=true]{color:#0f1216}
+.hint{margin-top:12px;font-size:14px;color:var(--m)}.ck{display:flex;gap:10px;align-items:center;margin-top:14px;cursor:pointer}.ck input{appearance:none;flex:none;width:22px;height:22px;margin:0;border:1.5px solid #8a919b;border-radius:4px;background:#fff center/100% no-repeat;transition:background-color .2s,border-color .2s}.ck input:checked{border-color:#1747e6;background-color:#1747e6;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M5 10.4l3.3 3.3L15 7'/%3E%3C/svg%3E")}
+.f{display:block;font-size:13px;color:var(--m);margin-top:14px}.ln{display:block;width:100%;border:0;background:linear-gradient(#1747e6,#1747e6) 0 100%/0 2px no-repeat,linear-gradient(#8a919b,#8a919b) 0 100%/100% 1px no-repeat;padding:7px 0 9px;font:inherit;font-size:16px;color:#0f1216;border-radius:0;outline:0;resize:none;transition:background-size .35s var(--e)}.ln:focus{background-size:100% 2px,100% 1px}.ln::placeholder{color:#6f7680}
+.pay{position:relative;width:100%;height:58px;margin-top:20px;border:0;border-radius:4px;background:#1747e6;color:#fff;font-size:17px;font-weight:700;transition:transform .15s,background .2s;overflow:hidden}.pay:hover{background:#0f36b8}.pay:active,.sec:active{transform:scale(.985)}.pay.ld{pointer-events:none}.pay span{display:inline-block}.sw,.v{animation:sw .4s var(--e)}@keyframes sw{from{transform:translateY(12px);opacity:0}}.pay.ld:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:rgba(255,255,255,.75);transform-origin:0;animation:bar 2.4s var(--e) both}@keyframes bar{from{transform:scaleX(0)}}
+.pmsg{font-size:14px;color:#a32020}.pmsg:not(:empty){margin-top:10px}.sec{display:flex;justify-content:center;align-items:center;width:100%;min-height:52px;margin-top:10px;border:0;border-radius:4px;background:#eef0f3;font-weight:600;text-decoration:none;transition:transform .15s,background .2s}.sec:hover{background:#e3e6eb}.warn{margin-bottom:18px;color:#a32020;font-weight:600}.note{margin-bottom:18px;color:#11683a;font-weight:600}.memo{margin-top:24px;font-size:14px;color:#353b44;white-space:pre-line}.help{margin-top:26px;padding-top:18px;border-top:1px solid var(--ln);font-size:14px;color:var(--m)}.help a{display:inline-block;color:#0f1216;font-weight:600;margin-left:12px}
+.okm{width:52px;height:52px;display:block;margin-bottom:16px}.okm circle{fill:#1747e6;transform-origin:26px 26px;animation:pop .5s var(--e) both}.okm path{fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:32;animation:dr .45s .3s var(--e) both}@keyframes pop{from{transform:scale(.4);opacity:0}}@keyframes dr{from{stroke-dashoffset:32}}
+.acc{margin-top:22px;border-top:2px solid #0f1216;margin-bottom:18px}.acc div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:13px 0;border-bottom:1px solid var(--ln)}.acc span{flex:none;font-size:14px;color:var(--m)}.acc b{font-size:16px;font-weight:600;text-align:right}.raw{padding:14px 0;border-bottom:1px solid var(--ln);white-space:pre-line;font-weight:600}.cp{display:inline-block;border:0;background:none;color:#1747e6;font-weight:600;font-size:14px;min-width:52px;padding:4px 0 4px 10px;text-align:right}.cp.y{color:#11683a}
+.flow{margin-top:28px;margin-bottom:8px}.flow li{position:relative;padding:0 0 20px 30px}.flow li:before{content:"";position:absolute;left:0;top:6px;width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid #c9ced6;z-index:1}.flow li:not(:last-child):after{content:"";position:absolute;left:5px;top:12px;bottom:-6px;width:1px;background:#c9ced6}.flow .on:before{border-color:#1747e6;background:#1747e6;animation:ring .9s .8s 2}.flow b{font-weight:600}.flow p{font-size:14px;color:var(--m)}@keyframes ring{from{box-shadow:0 0 0 0 rgba(23,71,230,.4)}to{box-shadow:0 0 0 11px rgba(23,71,230,0)}}
+.fold{margin-top:22px}.fold>.lk{color:#353b44}.sm{font-size:13px;color:var(--m);margin-top:12px}.chk{margin-top:18px;border-top:1px solid #d5dae1;padding-top:12px;font-size:14px}.chk summary{cursor:pointer;font-weight:600}.chk li{padding:10px 0}.chk li b{display:block;font-weight:600}.good{color:#11683a;font-weight:600}.bad{color:#8f4a00;font-weight:600}
+.pr{position:absolute;left:-9999px;top:0;width:680px}.pt{display:flex;justify-content:space-between;align-items:flex-end}.pt>b{font-size:38px;line-height:1.1;letter-spacing:-.04em}.pm{margin-top:20px;font-size:13px}.pm span{color:var(--m);margin:0 8px 0 24px}.pm span:first-child{margin-left:0}.pp{display:grid;grid-template-columns:1fr 1.4fr;gap:24px;margin-top:32px;padding-top:16px;border-top:2px solid #0f1216;font-size:13px}.pp span{color:var(--m)}.pp b{display:block;font-size:17px;margin:2px 0 4px}.pr table{width:100%;border-collapse:collapse;margin-top:36px;font-size:14px}.pr th{font-size:13px;color:var(--m);font-weight:500;text-align:left;padding:0 0 9px;border-bottom:1px solid #0f1216}.pr td{padding:13px 0;border-bottom:1px solid var(--ln)}.pr .n{text-align:right;white-space:nowrap;padding-left:14px}.pr tr{break-inside:avoid}.ps{width:310px;margin:18px 0 0 auto;font-size:14px;break-inside:avoid}.ps div{display:flex;justify-content:space-between;padding:4px 0}.ps .pg{margin-top:10px;padding-top:12px;border-top:1px solid #0f1216;align-items:baseline;font-weight:700}.pg b{font-size:23px;letter-spacing:-.02em}
+@media(min-width:801px){.wide{grid-template-rows:1fr}.wide>div{visibility:visible;opacity:1}}
+@media(max-width:800px){.w{display:block;min-height:0}.l{display:block;padding:20px 20px 8px}.l>div,.r>div{max-width:none}.top img{height:18px}.who{margin-top:30px;font-size:15px}.amt{font-size:min(46px,12vw)}.item{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;border:0;border-top:1px solid #d5dae1;background:none;text-align:left;margin-top:20px;padding:14px 0;font-weight:600;font-size:16px;line-height:1.45}.item em{font-style:normal;font-weight:400;font-size:14px;color:var(--m);margin-left:8px;white-space:nowrap}.chev{flex:none;width:8px;height:8px;border-right:1.6px solid;border-bottom:1.6px solid;transform:translateY(-2px) rotate(45deg);margin:0 5px;transition:transform .3s var(--e)}[aria-expanded=true] .chev{transform:translateY(2px) rotate(225deg)}.its{margin-top:0}.no{padding-bottom:10px}.chk{margin:0;padding-bottom:12px}.r{padding:28px 20px 40px}.r>div{margin-top:0}h2{font-size:21px}.seg{margin-top:16px}}
+@media print{@page{size:A4;margin:16mm 15mm}.w{display:none}.pr{position:static;width:auto}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}`;
 function qdocPage(q, id, bank, msg, env, asked, bizMsg, againMsg) {
-  const sm = qdocSum(q), exp = q.at + (q.validDays || 14) * 86400e3, expired = Date.now() > exp && !q.acceptedAt, d = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
-  const rows = (q.items || []).map((it) => `<tr><td>${h(it.name)}</td><td class="n">${won0(it.qty)}</td><td class="n">${won0(it.price)}</td><td class="n">${won0(it.qty * it.price)}</td></tr>`).join("");
-  const track = `<p class="s">진행 상황은 <a href="/order/?no=${encodeURIComponent(q.no)}">주문 조회</a>에서 견적 번호와 연락처 뒷자리 4자리로 언제든 확인하실 수 있습니다.</p>`;
-  const done = q.paidAt ? `<div class="ok"><b>결제가 완료되었습니다 (${d(q.paidAt)})</b><p>${h(q.payment && q.payment.method || "카드")} ${won0(sm.total)}원${q.payment && q.payment.receipt ? ` · <a href="${h(q.payment.receipt)}" target="_blank" rel="noopener">영수증 보기</a>` : ""}</p><p>파일을 다시 확인한 뒤 제작을 시작하고 연락드립니다.</p>${track}</div>`
-    : q.acceptedAt ? `<div class="ok"><b>주문이 확정되었습니다 (${d(q.acceptedAt)})</b>${bank ? `<p>${h(bank).replace(/\n/g, "<br>")}</p>` : ""}<p>입금이 확인되면 제작을 시작하고 연락드립니다.</p>${track}</div>` : "";
-  const canPay = env && payable(env) && !q.paidAt && !expired && sm.total >= 100;
-  const payBtn = canPay ? `<button type="button" class="card" id="pay">카드로 바로 결제 (${won0(sm.total)}원)</button><p class="s" id="payMsg"></p>
-<script src="https://js.tosspayments.com/v2/standard"></script><script>document.getElementById("pay").onclick=async function(){var m=document.getElementById("payMsg");try{m.textContent="결제 창을 여는 중…";
-var p=TossPayments(${JSON.stringify(String(env.TOSS_CLIENT_KEY).trim())}).payment({customerKey:TossPayments.ANONYMOUS});
-await p.requestPayment({method:"CARD",amount:{currency:"KRW",value:${sm.total}},orderId:${JSON.stringify("Q" + id.slice(0, 20) + "-")}+Date.now().toString(36),orderName:${JSON.stringify(("유어팀 견적 " + q.no).slice(0, 90))},
-customerName:${JSON.stringify(String(q.customer || "").slice(0, 40))},successUrl:location.origin+"/q/${h(id)}/paid",failUrl:location.origin+"/q/${h(id)}?fail=1"});}catch(e){m.textContent=(e&&e.message)||"결제를 시작하지 못했습니다.";}};</script>` : "";
-  const act = (q.acceptedAt || q.paidAt || expired) ? (expired ? "" : (q.paidAt ? "" : payBtn))
-    : `${payBtn}<form method="post" action="/q/${h(id)}/accept"><button${canPay ? ' class="alt"' : ""}>${canPay ? "계좌이체로 주문 확정" : "이 견적으로 주문 확정"}</button></form><p class="s">${canPay ? "카드로 결제하거나, 계좌이체로 주문을 확정하면 입금 안내가 나옵니다." : "주문을 확정하면 입금 안내가 나옵니다."} 궁금한 점은 <a href="${ORG.kakao}">카카오톡</a> · ${ORG.phone} 으로 연락 주세요.</p>`;
+  const sm = qdocSum(q), exp = q.at + (q.validDays || 14) * 86400e3, expired = Date.now() > exp && !q.acceptedAt, tot = won0(sm.total), items = q.items || [], b = q.biz;
+  const d = (ms) => { const t = new Date(ms + 9 * 3600e3); return `${t.getUTCFullYear()}년 ${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일`; };
+  const canPay = env && payable(env) && !q.paidAt && !expired && sm.total >= 100, open = !q.paidAt && !q.acceptedAt && !expired, js = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+  const who = b ? `${h(b.name)} 견적 금액` : q.customer ? `${h(q.customer)} 님의 견적 금액` : "견적 금액";
+  const memo = q.memo ? `<p class="memo">${h(q.memo)}</p>` : "", vin = q.vatIncluded ? `<p class="vin">품목 금액은 부가세를 포함한 값입니다.</p>` : "";
+  const track = `<a class="sec" href="/order/?no=${encodeURIComponent(q.no)}">주문 진행 상황 보기</a><p class="hint">견적 번호와 연락처 뒷자리 4자리로 언제든 확인하실 수 있어요.</p>`;
+  const flow = (a, t) => `<ul class="flow"><li class="on"><b>${a}</b><p>${t}</p></li><li><b>제작</b><p>시작할 때 연락드려요</p></li><li><b>택배 발송</b><p>보내기 전에 사진으로 확인해요</p></li></ul>`;
+  const ok = `<svg class="okm" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26"/><path d="M16 27l7 7 13-15"/></svg>`, row = (a, v) => `<div><span>${a}</span><b class="num">${v}</b></div>`, cp = (v) => `<button type="button" class="cp" data-cp="${h(v)}">복사</button>`;
+  const A = bankOf(bank), P = q.payment || {};
+  const taxOn = b && b.tax, tv = (k) => h((b && b[k]) || "");
+  const body = q.paidAt ? `${ok}<h2>결제가 끝났어요.<br>이제 제작을 준비할게요</h2><div class="acc">${row("결제일", d(q.paidAt))}${row("결제 방법", h(P.method || "카드"))}${P.receipt ? row("영수증", `<a class="cp" href="${h(P.receipt)}" target="_blank" rel="noopener">보기</a>`) : ""}</div>${track}${flow("파일 확인", "담당자가 한 번 더 봐요")}`
+    : q.acceptedAt ? `${ok}<h2>주문이 확정됐어요.${bank ? "<br>아래 계좌로 입금해 주세요" : "<br>입금 계좌를 연락드릴게요"}</h2><div class="acc">${A ? (A.bank ? row("은행", h(A.bank)) : "") + row("계좌번호", h(A.no) + cp(A.no)) + (A.who ? row("예금주", h(A.who)) : "") : bank ? `<p class="raw">${h(bank)}</p>` : ""}${row("금액", tot + "원" + cp(String(sm.total)))}</div>${canPay ? `<button type="button" class="sec" data-card>카드로 결제할게요</button><p class="pmsg" id="payMsg" role="status"></p>` : ""}${flow("입금 확인", "확인하면 연락드려요")}${track}`
+    : expired ? qdocAgainBox(id, q, againMsg)
+    : `<h2>${canPay ? "결제 방법을 골라 주세요" : "이대로 진행할까요?"}</h2>${canPay ? `<div class="seg"><button type="button" data-m="0" aria-pressed="true">카드</button><button type="button" data-m="1" aria-pressed="false">계좌이체</button></div>` : ""}<p class="hint" id="hint">${canPay ? "결제하면 바로 주문이 확정돼요" : "주문하면 입금 계좌를 바로 알려 드려요"}</p>
+<div class="x${canPay ? "" : " on"}" id="bankx"><div><form id="bankf" method="post" action="/q/${h(id)}/accept"><label class="ck"><input type="checkbox" name="tax" value="1" id="tax"${taxOn ? " checked" : ""}>세금계산서가 필요해요</label><div class="x${taxOn ? " on" : ""}" id="taxx"><div><label class="f">상호<input class="ln" name="name" maxlength="60" value="${tv("name")}" autocomplete="organization"></label><label class="f">사업자등록번호<input class="ln" name="no" maxlength="14" inputmode="numeric" placeholder="000-00-00000" value="${h(b ? bizNoFmt(b.no) : "")}"></label><label class="f">세금계산서 받을 이메일<input class="ln" type="email" name="email" maxlength="80" value="${tv("email")}" autocomplete="email"></label></div></div></form></div></div>
+<button type="button" class="pay" id="pay"><span>${canPay ? `${tot}원 결제하기` : "이 견적으로 주문 확정"}</span></button><p class="pmsg" id="payMsg" role="status"></p>`;
   return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>견적서 ${h(q.no)} | ${ORG.name}</title>
-<style>body{margin:0;background:#f4f5f7;color:#0f1216;font:15px/1.6 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}main{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dfe3e8;padding:32px}
-h1{font-size:24px;margin:0 0 4px}.m{color:#646b75;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{padding:10px 8px;border-bottom:1px solid #dfe3e8;text-align:left}th{font-size:13px;color:#646b75;border-bottom:1px solid #0f1216}.n{text-align:right;font-variant-numeric:tabular-nums}
-.tot td{font-weight:700;border-top:2px solid #0f1216}.g{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px;font-size:14px}.g b{display:block;font-size:12px;color:#646b75}button{margin-top:22px;width:100%;min-height:52px;border:0;border-radius:4px;background:#1747e6;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
-.s{font-size:13px;color:#646b75}.ok{margin-top:20px;padding:16px;background:#eaf6ef;border-left:3px solid #11683a}.warn{margin-top:20px;color:#a32020;font-weight:600}.memo{margin-top:16px;padding:12px;background:#f4f5f7;white-space:pre-wrap;font-size:14px}
-.p{margin-top:14px;font-size:13px;background:none;color:#1747e6;width:auto;min-height:0;padding:0;text-decoration:underline}button.alt{background:#fff;color:#1747e6;border:1px solid #1747e6;margin-top:10px}button.card{background:#0f1216}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.top .pdf{margin:0;flex:none;border:1px solid #1747e6;border-radius:4px;padding:6px 12px;text-decoration:none;font-weight:600}@media print{body{background:#fff}main{border:0;margin:0}button,form,.p{display:none}}@media(max-width:600px){main{margin:0;padding:20px}.g{grid-template-columns:1fr}}</style></head>
-<body><main><div class="top"><h1>견적서</h1><button type="button" class="p pdf" onclick="print()">PDF 저장 · 인쇄</button></div><p class="m">견적 번호 ${h(q.no)} · 작성일 ${d(q.at)} · 유효 기간 ${d(exp)}까지</p>${msg ? `<p class="warn">${h(msg)}</p>` : ""}
-<div class="g"><div><b>받는 분</b>${q.biz ? `${h(q.biz.name)}${q.biz.ceo ? ` (대표 ${h(q.biz.ceo)})` : ""}<br>사업자등록번호 ${h(bizNoFmt(q.biz.no))}${q.biz.who ? `<br>담당 ${h(q.biz.who)}` : ""}${q.biz.email ? `<br>${h(q.biz.email)}` : ""}${q.biz.tax ? `<br><span class="s">세금계산서 발행 요청</span>` : ""}` : h(q.customer || "")}</div><div><b>공급자</b>${ORG.name} (대표 ${ORG.ceo}) · 사업자등록번호 ${ORG.biz}<br>${ORG.addr}<br>${ORG.phone} · ${ORG.email}</div></div>
-<table><thead><tr><th>품목</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th></tr></thead><tbody>${rows}
-<tr><td colspan="3">공급가액</td><td class="n">${won0(sm.supply)}원</td></tr><tr><td colspan="3">부가세 (10%)</td><td class="n">${won0(sm.vat)}원</td></tr><tr class="tot"><td colspan="3">합계</td><td class="n">${won0(sm.total)}원</td></tr></tbody></table>
-${q.memo ? `<div class="memo">${h(q.memo)}</div>` : ""}${qdocCheckBox(q)}${q.rfq ? `<p class="memo" style="background:#f5f8ff">입점 출력소들의 견적도 받고 있어요. 견적이 오면 알림톡(또는 문자)으로 알려 드려요. <a href="/rfq/${h(q.rfq)}">출력소 견적 비교 보기</a></p>` : ""}${done}${qdocAgainBox(id, q, againMsg)}${!expired || q.paidAt || q.acceptedAt ? qdocBizBox(id, q, bizMsg) : ""}${!q.paidAt && !expired ? qdocAskBox(id, q, asked) : ""}${act}${!q.acceptedAt && !q.paidAt ? "" : ""}<button type="button" class="p" onclick="print()">인쇄 · PDF 로 저장</button></main></body></html>`,
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><style>${QDOC_CSS}</style></head>
+<body${open && !canPay ? ' class="bank"' : ""}><main class="w"><section class="l"><div><div class="top"><img src="/assets/img/urteam_black.webp" alt="유어팀" width="106" height="20"><button type="button" class="lk" onclick="print()">PDF 저장</button></div>
+<h1 class="who">${q.paidAt ? "결제하신 금액" : q.acceptedAt ? "입금하실 금액" : who}</h1><p class="amt"><span class="vh">${tot}원</span>${[...tot].map((c, i) => `<span aria-hidden="true"><i style="--i:${i}">${c}</i></span>`).join("")}<small aria-hidden="true">원</small></p>
+<p class="til">부가세 포함${open ? `, ${d(exp)}까지` : expired ? `, ${d(exp)}에 유효 기간이 지났어요` : ""}</p>
+<button type="button" class="item" data-x="items" aria-expanded="false"><span>${h((items[0] && items[0].name) || "견적 내용")}${items.length > 1 ? `<em>외 ${items.length - 1}가지</em>` : items[0] && +items[0].qty > 1 ? `<em>${won0(items[0].qty)}개</em>` : ""}</span><i class="chev"></i></button>
+<div class="x wide" id="items"><div><ul class="its num">${items.map((it) => `<li><div><b>${h(it.name)}</b>${+it.qty > 1 ? `<span>${won0(it.qty)}개, 개당 ${won0(it.price)}원</span>` : ""}</div><span>${won0(it.qty * it.price)}원</span></li>`).join("")}</ul><div class="sum num"><div><span>공급가액</span><span>${won0(sm.supply)}원</span></div><div><span>부가세 10%</span><span>${won0(sm.vat)}원</span></div></div>${vin}<p class="no">견적 번호 ${h(q.no)}<br>작성일 ${d(q.at)}</p></div></div>${qdocCheckBox(q)}</div></section>
+<section class="r"><div class="v">${msg ? `<p class="warn" role="alert">${h(msg)}</p>` : ""}${(asked || q.askAt) && !q.paidAt && !expired ? `<p class="note">문의를 받았어요. 답을 드릴 때까지 결제하지 않으셔도 돼요.</p>` : ""}${body}${memo}${q.rfq ? `<p class="memo">입점 출력소들의 견적도 받고 있어요. 견적이 오면 알림톡(또는 문자)으로 알려 드려요. <a href="/rfq/${h(q.rfq)}">출력소 견적 비교 보기</a></p>` : ""}${expired ? "" : qdocAgainBox(id, q, againMsg) + qdocBizBox(id, q, bizMsg)}
+<p class="help">궁금한 점이 있나요?<a href="${ORG.kakao}" target="_blank" rel="noopener">카카오톡</a><a href="tel:${ORG.phone.replace(/[^0-9]/g, "")}">전화 ${ORG.phone}</a></p></div></section></main>
+<div class="pr" aria-hidden="true"><div class="pt"><b>견적서</b><img src="/assets/img/urteam_black.webp" alt="" width="116" height="22"></div><p class="pm"><span>견적 번호</span>${h(q.no)}<span>작성일</span>${d(q.at)}<span>유효 기간</span>${d(exp)}까지</p>
+<div class="pp"><div><span>받는 분</span>${b ? `<b>${h(b.name)}</b>${b.ceo ? `대표 ${h(b.ceo)}<br>` : ""}사업자등록번호 ${h(bizNoFmt(b.no))}${b.who ? `<br>담당 ${h(b.who)}` : ""}${b.email ? `<br>${h(b.email)}` : ""}` : `<b>${h(q.customer || "")}</b>`}</div><div><span>공급자</span><b>${ORG.name}</b>대표 ${ORG.ceo}, 사업자등록번호 ${ORG.biz}<br>${ORG.addr}<br>${ORG.phone}, ${ORG.email}</div></div>
+<table class="num"><thead><tr><th>품목</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th></tr></thead><tbody>${items.map((it) => `<tr><td>${h(it.name)}</td><td class="n">${won0(it.qty)}</td><td class="n">${won0(it.price)}원</td><td class="n">${won0(it.qty * it.price)}원</td></tr>`).join("")}</tbody></table>
+<div class="ps num"><div><span>공급가액</span><span>${won0(sm.supply)}원</span></div><div><span>부가세 10%</span><span>${won0(sm.vat)}원</span></div><div class="pg"><span>합계</span><b>${tot}원</b></div></div>${vin}${memo}${q.paidAt ? `<p class="memo">${d(q.paidAt)} ${h(P.method || "카드")} 결제 완료</p>` : ""}</div>
+${canPay ? `<script src="https://js.tosspayments.com/v2/standard"></script>` : ""}<script>(function(){var $=function(i){return document.getElementById(i)},D=document,B=D.body,pay=$("pay"),bank=B.classList.contains("bank"),busy=false;
+function lab(t){var s=D.createElement("span");s.className="sw";s.textContent=t;pay.replaceChildren(s)}
+function idle(){busy=false;if(pay){pay.classList.remove("ld");lab(${canPay ? `bank?"계좌이체로 주문하기":${js(tot + "원 결제하기")}` : `"이 견적으로 주문 확정"`})}}
+function mode(v){bank=v;B.classList.toggle("bank",v);D.querySelectorAll("[data-m]").forEach(function(x){x.setAttribute("aria-pressed",String((x.dataset.m==="1")===v))});$("bankx").classList.toggle("on",v);$("hint").textContent=v?"주문하면 입금 계좌를 바로 알려 드려요":"결제하면 바로 주문이 확정돼요";$("payMsg").textContent="";idle()}
+D.querySelectorAll("[data-m]").forEach(function(x){x.onclick=function(){if(!busy)mode(x.dataset.m==="1")}});
+D.querySelectorAll("[data-x]").forEach(function(x){x.onclick=function(){var o=$(x.dataset.x).classList.toggle("on");x.setAttribute("aria-expanded",String(o))}});
+var tax=$("tax"),bf=$("bankf"),need=function(){$("taxx").classList.toggle("on",tax.checked);["name","no","email"].forEach(function(k){bf.elements[k].required=tax.checked})};if(tax){tax.onchange=need;need()}
+var K="ut_biz",F=["name","no","ceo","who","email"],fs=[bf,D.querySelector("#biz form")].filter(Boolean);try{var o=JSON.parse(localStorage.getItem(K)||"null");if(o)fs.forEach(function(f){if(!f.elements.name.value)F.forEach(function(k){if(o[k]&&f.elements[k])f.elements[k].value=o[k]})})}catch(e){}
+function keep(f){try{var o=JSON.parse(localStorage.getItem(K)||"null")||{};F.forEach(function(k){if(f.elements[k])o[k]=f.elements[k].value});localStorage.setItem(K,JSON.stringify(o))}catch(e){}}
+fs.forEach(function(f){f.addEventListener("submit",function(){if(f!==bf||tax.checked)keep(f)})});
+${canPay ? `async function card(){var m=$("payMsg");if(busy)return;busy=true;m.textContent=pay?"":"결제 창을 여는 중이에요";if(pay){pay.classList.add("ld");lab("결제 창을 여는 중")}try{
+var p=TossPayments(${js(String(env.TOSS_CLIENT_KEY).trim())}).payment({customerKey:TossPayments.ANONYMOUS});
+await p.requestPayment({method:"CARD",amount:{currency:"KRW",value:${sm.total}},orderId:${js("Q" + id.slice(0, 20) + "-")}+Date.now().toString(36),orderName:${js(("유어팀 견적 " + q.no).slice(0, 90))},
+customerName:${js(String(q.customer || "").slice(0, 40))},successUrl:location.origin+"/q/${h(id)}/paid",failUrl:location.origin+"/q/${h(id)}?fail=1"});idle()}catch(e){idle();m.textContent=(e&&e.name!=="ReferenceError"&&e.message)||"결제 창을 열지 못했어요. 새로 고친 뒤 다시 눌러 주세요."}}
+D.querySelectorAll("[data-card]").forEach(function(x){x.onclick=card});` : ""}
+if(pay)pay.onclick=function(){if(busy)return;if(!bank)return ${canPay ? "card()" : "0"};if(!bf.reportValidity())return;busy=true;pay.classList.add("ld");lab("주문을 확정하는 중");bf.requestSubmit()};
+D.querySelectorAll("[data-cp]").forEach(function(x){x.onclick=function(){navigator.clipboard.writeText(x.dataset.cp).then(function(){x.textContent="복사됨";x.classList.add("y");setTimeout(function(){x.textContent="복사";x.classList.remove("y")},1500)}).catch(function(){})}});
+addEventListener("pageshow",function(e){if(e.persisted)idle()});if(pay&&$("bankx")&&/[?&]taxerr=/.test(location.search)&&!bank)mode(true)})();</script></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } });
 }
-// 견적서 아래 '추가 문의 · 모델 수정 요청' 상자 (결제 전). 바로 결제보다 먼저 보이게 둔다.
 // 유어팀 직접 출력의 국내 택배비 (관리자 '그램당 단가' 카드에서 정함, 0 = 무료, 비우면 3,500원)
 const ownShip = (pr) => (pr && pr.ship != null && Number.isFinite(+pr.ship) ? Math.max(0, Math.round(+pr.ship)) : 3500);
 // 견적서 '출력 전 파일 점검': 견적 때 브라우저가 잰 모양(크기 · 무게 · 열린 모서리)과 서버의 출력 가능 확인을 손님에게 그대로 보여 준다
@@ -1785,10 +1835,9 @@ function qdocCheckBox(q) {
     if (g) cell.push(`크기 ${f1(g.s[0])} × ${f1(g.s[1])} × ${f1(g.s[2])} mm`, `예상 무게 약 ${f1(g.g)} g`,
       g.open ? `<span class="bad">구멍 · 열린 모서리 ${won0(g.open)}곳</span> → 출력 전에 저희가 메워서 뽑습니다` : `<span class="good">구멍 · 열린 모서리 없음</span>`);
     if (c.fab === 1) cell.push(`<span class="good">고른 소재로 출력 가능</span>`); else if (c.fab === 0) cell.push(`<span class="bad">고른 소재로는 확인이 필요해요</span> → 담당자가 보고 맞는 방법을 연락드립니다`);
-    return `<tr><td>${P.length > 1 ? k + 1 + ". " : ""}${h(c.item)}</td><td>${cell.join("<br>")}</td></tr>`; }).join("");
-  return `<style>.chk{margin-top:20px;border:1px solid #dfe3e8;border-radius:6px;padding:14px 16px}.chk h2{font-size:16px;margin:0}.chk table{margin-top:8px;font-size:14px}.chk td{vertical-align:top}.chk td:first-child{width:38%;color:#3b4250}.good{color:#11683a;font-weight:600}.bad{color:#a35a00;font-weight:600}</style>
-<section class="chk" aria-labelledby="chk-h"><h2 id="chk-h">출력 전 파일 점검 · ${bad ? `<span class="bad">확인할 것이 있어요</span>` : `<span class="good">이상 없음</span>`}</h2>
-<table><tbody>${rows}</tbody></table><p class="s" style="margin:8px 0 0">올리신 파일을 자동으로 잰 결과입니다. 결제나 주문 확정 뒤에 담당자가 한 번 더 확인하고, 고칠 곳은 출력 전에 손봐서 뽑습니다. 금액이 달라지면 제작 전에 먼저 연락드립니다.</p></section>`;
+    return `<li><b>${P.length > 1 ? k + 1 + ". " : ""}${h(c.item)}</b>${cell.join("<br>")}</li>`; }).join("");
+  return `<details class="chk"${bad ? " open" : ""}><summary>파일 점검 결과 ${bad ? `<span class="bad">확인할 것이 있어요</span>` : `<span class="good">이상 없음</span>`}</summary>
+<ul>${rows}</ul><p class="sm">올리신 파일을 자동으로 잰 결과입니다. 결제나 주문 확정 뒤에 담당자가 한 번 더 확인하고, 고칠 곳은 출력 전에 손봐서 뽑습니다. 금액이 달라지면 제작 전에 먼저 연락드립니다.</p></details>`;
 }
 // 사업자등록번호 검사 (끝자리 검증 숫자)
 function bizNoOk(v) { const d = String(v || "").replace(/\D/g, ""); if (d.length !== 10) return false; const w = [1, 3, 7, 1, 3, 7, 1, 3, 5];
@@ -1798,18 +1847,15 @@ const bizNoFmt = (v) => { const d = String(v || "").replace(/\D/g, ""); return d
 function qdocBizBox(id, q, bizMsg) {
   const b = q.biz || {}, card = q.paidAt && !/계좌|이체|transfer/i.test((q.payment && q.payment.method) || "카드");
   const v = (k) => h(b[k] || "");
-  return `<style>.biz{margin-top:20px;border:1px solid #dfe3e8;border-radius:6px}.biz summary{cursor:pointer;padding:14px 16px;font-weight:700}.biz form{padding:0 16px 16px}.biz label{display:block;margin-top:10px;font-size:14px}.biz input[type=text],.biz input[type=email]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #c9cfd8;border-radius:4px;font:inherit}.biz .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.biz .ck{display:flex;gap:8px;align-items:flex-start}.biz .ck input{margin-top:5px}@media(max-width:600px){.biz .two{grid-template-columns:1fr}}@media print{.biz{display:none}}</style>
-<details class="biz" id="biz"${bizMsg ? " open" : ""}><summary>회사 · 기관이신가요? 사업자 정보 넣기 · 세금계산서 요청${b.at ? " ✓" : ""}</summary>
-<form method="post" action="/q/${h(id)}/biz">${bizMsg ? `<p class="${/받았/.test(bizMsg) ? "ok" : "warn"}" style="margin:0">${h(bizMsg)}</p>` : ""}
-<p class="s" style="margin:4px 0 0">넣은 정보는 이 견적서의 '받는 분'에 찍혀 PDF 로 저장 · 인쇄할 수 있습니다. 세금계산서가 필요하면 아래 칸을 체크해 주세요.</p>
-<div class="two"><label>상호 (법인 · 기관 이름)<input type="text" name="name" maxlength="60" required value="${v("name")}" autocomplete="organization"></label><label>사업자등록번호<input type="text" name="no" maxlength="14" required inputmode="numeric" placeholder="000-00-00000" value="${h(bizNoFmt(b.no))}"></label>
-<label>대표자<input type="text" name="ceo" maxlength="30" value="${v("ceo")}"></label><label>담당자 · 부서<input type="text" name="who" maxlength="40" value="${v("who")}"></label></div>
-<label>세금계산서 받을 이메일<input type="email" name="email" maxlength="80" value="${v("email")}" autocomplete="email"></label>
+  return `<div class="fold" id="biz"><button type="button" class="lk" data-x="bizx" aria-expanded="${bizMsg ? "true" : "false"}">${b.at ? "회사 정보 고치기" : "회사 이름으로 견적서 받기"}</button><div class="x${bizMsg ? " on" : ""}" id="bizx"><div>
+<form method="post" action="/q/${h(id)}/biz">${bizMsg ? `<p class="${/받았/.test(bizMsg) ? "note" : "warn"}" style="margin:12px 0 0">${h(bizMsg)}</p>` : ""}
+<p class="sm">넣은 정보는 이 견적서의 '받는 분'에 찍혀 PDF로 저장할 수 있습니다.</p>
+<label class="f">상호 (법인, 기관 이름)<input class="ln" type="text" name="name" maxlength="60" required value="${v("name")}" autocomplete="organization"></label><label class="f">사업자등록번호<input class="ln" type="text" name="no" maxlength="14" required inputmode="numeric" placeholder="000-00-00000" value="${h(bizNoFmt(b.no))}"></label>
+<label class="f">대표자 (선택)<input class="ln" type="text" name="ceo" maxlength="30" value="${v("ceo")}"></label><label class="f">담당자, 부서 (선택)<input class="ln" type="text" name="who" maxlength="40" value="${v("who")}"></label>
+<label class="f">세금계산서 받을 이메일<input class="ln" type="email" name="email" maxlength="80" value="${v("email")}" autocomplete="email"></label>
 <label class="ck"><input type="checkbox" name="tax" value="1"${b.tax ? " checked" : ""}><span>세금계산서 발행을 요청합니다</span></label>
-<p class="s" style="margin:6px 0 0">${card ? "카드로 결제하셨어요. 카드 결제는 카드 전표가 증빙이 되어 세금계산서를 따로 발행하지 않습니다(부가가치세법). 필요하면 카드 영수증을 이용해 주세요." : "세금계산서는 <b>계좌이체로 주문 확정 · 입금</b>하신 경우 입금 확인 뒤 발행해 이메일로 보내 드립니다. 카드 결제는 카드 전표가 증빙이 되어 세금계산서를 따로 발행하지 않습니다."}</p>
-<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><button type="submit" class="alt">사업자 정보 저장${b.at ? " (고치기)" : ""}</button></form></details>
-<script>(function(){var f=document.querySelector("#biz form");if(!f)return;var K="ut_biz";try{var o=JSON.parse(localStorage.getItem(K)||"null");if(o&&!f.name.value)["name","no","ceo","who","email"].forEach(function(k){if(o[k]&&f[k])f[k].value=o[k];});}catch(e){}
-f.addEventListener("submit",function(){try{var o={};["name","no","ceo","who","email"].forEach(function(k){o[k]=f[k].value;});localStorage.setItem(K,JSON.stringify(o));}catch(e){}});})();</script>`;
+<p class="sm">${card ? "카드로 결제하셨어요. 카드 결제는 카드 전표가 증빙이 되어 세금계산서를 따로 발행하지 않습니다(부가가치세법). 필요하면 카드 영수증을 이용해 주세요." : "세금계산서는 <b>계좌이체로 주문 확정 · 입금</b>하신 경우 입금 확인 뒤 발행해 이메일로 보내 드립니다. 카드 결제는 카드 전표가 증빙이 되어 세금계산서를 따로 발행하지 않습니다."}</p>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><button type="submit" class="sec">회사 정보 저장</button></form></div></div></div>`;
 }
 // 견적서 '같은 걸로 다시 주문': 결제 · 주문 확정한 견적에서 단추 하나로 같은 내용의 새 문의를 만든다(파일은 지난 문의에 있음, 새 견적서는 사람이 확인 뒤 보냄)
 // 유효 기간이 지난(아직 확정 · 결제 안 한) 견적서에서는 같은 단추가 '새 견적 받기'가 된다 — 예전에는 글 한 줄만 나와 손님이 할 수 있는 일이 없었다 (2026-12-24)
@@ -1817,16 +1863,14 @@ const qdocOld = (q) => !q.paidAt && !q.acceptedAt && Date.now() > q.at + (q.vali
 function qdocAgainBox(id, q, msg) {
   const old = qdocOld(q); if (!q.paidAt && !q.acceptedAt && !old) return "";
   const ok = /받았/.test(msg || "") || (old && !!q.againAt);
-  if (old) return `<style>.again{margin-top:22px;border:1px solid #1747e6;border-radius:6px;background:#f5f8ff;padding:18px}.again h2{font-size:17px;margin:0 0 4px}.again label{display:block;margin-top:10px;font-size:14px}.again input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #c9cfd8;border-radius:4px;font:inherit}@media print{.again{display:none}}</style>
-<section class="again" id="again" aria-labelledby="again-h"><h2 id="again-h">${ok ? "새 견적 요청을 받았습니다" : "유효 기간이 지났습니다. 새 견적을 보내 드릴까요?"}</h2>${msg && !/받았/.test(msg) ? `<p class="warn" style="margin:6px 0">${h(msg)}</p>` : ""}
-${ok ? `<p class="s" style="margin:0">담당자가 확인한 뒤 영업일 기준 1일 안에 연락드립니다.</p>` : `<p class="s" style="margin:0">같은 내용으로 다시 계산해 드립니다. 파일을 또 올리지 않으셔도 됩니다. 재료값이나 환율이 바뀌었으면 금액이 조금 다를 수 있습니다.</p>
-<form method="post" action="/q/${h(id)}/again"><label>바꿀 점 (선택)<input type="text" name="memo" maxlength="300" placeholder="예) 수량을 20개로, 색은 검은색으로"></label>
-<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><button type="submit">새 견적 받기</button></form>`}<p class="s" style="margin:12px 0 0">급하시면 <a href="${ORG.kakao}" target="_blank" rel="noopener">카카오톡</a>이나 <a href="tel:${ORG.phone.replace(/[^0-9]/g, "")}">전화 ${ORG.phone}</a>로 물어봐 주세요.</p></section>`;
-  return `<style>.again{margin-top:20px;border:1px solid #dfe3e8;border-radius:6px;padding:14px 16px}.again h2{font-size:16px;margin:0 0 4px}.again label{display:block;margin-top:10px;font-size:14px}.again input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #c9cfd8;border-radius:4px;font:inherit}@media print{.again{display:none}}</style>
-<section class="again" id="again" aria-labelledby="again-h"><h2 id="again-h">같은 걸로 다시 주문</h2>${msg ? `<p class="${ok ? "ok" : "warn"}" style="margin:6px 0">${h(msg)}</p>` : ""}
-${ok ? "" : `<p class="s" style="margin:0">지난번과 같은 파일 · 소재로 다시 만들고 싶으면 눌러 주세요. 파일을 다시 올리지 않아도 됩니다. 담당자가 확인한 뒤 새 견적서를 보내 드립니다(재료값 · 환율이 바뀌었으면 금액이 조금 다를 수 있어요).</p>
-<form method="post" action="/q/${h(id)}/again"><label>수량 (비우면 지난번과 같게)<input type="text" name="qty" maxlength="60" placeholder="예) 같게 / 50개로"></label><label>바꿀 점 (선택)<input type="text" name="memo" maxlength="300" placeholder="예) 색만 흰색으로"></label>
-<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><button type="submit" class="alt">같은 걸로 다시 주문 요청</button></form>`}</section>`;
+  if (old) return `<div id="again"><h2>${ok ? "새 견적 요청을 받았습니다" : "유효 기간이 지났습니다.<br>새 견적을 보내 드릴까요?"}</h2>${msg && !/받았/.test(msg) ? `<p class="warn" style="margin:10px 0 0">${h(msg)}</p>` : ""}
+${ok ? `<p class="hint">담당자가 확인한 뒤 영업일 기준 1일 안에 연락드립니다.</p>` : `<p class="hint">같은 내용으로 다시 계산해 드립니다. 파일을 또 올리지 않으셔도 됩니다. 재료값이나 환율이 바뀌었으면 금액이 조금 다를 수 있습니다.</p>
+<form method="post" action="/q/${h(id)}/again"><label class="f">바꿀 점 (선택)<input class="ln" type="text" name="memo" maxlength="300" placeholder="예: 수량을 20개로, 색은 검은색으로"></label>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="submit" class="pay">새 견적 받기</button></form>`}</div>`;
+  return `<div class="fold" id="again"><button type="button" class="lk" data-x="againx" aria-expanded="${msg ? "true" : "false"}">같은 걸로 다시 주문</button><div class="x${msg ? " on" : ""}" id="againx"><div>${msg ? `<p class="${ok ? "note" : "warn"}" style="margin:12px 0 0">${h(msg)}</p>` : ""}
+${ok ? "" : `<p class="sm">지난번과 같은 파일 · 소재로 다시 만들고 싶으면 눌러 주세요. 파일을 다시 올리지 않아도 됩니다. 담당자가 확인한 뒤 새 견적서를 보내 드립니다(재료값 · 환율이 바뀌었으면 금액이 조금 다를 수 있어요).</p>
+<form method="post" action="/q/${h(id)}/again"><label class="f">수량 (비우면 지난번과 같게)<input class="ln" type="text" name="qty" maxlength="60" placeholder="예: 50개로"></label><label class="f">바꿀 점 (선택)<input class="ln" type="text" name="memo" maxlength="300" placeholder="예: 색만 흰색으로"></label>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="submit" class="sec">다시 주문 요청하기</button></form>`}</div></div></div>`;
 }
 async function qdocAgain(req, env, kv, id, q) {
   const back = (m) => new Response(null, { status: 303, headers: { location: "/q/" + id + "?again=" + encodeURIComponent(m) + "#again" } });
@@ -1851,30 +1895,22 @@ async function qdocBiz(req, env, kv, id, q) {
   if (shopBusy(req, 6)) return back("잠시 뒤 다시 보내 주세요.");
   const f = await req.formData().catch(() => null); if (!f) return back("내용을 읽지 못했습니다.");
   if (String(f.get("website") || "")) return back("받았습니다.");
-  const S = (k, m) => String(f.get(k) || "").replace(/[<>]/g, "").trim().slice(0, m);
-  const b = { name: S("name", 60), no: S("no", 14).replace(/\D/g, ""), ceo: S("ceo", 30), who: S("who", 40), email: S("email", 80), tax: S("tax", 2) === "1" };
-  if (!b.name) return back("상호를 넣어 주세요.");
-  if (!bizNoOk(b.no)) return back("사업자등록번호 10자리를 다시 확인해 주세요.");
-  if (b.tax && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return back("세금계산서를 받을 이메일을 넣어 주세요.");
+  const e = await qdocBizSave(env, kv, q, id, f); if (e) return back(e);
+  return back("받았습니다. 견적서의 받는 분에 반영했어요." + (q.biz.tax ? " 세금계산서는 입금 확인 뒤 이메일로 보내 드립니다." : ""));
+}
+// 사업자 정보 저장 (회사 정보 칸 · 계좌이체 주문의 세금계산서 칸 공용). 잘못된 값이면 손님에게 보일 글을, 저장했으면 "" 를 돌려준다
+async function qdocBizSave(env, kv, q, id, f) {
+  const S = (k, m) => String(f.get(k) || "").replace(/[<>]/g, "").trim().slice(0, m), old = q.biz || {};
+  const b = { name: S("name", 60), no: S("no", 14).replace(/\D/g, ""), ceo: f.has("ceo") ? S("ceo", 30) : old.ceo || "", who: f.has("who") ? S("who", 40) : old.who || "", email: S("email", 80), tax: S("tax", 2) === "1" };
+  if (!b.name) return "상호를 넣어 주세요.";
+  if (!bizNoOk(b.no)) return "사업자등록번호 10자리를 다시 확인해 주세요.";
+  if (b.tax && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return "세금계산서를 받을 이메일을 넣어 주세요.";
   const first = !q.biz || q.biz.tax !== b.tax || q.biz.no !== b.no, now = Date.now(); b.at = now; q.biz = b;
   await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
   const line = `[사업자 정보${b.tax ? " · 세금계산서 요청" : ""}] ${b.name} · ${bizNoFmt(b.no)}${b.ceo ? " · 대표 " + b.ceo : ""}${b.who ? " · 담당 " + b.who : ""}${b.email ? " · " + b.email : ""}`;
   if (q.lead) { const L = await kv.get("lead:" + q.lead, "json").catch(() => null); if (L) { L.biz = b; L.asks = [...(L.asks || []), { at: now, msg: line }].slice(-20); await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
   if (first) await ownerAlert(env, `견적 ${q.no} ${line}${q.paidAt ? " (카드 결제 — 세금계산서 대신 카드 전표)" : ""} · ur-team.com/admin/#inbox`).catch(() => {});
-  return back("받았습니다. 견적서의 받는 분에 반영했어요." + (b.tax ? " 세금계산서는 입금 확인 뒤 이메일로 보내 드립니다." : ""));
-}
-function qdocAskBox(id, q, asked) {
-  const sent = asked || q.askAt;
-  return `<style>.ask{margin-top:22px;padding:18px;border:1px solid #1747e6;border-radius:6px;background:#f5f8ff}.ask h2{font-size:17px;margin:0 0 4px}.ask textarea{width:100%;box-sizing:border-box;min-height:96px;margin-top:10px;padding:10px;border:1px solid #c9cfd8;border-radius:4px;font:inherit}
-.ask label{display:block;margin-top:10px;font-size:14px}.ask input[type=file]{display:block;margin-top:6px;font:inherit;font-size:14px;max-width:100%}.ask .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.ask .row a{flex:1 1 150px;display:flex;align-items:center;justify-content:center;min-height:46px;border:1px solid #c9cfd8;border-radius:4px;background:#fff;color:#0f1216;text-decoration:none;font-weight:600;font-size:15px}
-.ask button{margin-top:12px}.ask .done{margin-top:10px;padding:10px 12px;background:#eaf6ef;border-left:3px solid #11683a;font-size:14px}.hp{position:absolute;left:-9999px}@media print{.ask,.ask+.s{display:none}}</style>
-<section class="ask" id="ask"><h2>결제 전에 물어보거나 고치고 싶은 게 있나요?</h2><p class="s" style="margin:0">모델 파일을 고치고 싶거나, 크기 · 소재 · 수량 · 일정을 바꾸고 싶다면 먼저 알려 주세요. 확인한 뒤 연락드리고, 금액이 바뀌면 새 견적서를 보내 드립니다. 그동안 결제는 하지 않으셔도 됩니다.</p>
-${sent ? `<p class="done"><b>문의를 받았습니다.</b> 확인한 뒤 연락드릴게요. 더 보낼 내용이 있으면 아래로 한 번 더 보내 주세요.</p>` : ""}
-<form method="post" action="/q/${h(id)}/ask" enctype="multipart/form-data"><textarea name="msg" maxlength="2000" placeholder="예) 구멍 지름을 5mm 로 늘린 파일로 바꾸고 싶어요 / 수량을 20개로 늘리면 얼마인가요?" aria-label="문의 내용"></textarea>
-<label>고친 모델 파일 (선택 · STL · 3MF · OBJ · STEP)<input type="file" name="file" accept=".stl,.3mf,.obj,.step,.stp,.igs,.iges,.zip"></label><input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-<button type="submit" class="alt">추가 문의 · 수정 요청 보내기</button></form>
-<div class="row"><a href="${ORG.kakao}" target="_blank" rel="noopener">카카오톡으로 묻기</a><a href="tel:${ORG.phone.replace(/[^0-9]/g, "")}">전화 ${ORG.phone}</a></div></section>
-<p class="s" style="margin-top:18px">고칠 것이 없다면 아래에서 바로 진행하시면 됩니다.</p>`;
+  return "";
 }
 async function qdocPublic(req, env, url) {
   const kv = store(env), m = url.pathname.match(/^\/q\/([A-Za-z0-9]{12,40})(\/accept|\/paid|\/ask|\/biz|\/again)?\/?$/);
@@ -1911,15 +1947,18 @@ async function qdocPublic(req, env, url) {
   if (m[2] && req.method === "POST") {
     const exp = q.at + (q.validDays || 14) * 86400e3;
     if (!q.acceptedAt && Date.now() <= exp) {
+      const f = await req.formData().catch(() => null), e = f && f.get("tax") === "1" ? await qdocBizSave(env, kv, q, id, f) : "";
+      if (e) return new Response(null, { status: 303, headers: { location: "/q/" + id + "?taxerr=" + encodeURIComponent(e) } });
       q.acceptedAt = Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
       if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "accepted"; L.acceptedAt = L.acceptedAt || Date.now(); await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
     }
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
   if (!req.headers.get("cookie")?.includes("ut_admin=")) { q.views = (q.views || 0) + 1; q.viewedAt = q.viewedAt || Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); }
-  return qdocPage(q, id, bank, url.searchParams.get("fail") ? "결제가 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요." : url.searchParams.get("askerr") ? "문의를 보내지 못했습니다: " + String(url.searchParams.get("askerr")).slice(0, 80) : "", env, url.searchParams.get("asked") === "1", String(url.searchParams.get("biz") || "").slice(0, 120), String(url.searchParams.get("again") || "").slice(0, 120));
+  return qdocPage(q, id, bank, url.searchParams.get("fail") ? "결제가 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요." : url.searchParams.get("taxerr") ? "세금계산서 정보를 확인해 주세요: " + String(url.searchParams.get("taxerr")).slice(0, 80) : url.searchParams.get("askerr") ? "문의를 보내지 못했습니다: " + String(url.searchParams.get("askerr")).slice(0, 80) : "", env, url.searchParams.get("asked") === "1", String(url.searchParams.get("biz") || "").slice(0, 120), String(url.searchParams.get("again") || "").slice(0, 120));
 }
 // ── 견적서에서 '추가 문의 · 모델 수정 요청' ─────────────────────────────────────────
+// 2026-12-27 사장님 요청으로 견적서 화면의 문의 단추는 뺐다(카카오톡 · 전화로 안내). 이미 열어 둔 예전 화면에서 보내는 것만 받으려고 남겨 둔다.
 // 결제 전에 손님이 질문이나 고친 모델 파일을 보낸다 → 문의(lead)에 asks · files 로 붙고 사장님 알림. 결제 독촉 문자(p3PayRemind)는 이 문의에 더 보내지 않는다.
 // 금액이 바뀌면 사장님이 관리자에서 견적서를 새로 만들어 보낸다(이 견적서는 그대로 둠).
 async function qdocAsk(req, env, kv, id, q) {

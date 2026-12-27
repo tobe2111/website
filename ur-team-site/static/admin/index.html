@@ -427,6 +427,7 @@ input[type=checkbox],input[type=radio]{min-height:0}
 .sum{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:9px;background:#fff;overflow:hidden}
 .sum>div{flex:1 1 130px;border:0;border-radius:0;padding:9px 14px;box-shadow:1px 1px 0 0 var(--line)}.sum div::before{display:none}.sum small{font-size:12.5px;margin:0;color:#5b6472}.sum b{font-size:17px;line-height:1.35}
 .scroll{border-radius:9px;max-height:calc(100vh - 190px)}th{padding:7px 10px;font-size:12.5px;background:#f7f8fa;color:#4b5563}td{padding:7px 10px;font-size:13.5px}
+.vt{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;border:0}.vt legend{padding:0;margin-bottom:6px;font-size:13.5px;font-weight:500;color:#374151}.vt label{display:flex;flex-direction:row;align-items:center;gap:4px;flex:0 1 240px;margin:0;padding:9px 14px;border:1px solid #dde2ea;border-radius:9px;background:#fff;cursor:pointer}.vt label:has(:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.vt b{display:block;font-size:14.5px;line-height:1.4;color:#111827}.vt small{display:block;font-size:12.5px;color:#5b6472;margin:0}.vtr{margin:10px 0 0;font-size:14px;color:#5b6472}.vtr:empty{display:none}.vtr b{font-size:20px;color:#111827;margin:0 10px 0 6px}@media(max-width:600px){.vt label{flex:1 1 130px;padding:9px 10px}.vtr small{display:block}}
 .seg{padding:3px;border-radius:9px}.seg button{min-height:30px;padding:0 11px;font-size:13.5px;border-radius:7px}
 .pf-bar{margin:2px 0 8px}.pf-sum{margin-bottom:8px;gap:8px}.pf-sum>div{padding:7px 12px;border-radius:8px;background:#fff}.pf-sum b{font-size:16px;margin:0}.pf-day{margin-top:8px;padding-top:8px}.pf-day li{padding:5px 0;font-size:13.5px}.pf-day h3{margin:0 0 6px;font-size:14px}
 .todo{gap:0;margin:0}.todo li+li{border-top:1px solid #eef1f5}.todo button,.todo button.hot{padding:8px 4px;border:0;border-radius:0;background:none}.todo button:hover{background:#f6f7f9}.todo b{font-size:14px}.todo .hot b{color:#a32020}.todo span{font-size:12.5px}
@@ -698,12 +699,13 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
         <label>손님 (업체명 · 담당자)<input name="name" maxlength="120" required placeholder="예: 유어팀 / 홍길동"></label>
         <label>연락처 (선택)<input name="phone" maxlength="40" inputmode="tel" placeholder="010-0000-0000"></label>
         <label>항목 이름<input name="item" maxlength="120" required placeholder="예: 3D프린팅 제작, 마케팅 대행 1개월"></label>
-        <label>결제 금액 (원)<input name="amount" type="number" min="100" step="1" required inputmode="numeric" placeholder="950000"></label>
+        <label>금액 (원)<input name="amount" maxlength="14" required inputmode="numeric" autocomplete="off" placeholder="950,000"></label>
         <label id="inewKind">분야<select name="kind"><option value="3d">3D프린팅</option><option value="mkt">마케팅</option><option value="dist">국내 유통 · 해외 수출</option><option value="etc">기타</option></select></label>
-        <label class="chk" style="align-self:end"><input type="checkbox" name="vat" checked> 금액에 부가세 포함 (체크하면 적은 금액 그대로 결제)</label>
       </div>
+      <fieldset class="vt"><legend>적은 금액에 부가세가 들어 있나요?</legend><label><input type="radio" name="vat" value="1" checked><span><b>들어 있어요</b><small>적은 금액 그대로 결제</small></span></label><label><input type="radio" name="vat" value="0"><span><b>빠져 있어요</b><small>10%를 더해서 결제</small></span></label></fieldset>
+      <p class="vtr" id="inewTot" aria-live="polite"></p>
       <label style="margin-top:10px">손님에게 보일 안내 (선택)<textarea name="message" rows="2" placeholder="예: 시제품 3개, 12월 10일 발송"></textarea></label>
-      <div class="row" style="margin-top:10px"><button class="btn pri" type="submit">결제 링크 만들기</button><button class="btn" type="button" id="inewx">닫기</button><span class="muted" id="inewMsg" role="status"></span></div>
+      <div class="row" style="margin-top:10px"><button class="btn pri" type="submit" id="inewGo">결제 링크 만들기</button><button class="btn" type="button" id="inewx">닫기</button><span class="muted" id="inewMsg" role="status"></span></div>
       <div id="inewOut" hidden style="margin-top:12px;padding:14px;background:#fff;border:1px solid #dfe3e8;border-radius:8px">
         <p style="margin:0 0 8px"><b>결제 링크가 만들어졌습니다.</b> <span id="inewSum" class="muted"></span></p>
         <div class="row"><input id="inewUrl" readonly style="flex:1;min-width:220px"><button class="btn pri" type="button" id="inewCopy">링크 복사</button><a class="btn" id="inewOpen" target="_blank" rel="noopener">열어 보기</a></div>
@@ -749,7 +751,9 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
     <h3>견적서 만들기</h3>
     <p class="muted">항목을 넣고 만들면 고객에게 보낼 견적서 주소가 생깁니다. 고객이 열어 보고 '주문 확정'을 누르면 여기 상태가 '주문 확정'으로 바뀌고, 아래 입금 안내가 보입니다.</p>
     <div id="qItems"></div>
-    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="qAdd">항목 추가</button><label class="chk"><input type="checkbox" id="qVat"> 단가에 부가세 포함</label><label>유효 기간 (일)<input id="qDays" type="number" value="14" min="1" max="90" style="width:90px"></label></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="qAdd">항목 추가</button><label>유효 기간 (일)<input id="qDays" type="number" value="14" min="1" max="90" style="width:90px"></label></div>
+    <fieldset class="vt"><legend>적은 금액에 부가세가 들어 있나요?</legend><label><input type="radio" name="qvat" value="1" id="qVat" checked><span><b>들어 있어요</b><small>적은 금액 그대로 결제</small></span></label><label><input type="radio" name="qvat" value="0"><span><b>빠져 있어요</b><small>10%를 더해서 결제</small></span></label></fieldset>
+    <p class="vtr" id="qTot" aria-live="polite"></p>
     <label style="margin-top:10px">견적서에 넣을 안내 (선택)<textarea id="qMemo" rows="2" placeholder="예: 파일 검토 결과 받침 제거 후 사포 마감 포함"></textarea></label>
     <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="qMake">견적서 만들기</button><span class="muted" id="qMsg" role="status"></span></div>
     <p id="qLink" style="margin-top:8px"></p>
@@ -763,7 +767,8 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
     <p class="muted" id="p3rvMsg" role="status"></p>
   </div>
   <div class="card"><h2>입금 안내 (견적서 주문 확정 뒤 고객에게 보임)</h2>
-    <form id="bf" class="row"><label style="flex:1">입금 안내<textarea name="text" rows="2" placeholder="예: 국민은행 000-00-0000-000 (예금주 유어팀) · 입금자명은 견적 번호로"></textarea></label><button class="btn pri">저장</button><span class="muted" id="bfMsg" role="status"></span></form>
+    <p class="muted">은행, 계좌번호, 예금주만 한 줄로 적으면 손님 화면에 칸이 나뉘고 계좌번호 옆에 복사 단추가 붙습니다. 다른 글을 더 적으면 적은 그대로 보입니다.</p>
+    <form id="bf" class="row"><label style="flex:1">입금 안내<textarea name="text" rows="2" placeholder="예: 국민은행 000-00-0000-000 유어팀(홍길동)"></textarea></label><button class="btn pri">저장</button><span class="muted" id="bfMsg" role="status"></span></form>
   </div>
 </section>
 
@@ -2012,8 +2017,8 @@ document.addEventListener("click", (e) => { const b = e.target.closest("#dTodo [
 $("#irows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) openLead(tr.dataset.id); });
 $("#ifl").addEventListener("change", drawInbox); $("#iload").addEventListener("click", inbox);
 function qRow(it = {}) { const d = document.createElement("div"); d.className = "row"; d.style.marginTop = "6px";
-  d.innerHTML = `<label style="flex:2">품목<input class="qn" value="${esc(it.name || "")}"></label><label>수량<input class="qq" type="number" min="1" value="${it.qty || 1}" style="width:80px"></label><label>단가 (원)<input class="qp" inputmode="numeric" value="${it.price || ""}" style="width:130px"></label><button type="button" class="btn sm">빼기</button>`;
-  d.querySelector("button").addEventListener("click", () => d.remove()); $("#qItems").appendChild(d); }
+  d.innerHTML = `<label style="flex:2">품목<input class="qn" value="${esc(it.name || "")}"></label><label>수량<input class="qq" type="number" min="1" value="${it.qty || 1}" style="width:80px"></label><label>단가 (원)<input class="qp" inputmode="numeric" value="${it.price ? won(it.price) : ""}" style="width:130px"></label><button type="button" class="btn sm">빼기</button>`;
+  d.querySelector("button").addEventListener("click", () => { d.remove(); qCalc(); }); $("#qItems").appendChild(d); qCalc(); }
 // ── 외주 생산 가격 계산 (서버 즉시 견적과 같은 공식) ──────────────
 let QC = null;
 async function qcfg() { if (QC) return QC; try { const r = await fetch("/api/admin/quote", { credentials: "same-origin" }); if (r.ok) { const j = await r.json(); if (j.cfg) QC = { ...j.cfg, fxNow: j.fx && j.fx.rate }; } } catch (e) {} return QC; }
@@ -2028,18 +2033,26 @@ async function xCalc() {
 }
 ["#xUsd", "#xShip"].forEach((q) => $(q).addEventListener("input", xCalc));
 $("#xAdd").addEventListener("click", () => { if (!xKrw) return; const blank = [...$("#qItems").children].find((d) => !d.querySelector(".qp").value.trim());
-  if (blank) { blank.querySelector(".qp").value = xKrw; blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; $("#idAmount").value = xKrw; $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
+  if (blank) { blank.querySelector(".qp").value = won(xKrw); blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; qCalc(); $("#idAmount").value = xKrw; $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
 // 손님 결제 링크 만들기: 문의함에 손님을 넣고(관리자 직접 추가) 견적서 한 장을 바로 만들어 /q/ 결제 링크를 준다
 // (3D 전용 계정은 3D프린팅으로만 만들어진다 — 서버가 정함)
 $("#inew").addEventListener("click", () => { const f = $("#inewf"); f.hidden = !f.hidden; $("#inewKind").hidden = !ME.owner && !ME.perms.includes("inbox"); if (!f.hidden) f.querySelector("[name=name]").focus(); });
+// 부가세: 적은 금액에 들어 있는지 고르면 손님이 실제로 낼 금액을 바로 보여 준다 (서버 qdocSum 과 같은 계산)
+const vatSum = (sub, inc) => { const supply = inc ? Math.round(sub / 1.1) : sub, vat = inc ? sub - supply : Math.round(sub * 0.1); return { supply, vat, total: supply + vat }; };
+const vatLine = (s) => (s.total ? `손님이 결제할 금액 <b>${won(s.total)}원</b><small>공급가액 ${won(s.supply)}원 + 부가세 ${won(s.vat)}원</small>` : "");
+const comma = (el) => { const n = el.value.replace(/\D/g, ""); el.value = n ? won(+n) : ""; };
+function inewCalc() { const f = $("#inewf"), s = vatSum(num(f.querySelector("[name=amount]").value), f.querySelector("[name=vat]").checked); $("#inewTot").innerHTML = vatLine(s); $("#inewGo").textContent = s.total ? `${won(s.total)}원 결제 링크 만들기` : "결제 링크 만들기"; return s; }
+$("#inewf").addEventListener("input", (e) => { if (e.target.name === "amount") comma(e.target); inewCalc(); });
+function qCalc() { const sub = [...$("#qItems").children].reduce((a, d) => a + (+d.querySelector(".qq").value || 0) * num(d.querySelector(".qp").value), 0), s = vatSum(sub, $("#qVat").checked); $("#qTot").innerHTML = vatLine(s); $("#qMake").textContent = s.total ? `${won(s.total)}원 견적서 만들기` : "견적서 만들기"; }
+$("#qItems").addEventListener("input", (e) => { if (e.target.classList.contains("qp")) comma(e.target); qCalc(); }); document.querySelectorAll("[name=qvat]").forEach((x) => x.addEventListener("change", qCalc));
 $("#inewx").addEventListener("click", () => { $("#inewf").hidden = true; });
 $("#inewCopy").addEventListener("click", async () => { const u = $("#inewUrl"); try { await navigator.clipboard.writeText(u.value); } catch (e) { u.select(); document.execCommand("copy"); } $("#inewCopy").textContent = "복사했습니다"; setTimeout(() => { $("#inewCopy").textContent = "링크 복사"; }, 1500); });
 $("#inewf").addEventListener("submit", async (e) => {
-  e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), amount = Math.round(+v("amount") || 0);
+  e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), amount = num(v("amount")), tot = inewCalc().total;
   if (amount < 100) { $("#inewMsg").textContent = "금액은 100원 이상이어야 합니다."; return; }
   $("#inewMsg").textContent = "만드는 중…"; $("#inewOut").hidden = true;
   const post = async (url, body) => (await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json().catch(() => ({}));
-  const L = await post("/api/admin/leads", { name: v("name"), phone: v("phone"), kind: f.querySelector("[name=kind]").value, message: [v("item"), won(amount) + "원", v("message")].filter(Boolean).join(" · ") });
+  const L = await post("/api/admin/leads", { name: v("name"), phone: v("phone"), kind: f.querySelector("[name=kind]").value, message: [v("item"), won(tot) + "원 (부가세 포함)", v("message")].filter(Boolean).join(" · ") });
   if (!L.ok) { $("#inewMsg").textContent = L.error === "name" ? "손님 이름을 적어 주세요." : "만들지 못했습니다. 다시 시도해 주세요."; return; }
   const Q = await post("/api/admin/qdocs", { lead: L.lead.id, customer: v("name"), items: [{ name: v("item") || "결제", qty: 1, price: amount }], vatIncluded: f.querySelector("[name=vat]").checked, validDays: 14, memo: v("message") });
   if (!Q.ok) { $("#inewMsg").textContent = "손님은 문의함에 넣었지만 결제 링크를 만들지 못했습니다. 문의함에서 견적서를 만들어 주세요."; return; }
@@ -2047,6 +2060,7 @@ $("#inewf").addEventListener("submit", async (e) => {
   $("#inewSum").textContent = `결제 금액 ${won(Q.sum.total)}원 (공급가액 ${won(Q.sum.supply)} + 부가세 ${won(Q.sum.vat)})`;
   L.lead.qdoc = Q.id; L.lead.status = "quoted"; L.lead.amount = Q.sum.total; LEADS = [L.lead, ...LEADS]; drawInbox();
   ["name", "phone", "item", "amount", "message"].forEach((n) => { f.querySelector(`[name="${n}"]`).value = ""; });
+  f.querySelector("[name=vat]").checked = true; inewCalc();
 });
 // 답장 초안: 서버가 자주 묻는 질문에서 찾아 만든 글 → 사장님이 고쳐서 복사하거나 문자로 보낸다 (저절로 보내지 않음)
 const RH = { ship: "배송 기간", fee: "배송비", return: "교환 · 반품", gift: "선물", build: "조립", stock: "재입고 · 출시", track: "주문 조회", price3d: "3D 견적", file3d: "3D 파일" };
@@ -2110,7 +2124,7 @@ function openLead(id) {
     $("#idJlcMsg").textContent = j.batch ? `만들었습니다: ${j.batch}${j.error ? " (일부 실패: " + j.error + ")" : ""}` : j.error === "dup" ? "이미 만든 주문이 있습니다." : "실패: " + (j.error || "");
     if (j.batch) { cur.jlcOrd = { batch: j.batch, done: j.done }; cur.ext = { ...(cur.ext || {}), v: "JLC", no: j.batch }; } else e.target.disabled = false; });
   $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
-  $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
+  $("#qItems").innerHTML = ""; $("#qVat").checked = true; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
   const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xKrw").value = x.krw || ""; $("#xV").value = x.v || ""; $("#xDom").checked = !!x.dom; $("#xEv").value = x.ev || "tax_invoice"; xDomUI(); $("#xDuty").value = x.duty || ""; $("#xCvat").value = x.cvat || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; $("#xJst").textContent = x.jst ? `자동 추적: ${x.jst}${x.jstAt ? " · " + new Date(x.jstAt).toLocaleDateString("ko-KR") : ""}${x.auto ? " · 금액은 JLC 실제 값" : ""}` : (x.no ? "JLC 번호를 넣으면 몇 시간 안에 금액 · 진행 · 국제 송장이 저절로 채워져요" : ""); xCalc();
   { const q = cur.status === "quoted", days = Math.floor((Date.now() - (cur.quotedAt || cur.updatedAt || cur.at)) / 864e5);
     $("#idFollow").hidden = !q; $("#idAns").hidden = !needAns(cur);
