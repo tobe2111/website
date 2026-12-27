@@ -48,11 +48,6 @@
 
         <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠이나 두 손가락으로 확대</p></div>
         <p class="tl__msg" data-msg role="status" aria-live="polite">파일을 올리면 견적을 계산하기 위해 전송됩니다.</p>
-        <div class="cmp-box">
-          <div class="cmp-bar"><b>견적 비교</b><label>수량 <input type="number" data-cmp-qty value="1" min="1" max="1000" inputmode="numeric"></label></div>
-          <p class="cmp-empty" data-cmp-empty>위에 3D 파일을 올리면 유어팀 장비와 공장 소재로 가격을 계산해, 가장 저렴한 · 가장 빠른 · 추천 선택을 보여 드립니다.</p>
-          <div data-compare-out hidden></div>
-        </div>
         <dialog class="tl__pop" data-offer aria-labelledby="tl-pop-h">
           <button type="button" class="tl__pop-x" data-offer-close aria-label="닫기">×</button>
           <p class="tl__pop-k">변환이 끝났습니다</p>
@@ -76,6 +71,7 @@
         </dialog>
       </div>
       <div class="tl__right">
+        <div class="pk" data-pick hidden></div>
         <div class="tl__parts" data-parts-wrap hidden>
           <h2 class="tl__h">부품 <small data-parts-count></small></h2>
           <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
@@ -105,11 +101,6 @@
         </div>
         <p class="tl__small">3MF · OBJ · GLB · 문자 STL은 부품을 나눈 채로 한 파일에 담깁니다. 분할한 파일은 반디집 · 7-Zip 에서 첫 파일(.001)을 열면 하나로 합쳐집니다.</p>
         </details>
-        <div class="tl__next">
-          <b>3D 프린팅은 유어팀에서 합리적이고 전문적으로 진행하세요</b>
-          <p>출력 전에 모델 파일의 문제점을 검토해 피드백을 드리고, 바로잡은 모델로 출력까지 진행합니다. 크기와 부피는 견적 문의서에 미리 채워 드립니다.</p>
-          <a class="btn btn--blue" href="/3d-printing/#quote">파일 검토 · 출력 견적 받기</a>
-        </div>
       </div>
     </div>
   </div>
