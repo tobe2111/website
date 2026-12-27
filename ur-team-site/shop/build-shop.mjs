@@ -75,8 +75,14 @@ export function buildShop({ ROOT, DIST, site }) {
     return { four: "네 발을 핀으로 받침판에 고정", foot: `${n}와 발 핀으로 고정`, slot: `${n}로 세우고, 발은 받침판 홈에 맞춰 끼움`, rod: `${n}로 세움` }[STAND[k]] || [p.rods && n, "발과 받침판을 핀으로 고정"].filter(Boolean).join(", ");
   };
   for (const p of A) if (p.pins === 0) p.glue = "필요 없음 (접착제 없이 눌러 끼우는 방식)"; // 핀이 없는 키트 (벨로키랍토르)
+  // 2026-12-27 사장님: 완성 크기 표시를 한 가지 꼴로 [길이, 폭, 높이] mm
+  const KIT_SIZE = { AK: [340, 133, 146], BQ: [625, 204, 566], BR: [395, 229, 685], CA: [390, 107, 155], DN: [340, 99, 153], DP: [1136, 199, 216], GG: [630, 162, 229], QZ: [263, 138, 419], SP: [698, 230, 315], ST: [340, 116, 208], TR: [615, 301, 327], TX: [612, 184, 266], TC: [450, 172, 228], VR: [250, 55, 122], MM: [249, 106, 175],
+    "AK-140": [476, 171, 197], "CA-140": [546, 154, 210], "GG-140": [882, 213, 313], "QZ-140": [368, 208, 581], "ST-140": [476, 168, 284], "TR-140": [860, 421, 450], "TX-140": [856, 264, 365], "TC-140": [630, 241, 319], "VR-140": [351, 73, 163] };
+  const KIT_LEN = { TR: 610 }; // 짧은 길이(cm) 표시는 61 cm 그대로
   for (const p of A) { // 사장님이 고른 새 이름 · 실제 동물 자료 · 검색엔진용 제목
-    if (p.code === "TX" && !p.big && !(p.dims && p.dims[0])) p.dims = [611, null, null]; // 2026-12-23 사장님: 걷는 티렉스 기본 크기 길이 61 cm (원본 상품표에 길이가 비어 있을 때만)
+    // 완성 크기: 받침판까지 넣은 전체 (라이브 3D 파일에서 잰 값). 새 판이 나오면 KIT_SIZE 만 고친다
+    const Z = KIT_SIZE[p.code + (p.big ? "-140" : "")]; if (!Z) throw new Error("KIT_SIZE 에 완성 크기가 없어요: " + p.slug);
+    p.sizeNote = `길이 약 ${Z[0]} × 폭 ${Z[1]} × 높이 ${Z[2]} mm (받침판 포함)`; p.dims = [KIT_LEN[p.code + (p.big ? "-140" : "")] || Z[0], Z[1], Z[2]];
     if (NAME_FIX[p.code]) p.name = NAME_FIX[p.code] + (p.big ? " (140%)" : "");
     const R = REAL[p.code]; if (R) { p.real = R; if (!p.sci) p.sci = R.sci; }
     // 살았던 시대는 한국어로만: 영어로 적혀 온 것은 옮기고, 뒤의 (68–66 Ma) 같은 표기는 뺀다
@@ -157,7 +163,7 @@ export function buildShop({ ROOT, DIST, site }) {
   const DOT_PH = [["배송 · 교환 · 환불", "배송, 교환, 환불"], ["교환 · 반품", "교환과 반품"], ["교환 · 환불", "교환과 환불"], ["이름 · 휴대폰 번호", "이름과 휴대폰 번호"], ["주문 · 금액", "주문과 금액"],
     ["핀·끼움", "핀과 끼움"], ["아득 · 온등", "아득과 온등"], ["끌어서 돌리기 · 당겨서 확대", "끌어서 돌리고 당겨서 확대"], ["가로 · 높이", "가로와 높이"], ["후기 · 교환 안내", "후기와 교환 안내"], ["권장 연령 · 난이도", "권장 연령과 난이도"]];
   const nodot = (h) => { for (const [a, b] of DOT_PH) h = h.split(a).join(b); return h.replace(/\s*·\s*/g, ", "); };
-  const NT_EN = { "새 판을 다듬고 있어요.": "We are refining a new version.", "시험 제작을 마치는 대로 판매를 열어요.": "Sales open as soon as test production is done.", "곧 판매를 시작해요.": "Coming soon." };
+  const NT_EN = { "시험 제작을 마치는 대로 판매를 열어요.": "Sales open as soon as test production is done.", "곧 판매를 시작해요.": "Coming soon." };
   const NT_AGREE_KO = `<b>[필수] 개인정보 수집, 이용 동의</b> 출시 알림을 보내려고 이메일 또는 휴대폰 번호를 모아요. 알림에만 쓰고, 최대 1년(알림을 보내면 그날부터 1년) 보관한 뒤 저절로 지워요. 동의하지 않으면 알림을 신청할 수 없어요. <a href="https://ur-team.com/privacy/" target="_blank">개인정보처리방침</a>`;
   const NT_AGREE_EN = `<b>Required: consent to collect personal data.</b> UR TEAM collects your email or phone number only to send you this launch alert. We keep it for up to 1 year (1 year from the alert once it is sent), then delete it automatically. We can't sign you up without this consent. <a href="https://ur-team.com/privacy/" target="_blank">Privacy policy</a>`;
   // 검색엔진 소유 확인 (shop 주소용): site.json 의 shop.verification { google, naver, bing } 에 적은 코드만 (공개되는 값이라 비밀 아님)
@@ -300,13 +306,10 @@ ${kAfter}</ol>
 
 
   function sizeShort(p) { // 목록에 보일 짧은 크기: 서 있는 키트는 높이, 나머지는 길이
-    const n = p.sizeNote, stand = n.match(/^서 있는 높이 (?:약 )?(\d+)/);
-    if (stand) return `높이 ${cm(+stand[1])}`;
     const [l, , h] = p.dims;
     if (l && h && h > l) return `높이 ${cm(h)}`;
     if (l) return `길이 ${cm(l)}`;
-    const m = n.match(/(?<!보이는 )길이 (?:약 )?(\d+)/) || n.match(/(?:엄니 끝~꼬리) (\d+)/);
-    return m ? `길이 ${cm(+m[1])}` : "";
+    return "";
   }
   function adeukPage(p) {
     const ph = p.photos, main = ph[0], pair = A.find((x) => x.slug === p.pair);
@@ -593,7 +596,7 @@ ${brand === "adeuk" ? `<input type="hidden" data-opt value="${esc(p.color || "")
 <p class="bx__stock" data-stock></p></div>
 <div class="bx__btns"><button type="button" class="btn btn--ghost" data-add>장바구니 담기</button><button type="button" class="btn btn--main" data-now>바로 구매</button></div>
 <p class="bx__days" data-days>${brand === "adeuk" ? "주문 제작, 결제 후 약 2~3주 뒤 도착해요." : ""}</p></div>
-<div class="bx__soon">${notifyForm(brand, p.sku, p.name, p.ready === false && brand === "adeuk" ? "새 판을 다듬고 있어요." : brand === "ondeung" ? "시험 제작을 마치는 대로 판매를 열어요." : "곧 판매를 시작해요.")}</div></div>`;
+<div class="bx__soon">${notifyForm(brand, p.sku, p.name, brand === "ondeung" ? "시험 제작을 마치는 대로 판매를 열어요." : "곧 판매를 시작해요.")}</div></div>`;
   }
   // 출시 알림 신청 (2026-12-16 사용자 요청: 해외 손님도). 2026-12-23 사장님: 이메일 또는 휴대폰 번호 한 칸과 동의만. 이름, 나라, 주소는 받지 않는다.
   // 한국어가 기본이고, 브라우저 언어가 한국어가 아니면 shop.js 가 data-nen(영어) 문구로 바꾼다. 'English' 단추로도 바꿀 수 있다.
