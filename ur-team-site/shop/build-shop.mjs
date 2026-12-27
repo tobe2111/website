@@ -351,7 +351,9 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const kw = [...new Set([`${p.base} 피규어`, `${(R0 && R0.ko) || p.base} 피규어`, `${(R0 && R0.ko) || p.base} 화석`, `${(R0 && R0.ko) || p.base} 모형`, dino ? "공룡 피규어" : "", dino ? "공룡 화석 모형" : "", dino ? "공룡 뼈 조립 키트" : "화석 골격 모형", "화석 골격 조립 키트", "골격 모형", p.sci || ""].filter(Boolean))].join(", ");
     const ld = { "@type": LD_PROD, name: p.title, ...(p.sci ? { alternateName: p.sci } : {}), description: mdesc, sku: p.sku, brand: { "@type": "Brand", name: "아득 (Adeuk)" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트", keywords: kw, material: p.pins === 0 ? "레진, 스테인리스 받침봉, PLA 받침판" : "레진, 스테인리스 핀, PLA 받침판",
       ...(R0 ? { about: { "@type": "Thing", name: R0.ko, alternateName: R0.sci, sameAs: [`https://ko.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[0])}`, `https://en.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[1].replace(/ /g, "_"))}`] } } : {}) };
-    const mdl = A_MODEL[p.code] && existsSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`)) ? `/assets/models/${A_MODEL[p.code]}.bin?v=${createHash("sha1").update(readFileSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`))).digest("hex").slice(0, 8)}` : ""; // ?v= 파일이 바뀌면 주소도 바뀐다 (Cloudflare 7일 캐시를 건너뛰기)
+    // 3D 파일: 기본판 <이름>.bin, 140% 의 모양이 다르면 <이름>-140.bin. ?v= 파일이 바뀌면 주소도 바뀐다 (Cloudflare 7일 캐시를 건너뛰기)
+    const mfile = (n) => { const f = `assets/models/${n}.bin`; return A_MODEL[p.code] && existsSync(join(ROOT, f)) ? `/${f}?v=${createHash("sha1").update(readFileSync(join(ROOT, f))).digest("hex").slice(0, 8)}` : ""; };
+    const mdl = mfile(A_MODEL[p.code]), mdlB = two && mdl ? mfile(A_MODEL[p.code] + "-140") : "";
     const L0 = len(two ? two[0] : p), wide = ph.slice(1).find((x) => x.w >= x.h) || main;
     // 3D 보기가 안 될 때(모형 없음 · WebGL 없음): 사진 + 휴대폰과 같은 비율의 크기 그림 (단위 mm, 휴대폰 71.5 × 146.6)
     const H0 = (two ? two[0] : p).dims?.[2] || 0;
@@ -365,7 +367,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const base0 = two ? two[0] : p, vN = R ? nOf(base0) : 0, realLbl = R ? `실제 ${/^(날개|어깨)/.test(R.len) ? R.len : "몸길이 " + R.len}, 사람 170 cm` : "";
     const vsz = mdl ? `<div class="ax3dsz" role="group" aria-label="3D 보기 크기">${[[100, "100%", len(base0)], ...(two ? [[140, "140%", len(two[1])]] : [])].map(([v, t, l]) => `<button type="button" data-vsz="${v}" data-len="${l}" aria-pressed="${(p.big ? 140 : 100) === v}">${t}</button>`).join("")}${R && (vN || amM) ? `<button type="button" data-vsz="real" data-n="${vN ? vN.toFixed(2) : ""}" data-realmm="${amM * 1000}" data-lbl="${esc(realLbl)}" aria-pressed="false">실제 크기</button>` : ""}<button type="button" data-vsz="phone" aria-pressed="false">휴대폰과 비교</button></div>` : "";
     // 가까이 보기 (사진 설명 그대로), 받침판
-    const shots = ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).filter((x) => !/\/(14|2[1-4])$/.test(x.f)).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
+    const shots = ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).filter((x) => !/\/([13]4|[24][1-4])$/.test(x.f)).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
     // 제품 영상: assets/shop/video/<상품 주소 이름>.mp4 + .webp(표지) 두 파일만 넣으면 저절로 나온다 (허브가 확인한 720×1280, 소리 없는 영상)
     //   3D 로 만든 화면이라 실물 촬영이 아니라는 말을 꼭 붙인다. 재생 · 멈춤은 adeuk.js [data-axvid]
     // videos.json 에서 "of" 가 이 상품인 줄은 제품 영상 옆에 덧붙인다 (예: 그림자 영상)
@@ -378,7 +380,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const pSize = pm ? `약 ${c1(pm[1])} × ${c1(pm[2])} cm, 두께 ${c1(pm[3])} cm` : plMm(p.plate);
     const pTip = [plMm(p.plate), /한 조각/.test(p.plateNote || "") && "한 조각"].filter(Boolean).join(", ");
     const pWt = (String(p.plateNote || "").match(/약?\s*([\d.]+)\s*g/) || [])[1];
-    const plate2 = ph.find((x) => x.f.endsWith("/14"));
+    const plate2 = ph.find((x) => /\/[13]4$/.test(x.f));
     const plateImg = plate2 ? { ...plate2, alt: `${p.name} ${plate2.cap}` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
     const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", standOf(p)]].filter(([, v]) => v);
     const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${plateImg.f}-1600.webp" srcset="${plateImg.f}-640.webp 640w, ${plateImg.f}-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(plateImg.alt)}" width="${plateImg.w}" height="${plateImg.h}" loading="lazy" decoding="async"></figure>
@@ -401,7 +403,7 @@ ${buyArea}
 <p class="axpd__upd">업데이트 <time datetime="${kday}">${kday}</time></p></div></section>
 ${duo ? '<div class="axw axduo">' : ""}${vidSec}
 <section class="axw ax3dsec" id="view">${mdl ? `<h2 class="axr" data-fbt="실제 크기 비교">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr" data-fbt="옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요.">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. '휴대폰과 비교'를 누르면 71.5 × 146.6 mm 휴대폰이 같은 비율로 옆에 서요.</p>` : `<h2 class="axr">실제 크기 비교</h2><p class="axsec__sub axr">옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요. 3D 보기는 준비 중이에요.</p>`}
-${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div>${mdl ? sw3d : ""}</section>${duo ? "</div>" : ""}
+${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"${mdlB ? ` data-model-big="${mdlB}"${p.big ? " data-big" : ""}` : ""}` : ""} data-len="${p.big ? len(p) || L0 : L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div>${mdl ? sw3d : ""}</section>${duo ? "</div>" : ""}
 ${realSec}
 ${shots}
 <div class="axw axfs"><details class="axf"><summary>받침판</summary>${plateSec}</details>
