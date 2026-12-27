@@ -970,7 +970,9 @@
 
   // ── 화면: WebGL 뷰어 (부품마다 색을 달리해 그린다) ─────────────────────
   const cv = $("canvas[data-view]"), gl = cv.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
-  const TIDY = !!gl && /\/3d-viewer\//.test(location.pathname) && !!root.querySelector(".tl__view + .tl__msg, .tl__view ~ .tl__msg"); // 3D 뷰어 페이지: 단추를 네 칸(검사 · 재기 · 보기 · 부품)으로 나눠 한 칸만 보인다 (2026-12-27)
+  const TIDY = !!gl && /\/3d-(viewer|converter|tools)\//.test(location.pathname) && !root.hasAttribute("data-compare") && !!root.querySelector(".tl__view + .tl__msg, .tl__view ~ .tl__msg"); // 3D 뷰어 페이지: 단추를 네 칸(검사 · 재기 · 보기 · 부품)으로 나눠 한 칸만 보인다 (2026-12-27)
+  const LITHO = !!root.querySelector("[data-gen=litho]"), MADE = LITHO || /keychain|logo|qr/.test(root.querySelector("[data-gen]")?.dataset.gen || root.dataset.more || ""); // 만들기 도구: 글자 획은 원래 얇으니 "고칠 곳"이 아니라 "확인할 곳". 사진 조명판은 얇은 것이 정상
+  const LITE = TIDY && !/\/3d-viewer\//.test(location.pathname); // 변환기 · 다른 도구: 결과와 할 일(변환 · 내려받기 · 검사표)을 먼저 두고, 네 칸은 "모델 자세히 살펴보기" 한 줄로 접는다
   let prog, vao, parts = [], ranges = [], info = null, hi = -1, yaw = 0.7, pitch = 0.55, zoom = 1, ox = 0, oy = 0, flat = 0, drag = null, raf = 0; // flat: 0 = 원근, 1 = 도면처럼 평평하게 (앞 · 옆 · 위)
   const camL = () => 3 / (1 - .97 * flat); // 카메라까지의 거리. 멀수록 평평하게 보인다
   const COLORS = [[.15, .36, .96], [.93, .45, .12], [.12, .62, .42], [.78, .2, .5], [.55, .38, .9], [.85, .68, .1], [.1, .6, .75], [.6, .4, .25], [.4, .55, .15], [.9, .3, .3]];
@@ -1289,7 +1291,7 @@
     const t1 = X(n, u).map((x) => x * L2(v)), t2 = X(v, n).map((x) => x * L2(u)), o = t1.map((x, k) => (x + t2[k]) / m);
     return { c: o.map((x, k) => x + a[k]), r: Math.sqrt(L2(o)), u: u.map((x) => x / Math.sqrt(L2(u))), n: n.map((x) => x / Math.sqrt(L2(n))) };
   };
-  if (/\/3d-(viewer|converter)\//.test(location.pathname)) {
+  if (TIDY || /\/3d-(viewer|converter)\//.test(location.pathname)) {
     const T = EN ? { bar: "Measure and section", d: "Distance", o: "Hole diameter", w: "Wall thickness", f: "Between two faces", w0: "Click a surface. We measure straight in to the opposite side.", wN: "Could not find an opposite surface here.", wR: "Wall", wT: " Under 1.5 mm may break or not print.", f0: "Click two faces, one after the other.", f1: "Now click the second face.", fG: "Gap between the faces", fS: "Both points are on the same flat level. Pick another face.", fA: (a, b) => `Angle between the faces ${a}° (bend ${b}°)`, s: "Section view", in: "Zoom in", out: "Zoom out", ax: "Cut direction", pos: "Cut position", first: "Open a file first.", d0: "Click two points on the model. Corners and hole edges snap.", d1: "Now click the second point.", o0: "Click three points on the edge of a hole or circle.", more: (n) => `${n} more point${n > 1 ? "s" : ""}.`, line: "Those points are on one line. Click three points spread around the edge.", dist: "Distance", dia: "Diameter", rad: "radius", miss: "Click on the model surface." }
       : { bar: "치수 재기와 단면 보기", d: "거리 재기", o: "구멍 지름", w: "벽 두께", f: "면과 면", w0: "두께가 궁금한 겉면을 눌러 주세요. 안쪽으로 곧게 들어가 맞은편 면까지 잽니다.", wN: "이 자리에서는 맞은편 면을 찾지 못했습니다.", wR: "벽 두께", wT: " 1.5 mm보다 얇으면 부러지거나 출력되지 않을 수 있습니다.", f0: "면 두 곳을 차례로 눌러 주세요. 나란한 면은 간격, 기울어진 면은 각도를 알려 드립니다.", f1: "두 번째 면을 눌러 주세요.", fG: "면 사이 간격", fS: "두 곳이 같은 높이의 면입니다. 다른 면을 눌러 주세요.", fA: (a, b) => `두 면 사이 각도 ${a}° (꺾인 각 ${b}°)`, s: "단면 보기", in: "확대", out: "축소", ax: "자르는 방향", pos: "자르는 위치", first: "파일을 먼저 열어 주세요.", d0: "모델에서 두 점을 눌러 주세요. 모서리와 구멍 가장자리에는 저절로 붙습니다.", d1: "두 번째 점을 눌러 주세요.", o0: "구멍이나 원의 가장자리에서 세 점을 눌러 주세요.", more: (n) => `${n}점 더 눌러 주세요.`, line: "세 점이 한 줄에 있습니다. 가장자리를 따라 떨어진 세 점을 눌러 주세요.", dist: "거리", dia: "지름", rad: "반지름", miss: "모델 겉면을 눌러 주세요." };
     const bar = d.createElement("div"); bar.className = "tl__ms"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", T.bar);
@@ -1697,7 +1699,7 @@
         // 얇은 벽도 함께 잰다. 위 목록을 먼저 보여 주고 이어서 채운다
         bO.appendChild(ul); const wt = mkE("p", Q.thinR); bO.appendChild(wt); kick(); let th = dm.found; if (!th) { try { th = await findThin(3, () => me === bad.job && !!info); } catch (e) { th = null; } if (me !== bad.job) return; if (th && !th.fail) dm.found = th; }
         wt.remove(); const tp = th && !th.fail ? th.under(1.5) * 100 : 0, tt = tp >= .1 ? Q.thinN(1.5, fmt(tp, tp < 1 ? 1 : 0)) : "";
-        if (tt || (TIDY && th && !th.fail)) { const li = mkE("li"), tx = mkE("div"), b = mkE("button", TIDY ? (tt ? Q.see : Q.limB) : Q.ovB); if (TIDY) tx.append(mkE("b", tt ? Q.thinS(fmt(tp, tp < 1 ? 1 : 0)) : Q.thin0), mkE("span", tt ? Q.thinSW + (!resin && th.under(.42) >= .001 ? Q.thinF(fmt(th.under(.42) * 100, th.under(.42) < .01 ? 1 : 0)) : "") : Q.thin0W)); else tx.append(mkE("b", tt), mkE("span", Q.thinW + (!resin && th.under(.42) >= .001 ? Q.thinF(fmt(th.under(.42) * 100, th.under(.42) < .01 ? 1 : 0)) : ""))); li.append(tx, b); ul.insertBefore(li, ul.children[r.types.length] || null); b.addEventListener("click", () => { bad.cur = null; vm.mode = ""; glide++; zoom = 1; ox = oy = flat = 0; dm.lim = 1.5; limS.value = "1.5"; showView(); see(); thinOn(); }); }
+        if (!LITHO && (tt || (TIDY && th && !th.fail))) { const li = mkE("li"), tx = mkE("div"), b = mkE("button", TIDY ? (tt ? Q.see : Q.limB) : Q.ovB); if (TIDY) tx.append(mkE("b", tt ? Q.thinS(fmt(tp, tp < 1 ? 1 : 0)) : Q.thin0), mkE("span", tt ? Q.thinSW + (!resin && th.under(.42) >= .001 ? Q.thinF(fmt(th.under(.42) * 100, th.under(.42) < .01 ? 1 : 0)) : "") : Q.thin0W)); else tx.append(mkE("b", tt), mkE("span", Q.thinW + (!resin && th.under(.42) >= .001 ? Q.thinF(fmt(th.under(.42) * 100, th.under(.42) < .01 ? 1 : 0)) : ""))); li.append(tx, b); ul.insertBefore(li, ul.children[r.types.length] || null); b.addEventListener("click", () => { bad.cur = null; vm.mode = ""; glide++; zoom = 1; ox = oy = flat = 0; dm.lim = 1.5; limS.value = "1.5"; showView(); see(); thinOn(); }); }
         if (TIDY && !r.types.some((t) => ["open", "flip", "multi"].includes(t.k))) { const li = mkE("li"), tx = mkE("div"); tx.append(mkE("b", Q.ok0), mkE("span", Q.ok0W)); li.append(tx); ul.append(li); }
         if (!ul.children.length) ul.remove(); if (!TIDY && !r.types.length && !tt) bO.insertBefore(mkE("p", Q.no, "is-ok"), bO.firstChild); bO.appendChild(mkE("p", Q.bn));
         if (r.types.length || tt) { const w = mkE("div", "", "tl__badb"), b = mkE("button", Q.ask, "is-fix"); if (!TIDY) w.appendChild(b); if (r.types.some((t) => !["air", "trap", "cup"].includes(t.k)) && !/stl-repair/.test(location.pathname)) { const a = mkE("a", Q.rep); a.href = (EN ? "/en" : "") + "/3d-tools/stl-repair/"; w.appendChild(a); } if (w.children.length) bO.appendChild(w);
@@ -1705,7 +1707,7 @@
         window.gtag && gtag("event", "p3_defects", { found: r.types.length }); kick();
       };
       bB.addEventListener("click", () => (TIDY ? auto() : bB.getAttribute("aria-pressed") === "true" ? badOff() : badOn()));
-      vm.badOn = !TIDY ? badOn : async () => { if (vm.go) vm.go("chk"); if (!vm.pk) await auto(); bad.on = !!vm.pk; bO.querySelector("li button")?.click(); kick(); };
+      vm.badOn = !TIDY ? badOn : async () => { if (xt.tf) xt.tf.open = true; if (vm.go) vm.go("chk"); if (!vm.pk) await auto(); bad.on = !!vm.pk; bO.querySelector("li button")?.click(); kick(); };
       // 단추를 누르지 않아도 되는 자동 검사: 같은 검사를 화면을 바꾸지 않고 돌려 글로만 돌려준다 (파일을 열었을 때 · 관리자 문의함)
       vm.scan = async (live) => {
         if (!info || !chosen().length) return null; if (info.tris > 1.2e6) return { big: 1 };
@@ -1713,7 +1715,7 @@
         const cups = (await findCups(live)) || []; if (!live()) return null; vm.raw = { r, cups }; let th = dm.found; if (!th) { th = await findThin(3, live); if (!live()) return null; if (th && !th.fail) dm.found = th; }
         const tp = th && !th.fail ? th.under(1.5) * 100 : 0, one = (resin) => {
           const ty = r.types.filter((t) => t.k !== "trap" || resin).concat(resin && cups.length ? [{ k: "cup", at: cups, n: cups.length }] : []), nm = (t) => `${Q.t[t.k][0]} ${Q.t[t.k][1](fmt(t.at.length, 0), fmt(t.n, 0))}`, tt = tp >= .1 ? [Q.thinN(1.5, fmt(tp, tp < 1 ? 1 : 0))] : [];
-          return { all: ty.map(nm).concat(tt), fix: ty.filter((t) => t.k !== "air").map(nm).concat(tp >= 1 ? tt : []) }; }; // fix = 받침만으로는 해결되지 않아 파일을 고쳐야 하는 것
+          return { all: ty.map(nm).concat(LITHO ? [] : tt), fix: ty.filter((t) => t.k !== "air").map(nm).concat(tp >= 1 && !MADE ? tt : []) }; }; // fix = 받침만으로는 해결되지 않아 파일을 고쳐야 하는 것
         return { fdm: one(false), resin: one(true), over: Math.round(r.over * 1000) / 10, size: info.size.map((v) => Math.round(v * 10) / 10) };
       };
       let pT = 0, pJ = 0; vm.peek = () => {
@@ -1790,14 +1792,14 @@
     const view = root.querySelector(".tl__view"), NS = "http://www.w3.org/2000/svg", mkE = (n, c, t) => { const e = d.createElement(n); if (c) e.className = c; if (t) e.textContent = t; if (n === "button") e.type = "button"; return e; }, ga = (n) => window.gtag && gtag("event", n, { lead_page: location.pathname });
     // 화면과 단추들을 한 덩어리로 묶는다 (전체 화면일 때 함께 커지게)
     const stage = mkE("div", "tl__stage"), side = mkE("div", "tl__side"), top = root.querySelector(".tl__dm"); top.before(stage); stage.append(top, view, side); root.querySelectorAll(".tl__vm, .tl__dx, .tl__ms").forEach((e) => side.append(e));
-    const fold = SIMPLE && mkE("details", "tl__fold"); if (fold) { fold.append(mkE("summary", "", EN ? "Inspect the model: layers, cross-section, defects" : "모델 자세히 살펴보기 (출력 층 · 하자 · 크기 비교)"), ...side.children); side.append(fold); }
+    const fold = SIMPLE && !TIDY && mkE("details", "tl__fold"); if (fold) { fold.append(mkE("summary", "", EN ? "Inspect the model: layers, cross-section, defects" : "모델 자세히 살펴보기 (출력 층 · 하자 · 크기 비교)"), ...side.children); side.append(fold); }
     const hush = () => { if (nudgeEl) nudgeEl.remove(); }; cv.addEventListener("pointerdown", () => view.classList.add("is-used")); // 한 번 만져 봤으면 사용법 글을 지운다
 
     // 전체 화면: 화면을 꽉 채우고, 되는 기기에서는 브라우저 테두리도 숨긴다. 뒤로 가기 · Esc 로도 닫힌다
     const fs = mkE("button", "tl__fs"), IC = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`; view.append(fs);
     const fsUI = (on) => { fs.innerHTML = IC(on ? "M6 6l12 12M18 6 6 18" : "M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5") + `<span>${on ? T.shut : T.full}</span>`; fs.setAttribute("aria-label", on ? T.shut : T.full); }; fsUI(false);
     xt.full = (on, stay) => { // stay: 닫고 바로 다른 곳으로 옮겨 갈 때 (뒤로 가면 스크롤이 되돌아간다)
-      if (on === stage.classList.contains("is-full")) return; stage.classList.toggle("is-full", on); if (fold && on) fold.open = true; d.documentElement.classList.toggle("is-tlfull", on); fsUI(on); xt.place?.(); hush(); kick();
+      if (on === stage.classList.contains("is-full")) return; stage.classList.toggle("is-full", on); if (fold && on) fold.open = true; if (xt.tf && on) xt.tf.open = true; d.documentElement.classList.toggle("is-tlfull", on); fsUI(on); xt.place?.(); hush(); kick();
       if (on) { ga("p3_fullscreen"); history.pushState({ tlfull: 1 }, ""); d.documentElement.requestFullscreen?.().catch(() => {}); }
       else { if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); if (history.state && history.state.tlfull) { if (stay) history.replaceState(null, ""); else history.back(); } }
     };
@@ -1910,18 +1912,18 @@
 
     // 뷰어 화면 정리: 위에서 만든 단추를 그대로 옮겨 담는다(기능 · 연결은 같다). 결과 한 줄 → 네 칸 → 표시하고 문의 → 늘 보이는 문의 단추
     function tidy() {
-      const W = EN ? { tabs: "Viewer tools", chk: "Check", ms: "Measure", vw: "View", pt: "Parts", how: "Print method", sec: "Section view", secS: "Cut the model to see inside", shape: "Shape", dim: "Dimensions", off: "Off", dark: "Dark background", ptS: "Hidden parts are left out of the download", mkH: "Mark on the model", mkS: "Tap a spot and leave a note", pr: "Print price by material", prS: "Calculated from this file", prB: "See prices", inf: "Model info", infS: "Volume, weight, triangles", dl: "Save as another format", dlS: "STL, 3MF, OBJ", busy: "Checking the model…", big: "This model is large, so the check has not run yet", bigS: "Triangles", bigB: "Run the check", far: "Too many triangles to check here", none: "No part is showing", fix: (n) => `${n} thing${n > 1 ? "s" : ""} to fix before printing`, look: (n) => `${n} thing${n > 1 ? "s" : ""} worth a look`, ok: "No defects found in the automatic check", parts: (n) => `${n} parts`, ask: "Ask us to fix and print", quote: "Get a quote as it is", talk: "KakaoTalk", d: "Distance", o: "Hole", w: "Wall", f: "Faces", thinX: "Clear marks" }
-        : { tabs: "뷰어 도구", chk: "검사", ms: "재기", vw: "보기", pt: "부품", how: "출력 방식", sec: "단면 보기", secS: "모델을 잘라 속을 봅니다", shape: "모양", dim: "치수 표시", off: "끄기", dark: "어두운 배경", ptS: "끄면 화면과 내려받기에서 빠져요", mkH: "모델에 직접 표시하기", mkS: "고칠 곳을 누르고 메모를 남겨요", pr: "소재별 출력 금액", prS: "지금 연 파일로 바로 계산해요", prB: "금액 보기", inf: "모델 정보", infS: "부피, 무게, 삼각형 수", dl: "다른 형식으로 받기", dlS: "STL, 3MF, OBJ", busy: "모델을 살펴보는 중이에요", big: "모델이 커서 아직 검사하지 않았어요", bigS: "삼각형", bigB: "검사하기", far: "삼각형이 너무 많아 여기서는 검사하기 어려워요", none: "켜져 있는 부품이 없어요", fix: (n) => `출력 전에 고칠 곳이 ${n}가지 있어요`, look: (n) => `확인해 볼 곳이 ${n}가지 있어요`, ok: "자동 검사로 찾은 하자가 없어요", parts: (n) => `부품 ${n}개`, ask: "고쳐서 출력 문의", quote: "이대로 출력 견적 받기", talk: "카톡 문의", d: "거리", o: "구멍 지름", w: "벽 두께", f: "면과 면", thinX: "표시 지우기" };
+      const W = EN ? { tabs: "Viewer tools", chk: "Check", ms: "Measure", vw: "View", pt: "Parts", how: "Print method", sec: "Section view", secS: "Cut the model to see inside", shape: "Shape", dim: "Dimensions", off: "Off", dark: "Dark background", ptS: "Hidden parts are left out of the download", mkH: "Mark on the model", mkS: "Tap a spot and leave a note", pr: "Print price by material", prS: "Calculated from this file", prB: "See prices", inf: "Model info", infS: "Volume, weight, triangles", more: "Look closer", moreS: "Check, measure, view, parts", see: "Show me where", opt: "Size, unit, split", dlH: "Download", dl: "Save as another format", dlS: "STL, 3MF, OBJ", busy: "Checking the model…", big: "This model is large, so the check has not run yet", bigS: "Triangles", bigB: "Run the check", far: "Too many triangles to check here", none: "No part is showing", fix: (n) => `${n} thing${n > 1 ? "s" : ""} to fix before printing`, look: (n) => `${n} thing${n > 1 ? "s" : ""} worth a look`, ok: "No defects found in the automatic check", parts: (n) => `${n} parts`, ask: "Ask us to fix and print", quote: "Get a quote as it is", talk: "KakaoTalk", d: "Distance", o: "Hole", w: "Wall", f: "Faces", thinX: "Clear marks" }
+        : { tabs: "뷰어 도구", chk: "검사", ms: "재기", vw: "보기", pt: "부품", how: "출력 방식", sec: "단면 보기", secS: "모델을 잘라 속을 봅니다", shape: "모양", dim: "치수 표시", off: "끄기", dark: "어두운 배경", ptS: "끄면 화면과 내려받기에서 빠져요", mkH: "모델에 직접 표시하기", mkS: "고칠 곳을 누르고 메모를 남겨요", pr: "소재별 출력 금액", prS: "지금 연 파일로 바로 계산해요", prB: "금액 보기", inf: "모델 정보", infS: "부피, 무게, 삼각형 수", more: "모델 자세히 살펴보기", moreS: "검사, 재기, 보기, 부품", see: "어디인지 보기", opt: "크기, 단위, 나눠 받기", dlH: "내려받기", dl: "다른 형식으로 받기", dlS: "STL, 3MF, OBJ", busy: "모델을 살펴보는 중이에요", big: "모델이 커서 아직 검사하지 않았어요", bigS: "삼각형", bigB: "검사하기", far: "삼각형이 너무 많아 여기서는 검사하기 어려워요", none: "켜져 있는 부품이 없어요", fix: (n) => `출력 전에 고칠 곳이 ${n}가지 있어요`, look: (n) => `확인해 볼 곳이 ${n}가지 있어요`, ok: "자동 검사로 찾은 하자가 없어요", parts: (n) => `부품 ${n}개`, ask: "고쳐서 출력 문의", quote: "이대로 출력 견적 받기", talk: "카톡 문의", d: "거리", o: "구멍 지름", w: "벽 두께", f: "면과 면", thinX: "표시 지우기" };
       root.classList.add("tl--tidy"); const q = (s) => root.querySelector(s), right = q(".tl__right"), line = (t, s, ...e) => { const w = mkE("div", "tl__ln"), n = mkE("div", "tl__ln-t", t); if (s) n.append(mkE("small", "", s)); w.append(n, ...e); return w; };
       const sw = (b, t) => { b.textContent = ""; b.className = "tl__sw2"; b.setAttribute("aria-label", t); return b; }, group = (sel) => q(sel).closest("[role=group]");
-      const sum = mkE("div", "tl__vd"), vT = mkE("p", "tl__vd-t"), vS = mkE("p", "tl__vd-s"); vT.setAttribute("role", "status"); sum.append(vT, vS);
+      const wall = !!q("[data-thin-out]"), sum = mkE("div", "tl__vd"), vT = mkE("p", "tl__vd-t"), vS = mkE("p", "tl__vd-s"); vT.setAttribute("role", "status"); sum.append(vT, vS);
       const bar = mkE("div", "tl__tabs"), P = {}, go = (k, by) => { const was = Object.keys(P).find((x) => !P[x].p.hidden); for (const x in P) { const on = x === k; P[x].b.setAttribute("aria-selected", on); P[x].b.tabIndex = on ? 0 : -1; P[x].p.hidden = !on; } if (by) P[k].b.focus();
-        if (was === k) return; if (k !== "ms") ms.stop?.(); else if (!ms.mode && info) q('[data-m="d"]').click(); if (was === "chk") { bad.cur = null; bad.on = false; dm.thinOff(); } kick(); };
+        if (was === k) return; if (k !== "ms") ms.stop?.(); else if (!ms.mode && info) q('[data-m="d"]').click(); if (was === "chk") clear(); kick(); }, clear = () => { bad.cur = null; bad.on = false; if (!wall) dm.thinOff(); };
       bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", W.tabs);
       for (const k of ["chk", "ms", "vw", "pt"]) { const b = mkE("button", "", W[k]), p = mkE("div", "tl__pn"), em = mkE("em"); b.id = "tl-t-" + k; p.id = "tl-p-" + k; b.setAttribute("role", "tab"); b.setAttribute("aria-controls", p.id); p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", b.id); b.append(em); bar.append(b); P[k] = { b, p, em }; b.addEventListener("click", () => { go(k); ga("p3_tab_" + k); }); }
       bar.addEventListener("keydown", (e) => { const K = Object.keys(P), i = K.indexOf(e.target.id.slice(5)), j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: K.length - 1 }[e.key]; if (i < 0 || j === undefined) return; e.preventDefault(); go(K[(j + K.length) % K.length], true); });
       // 검사
-      const wrapT = mkE("div", "tl__tool"); wrapT.append(bar, ...Object.values(P).map((x) => x.p)); side.append(sum, wrapT);
+      const wrapT = mkE("div", "tl__tool"); wrapT.append(bar, ...Object.values(P).map((x) => x.p)); side.append(sum, wrapT); let where = null;
       const bad0 = q("[data-bad]"), run = line(W.big, "", bad0), thin = mkE("div", "tl__thin"), tx = q("[data-thin]"); bad0.className = "tl__lk"; tx.className = "tl__lk"; tx.textContent = W.thinX; thin.append(q("[data-lim-w]"), tx, q(".tl__dx .tl__mso"));
       P.chk.p.append(run, q(".tl__bad"), thin, q(".tl__dir"), line(W.how, "", group("[data-how]")));
       // 재기
@@ -1938,9 +1940,25 @@
       const cta = mkE("div", "tl__cta"), a = mkE("button", "btn btn--blue"), kk = mkE("a", "btn btn--kakao", W.talk); kk.href = "https://pf.kakao.com/_AITdn/chat"; kk.target = "_blank"; kk.rel = "noopener"; cta.append(a, kk);
       const need = () => vm.pk && vm.pk[vm.how].fix.length; a.addEventListener("click", () => { window.gtag && gtag("event", "p3_bar", { fix: need() ? 1 : 0, lead_page: location.pathname }); hush(); if (need()) vm.ask(vm.pk[vm.how].all); else openQuote(); });
       side.append(box, price, cta); side.querySelectorAll(":scope > .tl__vm, :scope > .tl__dx, :scope > .tl__ms").forEach((e) => { e.classList.add("is-spare"); });
+      // 변환기 · 다른 도구: 결과 한 줄 → 이 도구의 할 일 → 살펴보기(접힘) → 표시하고 문의
+      if (LITE) {
+        const job = mkE("div", "tl__job"), inf = q("[data-info]").previousElementSibling, form = q("[data-go]").closest(".tl__form"), lab = (s) => { const e = q(s); return e && form.contains(e) ? e.closest(".tl__two") || e.closest("label") : null; };
+        const mo = q("[data-more-out]"), tf = xt.tf = mkE("details", "tl__fold tl__tf"), sm = mkE("summary", "", W.more); sm.append(mkE("small", "", W.moreS)); wrapT.before(job, tf); tf.append(sm, wrapT); if (mo) job.append(mo);
+        if (SIMPLE) { const s = q(".tl__sum"); job.append(s, s.parentNode === right ? right.querySelector(":scope > .tl__fold") : ""); }
+        else for (const e of [...right.children]) { if (e === inf) break; job.append(e); } // 검사표 · 벽 두께 표
+        if (wall) job.append(thin);
+        job.prepend(q("[data-msg]")); // 읽는 중 · 오류 · 끝났다는 말은 할 일 바로 위에
+        if (!SIMPLE && !wall && !q("[data-check-out]") && !/time|fit/.test(root.dataset.more || "")) { // 파일을 받는 것이 목적인 도구: 형식과 내려받기는 늘 보이게, 나머지 설정만 접는다
+          const get = mkE("div", "tl__form tl__get"), op = mkE("details", "tl__fold"), os = mkE("summary", "", W.opt), note = form.nextElementSibling, P2 = location.pathname, go = q("[data-go]"); op.append(os, form); job.append(get, op);
+          get.append(...[lab("[data-to]"), lab("[data-each]"), /stl-resize/.test(P2) && lab("[data-resize]"), /split-zip/.test(P2) && lab("[data-split]"), cadBox, go].filter(Boolean)); if (note && note.matches(".tl__small")) form.append(note);
+          const h = form.closest(".tl__fold") === op && right.querySelectorAll(":scope > .tl__h")[1]; if (h) h.remove(); root.classList.add("tl--get");
+        }
+        where = mkE("button", "tl__lk", W.see); where.addEventListener("click", () => vm.badOn()); sum.append(where);
+        tf.addEventListener("toggle", () => { if (!tf.open) { go("chk"); clear(); kick(); } });
+      }
       // 모델 정보 · 다른 형식으로 받기는 한 줄로 접어 둔다
       const foldUp = (h, t, s, els) => { const o = mkE("details", "tl__fold"), m = mkE("summary", "", t); m.append(mkE("small", "", s)); o.append(m); h.before(o); h.remove(); o.append(...els); }; const hs = [...right.querySelectorAll(":scope > .tl__h")];
-      if (hs[0]) foldUp(hs[0], W.inf, W.infS, [q("[data-info]")]); if (hs[1]) foldUp(hs[1], W.dl, W.dlS, [right.querySelector(":scope > .tl__form"), right.querySelector(":scope > .tl__small")].filter(Boolean));
+      if (hs[0]) foldUp(hs[0], W.inf, W.infS, [q("[data-info]")]); if (hs[1]) foldUp(hs[1], LITE ? W.dlH : W.dl, W.dlS, [right.querySelector(":scope > .tl__form"), right.querySelector(":scope > .tl__small")].filter(Boolean));
       // 컴퓨터에서는 도구를 모델 옆(오른쪽)에, 휴대폰 · 전체 화면에서는 모델 바로 아래(옆)에 둔다
       const mq = matchMedia("(min-width: 861px)"); xt.place = () => { if (mq.matches && !stage.classList.contains("is-full")) { if (side.parentNode !== right) right.prepend(side); } else if (side.parentNode !== stage) stage.append(side); }; mq.addEventListener("change", xt.place); xt.place();
       vm.go = go; vm.verdict = () => {
@@ -1948,7 +1966,7 @@
         const t = !parts.length ? "" : !info ? W.none : vm.busy ? W.busy : k ? (f ? W.fix(f) : n ? W.look(n) : W.ok) : vm.big ? W.far : W.big; if (vT.textContent !== t) vT.textContent = t;
         vS.textContent = info ? [info.size.map((v) => fmt(dm.unit === "cm" ? v / 10 : v, dm.unit === "cm" ? 2 : 1)).join(" × ") + " " + dm.unit, (info.est < .1 ? "" : EN ? "about " : "약 ") + gram(info.est), parts.length > 1 ? W.parts(parts.length) : ""].filter(Boolean).join(" · ") : "";
         P.chk.em.textContent = n || ""; P.pt.em.textContent = parts.length > 1 ? fmt(parts.length, 0) : ""; run.hidden = !info || vm.busy || !!k || vm.big; run.firstChild.textContent = `${W.bigS} ${info ? fmt(info.tris, 0) : ""}`; bad0.textContent = W.bigB;
-        a.textContent = f ? W.ask : W.quote; const all = parts.every((p) => p.on); q("[data-all]").hidden = all; q("[data-none]").hidden = !all || parts.length < 2;
+        if (where) where.hidden = !n || !info; a.textContent = f ? W.ask : W.quote; const all = parts.every((p) => p.on); q("[data-all]").hidden = all; q("[data-none]").hidden = !all || parts.length < 2;
       };
       side.querySelectorAll("[data-u]").forEach((b) => b.addEventListener("click", vm.verdict)); go("chk");
       const f0 = d.querySelector("#inq form[data-lead]"); if (f0 && "IntersectionObserver" in window) new IntersectionObserver((es) => cta.classList.toggle("is-off", es[es.length - 1].isIntersecting), { rootMargin: "-35% 0px -20% 0px" }).observe(f0); if ("IntersectionObserver" in window) new IntersectionObserver((es) => d.body.classList.toggle("is-tlnear", es[es.length - 1].isIntersecting)).observe(side); // 문의를 적는 동안에는 보내기 단추를 가리지 않게 내린다
@@ -2354,7 +2372,7 @@
     ].filter(Boolean);
     const bad = items.filter((x) => x[0] === "bad").length, warn = items.filter((x) => x[0] === "warn").length;
     const head = d.createElement("p"); head.className = "tl__ck-sum " + (bad ? "is-bad" : warn ? "is-warn" : "is-ok");
-    head.textContent = bad ? (EN ? `${bad} problem(s) to fix before printing.` : `출력 전에 고쳐야 할 문제가 ${bad}개 있습니다.`) : warn ? (EN ? `Printable, ${warn} item(s) to check.` : `출력은 가능하고, 확인할 점이 ${warn}개 있습니다.`) : (EN ? "Ready to print." : "바로 출력할 수 있는 상태입니다.");
+    head.textContent = bad ? (EN ? `${bad} problem(s) to fix before printing.` : `출력 전에 고쳐야 할 문제가 ${bad}개 있습니다.`) : warn ? (EN ? `Printable, ${warn} item(s) to check.` : `출력은 가능하고, 확인할 점이 ${warn}개 있습니다.`) : (EN ? "Passed every basic check." : "기본 검사를 모두 통과했습니다.");
     box.appendChild(head);
     const ul = d.createElement("ul"); ul.className = "tl__ck";
     for (const [k, t, msg] of items) { const li = d.createElement("li"), b = d.createElement("b"), sp = d.createElement("span"), em = d.createElement("em"); li.className = "is-" + k; em.textContent = K[k]; b.textContent = t; sp.textContent = msg; li.append(em, b, sp); ul.appendChild(li); }
@@ -2387,7 +2405,7 @@
     if (!info || !lastCheck) return;
     showResult(EN ? "Check result" : "검사 결과", lastCheck.head, $("[data-check-out] ul.tl__ck"),
       lastCheck.bad ? (EN ? "We can review and fix the file, then print it." : "문제가 있는 파일도 괜찮습니다. 유어팀이 파일을 검토해 문제점을 피드백 드리고, 바로잡은 모델로 출력까지 진행합니다.")
-        : (EN ? "Use 'Show thin walls' under the 3D view to look for thin areas. Support needs are not checked automatically, so we review every file by hand before printing." : "부분적으로 얇은 벽은 3D 화면 아래 '얇은 벽 보기'로 살펴보세요. 받침이 필요한 기울기는 자동으로 알 수 없어, 출력 전에 사람이 직접 한 번 더 검토해 드립니다."),
+        : (EN ? "Open 'Look closer' to look for thin areas. Support needs are not checked automatically, so we review every file by hand before printing." : "부분적으로 얇은 벽은 '모델 자세히 살펴보기'의 검사 칸에서 살펴보세요. 받침이 필요한 기울기는 자동으로 알 수 없어, 출력 전에 사람이 직접 한 번 더 검토해 드립니다."),
       lastCheck.bad ? (EN ? "Ask us to review and fix" : "파일 검토 · 수정 요청하기") : (EN ? "Get a print quote" : "이 모델 출력 견적 받기"), !!(info && info.open) || /뒤집힌|Inverted/.test(lastCheck.head + ($("[data-check-out]")?.textContent || "")) && lastCheck.bad > 0);
   }
   root.querySelectorAll("[data-result-close]").forEach((b) => b.addEventListener("click", () => $("[data-result]").close()));

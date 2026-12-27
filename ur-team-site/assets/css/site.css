@@ -5501,3 +5501,21 @@ body.is-tlnear .float { display: none; }
 @media (min-width: 861px) { .tl--tidy .tl__stage.is-full { margin: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 420px; } .tl--tidy .is-full .tl__view { grid-area: 1 / 1; } .tl--tidy .is-full .tl__side { grid-area: 1 / 2; } }
 @media (max-width: 860px) { .tl--tidy .tl__stage.is-full { margin: 0; grid-template: minmax(0, 1fr) minmax(0, 42%) / minmax(0, 1fr); } .tl--tidy .is-full .tl__view { grid-area: 1 / 1; } .tl--tidy .is-full .tl__side { grid-area: 2 / 1; padding-bottom: calc(90px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .tl.tl--tidy :is(.tl__sw2, .tl__sw2::after), .tl--tidy .tl__cta { transition: none; } }
+/* 변환기 · 다른 도구 (LITE): 할 일을 먼저, 살펴보기는 접는다 */
+.tl--tidy:not(.is-ready) .tl__side:has(> .tl__job) { display: block; }
+.tl--tidy:not(.is-ready) .tl__side > :not(.tl__job) { display: none; }
+.tl--tidy .tl__job { margin-top: 18px; }
+.tl--tidy .tl__job:empty { display: none; }
+.tl--tidy .tl__job > .tl__msg { margin: 0 0 14px; }
+.tl--tidy .tl__job > .tl__h { margin: 0; }
+.tl.tl--tidy .tl__vd > .tl__lk { padding-left: 0; }
+.tl--tidy .tl__job > :is(.tl__res, .tl__sum) { margin: 0 0 18px; }
+.tl--tidy .tl__get { margin: 0; }
+.tl--tidy .tl__get .btn { min-height: 52px; border-radius: 12px; font-size: 16px; }
+.tl--tidy .tl__job .tl__fold { margin-top: 10px; }
+.tl--tidy .tl__tf .tl__tabs { margin-top: 0; }
+.tl--tidy .tl__tf > .tl__tool { padding-bottom: 0; border-bottom: 0; }
+.tl--tidy.is-ready :is(.tl__ck-sum, .tl__ckgo) { display: none; }
+.tl--tidy .tl__ckbox { display: grid; } .tl--tidy .tl__ckbox .tl__fix { order: -1; }
+.tl--tidy.tl--get .tl__res-b .btn--ghost { display: none; }
+.tl--tidy .tl__side > .tl__was { margin: 0 0 20px; }

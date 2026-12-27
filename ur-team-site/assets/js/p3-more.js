@@ -31,7 +31,7 @@
     const go = d.createElement("button"); go.type = "button"; go.className = "btn btn--blue"; go.textContent = t2("이 결과물 그대로 무료 출력 견적 받기", "Get a free print quote for this result");
     go.addEventListener("click", () => { track("p3_more_quote"); P.quote(); });
     const dl = d.createElement("button"); dl.type = "button"; dl.className = "btn btn--ghost"; dl.textContent = t2("파일로 내려받기", "Download the file");
-    dl.addEventListener("click", () => { const b = $("[data-go]"); if (b) { b.scrollIntoView({ behavior: "smooth", block: "center" }); b.focus(); } });
+    dl.addEventListener("click", () => { const b = $("[data-go]"); if (b) { const f = b.closest("details"); if (f) f.open = true; b.scrollIntoView({ behavior: "smooth", block: "center" }); b.focus(); } });
     box.append(go, dl); res.appendChild(box);
     const s = d.createElement("p"); s.className = "tl__res-s"; s.textContent = t2("견적 문의는 무료입니다. 만든 모델이 문의서에 자동으로 붙고, 출력 전에 파일을 먼저 검토해 알려 드립니다.", "Quotes are free. The model you made is attached to the quote form automatically, and we review the file before printing."); res.appendChild(s);
   }
