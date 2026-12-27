@@ -83,7 +83,7 @@
     });
   });
   function vszOn(v) { $$("[data-vsz]:not([data-vsz=phone])").forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-vsz") === String(v) ? "true" : "false"); }); }
-  $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); vszOn(b.getAttribute("data-sz")); }); });
+  $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L, b.getAttribute("data-sz") === "140"); vszOn(b.getAttribute("data-sz")); }); });
   // 출시 알림 칸은 제목과 단추만 보이게 접어 둔다. 단추나 '출시 알림 받기' 링크를 누르면 펼쳐진다
   var folds = $$("form.nt").map(function (f) {
     var top = $(".nt__top", f), b = d.createElement("button"); if (!top) return null;
@@ -145,7 +145,7 @@
     if (v === "phone") { var on = b.getAttribute("aria-pressed") !== "true"; if (on && $('[data-vsz="real"][aria-pressed="true"]')) $('[data-vsz="' + vlast + '"]').click(); ph(on); return; } // 휴대폰과 비교: 크기 단추와 따로 켜고 끈다
     if (v === "real") ph(false); else vlast = v;
     if (v === "real") { viewer.real(+b.getAttribute("data-n") || 0, +b.getAttribute("data-realmm") || 0, b.getAttribute("data-lbl")); vszOn(v); return; }
-    var s = $('[data-sz="' + v + '"]'); if (s) s.click(); else { viewer.len(+b.getAttribute("data-len")); vszOn(v); } }); });
+    var s = $('[data-sz="' + v + '"]'); if (s) s.click(); else { viewer.len(+b.getAttribute("data-len"), v === "140"); vszOn(v); } }); });
 
   // ── 쇼핑몰 첫 화면 ──
   // 배너 넘기기: 관리자 배너가 나중에 앞에 붙을 수 있어 슬라이드 목록은 그때그때 다시 센다
@@ -356,7 +356,7 @@
       return v;
     }
     // 모형: 사이트의 보기 전용 모형 형식 (점 개수 · 삼각형 개수 · 최솟값 · 눈금 + uint16 좌표 · 점마다 부위 번호 · uint16 삼각형)
-    var M = null, P = null, F = null, H = null, len0 = +box.getAttribute("data-len") || 0, RM = null, kC = 0, kT = 0, cmp = false;
+    var M = null, P = null, F = null, H = null, len0 = +box.getAttribute("data-len") || 0, bigOn = box.hasAttribute("data-big"), cur = "", RM = null, kC = 0, kT = 0, cmp = false;
     function build(buf) {
       var h = new DataView(buf), n = h.getUint32(0, true), m = h.getUint32(4, true), f = function (i) { return h.getFloat32(8 + i * 4, true); };
       var q = new Uint16Array(buf, 32, n * 3), lab8 = new Uint8Array(buf, 32 + n * 6, n), idx = new Uint16Array(buf, 32 + n * 7 + (n % 2), m * 3);
@@ -513,18 +513,26 @@
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     cv.addEventListener("wheel", function (e) { e.preventDefault(); zoom = Math.max(0.45, Math.min(1.8, zoom * Math.exp(e.deltaY * 0.0012))); idle = performance.now() + 2500; kick(); }, { passive: false });
     addEventListener("resize", kick);
-    var started = false;
+    var started = false, bufs = {};
+    // 크기마다 모양이 다른 상품은 3D 파일도 둘이다 (data-model-big = 140%). 바꿔 끼울 때 보던 방향은 그대로 둔다
+    function load() {
+      var f = (bigOn && box.getAttribute("data-model-big")) || box.getAttribute("data-model"); if (!started || f === cur) return; cur = f;
+      (bufs[f] = bufs[f] || fetch(f).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); })).then(function (b) {
+        if (f !== cur) return; var first = !M, y = yaw; build(b); if (!first) yaw = y; else swT = 0;
+        kC = kT = kOf(); gKey = ""; SC = scene(); lenTxt(); box.classList.add("is-ready"); kick();
+      }).catch(function () { delete bufs[f]; if (f !== cur) return; if (!M) fb(); else cur = ""; });
+    }
     new IntersectionObserver(function (es) {
       seen = es[0].isIntersecting; last = 0;
       if (seen && !started) { started = true;
-        fetch(box.getAttribute("data-model")).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { build(b); kC = kT = kOf(); SC = scene(); swT = 0; lenTxt(); box.classList.add("is-ready"); kick(); }).catch(fb); }
+        load(); }
       if (seen) kick();
     }, { rootMargin: "300px 0px" }).observe(box);
     // 안내 글은 화면이 절반 넘게 보인 뒤 3.5초면 사라진다 (받침판을 가리지 않게)
     var hio = new IntersectionObserver(function (es) { if (!es[0].isIntersecting) return; hio.disconnect(); setTimeout(function () { box.classList.add("is-used"); }, 3500); }, { threshold: 0.5 }); hio.observe(box);
     return {
       color: function (k, h) { want = hex(h || "#ECEBE6"); alphaW = k === "clear" ? 0.38 : 1; fossil = k === "fossil" ? 1 : 0; kick(); },
-      len: function (L) { len0 = L; RM = null; box.classList.remove("is-real"); retarget(); },
+      len: function (L, b) { len0 = L; bigOn = !!b; load(); RM = null; box.classList.remove("is-real"); retarget(); },
       cmp: function (on) { cmp = on; if (SC) { lenTxt(); kick(); } },
       real: function (n, mm, lbl) { RM = { n: n, mm: mm, lbl: lbl || "" }; box.classList.add("is-real"); retarget(); },
     };
