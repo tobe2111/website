@@ -970,7 +970,8 @@
 
   // ── 화면: WebGL 뷰어 (부품마다 색을 달리해 그린다) ─────────────────────
   const cv = $("canvas[data-view]"), gl = cv.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
-  const TIDY = !!gl && /\/3d-(viewer|converter|tools)\//.test(location.pathname) && !root.hasAttribute("data-compare") && !!root.querySelector(".tl__view + .tl__msg, .tl__view ~ .tl__msg"); // 3D 뷰어 페이지: 단추를 네 칸(검사 · 재기 · 보기 · 부품)으로 나눠 한 칸만 보인다 (2026-12-27)
+  const PICK = !EN && !!root.querySelector("[data-pick]"); // 3D프린팅 첫 화면의 견적: 용도 · 소재를 고르면 금액과 문의 단추가 한 줄로 따라온다 (2026-12-28)
+  const TIDY = !!gl && (PICK || (/\/3d-(viewer|converter|tools)\//.test(location.pathname) && !root.hasAttribute("data-compare"))) && !!root.querySelector(".tl__view + .tl__msg, .tl__view ~ .tl__msg"); // 3D 뷰어 페이지: 단추를 네 칸(검사 · 재기 · 보기 · 부품)으로 나눠 한 칸만 보인다 (2026-12-27)
   const LITHO = !!root.querySelector("[data-gen=litho]"), MADE = LITHO || /keychain|logo|qr/.test(root.querySelector("[data-gen]")?.dataset.gen || root.dataset.more || ""); // 만들기 도구: 글자 획은 원래 얇으니 "고칠 곳"이 아니라 "확인할 곳". 사진 조명판은 얇은 것이 정상
   const LITE = TIDY && !/\/3d-viewer\//.test(location.pathname); // 변환기 · 다른 도구: 결과와 할 일(변환 · 내려받기 · 검사표)을 먼저 두고, 네 칸은 "모델 자세히 살펴보기" 한 줄로 접는다
   let prog, vao, parts = [], ranges = [], info = null, hi = -1, yaw = 0.7, pitch = 0.55, zoom = 1, ox = 0, oy = 0, flat = 0, drag = null, raf = 0; // flat: 0 = 원근, 1 = 도면처럼 평평하게 (앞 · 옆 · 위)
@@ -1941,7 +1942,11 @@
       const need = () => vm.pk && vm.pk[vm.how].fix.length; a.addEventListener("click", () => { window.gtag && gtag("event", "p3_bar", { fix: need() ? 1 : 0, lead_page: location.pathname }); hush(); if (need()) vm.ask(vm.pk[vm.how].all); else openQuote(); });
       side.append(box, price, cta); side.querySelectorAll(":scope > .tl__vm, :scope > .tl__dx, :scope > .tl__ms").forEach((e) => { e.classList.add("is-spare"); });
       // 변환기 · 다른 도구: 결과 한 줄 → 이 도구의 할 일 → 살펴보기(접힘) → 표시하고 문의
-      if (LITE) {
+      if (PICK) { // 견적 화면: 모델 아래에는 이름과 '모델 살펴보기'만. 누르면 네 칸 · 표시하기 · 모델 정보가 열린다
+        const tf = xt.tf = mkE("details", "tl__fold tl__tf"), more = q(".cmp-more"); wrapT.before(tf); tf.append(mkE("summary", "", W.more), wrapT, box); if (more) tf.append(more); price.remove(); cta.remove();
+        where = mkE("button", "tl__lk", "모델 살펴보기"); where.setAttribute("aria-expanded", "false"); where.addEventListener("click", () => { tf.open = !tf.open; }); sum.append(where); sum.classList.add("is-pick");
+        tf.addEventListener("toggle", () => { where.setAttribute("aria-expanded", tf.open); where.textContent = tf.open ? "접기" : "모델 살펴보기"; if (!tf.open) { go("chk"); clear(); kick(); } });
+      } else if (LITE) {
         const job = mkE("div", "tl__job"), inf = q("[data-info]").previousElementSibling, form = q("[data-go]").closest(".tl__form"), lab = (s) => { const e = q(s); return e && form.contains(e) ? e.closest(".tl__two") || e.closest("label") : null; };
         const mo = q("[data-more-out]"), tf = xt.tf = mkE("details", "tl__fold tl__tf"), sm = mkE("summary", "", W.more); sm.append(mkE("small", "", W.moreS)); wrapT.before(job, tf); tf.append(sm, wrapT); if (mo) job.append(mo);
         if (SIMPLE) { const s = q(".tl__sum"); job.append(s, s.parentNode === right ? right.querySelector(":scope > .tl__fold") : ""); }
@@ -1960,13 +1965,13 @@
       const foldUp = (h, t, s, els) => { const o = mkE("details", "tl__fold"), m = mkE("summary", "", t); m.append(mkE("small", "", s)); o.append(m); h.before(o); h.remove(); o.append(...els); }; const hs = [...right.querySelectorAll(":scope > .tl__h")];
       if (hs[0]) foldUp(hs[0], W.inf, W.infS, [q("[data-info]")]); if (hs[1]) foldUp(hs[1], LITE ? W.dlH : W.dl, W.dlS, [right.querySelector(":scope > .tl__form"), right.querySelector(":scope > .tl__small")].filter(Boolean));
       // 컴퓨터에서는 도구를 모델 옆(오른쪽)에, 휴대폰 · 전체 화면에서는 모델 바로 아래(옆)에 둔다
-      const mq = matchMedia("(min-width: 861px)"); xt.place = () => { if (mq.matches && !stage.classList.contains("is-full")) { if (side.parentNode !== right) right.prepend(side); } else if (side.parentNode !== stage) stage.append(side); }; mq.addEventListener("change", xt.place); xt.place();
+      const mq = matchMedia("(min-width: 861px)"); xt.place = () => { if (mq.matches && !PICK && !stage.classList.contains("is-full")) { if (side.parentNode !== right) right.prepend(side); } else if (side.parentNode !== stage) stage.append(side); }; mq.addEventListener("change", xt.place); xt.place();
       vm.go = go; vm.verdict = () => {
-        const k = vm.pk && vm.pk[vm.how], n = k ? k.all.length : 0, f = k ? k.fix.length : 0; d.body.classList.toggle("is-tlbar", parts.length > 0);
+        const k = vm.pk && vm.pk[vm.how], n = k ? k.all.length : 0, f = k ? k.fix.length : 0; if (!PICK) d.body.classList.toggle("is-tlbar", parts.length > 0);
         const t = !parts.length ? "" : !info ? W.none : vm.busy ? W.busy : k ? (f ? W.fix(f) : n ? W.look(n) : W.ok) : vm.big ? W.far : W.big; if (vT.textContent !== t) vT.textContent = t;
-        vS.textContent = info ? [info.size.map((v) => fmt(dm.unit === "cm" ? v / 10 : v, dm.unit === "cm" ? 2 : 1)).join(" × ") + " " + dm.unit, (info.est < .1 ? "" : EN ? "about " : "약 ") + gram(info.est), parts.length > 1 ? W.parts(parts.length) : ""].filter(Boolean).join(" · ") : "";
+        vS.textContent = info ? [info.size.map((v) => fmt(dm.unit === "cm" ? v / 10 : v, dm.unit === "cm" ? 2 : 1)).join(" × ") + " " + dm.unit, (info.est < .1 ? "" : EN ? "about " : "약 ") + gram(info.est), parts.length > 1 && !PICK ? W.parts(parts.length) : ""].filter(Boolean).join(" · ") : "";
         P.chk.em.textContent = n || ""; P.pt.em.textContent = parts.length > 1 ? fmt(parts.length, 0) : ""; run.hidden = !info || vm.busy || !!k || vm.big; run.firstChild.textContent = `${W.bigS} ${info ? fmt(info.tris, 0) : ""}`; bad0.textContent = W.bigB;
-        if (where) where.hidden = !n || !info; a.textContent = f ? W.ask : W.quote; const all = parts.every((p) => p.on); q("[data-all]").hidden = all; q("[data-none]").hidden = !all || parts.length < 2;
+        if (PICK) { vT.textContent = parts.length ? (srcFile ? srcFile.name : baseName) : ""; if (n) vS.textContent += ` · ${f ? "고칠" : "확인해 볼"} 곳 ${f || n}가지`; } else if (where) where.hidden = !n || !info; a.textContent = f ? W.ask : W.quote; const all = parts.every((p) => p.on); q("[data-all]").hidden = all; q("[data-none]").hidden = !all || parts.length < 2;
       };
       side.querySelectorAll("[data-u]").forEach((b) => b.addEventListener("click", vm.verdict)); go("chk");
       const f0 = d.querySelector("#inq form[data-lead]"); if (f0 && "IntersectionObserver" in window) new IntersectionObserver((es) => cta.classList.toggle("is-off", es[es.length - 1].isIntersecting), { rootMargin: "-35% 0px -20% 0px" }).observe(f0); if ("IntersectionObserver" in window) new IntersectionObserver((es) => d.body.classList.toggle("is-tlnear", es[es.length - 1].isIntersecting)).observe(side); // 문의를 적는 동안에는 보내기 단추를 가리지 않게 내린다
@@ -2089,7 +2094,7 @@
       const loose = parts.length < 400 ? parts.reduce((n, p) => n + (p.idx.length < 6e6 ? Math.max(0, islands(p).size - 1) : 0), 0) : 0;
       $("[data-islands]").hidden = !loose;
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
-      say(TIDY ? "" : QS.jlc && root.hasAttribute("data-compare") ? (EN ? "Ready. Sending your file to calculate the quote." : "준비됐습니다. 견적을 계산하려고 파일을 보냅니다.") : parts.length > 1 ? L.manyParts(parts.length) : L.done);
+      say(TIDY && !PICK ? "" : QS.jlc && root.hasAttribute("data-compare") ? (EN ? "Ready. Sending your file to calculate the quote." : "준비됐습니다. 견적을 계산하려고 파일을 보냅니다.") : parts.length > 1 ? L.manyParts(parts.length) : L.done);
       if (ctx.miss.size) { const ms = [...ctx.miss].slice(0, 3).join(", ") + (ctx.miss.size > 3 ? ` +${ctx.miss.size - 3}` : "");
         say(EN ? `Some texture images were not included (${ms}), so those surfaces show the base color. Choose the images together with the model, or upload everything as one .zip.` : `겉면 그림 파일(${ms})이 없어 그 부분은 기본 색으로 보입니다. 그림 파일을 모델과 함께 고르거나 ZIP 하나로 묶어 올려 주세요.`); }
       busy(false); showView();
@@ -2108,7 +2113,7 @@
     baseName = name; if (xt.clear) xt.clear(true); upload(); refresh(); root.classList.add("is-ready"); offer(false);
     if (QS.jlc && root.hasAttribute("data-compare")) setTimeout(() => partnerOpts().catch(() => {}), 50); // 견적 화면에서만 미리 보낸다. 도구(뷰어 · 변환 · 계산)는 '파일이 서버로 올라가지 않는다'고 약속하므로, 손님이 견적을 누르기 전에는 절대 보내지 않는다 (2026-12-24)
     if (!quiet) { beacon("open"); nudge(0); }
-    if (root.hasAttribute("data-compare")) setTimeout(() => { priceReady.then(() => { openQuote(); runCompare(true); }); }, 250); // 견적 비교 페이지: 파일을 열면 팝업으로 바로 소재별 견적, 아래에는 비교 카드
+    if (root.hasAttribute("data-compare")) setTimeout(() => { priceReady.then(() => { if (PICK) return pickRun(); openQuote(); runCompare(true); }); }, 250); // 견적 비교 페이지: 파일을 열면 팝업으로 바로 소재별 견적, 아래에는 비교 카드
   }
   // ── 모델을 열면 잠시 뒤 "3D 프린팅 예상 견적 받아보시겠어요?" 안내 (페이지마다 한 번, 다른 창이 열려 있으면 기다림) ──
   let nudgeEl = null;
@@ -2158,7 +2163,7 @@
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
     info = on.length ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
-    if (xt.clear) xt.clear(); if (dm.reset) dm.reset(); if (vm.sync) vm.sync(); list(); show(); calc(); check(); kick(); qbtn();
+    if (xt.clear) xt.clear(); if (dm.reset) dm.reset(); if (vm.sync) vm.sync(); list(); show(); calc(); check(); kick(); qbtn(); if (PICK) pickStale();
   }
   function list() {
     const box = $("[data-parts]"), wrap = $("[data-parts-wrap]");
@@ -2451,7 +2456,7 @@
     box.appendChild(t);
     if (why) { const w = d.createElement("p"); w.className = "tl__small"; w.textContent = (EN ? "Factory says: " : "공장 답변: ") + why; box.appendChild(w); }
     const row = d.createElement("div"); row.className = "tl__big-row";
-    const go = (f) => { rescale(scaleNow * f); fillQuote(); quickInfo(); };
+    const go = (f) => { rescale(scaleNow * f); if (PICK) return; fillQuote(); quickInfo(); };
     for (const f of [0.1, 1 / 25.4]) if (mx * f >= 5) { const b = d.createElement("button"); b.type = "button"; b.className = "btn btn--ghost"; b.textContent = EN ? `×${fmt(f, 3)} · ${fmt(mx * f, 0)} mm` : `${f === 0.1 ? "1/10 로" : "inch 였어요 (1/25.4)"} · ${fmt(mx * f, 0)} mm`; b.addEventListener("click", () => go(f)); row.appendChild(b); }
     const lab = d.createElement("label"); lab.className = "tl__big-in"; lab.textContent = EN ? "Longest side (mm)" : "가장 긴 변을 직접 (mm)";
     const inp = d.createElement("input"); inp.type = "number"; inp.min = "5"; inp.step = "1"; inp.inputMode = "decimal"; inp.placeholder = EN ? "e.g. 180" : "예) 180";
@@ -2514,7 +2519,7 @@
     });
     return box;
   }
-  d.addEventListener("ut-qopen", () => { if (qdlg && qdlg.open) fillQuote(); if (CMP && !CMP.hidden && parts.length) runCompare(true); });
+  d.addEventListener("ut-qopen", () => { if (qdlg && qdlg.open) fillQuote(); if (CMP && !CMP.hidden && parts.length) runCompare(true); if (PICK && pk.on) pickRun(); });
   // 손님 화면에서 견적이 실패하면 사장님께 알린다 (페이지마다 한 번). 이번처럼 '가격 없이 견적 요청만' 뜨는 일을 바로 알기 위해
   function qfail(why) { try { const k = "p3-qf:" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
     navigator.sendBeacon?.(`/api/t?e=qfail&p=${encodeURIComponent(location.pathname)}&w=${encodeURIComponent(String(why).slice(0, 100))}`); } catch (e) {} }
@@ -2804,7 +2809,7 @@
     const up = await fetch("/api/quote/upload", { method: "POST", body: fd, signal: late(120000) }).then((r) => r.json()).catch(() => ({})); // 2분 안에 못 올리면 '견적 요청'으로 (예전에는 끝없이 기다렸다)
     if (!up.id) { qc.why = "업로드 실패"; return qc; }
     qc.id = up.id;
-    say(EN ? "Ready. Your file was sent only to calculate the quote." : "준비됐습니다. 파일은 견적을 계산하려고만 보냈습니다."); // '어디에도 올라가지 않았습니다'가 견적 뒤에도 남아 있던 것
+    say(EN ? "Ready. Your file was sent only to calculate the quote." : PICK ? "" : "준비됐습니다. 파일은 견적을 계산하려고만 보냈습니다."); // '어디에도 올라가지 않았습니다'가 견적 뒤에도 남아 있던 것
     const until = Date.now() + 90000; // 공장 분석은 보통 10~50초 (붐비면 더). 90초까지는 기다리고, 그래도 안 되면 '견적 요청' 줄로 문의를 받는다
     while (Date.now() < until) { const o = await post("/api/quote/options", { id: up.id }).catch(() => ({ failed: true })); if (o.done || o.failed) { qc.opts = o.options || []; if (o.failed) qc.why = "공장 분석 실패"; break; } await new Promise((r) => setTimeout(r, 1200)); }
     if (!qc.opts) { qc.opts = []; qc.why = "공장 분석 90초 넘김"; }
@@ -2960,6 +2965,119 @@
     beacon("quote");
   }
   { const qi = $("[data-cmp-qty]"); if (qi) { let t = 0; qi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(runCompare, 600); }); } }
+  // ── 소재 고르기 (3D프린팅 첫 화면, 2026-12-28 사장님이 시안에서 고름): 용도 단추 → 소재 한 줄씩 → 고른 소재의 금액과 문의 단추 ──
+  // 금액은 계산되는 대로 한 줄씩 채워지고, 끝나면 싼 순서로 자리를 바꾼다. 움직임은 손님이 누르거나 값이 바뀔 때만.
+  const PK = PICK ? $("[data-pick]") : null, pkStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pk = { on: false, run: 0, qty: 1, rows: [], sel: "", mine: false, use: "", all: false, key: "", won: 0, el: new Map() };
+  const PK_USE = [["모양 확인", (n) => /레진|PLA/.test(n) && !/투명|내열|풀컬러/.test(n)], ["튼튼한 부품", (n) => /나일론|고강도|ABS|ASA|PETG|탄소|유리섬유|PC|^PP/.test(n)], ["말랑한 부품", (n) => /TPU/.test(n)],
+    ["투명하게", (n) => /투명/.test(n)], ["색이 있는 모델", (n) => /풀컬러/.test(n)], ["금속 부품", (n) => /스테인리스|티타늄|알루미늄|공구강|금속/.test(n)]];
+  const PK_SHORT = [[/스테인리스/, "단단하고 녹이 잘 슬지 않는 금속"], [/티타늄/, "가볍고 아주 튼튼한 금속"], [/알루미늄/, "가벼운 금속"], [/공구강/, "아주 단단한 금속"], [/탄소섬유/, "가볍고 잘 휘지 않는 소재"], [/유리섬유/, "덜 휘는 단단한 나일론"], [/나일론/, "질기고 가벼운 기능 부품용"],
+    [/TPU/, "고무처럼 휘는 소재"], [/PETG/, "질기고 물에 강한 플라스틱"], [/PLA/, "가장 흔한 기본 플라스틱"], [/ASA/, "햇빛에 강한 플라스틱"], [/ABS/, "열과 충격에 강한 플라스틱"], [/PC/, "충격에 아주 강한 플라스틱"], [/^PP/, "잘 휘었다 돌아오는 플라스틱"],
+    [/투명 레진/, "빛이 비치는 소재"], [/내열 레진/, "높은 온도를 견디는 레진"], [/고강도 레진/, "덜 깨지는 레진"], [/풀컬러/, "색을 입힌 채로 나오는 소재"], [/레진/, "표면이 매끈하고 세밀한 소재"]];
+  const pkName = (r) => (r.o && r.o.name) || r.label || "", pkId = (r) => r.o ? `${r.o.mat}|${r.o.color || ""}${r.fast ? "|f" : ""}` : r.label, pkSel = () => pk.rows.find((r) => pkId(r) === pk.sel);
+  const qkey = () => baseName + ":" + chosen().map((p) => p.idx.length).join(",") + ":" + scaleNow;
+  function tween(el, a, b) { // 금액이 바뀌면 숫자가 부드럽게 넘어간다
+    const n = (el._t = (el._t || 0) + 1); if (pkStill || !a || a === b) { el.textContent = wonFmt(b); return; }
+    const t0 = performance.now(), f = (t) => { if (el._t !== n) return; const x = Math.min(1, (t - t0) / 320), e = 1 - Math.pow(1 - x, 3); el.textContent = wonFmt(x < 1 ? Math.round((a + (b - a) * e) / 10) * 10 : b); if (x < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);
+  }
+  let pkUI = null, pkT = 0, pkS = 0, pkSeen = true;
+  function pickUI() {
+    if (pkUI) return pkUI;
+    PK.innerHTML = `<div class="pk__top"><h2 class="pk__h">소재를 골라 주세요</h2><div class="pk__q" role="group" aria-label="수량"><button type="button" data-n="-1" aria-label="수량 줄이기">−</button><input type="number" min="1" max="1000" value="1" inputmode="numeric" aria-label="수량"><button type="button" data-n="1" aria-label="수량 늘리기">+</button></div></div>
+      <div class="pk__pg" aria-hidden="true"><i></i></div><p class="pk__st" role="status"></p>
+      <div class="pk__use" role="group" aria-label="용도로 소재 고르기" hidden></div><div class="pk__wait"></div><div class="pk__list" role="radiogroup" aria-label="소재"></div>
+      <button type="button" class="pk__more" hidden></button>
+      <div class="pk__bar" hidden><div class="pk__s"><span></span><b></b></div><div class="pk__bt"><button type="button" class="btn btn--blue" data-ask>이 소재로 문의하기</button><button type="button" class="btn btn--ghost" data-pay>바로 결제</button></div></div>
+      <div class="pk__end" hidden><p class="pk__lk">소재를 모르겠다면 <button type="button" data-adv>용도 알려 주고 추천받기</button> <a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카톡으로 묻기</a></p>
+        <details class="tl__fold" data-tier><summary>많이 맡기면 개당 얼마인가요?</summary><div></div></details><details class="tl__fold" data-trust><summary>파일 점검, 환불, 세금계산서 안내</summary><div></div></details>
+        <p class="tl__small">배송비와 관부가세를 넣은 예상 금액입니다. 파일을 검토한 뒤 확정해 드립니다. 올리신 파일은 견적을 계산하는 데만 씁니다.</p></div>`;
+    const g = (q) => PK.querySelector(q), u = pkUI = { q: g("input"), pg: g(".pk__pg"), st: g(".pk__st"), use: g(".pk__use"), wait: g(".pk__wait"), list: g(".pk__list"), more: g(".pk__more"), bar: g(".pk__bar"), end: g(".pk__end"), tier: g("[data-tier]") };
+    const setQ = (n, now) => { n = Math.max(1, Math.min(1000, Math.round(+n || 1))); if (n === pk.qty) return; pk.qty = n; clearTimeout(pkT); pkT = setTimeout(pickRun, now ? 0 : 500); };
+    PK.querySelectorAll("[data-n]").forEach((b) => b.addEventListener("click", () => { const n = Math.max(1, Math.min(1000, pk.qty + +b.dataset.n)); u.q.value = n; setQ(n); }));
+    u.q.addEventListener("input", () => { if (+u.q.value >= 1) setQ(u.q.value); }); u.q.addEventListener("change", () => { u.q.value = Math.max(1, Math.min(1000, Math.round(+u.q.value || 1))); setQ(u.q.value, true); });
+    u.list.addEventListener("change", (e) => { pk.mine = true; pickSel(e.target.value); window.gtag && gtag("event", "p3_pick_mat", { lead_page: location.pathname }); });
+    u.use.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; pk.use = b.dataset.use === pk.use ? "" : b.dataset.use; pk.all = false; pickDraw(); const v = pickVis(); if (v.length && !v.some((r) => pkId(r) === pk.sel)) { pk.mine = !!pk.use; pickSel(pkId(v[0])); } window.gtag && gtag("event", "p3_pick_use", { use: pk.use || "전체", lead_page: location.pathname }); });
+    u.more.addEventListener("click", () => { pk.all = !pk.all; pickDraw(); });
+    g("[data-ask]").addEventListener("click", () => { const r = pkSel(); if (!r) return; beacon("lead"); if (r.krw > 0 && (r.own || r.fid)) payNow(r, pk.qty, "quote"); else choose(r, pk.qty); });
+    g("[data-pay]").addEventListener("click", () => { const r = pkSel(); if (!r || !(r.krw > 0)) return; beacon("pay"); payNow(r, pk.qty); });
+    g("[data-adv]").addEventListener("click", (e) => { const b = e.target; b.disabled = true; if (!OWNER) try { sessionStorage.setItem("ut-ab-adv", AB); } catch (er) {} choose({ adv: 1 }, pk.qty); setTimeout(() => { b.disabled = false; }, 6000); });
+    g("[data-trust] > div").append(trustBox());
+    u.tier.addEventListener("toggle", async () => { const box = u.tier.lastElementChild; if (!u.tier.open || box.dataset.k === pk.sel + pk.key) return; const r = pkSel(); if (!r) return; box.dataset.k = pk.sel + pk.key; const own = r.own ? r : null; box.replaceChildren(await tierBox(own, own ? null : r, r.fid)); });
+    if ("IntersectionObserver" in window) new IntersectionObserver((es) => { pkSeen = es[es.length - 1].isIntersecting; pickBarOn(); }, { rootMargin: "-30% 0px -25% 0px" }).observe(root);
+    return u;
+  }
+  const pickBarOn = () => d.body.classList.toggle("is-pick", !!pkUI && !pkUI.bar.hidden && pkSeen);
+  const pickVis = () => { const f = PK_USE.find(([n]) => n === pk.use); return f ? pk.rows.filter((r) => f[1](pkName(r))) : pk.rows; };
+  function pickRow(r) {
+    const el = d.createElement("div"), nm = pkName(r), cn = r.o && r.o.colorName, cc = cn && colorCss(cn), hit = MATINFO.find(([re]) => re.test(nm)), sh = PK_SHORT.find(([re]) => re.test(nm)); el.className = "pk__r";
+    el.innerHTML = '<label><input type="radio" name="pk-mat" class="sr-only"><i class="pk__d" aria-hidden="true"></i><span class="pk__n"><b></b><small></small></span><span class="pk__p"></span></label><div class="pk__x"><div><p></p></div></div>';
+    const b = el.querySelector("b"); b.textContent = nm; if (cn && !nm.includes(cn)) { if (cc) { const sw = d.createElement("i"); sw.className = "tl__sw-c"; sw.style.background = cc; sw.setAttribute("aria-hidden", "true"); b.append(" ", sw); } b.append(cc ? cn : " " + cn); }
+    if (r.fast) { const em = d.createElement("em"); em.textContent = "빠른 제작"; b.append(em); }
+    el.querySelector("input").value = pkId(r); el._how = sh ? sh[1] : r.ask ? r.how.split(" · ").pop() : r.how;
+    el.querySelector("p").textContent = hit ? `${hit[1]} ${hit[2]}에 잘 맞습니다. ${hit[3]}` : r.how; return el;
+  }
+  function pickDraw() {
+    const u = pickUI(), f = u.list, old = new Map(); for (const [k, e] of pk.el) if (e.isConnected) old.set(k, e.getBoundingClientRect().top);
+    const has = pk.rows.length > 3 ? PK_USE.filter(([, t]) => pk.rows.some((r) => t(pkName(r)))) : []; if (pk.use && !has.some(([n]) => n === pk.use)) pk.use = "";
+    u.use.hidden = has.length < 2; if (u.use.dataset.k !== has.map(([n]) => n).join()) { u.use.dataset.k = has.map(([n]) => n).join(); u.use.replaceChildren(...[["전체", ""], ...has.map(([n]) => [n, n])].map(([t, v]) => { const b = d.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.use = v; return b; })); }
+    u.use.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.use === pk.use));
+    let v = pickVis(); const n = v.length; if (!pk.all && n > 7) { const s = v.findIndex((r) => pkId(r) === pk.sel); v = v.slice(0, 6); if (s > 5) v.push(pickVis()[s]); }
+    u.more.hidden = n <= 7; u.more.textContent = pk.all ? "간단히 보기" : `소재 ${n - 6}가지 더 보기`;
+    const priced = pk.rows.filter((r) => r.krw > 0), low = !pk.busy && priced.length > 1 ? priced.reduce((a, b) => (b.krw < a.krw ? b : a)) : null, seen = new Set();
+    v.forEach((r, i) => {
+      const k = pkId(r); seen.add(k); let e = pk.el.get(k); if (!e) pk.el.set(k, (e = pickRow(r)));
+      e.querySelector("small").textContent = `${e._how}, ${r.days}`; const p = e.querySelector(".pk__p"); p.classList.toggle("is-wait", !r.krw && !r.ask); e.classList.toggle("is-low", r === low);
+      if (r.ask) p.textContent = "견적 요청"; else if (r.krw) { if (e._w !== r.krw) tween(p, e._w, r.krw); e._w = r.krw; } else p.textContent = "계산 중";
+      const on = k === pk.sel; e.classList.toggle("is-on", on); e.querySelector("input").checked = on; if (f.children[i] !== e) f.insertBefore(e, f.children[i] || null);
+    });
+    [...f.children].forEach((e) => { if (!seen.has(e.querySelector("input").value)) e.remove(); });
+    if (!pkStill) for (const e of f.children) { const a = old.get(e.querySelector("input").value), z = e.getBoundingClientRect().top; if (a === undefined) { if (old.size) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" }); } else if (Math.abs(a - z) > 2 && Math.abs(a - z) < 1500) e.animate([{ transform: `translateY(${a - z}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2, .7, .2, 1)" }); }
+    pickBar();
+  }
+  function pickBar() {
+    const u = pkUI, r = pkSel(), ok = !!r && (r.krw > 0 || r.ask); u.bar.hidden = !ok && !(r && pk.won); pickBarOn(); if (!r) return;
+    const [sn, sp] = [u.bar.querySelector("span"), u.bar.querySelector("b")]; sn.textContent = `${pkName(r)}${r.fast ? " 빠른 제작" : ""}${pk.qty > 1 ? ` ${pk.qty}개` : ""}, ${r.days}${pk.qty > 1 && r.krw ? ` (개당 ${wonFmt(Math.round(r.krw / pk.qty / 10) * 10)})` : ""}`;
+    sp.classList.toggle("is-wait", !ok); if (r.ask) { sp.textContent = "견적 요청"; pk.won = 0; } else if (r.krw) { tween(sp, pk.won, r.krw); pk.won = r.krw; }
+    const pay = u.bar.querySelector("[data-pay]"); pay.hidden = !!r.ask; u.bar.querySelectorAll("button").forEach((b) => { b.disabled = !ok; });
+  }
+  function pickSel(k) { pk.sel = k; for (const [i, e] of pk.el) { const on = i === k; e.classList.toggle("is-on", on); e.querySelector("input").checked = on; } if (pkUI.tier.open) pkUI.tier.open = false; pickBar(); }
+  const pickStep = (w, t) => { pkUI.pg.classList.toggle("is-done", w >= 100); pkUI.pg.firstElementChild.style.width = w + "%"; if (t != null && pkUI.st.textContent !== t) pkUI.st.textContent = t; };
+  function pickStale() { if (!pk.on) return; clearTimeout(pkS); pkS = setTimeout(() => { if (qkey() !== pk.key) pickRun(); }, 600); } // 부품을 끄거나 크기를 바꾸면 금액도 다시
+  async function pickRun() {
+    if (!parts.length) return; const u = pickUI(), run = ++pk.run, qty = pk.qty, key = qkey(), again = pk.on && pk.key === key && pk.rows.length > 0;
+    PK.hidden = false; pk.on = true; pk.key = key; pk.busy = true; qwaitAt = Date.now(); u.q.value = qty; u.tier.open = false;
+    if (!info) { pk.rows = []; pickDraw(); u.wait.textContent = ""; u.end.hidden = true; pickStep(100, "고른 부품이 없어요. 모델 살펴보기에서 부품을 켜 주세요."); return; }
+    const gated = !qOpen(), live = () => run === pk.run; beacon("quote");
+    const wait = (n) => { PK.querySelector(".pk__h").textContent = n && /tl__(gate|big)/.test(n.className) ? "예상 견적" : "소재를 골라 주세요"; u.wait.replaceChildren(...(n ? [n] : [])); };
+    if (!again) { pk.rows = ownRows(qty); pk.el.clear(); u.list.textContent = ""; pk.sel = ""; pk.mine = false; pk.use = ""; pk.all = false; pk.won = 0; u.end.hidden = true; wait(qloader(false)); }
+    else { const own = ownRows(qty), w = new Map(own.map((r) => [r.label, r])); pk.rows = pk.rows.filter((r) => !r.fast).map((r) => (r.own ? w.get(r.label) || r : r.ask ? r : { ...r, krw: 0 })); if (!pkSel()) { pk.sel = ""; pk.mine = false; } }
+    if (gated) { pk.rows = []; wait(qloader(false)); u.end.hidden = true; } pickDraw(); pickStep(again ? 20 : 4, again ? `${qty}개 금액을 계산하고 있어요` : "모델 크기와 부피를 재고 있어요");
+    const end = (rows, t) => { pk.busy = false; pk.rows = rows; wait(null); if (!pk.mine || !pkSel()) pk.sel = rows.length ? pkId(rows[0]) : ""; pickDraw(); u.end.hidden = !rows.length; pickStep(100, t); };
+    const asks = () => end(ownRows(qty).concat(specialRows()), "소재를 고르고 문의해 주시면 금액을 알려 드려요");
+    if (!QS.jlc) return asks();
+    try {
+      if (!again) pickStep(16, "만들 수 있는 소재를 찾고 있어요. 보통 20~60초 걸려요");
+      const q = await partnerOpts(); if (!live()) return; const opts = (q.opts || []).slice(0, 14);
+      if (opts.length && !opts.some((o) => o.ok)) { end([], ""); wait(tooBig(opts, qty)); return; }
+      const prow = opts.filter((o) => o.ok).map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: o.process || QL.partner, days: (QS.days || "10~18") + "일", ok: true, krw: 0, o, fid: q.id }));
+      if (!gated && prow.length) { wait(null); const own = pk.rows.filter((r) => r.own), was = new Map(pk.rows.map((r) => [pkId(r), r.days])); prow.forEach((r) => { r.days = was.get(pkId(r)) || r.days; }); if (again) { const at = new Map(pk.rows.map((r, i) => [pkId(r), i])); prow.sort((a, b) => (at.get(pkId(a)) ?? 99) - (at.get(pkId(b)) ?? 99)); } pk.rows = own.concat(prow); pickDraw(); }
+      let n = 0; const size = info.size.map((x) => Math.round(x)).join(" × ") + " mm";
+      await pool(prow.slice(), 8, async (r) => {
+        try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, size, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + "일"; } catch (e) {}
+        if (!live()) return; if (!r.krw) r.ok = false; n++;
+        if (gated) return pickStep(30 + 60 * n / prow.length, `소재 ${prow.length}가지 중 ${n}가지 계산했어요`);
+        pk.rows = pk.rows.filter((x) => x.ok); if (!pk.mine) { const c = pk.rows.filter((x) => x.krw > 0).reduce((a, b) => (!a || b.krw < a.krw ? b : a), null); if (c) pk.sel = pkId(c); } pickDraw(); pickStep(30 + 60 * n / prow.length, `소재 ${prow.length}가지 중 ${n}가지 계산했어요`);
+      });
+      if (!live()) return; let list = prow.filter((r) => r.krw > 0);
+      const fr = await fastRows(list, q, qty); if (!live()) return; const drop = new Set(fr.filter((f) => f.krw <= f.base.krw).map((f) => f.base)), swap = fr.find((f) => drop.has(f.base) && pkId(f.base) === pk.sel); if (swap && pk.mine) pk.sel = pkId(swap);
+      list = ownRows(qty).concat(list.filter((r) => !drop.has(r)), fr).sort((a, b) => a.krw - b.krw);
+      if (!list.length) { qfail(q.why || (opts.length ? "소재 가격 모두 실패" : "만들 수 있는 소재 없음")); return asks(); }
+      abHit("view"); const lo = list[0].krw, hi = list[list.length - 1].krw; seenQ = hi > lo ? `${wonFmt(lo)} ~ ${wonFmt(hi)}` : wonFmt(lo); lastQ(qty);
+      const mats = new Set(list.map((r) => pkName(r) + ((r.o && r.o.colorName) || ""))).size;
+      if (gated && !qOpen()) { end([], ""); wait(gateBox(list, qty)); return; }
+      end(list, `소재 ${mats}가지를 계산했어요. 금액에 배송비가 들어 있어요.`); const sn = sentNote(); if (sn) wait(sn);
+    } catch (e) { if (live()) { qfail("오류 " + (e && e.message || "")); asks(); } }
+  }
   // ── 바로 결제 · 견적서 받기 · 견적 바구니 ──
   // 이름 · 휴대폰만 받고 서버가 주문서(견적서)를 만든다 → 주문서 화면에서 카드 결제(견적서만 받으면 결제는 나중에).
   // 바구니: 모델을 바꿔 가며 여러 개를 담고 한 주문서로 (10개까지, 이 페이지를 떠나면 비워짐). 모델 파일은 담을 때 3MF 로 만들어 둔다.
@@ -3063,7 +3181,7 @@
     }
     dl.textContent = ""; for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
   }
-  function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); if (vm.note) vm.note(); fillQuote(); beacon("quote"); }
+  function openQuote() { if (!parts.length) return; if (PICK) { if (!pk.on) pickRun(); PK.scrollIntoView({ behavior: pkStill ? "auto" : "smooth", block: "start" }); return; } const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); if (vm.note) vm.note(); fillQuote(); beacon("quote"); }
   // ── 금액을 보고 창을 닫은 손님에게 한 줄: 파일 · 수량 · 본 금액이 적힌 문의서로 (2026-12-24)
   // 이미 문의했거나 닫기를 누르면 다시 띄우지 않는다. A/B 두 화면에 똑같이 나온다.
   let seenQ = "", afterBar = null, asked = false;
