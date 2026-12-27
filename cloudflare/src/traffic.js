@@ -10,7 +10,13 @@
 import * as D from "./db.js";
 import { parseCookies } from "./util.js";
 
-const BOT_UA = /bot|crawler|spider|crawling|facebookexternalhit|slurp|bingpreview|headlesschrome|curl|wget|python-requests/i;
+const BOT_UA = /bot|crawler|spider|crawling|facebookexternalhit|scrap|preview|slurp|bingpreview|headlesschrome|curl|wget|python-requests|python-urllib/i;
+// 사람이 아니라 기계가 연 것: 카톡 · 문자 앱이 링크 미리보기를 만들려고 여는 것, 검색 로봇, 미리 받아 두기.
+// 카톡 안에서 사람이 연 화면(KAKAOTALK 버전 표시)은 사람으로 센다
+export const machineOpen = (request) => {
+  const h = (request && request.headers) || new Headers(), ua = h.get("user-agent") || "";
+  return (request && request.method === "HEAD") || BOT_UA.test(ua) || /prefetch|preview/i.test(`${h.get("sec-purpose") || ""} ${h.get("purpose") || ""}`);
+};
 const DEDUPE_MS = 60 * 1000;
 const seen = new Map();
 

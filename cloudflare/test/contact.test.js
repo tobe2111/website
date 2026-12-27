@@ -5,7 +5,7 @@ import { makeEnv } from "./shim.js";
 import * as D from "../src/db.js";
 import { ensureSchema } from "../src/schema.js";
 import { callName } from "../src/util.js";
-import { asksOf, contactText, contactList, contactPanel } from "../src/contactPlan.js";
+import { asksOf, contactText, contactList, contactPanel, introAsk } from "../src/contactPlan.js";
 import { superChannels } from "../src/channelsPage.js";
 import { startGuide, balanceAsk, reviewAsk, stoppedAsk } from "../src/adsPages.js";
 
@@ -126,7 +126,7 @@ test("구글 태그가 조용하면 태그부터 묻고, 마진율을 모른다�
   const e = makeEnv(); await ensureSchema(e.DB); const at = new Date().toISOString();
   await G.saveAccount(e.DB, "3334445555", G.normalizeAccount((k) => ({ name: "g" })[k]));
   await G.saveReport(e.DB, "3334445555", { generatedAt: at, mode: "efficiency", totals: { cost: 1487053, sales: 0, clk: 20063 }, proposals: [], alerts: [], insights: [{ type: "tag_silent" }] });
-  await D.run(e.DB, "INSERT INTO ads_clients (customer_id,name,added_at,token,last_at,last_mode,last_cost,last_sales,margin_unknown) VALUES ('1','모름집','2026-12-01','t',?,'efficiency',5000,9000,1)", at);
+  await D.run(e.DB, "INSERT INTO ads_clients (customer_id,name,added_at,token,last_at,last_mode,last_cost,last_sales,margin_unknown,view_count) VALUES ('1','모름집','2026-12-01','t',?,'efficiency',5000,9000,1,2)", at);
   await D.run(e.DB, "INSERT INTO ads_reports (customer_id,json) VALUES ('1',?)", JSON.stringify({ generatedAt: at, mode: "efficiency", totals: { cost: 5000, sales: 9000 } }));
   const chan = await channelRows(e.DB), rows = await contactList(e.DB, await D.all(e.DB, "SELECT * FROM ads_clients"), Date.now(), chan);
   assert.deepEqual(rows.map((r) => keys(r.asks)), [["구글 태그 확인"]]); assert.match(rows[0].asks[0].text, /20,063번/);
@@ -202,4 +202,24 @@ test("검색어 확인: 등록 안 한 말에 광고비가 몰렸을 때만, 상
   const urgent = (await A.urgentOf(e.DB)).get("1");
   assert.match(asksOf({ name: "가게" }, { urgent }).find((a) => a.k === "검색어 확인").text, /약 67%\(40,000원\)가 '다라정보'를 검색한/);
   assert.ok(!asksOf({ name: "가게" }, { urgent, win: { stopped: 5 } }).some((a) => a.k === "검색어 확인"));
+});
+
+test("리포트를 안 연 고객: 무슨 링크인지 소개, 다른 할 말이 없으면 첫 안내", () => {
+  const now = Date.parse("2026-12-27T00:00:00Z"), c = { ...base, last_cost: 62000, view_count: 0 };
+  const a = introAsk(c, 290, now), t = contactText(c, [a], L);
+  assert.match(t, /광고비 62,000원으로 광고가 290번 눌렸습니다/); assert.match(t, /궁금한 점은 이 메시지에/); assert.match(t, /로그인 없이 누르면 바로 열리고[^\n]*: https:/); assert.match(t, KAKAO); assert.ok(!t.includes("\u2014"));
+  assert.match(introAsk(c, 0, now).text, /62,000원을 쓰셨습니다/);
+  assert.equal(introAsk({ ...c, view_count: 1 }, 290, now), null);
+  assert.equal(introAsk({ ...c, last_cost: 0 }, 0, now), null);
+  assert.equal(introAsk({ ...c, asked_at: "2026-12-26T00:00:00Z" }, 290, now), null, "방금 보냈으면 다시 권하지 않음");
+  assert.ok(introAsk({ ...c, asked_at: "2026-12-20T00:00:00Z" }, 290, now));
+  assert.match(contactText({ ...c, view_count: 2 }, [a], L), /\n리포트 보기: /);
+});
+test("조회수: 카톡 미리보기 · 로봇은 빼고, 카톡 안에서 사람이 연 것은 셈", async () => {
+  const { machineOpen } = await import("../src/traffic.js");
+  const m = (ua, h = {}, method = "GET") => machineOpen(new Request("https://a.kr/", { method, headers: { ...(ua ? { "user-agent": ua } : {}), ...h } }));
+  assert.ok(m("facebookexternalhit/1.1; kakaotalk-scrap/1.0; +https://devtalk.kakao.com/")); assert.ok(m("Slackbot-LinkExpanding 1.0")); assert.ok(!m("")); assert.ok(m("Python-urllib/3.11"));
+  assert.ok(m("Mozilla/5.0 Chrome/140", { "sec-purpose": "prefetch" })); assert.ok(m("Mozilla/5.0 Chrome/140", {}, "HEAD"));
+  assert.ok(!m("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 KAKAOTALK 25.1.0"));
+  assert.ok(!m("Mozilla/5.0 (Linux; Android 15; SM-S928N) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36;KAKAOTALK 2411"));
 });

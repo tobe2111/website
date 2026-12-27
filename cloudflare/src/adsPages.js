@@ -8,6 +8,7 @@
 //   남의 서버 스크립트가 돌지 않는다는 것 자체가 장점이기도 하다.
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
+import { machineOpen } from "./traffic.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
 import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
@@ -328,7 +329,7 @@ export async function adsDashboard(ctx) {
     return html(layout({ title: "페이지를 찾을 수 없습니다", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
   }
   // 본 횟수 기록(쓰기)은 읽기와 상관없어 함께 보낸다(예전엔 다 읽은 뒤 따로 한 번 더 기다렸다)
-  const viewP = isOperator(ctx) ? null : A.recordView(ctx.db, c.customer_id).catch(() => {});
+  const viewP = isOperator(ctx) || machineOpen(ctx.request) ? null : A.recordView(ctx.db, c.customer_id).catch(() => {});
   const [report, coupang, actions, months, experiment, leads, weekly, calls, wins] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
     A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id),
     c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => []),
