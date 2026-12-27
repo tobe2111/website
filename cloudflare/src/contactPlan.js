@@ -42,6 +42,14 @@ export function asksOf(c, { win = null, urgent = null, months = null } = {}) {
   if (st === "install") out.push({ k: "추적 코드", text: "광고를 보고 온 손님이 실제로 주문 · 문의했는지 아직 셀 수 없습니다. 홈페이지를 만든 업체에 이 안내를 보내 주세요: https://ads.ur-team.com/ads/guide/tracking" });
   return out;
 }
+// 리포트를 한 번도 안 연 고객: 링크가 무엇인지 모르면 누르지 않으므로, 무엇을 볼 수 있는지 한 번 소개한다
+export const neverSeen = (c) => !c.kind && c.view_count !== undefined && !Number(c.view_count) && !!c.last_at;
+const INTRO = "리포트 첫 안내", INTRO_AGAIN = 3;      // 소개를 보낸 뒤 이만큼(일)은 다시 권하지 않는다
+export function introAsk(c, clicks = 0, now = Date.now()) {
+  if (!neverSeen(c) || !(Number(c.last_cost) > 0)) return null;
+  if (c.asked_at && now - Date.parse(c.asked_at) < INTRO_AGAIN * 86400000) return null;
+  return { k: INTRO, text: `네이버 광고를 매일 아침 살펴본 리포트를 만들어 두었습니다. 최근 28일 동안 광고비 ${won(c.last_cost)}${clicks > 0 ? `으로 광고가 ${Math.round(clicks).toLocaleString("ko-KR")}번 눌렸습니다` : "을 쓰셨습니다"}. 어떤 검색어에 돈이 나갔는지, 지금 무엇을 바꾸면 좋은지 보실 수 있습니다.` };
+}
 const QUIET_COST = 100000;      // 광고비가 적으면 한 건도 없는 것이 이상하지 않다
 // 구글 · 메타 칸(channelRows 의 cell)에서 물어볼 것
 export function mediaAsks(kind, cell) {
@@ -61,15 +69,17 @@ export function contactText(c, asks, link = "") {
   const list = asks.slice(0, MAX_ASKS), head = `[유어팀 광고 리포트] ${callName(c.name, c.kind ? "담당자님" : "사장님")}, `;
   return `${head}${list.length > 1 ? `${list.length}가지만 확인 부탁드립니다.\n\n${list.map((a, i) => `${i + 1}) ${a.text}`).join("\n\n")}` : list[0].text}
 
-이 메시지에 답장 주시면 됩니다.${link ? `\n\n리포트 보기: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
+${list.every((a) => a.k === INTRO) ? "궁금한 점은 이 메시지에 답장 주세요." : "이 메시지에 답장 주시면 됩니다."}${link ? `\n\n${neverSeen(c) ? "우리 가게 광고 리포트입니다. 로그인 없이 누르면 바로 열리고, 매일 아침 새로 바뀝니다" : "리포트 보기"}: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 export async function contactList(db, clients, now = Date.now(), chan = []) {
-  const [wins, urgent] = await Promise.all([A.costWindows(db).catch(() => new Map()), A.urgentOf(db, now).catch(() => new Map())]);
+  const [wins, urgent, clicks] = await Promise.all([A.costWindows(db).catch(() => new Map()), A.urgentOf(db, now).catch(() => new Map()),
+    D.all(db, "SELECT customer_id AS id, CASE WHEN json_valid(json) THEN json_extract(json,'$.totals.clk') END AS n FROM ads_reports").then((l) => new Map(l.map((x) => [String(x.id), Number(x.n) || 0]))).catch(() => new Map())]);
   const rows = await Promise.all(clients.map(async (c) => {
     const id = String(c.customer_id), plat = c.last_at && Number(c.last_cost) > 0 && A.trackState(c, now).key === "platform";
     const asks = asksOf(c, { win: wins.get(c.customer_id), urgent: urgent.get(id), months: plat ? await A.callMonths(db, id, now).catch(() => null) : null });
     const r = chan.find((x) => String(x.client || "") === id);
     if (r) for (const k of ["google", "meta"]) for (const a of mediaAsks(k, r[k])) if (!a.margin || !asks.some((x) => x.margin)) asks.push(a);
+    if (!asks.length) { const intro = introAsk(c, clicks.get(id), now); if (intro) asks.push(intro); }      // 다른 할 말이 있으면 그 문구의 링크 줄이 소개를 겸함
     asks.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0));      // 급한 말이 앞에 (셋까지만 보내므로)
     return asks.length ? { c, asks, cost: r ? r.cost : Number(c.last_cost) || 0 } : null;
   }));
@@ -121,15 +131,17 @@ export async function superContactAnswer(ctx) {
 }
 export function contactPanel(rows, origin, csrf) {
   if (!rows.length) return "";
+  const unseen = rows.filter((x) => neverSeen(x.c)).length;
   const li = ({ c, asks, cost }) => {
     const rest = asks.length - MAX_ASKS, id = c.kind ? c.id : c.customer_id, name = c.name || c.naver_name || id;
     return `<li><div><b><a href="${esc(c.kind ? c.link : `/super/ads#c-${id}`)}">${esc(name)}</a></b>
       <span class="ads-sub2">${asks.slice(0, MAX_ASKS).map((a) => (a.hot ? `<b class="ch-loss">${esc(a.k)}</b>` : esc(a.k))).join(" · ")}${rest > 0 ? ` · 외 ${rest}가지는 다음에` : ""} · ${c.kind ? `${SHORT[c.kind]} · ` : ""}최근 28일 광고비 ${won(cost)}</span>
-      ${c.kind ? "" : `<span class="ads-sub2" data-asked-line="${esc(id)}">${esc(askedLine(c).text)}</span>`}
+      ${c.kind ? "" : `<span class="ads-sub2" data-asked-line="${esc(id)}">${esc(askedLine(c).text)}</span>${neverSeen(c) ? `<span class="ads-sub2">리포트 본 적 없음</span>` : ""}`}
       ${asks.slice(0, MAX_ASKS).map((a) => answerForm(a, a.margin && a.margin !== "naver" ? a.margin : "naver", c, name, csrf)).join("")}</div>
       <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${c.kind ? "" : `data-asked="${esc(id)}" data-csrf="${esc(csrf)}" `}data-copy="${esc(contactText(c, asks, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">카톡 문구 복사</button></li>`;
   };
   return `<section class="panel" id="contact"><h2 class="panel-title">연락할 고객 <span class="badge badge-muted">${rows.length}곳</span></h2>
+    ${unseen ? `<p class="ads-small" id="contact-unseen"><b>${unseen}곳은 리포트를 한 번도 열지 않았습니다.</b> 이 고객들의 문구에는 무슨 링크인지 소개하는 말이 함께 들어갑니다.</p>` : ""}
     <p class="panel-hint">고객마다 할 말을 한 통으로 모았습니다. 복사해서 카톡으로 보내고, 답장으로 온 숫자는 그 자리에 넣으세요. 급한 곳이 위에 있습니다.</p>
     <ul class="ads-todo">${rows.slice(0, 5).map(li).join("")}</ul>${rows.length > 5 ? `<details class="ads-diag"><summary>${rows.length - 5}곳 더 보기</summary><ul class="ads-todo">${rows.slice(5).map(li).join("")}</ul></details>` : ""}</section>`;
 }
