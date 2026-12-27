@@ -305,3 +305,20 @@ test("멈춘 구글 · 메타 광고: 고객에게 물어볼 문구 복사 (새 
   assert.doesNotMatch(alertsBlock(at(72), "google", "가게"), /data-copy/);
   assert.doesNotMatch(alertsBlock({ ...at(1), account: { demo: true } }, "google", "가게"), /data-copy/);
 });
+
+test("지금 할 일: 순서대로 보이고, 할 일에 나온 진단은 아래에서 다시 말하지 않는다", async () => {
+  const { todoBlock, todoAsk } = await import("../src/gadsPages.js");
+  const plan = [{ id: "tag", title: "홈페이지에 구글 태그 달기", why: "클릭 <b>5,000번", how: "코드를 붙입니다", covers: ["tag_silent"] }, { id: "ended", title: "캠페인 종료일 늘리기", why: "3월 15일에 끝남", how: "설정" }];
+  const h = todoBlock({ plan }, "가상몰");
+  assert.ok(h.indexOf("구글 태그 달기") < h.indexOf("종료일 늘리기"));
+  assert.match(h, /2가지/); assert.match(h, /&lt;b&gt;5,000번/); assert.match(h, /data-copy=/);
+  assert.match(todoAsk("가상몰", plan), /1\. 홈페이지에 구글 태그 달기[\s\S]*2\. 캠페인 종료일 늘리기[\s\S]*pf\.kakao\.com\/_AITdn\/chat/);
+  assert.equal(todoBlock({}), ""); assert.doesNotMatch(todoBlock({ plan, account: { demo: true } }), /data-copy/);
+  await post("/super/gads/account", { customer_id: "123-456-7890", name: "가상몰" });
+  await f("/ads/api/gads/reports/1234567890", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ ...demoReport, plan, insights: [{ type: "tag_silent", title: "태그가 작동하지 않는 것 같습니다" }, { type: "places", title: "광고가 나간 곳" }] }) });
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /지금 할 일/); assert.match(page, /광고가 나간 곳/); assert.doesNotMatch(page, /태그가 작동하지 않는 것 같습니다/);
+  const m = await (await import("../src/googleAds.js")).weeklyMail(env.DB, { customer_id: "1234567890", name: "가상몰" }, { ...demoReport, plan });
+  assert.match(m.html, /먼저 하시면 좋은 일[\s\S]*구글 태그 달기/);
+});
