@@ -206,6 +206,9 @@
 .ads-print-svg text{font-size:10px;fill:#68706a}
 .ads-print-top{margin-bottom:10px}
 .ads-print-top ol{margin:4px 0 0;padding-left:1.3em;line-height:1.7;font-size:.92rem}
+.ads-print-next{margin:4px 0 0;padding-left:1.3em;line-height:1.6;font-size:.95rem}
+.ads-print-next .ads-sub2{display:block;font-size:.85rem;color:var(--ads-muted)}
+.ads-print-next li{margin:0 0 10px;break-inside:avoid}
 .ads-print .ads-table{min-width:0}
 .ads-print-foot{margin-top:28px;padding-top:10px;border-top:1px solid var(--ads-line);font-size:.8rem;color:var(--ads-muted)}
 @page{size:A4;margin:14mm 12mm}
@@ -401,6 +404,9 @@
 /* 월간 보고서, 휴대폰에서 표가 화면을 밀지 않게 */
 @media (max-width:600px){
   .ads-print .container{padding:20px 14px}
+  .ads-print-svg text{font-size:20px}
+  .ads-print .ads-kpis+.ads-muted{margin-top:10px}
+  .ads-print-svg .ads-svg-extra{display:none}
   .ads-print .ads-table{font-size:.78rem}
   .ads-print .ads-table th,.ads-print .ads-table td{padding:8px 4px;white-space:normal}
 }
