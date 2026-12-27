@@ -79,7 +79,7 @@
   // 숫자 카드 아래 작은 추세선, 날짜별 값(집계 중인 날은 뺌). 값이 2개 미만이면 그리지 않는다
   function spark(vals, color) {
     var v = vals.filter(function (x) { return isFinite(x); });
-    if (v.length < 2) return "";
+    if (v.length < 2 || !v.some(function (x) { return x !== 0; })) return "";      // 모두 0이면 바닥에 붙은 줄뿐이라 그리지 않음
     var lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), span = hi - lo || 1, w = 120, h = 30;
     var pts = v.map(function (x, i) { return (i / (v.length - 1) * w).toFixed(1) + " " + (h - 3 - (x - lo) / span * (h - 6)).toFixed(1); });
     return '<svg class="ads-spark" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true"><path d="M' + pts.join(" L") + '" fill="none" stroke="' + color + '" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>';
@@ -254,7 +254,7 @@
         ? kpi("광고로 온 문의", cnt(LI.matched) + "건", "문의 1건에 " + won(LI.cpl) + " · 전화 · 카톡 · 신청", "is-up") +
           saveKpi("문의를 비싸게 받는 키워드를 줄였을 때 (같은 기간 기준)")
         : EFF
-        ? (EFFWHY ? kpi("광고로 생긴 매출", won(t.sales), "전환 " + cnt(t.conv) + "건 · 클릭 효율로 판단", "", spSales) : RANK ? kpi("평균 노출 순위", RANK.toFixed(1) + "위", "노출 " + cnt(t.imp) + "회 · 네이버 검색 · 지도에서 광고가 보인 자리") : kpi("전환 추적", PLAT ? "코드 못 붙임" : "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn")) +
+        ? (EFFWHY ? kpi("광고로 생긴 매출", won(t.sales), "전환 " + cnt(t.conv) + "건 · 클릭 효율로 판단", "", spSales) : RANK ? kpi("평균 노출 순위", RANK.toFixed(1) + "위", "노출 " + cnt(t.imp) + "회 · 네이버 검색 · 지도에서 광고가 보인 자리") : PLAT ? kpi("전화 · 예약", "셀 수 없음", "네이버 플레이스 · 블로그로 바로 가는 광고") : kpi("구매 · 문의", "아직 못 셈", "추적 코드를 넣으면 셀 수 있습니다 · 지금은 클릭 효율로 판단", "is-warn")) +
           saveKpi("효율 낮은 키워드를 줄였을 때 (같은 기간 기준)")
         : NOMARGIN
         ? kpi("네이버 표시 ROAS", pct((R.naverShown || t).roas), "전환매출 " + won((R.naverShown || t).sales)) +
@@ -460,12 +460,16 @@
               "</td><td>" + esc(k.comp || "") + "</td><td>" + (k.bid ? won(k.bid) : "-") + "</td><td>" + won(k.estDaily) + "</td></tr>";
           }).join("") + "</tbody></table></div></details>";
       }).join("")) : "";
-    var text = plain(R.aiComment || arr(R.summary).join("\n"));
+    // 맨 위 경고 상자에 나온 글이 요약에 그대로 한 번 더 나오지 않게
+    var said = arr(R.alerts).map(function (a) { return String((a && a.title) || ""); }).filter(Boolean);
+    var fresh = arr(R.summary).filter(function (l) { return !said.some(function (s) { return String(l).trim().indexOf(s) === 0; }); });
+    var text = plain(R.aiComment || (fresh.length ? fresh : arr(R.summary)).join("\n"));
     var comment = panel('<div class="ads-ai-top"><h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><span class="ads-ai-time">' + esc(String(R.generatedAt || "").replace("T", " ").slice(5, 16)) + "</span></div>" + commentHtml(text) +
       (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""), "ads-aipanel");
     var lag = arr(R.daily).filter(function (d) { return d && d.partial; }).length || n(p.lagDays);
-    var charts = '<div class="ads-two">' + chartBox(EFF ? "일별 광고비" : NOMARGIN ? "일별 광고비 · 전환매출" : "일별 광고비 · 전환매출 · 실제 이익", "nv-c1") + chartBox("광고비가 어디로 가나", "nv-c2") + "</div>" +
-      (lag ? '<p class="ads-muted ads-small">' + (PLAT ? "" : "전환이 며칠 늦게 잡혀 ") + "최근 " + cnt(lag) + "일은 '집계 중' 으로 옅게 그리고 판정에서 뺐습니다.</p>" : "");
+    var noDays = HALT && HALT === ALLD.length;      // 그릴 날이 모두 0원: 빈 그래프 대신 한 줄로
+    var charts = '<div class="ads-two">' + (noDays ? panel('<h2 class="ads-h3">일별 광고비</h2><p class="ads-muted">최근 ' + cnt(HALT) + "일 동안 나간 광고가 없습니다. 다시 켜면 다음 날부터 날짜별로 그려 드립니다.</p>") : chartBox(EFF ? "일별 광고비" : NOMARGIN ? "일별 광고비 · 전환매출" : "일별 광고비 · 전환매출 · 실제 이익", "nv-c1")) + chartBox("광고비가 어디로 가나", "nv-c2") + "</div>" +
+      (lag && !HALT ? '<p class="ads-muted ads-small">' + (PLAT ? "" : "전환이 며칠 늦게 잡혀 ") + "최근 " + cnt(lag) + "일은 '집계 중' 으로 옅게 그리고 판정에서 뺐습니다.</p>" : "");
     if (n(OFFK.cost) > 0) charts += '<p class="ads-muted ads-small">\'키워드 밖\' ' + won(OFFK.cost) + ": 등록한 말과 비슷한 검색어까지 네이버가 넓혀 보여 준 '확장 검색'이나, 지금은 꺼진 키워드 · 광고그룹에서 나간 돈입니다. 아래 키워드 표에는 나오지 않습니다.</p>";
     var camps = arr(R.campaigns);
     // 매출을 세지 못하는 계정의 캠페인 판단은 매출 0원을 손해로 본 것이라 틀림, 칸째 뺌
