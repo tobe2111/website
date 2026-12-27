@@ -1328,6 +1328,16 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const halted = clients.filter((c) => (wins.get(c.customer_id) || {}).stopped).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0));
   const urgent = await urgentP;
   const CAUSE = { balance: "비즈머니 부족", off: "켜진 광고 없음", unknown: "까닭 확인 필요" };
+  // 할 일 표를 못 만든 리포트: 고객 화면에 가장 중요한 칸이 빠진 채라 다시 분석하는 단추를 둠
+  const noPlan = (await A.noPlanIds(ctx.db).catch(() => [])).slice(0, 30);
+  const askedFor = runReq && Date.now() - Date.parse(runReq.at) < 6 * 3600000 ? new Set(String(runReq.only || "").split(",")) : new Set();
+  const noPlanPanel = noPlan.length ? `<section class="panel panel-accent" id="ads-noplan">
+    <h2 class="panel-title">할 일이 빠진 리포트 <span class="badge badge-no">${noPlan.length}곳</span></h2>
+    <p class="panel-hint">마지막 분석에서 '지금 할 일' 표를 만들지 못했습니다. 다시 분석하면 채워집니다. 광고는 바꾸지 않고, 고객에게 메일도 가지 않습니다 (시험 메일은 운영사 메일로만).</p>
+    <p class="ads-small">${noPlan.slice(0, 15).map((id) => esc((clients.find((c) => String(c.customer_id) === id) || {}).name || id)).join(", ")}${noPlan.length > 15 ? ` 외 ${noPlan.length - 15}곳` : ""}</p>
+    ${noPlan.some((id) => askedFor.has(id)) ? `<p class="ads-small"><b>다시 분석을 요청했습니다</b> (${esc(stamp(runReq.at))}). 한 곳에 2~3분쯤 걸립니다.</p>`
+      : `<form method="post" action="/super/ads/run"><input type="hidden" name="mode" value="test" /><input type="hidden" name="only" value="${esc(noPlan.join(","))}" />
+      <button class="btn btn-primary btn-sm">${noPlan.length}곳 다시 분석</button></form>`}</section>` : "";
   const haltPanel = halted.length ? `<section class="panel panel-accent" id="ads-halted">
     <h2 class="panel-title">광고가 멈춘 고객 <span class="badge badge-no">${halted.length}곳</span></h2>
     <p class="panel-hint">${A.STOP_DAYS}일 이상 광고비가 0원입니다. 일부러 끈 것인지 먼저 물어보세요. '안내 문구 복사'를 눌러 카톡으로 보내면 됩니다.</p>
@@ -1726,7 +1736,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${haltPanel}${soonPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${noPlanPanel}${haltPanel}${soonPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

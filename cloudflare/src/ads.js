@@ -177,11 +177,22 @@ export async function urgentOf(db, now = Date.now()) {
 }
 // 기간 일수가 숫자가 아닌 리포트는 시작 · 끝 날짜로 다시 셈 (12-27: 분석 쪽 오류로 날짜 목록이 들어와 광고비 한도 계산이 0일로 됨)
 const fixDays = (rep) => (rep.period && !(typeof rep.period.days === "number" && rep.period.days > 0) ? { period: { ...rep.period, days: periodDays({ since: rep.period.since, until: rep.period.until }) } } : {});
+// 같은 오류로 고객이 읽는 문장에 "최근 ['2026-12-26', …]일" 처럼 날짜 목록이 그대로 들어간 것도 날 수로 바꿈.
+// 목록의 길이(상세 보고서 14일)가 아니라 리포트 기간(28일)을 씀, 문장의 금액은 기간 전체의 것
+export const plainDays = (text, days) => String(text || "").replace(/\[(?:'\d{4}-\d{2}-\d{2}'(?:,\s*)?){2,}\]/g, () => String(days));
+// 광고비를 쓰는데 '할 일' 표가 통째로 없는 리포트의 고객 번호 (할 일이 없으면 빈 표가 옴, 표 자체가 없으면 계산이 실패한 것)
+export async function noPlanIds(db) {
+  return (await D.all(db, `SELECT r.customer_id AS id FROM ads_reports r JOIN ads_clients c ON c.customer_id=r.customer_id
+    WHERE c.last_cost > 0 AND r.updated_at > datetime('now','-2 days') AND CASE WHEN json_valid(r.json) THEN json_type(r.json,'$.plan') IS NULL ELSE 0 END ORDER BY c.last_cost DESC`)).map((x) => String(x.id));
+}
 export async function getReport(db, id) {
   const [r, hist] = await Promise.all([D.first(db, "SELECT json, updated_at FROM ads_reports WHERE customer_id=?", String(id)), historyOf(db, id)]);
   if (!r) return null;
   // halted = 광고가 통째로 멈춘 날들. 조치 효과를 '하루 평균'으로 견줄 때 이 날들은 나누는 날 수에서 뺌
-  try { const rep = JSON.parse(r.json); return rep && typeof rep === "object" ? { ...rep, ...fixDays(rep), halted: [...haltedDays(hist)] } : rep; } catch { return null; }
+  try {
+    let rep = JSON.parse(r.json);
+    if (rep && rep.period && Array.isArray(rep.period.days)) rep = JSON.parse(plainDays(r.json, fixDays(rep).period.days));
+    return rep && typeof rep === "object" ? { ...rep, ...fixDays(rep), halted: [...haltedDays(hist)] } : rep; } catch { return null; }
 }
 
 // 화면 · 자동 실행에 내보내는 모양 (옛 KV 대시보드와 같은 키 이름)
@@ -256,7 +267,7 @@ export function carryPlan(prevJson, report) {
   const plan = report && Array.isArray(report.plan) ? report.plan : null;
   if (!plan || !plan.length) return null;
   let prev = [];
-  try { const p = JSON.parse(prevJson || "{}"); prev = Array.isArray(p.plan) ? p.plan : []; } catch { prev = []; }
+  try { const p = JSON.parse(prevJson || "{}"); prev = Array.isArray(p.plan) ? p.plan : Array.isArray(p.planSeen) ? p.planSeen : []; } catch { prev = []; }
   const seen = new Map(prev.filter((x) => x && x.id && x.firstSeen).map((x) => [String(x.id), String(x.firstSeen)]));
   const today = String(report.generatedAt || new Date().toISOString()).slice(0, 10);
   const out = {};
@@ -403,11 +414,22 @@ export function trackLost(prevJson, report, today = kstToday()) {
   }
   return true;
 }
+// '할 일' 표를 만들지 못한 날: 제안마다 처음 나온 날만 넘겨 둠, 다음 날 '며칠째 대기'가 처음부터 다시 세지지 않게
+export function keepPlanSeen(prevJson, report) {
+  if (!report || typeof report !== "object" || Array.isArray(report.plan)) return false;
+  let p = {};
+  try { p = JSON.parse(prevJson || "{}") || {}; } catch { return false; }
+  const list = Array.isArray(p.plan) ? p.plan : Array.isArray(p.planSeen) ? p.planSeen : [];
+  const seen = list.filter((x) => x && x.id && x.firstSeen).slice(0, 100).map((x) => ({ id: String(x.id), firstSeen: String(x.firstSeen) }));
+  if (seen.length) report.planSeen = seen;
+  return seen.length > 0;
+}
 export async function saveReport(db, id, report, text) {
   const prevRow = report ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
   const carried = carryPlan(prevRow && prevRow.json, report);
   const lost = trackLost(prevRow && prevRow.json, report);
-  if (carryWeekly(prevRow && prevRow.json, report) || carried || lost) text = JSON.stringify(report);
+  const kept = keepPlanSeen(prevRow && prevRow.json, report);
+  if (carryWeekly(prevRow && prevRow.json, report) || carried || lost || kept) text = JSON.stringify(report);
   const t = (report && report.totals) || {};
   const at = cap(String((report && report.generatedAt) || new Date().toISOString()), 40);
   await D.run(db, `INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
@@ -3595,7 +3617,7 @@ export async function superAdsRunRequest(ctx) {
   // 실제 실행은 광고를 바꾸므로 확인 칸을 체크해야만 (실수로 눌러도 바로 돌지 않게)
   if (mode === "send" && ctx.form.get("confirm") !== "1") return back(`${HERE}#sync`, "실제 실행은 '광고를 실제로 바꿉니다' 칸을 체크해야 시작합니다.", true);
   // only: 고객 한 곳만 (새로 넣은 고객 · 카드의 '이 고객만 지금 분석'), 전체(15곳 · 20~30분) 대신 2~3분이면 끝남
-  const only = String(ctx.form.get("only") || "").split(",").map((x) => x.trim()).filter((x) => /^\d{3,20}$/.test(x)).slice(0, 5).join(",");
+  const only = String(ctx.form.get("only") || "").split(",").map((x) => x.trim()).filter((x) => /^\d{3,20}$/.test(x)).slice(0, 30).join(",");
   await requestRun(ctx.db, { mode, learn, only, by: ctx.user.name || "" });
   await audit(ctx, "광고자동실행요청", `${mode}${learn ? " + 학습" : ""}${only ? " · 한 곳만" : ""}`);
   // GitHub 실행 시작용 키가 있으면 지금 바로 시작 (없으면 GitHub 가 10분마다 가져감)
@@ -3605,7 +3627,7 @@ export async function superAdsRunRequest(ctx) {
     const r = await kickAds(ctx.env);
     now = r && r.done && r.done.some((x) => x.startsWith("run:"));
   } catch {}
-  return back(only ? `${HERE}#c-${only.split(",")[0]}` : `${HERE}#sync`, `${only ? "이 고객만 " : ""}${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작" + (only ? ", 3~5분이면 리포트가 생김)" : ")") : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
+  return back(only ? `${HERE}#c-${only.split(",")[0]}` : `${HERE}#sync`, `${only ? (only.includes(",") ? `고객 ${only.split(",").length}곳만 ` : "이 고객만 ") : ""}${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작" + (only ? (only.includes(",") ? ", 한 곳에 2~3분쯤 걸림)" : ", 3~5분이면 리포트가 생김)") : ")") : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
 }
 // 자동 실행이 알려 준 '이 키가 어느 네이버 계정 것인가', 형식에 맞는 값만 남김
 export function cleanAgency(a) {
