@@ -945,6 +945,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const eff = Array.isArray(report.effects) ? report.effects : [];
   const sm = report.effectsSummary || {};
   const pending = (report.proposals || []).length;
+  const todo = (Array.isArray(report.plan) ? report.plan : []).filter((x) => x && x.title && x.id !== "margin").slice(0, 3);      // 마진율은 운영 콘솔에서 넣는 것이라 메일에는 빼고
   const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
   const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
     ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, mwon(t.cost))}
@@ -960,6 +961,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
     + `<p style="margin:6px 0;font-size:12px;color:#86868b">바꾼 날 앞뒤를 같은 날수로 견준 값이라 계절 · 경쟁 영향도 섞여 있습니다.</p>` : "";
   const inner = `<p style="margin:0 0 12px">${mesc(name)} 구글 광고의 지난주 운영 요약입니다.</p>${stop}
     <h2 style="font-size:16px;margin:18px 0 6px">성과</h2>${kpi}
+    ${todo.length ? `<h2 style="font-size:16px;margin:18px 0 6px">먼저 하시면 좋은 일</h2><ol style="padding-left:18px;margin:6px 0">${todo.map((x) => `<li style="margin:6px 0"><b>${mesc(x.title)}</b><br><span style="color:#6e6e73">${mesc(x.why)}</span></li>`).join("")}</ol>` : ""}
     <h2 style="font-size:16px;margin:18px 0 6px">지난주 바꾼 것</h2>${did}
     ${effLine ? `<h2 style="font-size:16px;margin:18px 0 6px">바꾼 것의 효과</h2>${effLine}` : ""}
     ${pending ? `<p style="margin:14px 0 0;color:#6e6e73">담당자가 검토 중인 개선 제안이 ${pending}건 더 있습니다. 확인한 것만 반영합니다.</p>` : ""}

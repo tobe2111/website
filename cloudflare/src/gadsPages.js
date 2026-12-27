@@ -261,6 +261,20 @@ export function setupBlock(a, report, csrf, made = false) {
     ${btn}`;
 }
 
+// 지금 할 일: 구글 · 홈페이지 화면에서 사람이 직접 하는 것 (분석의 report.plan, revate googleads/plan_google.py). 할 순서대로 온다
+const planOf = (report) => (Array.isArray(report && report.plan) ? report.plan : []).filter((x) => x && x.title);
+export function todoAsk(name, plan) {
+  return `[유어팀 광고 리포트] ${callName(name, "담당자님")}, 구글 광고에서 먼저 하시면 좋은 일을 순서대로 정리했습니다.\n\n${plan.slice(0, 4).map((x, i) => `${i + 1}. ${x.title}\n${x.why || ""}`).join("\n\n")}\n\n직접 하시기 어려우면 답장 주세요, 함께 도와드리겠습니다.\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
+}
+export function todoBlock(report, name = "") {
+  const plan = planOf(report);
+  if (!plan.length) return "";
+  const demo = report.account && report.account.demo;
+  return `<div class="ads-plan-top"><h3 class="ads-h3">지금 할 일 <span class="badge badge-muted">${plan.length}가지</span></h3>${demo ? "" : `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(todoAsk(name, plan))}">고객에게 보낼 문구 복사</button>`}</div>
+    <ol class="ads-plans">${plan.map((x, i) => `<li class="ads-plan"><span class="ads-plan-no">${i + 1}</span><div><b class="ads-plan-title">${esc(x.title)}</b>
+      <dl class="ads-plan-dl">${x.why ? `<div><dt>왜</dt><dd>${esc(x.why)}</dd></div>` : ""}${x.how ? `<div><dt>방법</dt><dd>${esc(x.how)}</dd></div>` : ""}</dl></div></li>`).join("")}</ol>`;
+}
+
 function reportBlock(a, report, applied, undo = null) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 바로 보려면 위 <b>지금 분석</b>을 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
@@ -271,6 +285,7 @@ function reportBlock(a, report, applied, undo = null) {
   const comment = (report.comment || []).map((l) => String(l || "").replace(/^\s*[-·•]\s*/, "").trim())
     .filter((l) => l && !/^최근 \d+일 .*광고비.*인정 매출|^실제로 남은 돈/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
   const alerts = alertsBlock(report, "google", a.name);
+  const covered = new Set(planOf(report).flatMap((x) => x.covers || []));      // 할 일에 이미 나온 진단은 아래에서 한 번 더 말하지 않는다
   return `${alerts}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
     <div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${won(t.cost)}</b></div>
@@ -279,8 +294,9 @@ function reportBlock(a, report, applied, undo = null) {
       <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${!prof ? "-" : known ? won(t.profit) : "마진 확인 전"}</b></div>
     </div>
     ${prof && !known ? `<p class="honest-line">마진율을 아직 넣지 않아 <b>마진율이 15%든 60%든 결론이 같은 제안만</b> 보여 줍니다.${held ? ` 미뤄 둔 제안이 ${held}건 있습니다.` : ""} 아래 '계정 설정'에 마진율을 넣으면 다음 분석부터 모두 나옵니다. 캠페인 판정과 적용 효과의 이익은 25%로 가정한 참고값입니다.</p>` : ""}
+    ${todoBlock(report, a.name)}
     ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
-    ${insightsBlock(report.insights)}
+    ${insightsBlock((report.insights || []).filter((i) => i && !covered.has(i.type)))}
     ${undo ? setupBlock(a, report, undo.csrf, (undo.actions || []).some((x) => x.op === "setup" && x.proposal_id === `setup:${report.generatedAt}`)) : ""}
     <h3 class="ads-h3">승인 대기 제안 <span class="badge badge-muted">${(report.proposals || []).length}건</span></h3>
     ${proposalRows(a, report, applied)}
