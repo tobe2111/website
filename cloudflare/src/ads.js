@@ -2404,7 +2404,8 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
   try { st = JSON.parse((await D.getSetting(db, key)) || "{}") || {}; } catch {}
   const n = r && Array.isArray(r.done) ? r.done.length : 0;
   const reason = cap(reasonOf(r).replace(/[0-9][0-9,]*/g, "#"), 120);
-  const prev = st[task] || null;
+  const last = st[task] || null;
+  const prev = last && last.fault && !(r && r.fault) ? { ...last, day: "", reason: "", streak: 0, since: "", fault: false } : last;     // 오류 뒤 다시 해서 됨
   let cur;
   if (prev && prev.day === today) {
     cur = { ...prev, done: (prev.done || 0) + n };           // 같은 날 여러 번 부른 것(입찰가 이어서)은 합침
@@ -2419,6 +2420,8 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
     const same = prev && prev.reason === reason && !prev.done;
     cur = { day: today, done: 0, streak: same ? (prev.streak || 0) + 1 : 1, since: same ? prev.since || today : today, reason };
   }
+  if (r && r.fault) cur = { ...cur, fault: true, reason, streak: Math.max(1, cur.streak || 0), since: cur.since || today };       // 오류는 첫날부터 콘솔에
+  else if (cur.fault) cur = { ...cur, fault: false };
   // 마지막으로 실제로 한 날 · 세기 시작한 날 (운영사가 꺼 둔 동안은 세지 않음)
   cur.last = n ? today : (prev && prev.last) || "";
   cur.first = OFF_SKIP.test(reason) && !n ? "" : (prev && prev.first) || today;
@@ -2440,8 +2443,8 @@ export async function stuckTasks(db, today = kstToday()) {
     let st = {};
     try { st = JSON.parse(row.value || "{}") || {}; } catch { continue; }
     for (const [task, v] of Object.entries(st))
-      if (v && v.reason && (v.streak >= STUCK_DAYS || (v.streak >= 1 && NEEDS_HUMAN.test(v.reason))))
-        out.push({ customerId: row.key.slice(TASK_STATE_PREFIX.length), task, days: v.streak, since: v.since, reason: v.reason, human: NEEDS_HUMAN.test(v.reason) });
+      if (v && v.reason && (v.streak >= STUCK_DAYS || v.fault || (v.streak >= 1 && NEEDS_HUMAN.test(v.reason))))
+        out.push({ customerId: row.key.slice(TASK_STATE_PREFIX.length), task, days: v.streak, since: v.since, reason: v.reason, human: NEEDS_HUMAN.test(v.reason), fault: !!v.fault });
       else {
         const q = quietOf(task, v, today);
         if (q) out.push({ customerId: row.key.slice(TASK_STATE_PREFIX.length), task, ...q, human: false });
@@ -2520,7 +2523,9 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   // 같은 날 같은 일을 두 번 하지 않음 (예비 실행 · 다시 보내기가 자동 운영을 또 부르면 새 키워드 · 문구 · 되돌리기가 겹쳐 쌓임).
   // 입찰가는 하루 여러 번(15개씩 이어서) 부르므로 BIDS_CALLS_PER_DAY 까지.
   if (!opts.noDailyLimit && !(await takeQuota(db, `autoday:${task}:${client.customer_id}`, task === "bids" ? BIDS_CALLS_PER_DAY : 1, today)))
-    return { ok: true, skipped: "오늘 이미 했음", done: [] };
+    return await unfinishedToday(db, client.customer_id, task, today)
+      ? { ok: false, fault: true, error: "오늘 시작했지만 끝났다는 기록이 없음 (도중에 끊김), 오늘 이 일은 빠졌을 수 있음", done: [] }
+      : { ok: true, skipped: "오늘 이미 했음", done: [] };
   // 같은 고객의 자동 운영이 동시에 두 번 돌면(재시도 · 시간 초과 뒤 다시 부름) 각자 주간 광고비 한도를 다 써서 한도의 2배까지 늘 수 있음,
   // 고객마다 한 번에 하나만 (15분 넘게 남은 잠금은 멈춘 것으로 보고 풀림)
   const runKey = `autorun:${client.customer_id}`;
@@ -2530,11 +2535,34 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
       day = CASE WHEN ads_limits.day > ? THEN ads_limits.day ELSE excluded.day END
     RETURNING n`, runKey, nowIso, stale, stale);
   if (!lk || Number(lk.n) > 1) return { ok: true, skipped: "이 고객의 자동 운영이 지금 돌고 있음, 겹쳐 돌지 않음", done: [] };
+  let from = null;
   try {
+    from = Number(((await D.first(db, "SELECT MAX(id) AS n FROM ads_actions WHERE customer_id=?", client.customer_id)) || {}).n) || 0;
     return await autopilotTask(env, db, client, task, opts, today, report, holTail, warm);
+  } catch (e) {
+    return await taskFault(db, client, task, e, from, today);
   } finally {
     await D.run(db, "DELETE FROM ads_limits WHERE k=?", runKey).catch(() => {});
   }
+}
+// 일 하나가 코드 · 저장소 오류로 끊긴 것. 예전엔 '오늘 했음' 표시를 먼저 남긴 탓에, 다시 부르면 "오늘 이미 했음"이 나와
+// 실패가 정상처럼 적히고 그날은 빠졌음 (12-27 점검에서 발견). 아무것도 바꾸기 전에 끊겼을 때만 표시를 되돌려 다시 할 수 있게 함
+// (이미 무언가 바꿨으면 겹쳐 하지 않게 그날은 쉬고 알리기만).
+async function taskFault(db, client, task, e, from, today) {
+  const kind = String((e && e.name) || "Error").replace(/[^A-Za-z]/g, "").slice(0, 40) || "Error";
+  const n = from == null ? 0 : Number(((await D.first(db, "SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND id>? AND by_who='auto'", client.customer_id, from)) || {}).n) || 0;
+  if (!n) await D.run(db, "UPDATE ads_limits SET n = n - 1 WHERE k=? AND day=? AND n > 0", cap(`autoday:${task}:${client.customer_id}`, 120), today);
+  await D.logAudit(db, { associationId: null, userId: null, actorName: "자동 운영", action: "ads.autopilot.fault",
+    detail: cap(`${client.customer_id} ${task} ${kind}: ${String((e && e.message) || "")}`, 300) }).catch(() => {});
+  return { ok: false, fault: true, retry: !n, error: `코드 오류로 끊김 (${kind})${n ? ", 그 전에 바꾼 것은 그대로 남아 있음" : ""}`, done: [] };
+}
+// '오늘 했음' 표시는 있는데 끝난 기록이 없고, 지금 돌고 있는 것도 아님 = 서버가 도중에 끊긴 것
+async function unfinishedToday(db, cid, task, today) {
+  let st = {};
+  try { st = JSON.parse((await D.getSetting(db, `${TASK_STATE_PREFIX}${cid}`)) || "{}") || {}; } catch { return false; }
+  if (st[task] && st[task].day === today) return false;
+  const lk = await D.first(db, "SELECT day FROM ads_limits WHERE k=?", `autorun:${cid}`);
+  return !(lk && lk.day > new Date(Date.now() - 15 * 60 * 1000).toISOString());
 }
 async function autopilotTask(env, db, client, task, opts, today, report, holTail, warm = false) {
   opts = { ...opts, verified: opts.verified || await verifiedOf(db) };

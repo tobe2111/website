@@ -1609,3 +1609,31 @@ test("추적 코드가 페이지에서 사라지면 이틀째부터 알리고, �
   assert.equal(A.trackLost(JSON.stringify(rep(pg(false))), rep(pg(false)), "2026-12-02"), false);                              // 원래 없던 곳
   assert.equal(A.trackLost("{", { tracking: null }), false);
 });
+
+test("자동 운영이 도중에 끊기면 '오늘 이미 했음'으로 묻히지 않음: 바꾼 것이 없으면 다시 할 수 있고, 콘솔에 첫날부터 보임", async () => {
+  await A.syncClients(env.DB, [{ id: "5099", name: "끊김시험" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5099'");
+  const rep = { mode: "profit", generatedAt: new Date().toISOString(), totals: {}, alerts: [], items: [], period: { since: "2026-11-10", until: "2026-11-30", days: 21 } };
+  await A.saveReport(env.DB, "5099", rep, JSON.stringify(rep));
+  const c = await A.getClient(env.DB, "5099"), day = "2026-12-02";
+  const mine = async () => (await A.stuckTasks(env.DB, day)).filter((x) => x.customerId === "5099" && x.task === "abtest");
+  // 일 도중의 저장소 오류를 흉내: 한도 계산(ads_history 읽기 등 아무 조회)에서 던짐
+  let broken = true;
+  const db = new Proxy(env.DB, { get(t, k) {
+    if (k === "prepare") return (q) => { if (broken && /FROM ads_actions/.test(q) && !/MAX\(id\)|COUNT\(\*\) AS n FROM ads_actions WHERE customer_id=\? AND id>/.test(q) && inTask) throw new TypeError("일부러"); if (/MAX\(id\)/.test(q)) inTask = true; return t.prepare(q); };
+    const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+  } });
+  let inTask = false;
+  const a = await A.autopilotRun(envKeys, db, c, "abtest", {}, day);
+  assert.equal(a.fault, true); assert.equal(a.retry, true); assert.match(a.error, /TypeError/);
+  assert.equal((await mine()).length, 1); assert.equal((await mine())[0].fault, true);
+  broken = false; inTask = false;
+  const b = await A.autopilotRun(envKeys, db, c, "abtest", {}, day);
+  assert.ok(!b.fault && !/오늘 이미/.test(String(b.skipped)), JSON.stringify(b));
+  assert.equal((await mine()).length, 0);
+  assert.match((await A.autopilotRun(envKeys, db, c, "abtest", {}, day)).skipped, /오늘 이미/);
+  // 서버가 통째로 끊겨 끝난 기록이 없는 날: 다시 하지는 않되 '이미 했음'이라고 하지 않음
+  await A.takeQuota(env.DB, "autoday:abtest:5099", 1, "2026-12-03");
+  const d = await A.autopilotRun(envKeys, env.DB, c, "abtest", {}, "2026-12-03");
+  assert.equal(d.fault, true); assert.ok(!d.retry); assert.match(d.error, /끝났다는 기록이 없음/);
+});
