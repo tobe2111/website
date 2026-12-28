@@ -2883,12 +2883,13 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const recent = await D.all(db, `SELECT apply_json FROM ads_actions WHERE customer_id=? AND op='add_ad' AND applied=1 AND undone_at='' AND done_at > ?`,
       client.customer_id, await runningAgo(db, client.customer_id, COPY_TEST_DAYS));
     const testing = new Set(recent.map((r) => { try { return String((JSON.parse(r.apply_json || "{}") || {}).adgroupId || ""); } catch { return ""; } }).filter(Boolean));
-    const cands = lately.has("add_ad") ? [] : (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && Array.isArray(x.suggestions) && x.suggestions.length);
+    const cands = lately.has("add_ad") ? [] : (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && (x.slotsFull || (Array.isArray(x.suggestions) && x.suggestions.length)));
     for (const ac of cands) {
       if (done.length >= AUTO_LIMIT.copy) break;
       const gid = String(ac.adgroupId || "");
       if (gid && testing.has(gid)) { skipped.push({ name: ac.headline || ac.adId, reason: "앞서 넣은 새 문구가 아직 겨루는 중" }); continue; }
       if (Number(ac.groupAds) >= MAX_GROUP_ADS) { skipped.push({ name: ac.headline || ac.adId, reason: `이 광고그룹 문구가 이미 ${MAX_GROUP_ADS}개 이상` }); continue; }
+      if (ac.slotsFull) { skipped.push({ name: ac.headline || ac.adId, reason: "이 광고그룹에 네이버가 받는 문구 자리가 다 참 (꺼 둔 문구도 자리를 차지), 안 쓰는 문구를 지우면 새 문구를 시험함" }); continue; }
       const k = ac.suggestions.findIndex((x) => x && x.headline && !bad.texts.has(String(x.headline)));
       if (k < 0 || k > 9) { skipped.push({ name: ac.headline || ac.adId, reason: "제안이 모두 전에 반려된 문구라 새 제안을 기다림" }); continue; }
       await run(`copy:${ac.adId}|${k}`, "add_ad", ac.suggestions[k].headline);
@@ -3395,6 +3396,15 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     label = `'${item.name}' 하루 예산 ${live.toLocaleString("ko-KR")}원 → ${afterValue.toLocaleString("ko-KR")}원 (손해 캠페인)`;
   } else if (op === "off") {
     if (obj.userLock === true || obj.userLock === 1) return { error: "네이버에서 이미 꺼져 있습니다." };
+    // 진 문구를 끄기 전에, 같은 광고그룹에 지금 나가는 다른 문구가 있는지 네이버에서 확인. 이긴 문구를 그 사이 사람이 껐거나
+    // 검수에서 막혔으면, 끄는 순간 그 광고그룹 광고가 통째로 멈춤 (12-28)
+    if (abLoser) {
+      const l = await listInGroup(env, cid, "ad", obj.nccAdgroupId || item.adgroupId, opts).catch(() => null);
+      if (l && l.ok && Array.isArray(l.data)) {
+        if (!l.data.some((x) => x && x.nccAdId !== itemId && !(x.userLock === true || x.userLock === 1) && x.status !== "DELETED" && !isRejected(x)))
+          return { error: "이 광고그룹에서 지금 나가는 문구가 이것뿐이라 끄지 않습니다 (끄면 광고가 멈춤)." };
+      } else if (opts && opts.by === "auto") return { error: "같은 광고그룹의 다른 문구가 켜져 있는지 확인하지 못해 오늘은 끄지 않습니다." };
+    }
     field = "userLock"; beforeValue = obj.userLock ? 1 : 0; afterValue = 1;
     modified = { ...obj, userLock: 1 };
     label = `'${item.name}' 광고 끄기`;
