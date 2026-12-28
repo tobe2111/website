@@ -1,6 +1,14 @@
 {
  "targets": [
   {
+   "kw": "시제품 제작 비용",
+   "url": "/3d-printing/prototype/"
+  },
+  {
+   "kw": "3d 프린터 시제품",
+   "url": "/3d-printing/prototype/"
+  },
+  {
    "kw": "레진 3d프린터 출력 대행",
    "url": "/3d-printing/resin/"
   },
