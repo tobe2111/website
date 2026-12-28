@@ -277,3 +277,12 @@
 @media (min-width: 901px) { .ax .oxpd .gal__main { margin-left: 0; } } /* 사진 왼쪽을 위 경로 글과 같은 줄에 */
 /* 제목 옆 개수: 휴대폰에서도 읽히게 */
 .ax .cnt { font-size: max(.5em, 12px); }
+/* 빈 장바구니: 대표 상품 몇 점을 아래에 보인다 (담긴 것이 있으면 숨김) */
+.cartrec { display: none; }
+main:has(.cart > .empty) .cartrec { display: block; }
+/* 검색 결과가 있으면 아래 추천 칸을 접어 같은 상품이 두 번 나오지 않게 */
+.hsearch:has([data-search-res]:not([hidden])) ~ .hsec { display: none; }
+/* 검색칸 지우기 단추: 브라우저 기본 색 대신 회색 x */
+.hsearch__f input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; filter: none; opacity: 1; width: 16px; height: 16px; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' stroke='%23777' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.nf { margin-top: 14px; }
+main:has(.nf) .co, main:has(.cart > .empty) .co { padding-bottom: 0; }

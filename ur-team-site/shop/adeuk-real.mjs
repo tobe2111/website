@@ -56,7 +56,7 @@ export const REAL = {
     sci: "Deinonychus antirrhopus", ko: "데이노니쿠스", wiki: ["데이노니쿠스", "Deinonychus"],
     intro: "데이노니쿠스(Deinonychus antirrhopus)는 약 1억 1,500만 년 전부터 1억 800만 년 전까지 북아메리카에 살았던 날렵한 육식 공룡이에요. 이름은 '무서운 발톱'이라는 뜻이에요.",
     when: "약 1억 1,500만~1억 800만 년 전", where: "북아메리카", len: "약 3.4 m", lenM: 3.4, wt: "약 70~100 kg", food: "고기",
-    fun: "뒷발에 길이 약 13 cm 의 낫 모양 발톱이 있었어요. 이 공룡 덕분에 새가 공룡에서 나왔다는 생각이 널리 퍼졌어요.", ma: [115, 108],
+    fun: "뒷발에 길이 약 13 cm의 낫 모양 발톱이 있었어요. 이 공룡 덕분에 새가 공룡에서 나왔다는 생각이 널리 퍼졌어요.", ma: [115, 108],
   },
   QZ: {
     sci: "Quetzalcoatlus northropi", ko: "케찰코아틀루스", wiki: ["케찰코아틀루스", "Quetzalcoatlus"], kind: "공룡이 아니라 익룡이에요",

@@ -562,6 +562,7 @@ ${reviewSec(p.sku)}`,
   const hCard = (p, b) => { const isA = b.k === "adeuk", img = isA ? cardPic(p) : b.partner ? p.photo : oCardPic(p), url = isA ? `/shop${aUrl(p)}` : `/shop/${b.k}/${p.slug}/`, g = gOf(p, b.k);
     return `<li class="hc" data-sku="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}${g ? ` data-g="${g}"` : ""}><a href="${url}"><figure class="hc__pic${isA ? " hc__pic--a" : ""}"><img src="${img}" alt="${esc(isA ? `${BRAND[b.k].ko} ${p.name}` : onName(p))}" loading="lazy"></figure>
 <div class="hc__txt"><p class="hc__b">${esc(BRAND[b.k].ko)}</p><h3>${esc(p.name)}</h3><p class="hc__price" data-price="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p></div></a></li>`; };
+  const picks = (n) => HB.map((b, i) => `<section class="axw hsec hpick htab"${i || n < 8 ? "" : ' id="brands"'}>${b.pic && n === 8 ? `<a class="hpick__pic hpick__pic--${b.k}" href="${b.href}" tabindex="-1" aria-hidden="true"><img src="${b.pic}" alt="" loading="lazy"></a>` : ""}<div class="hpick__h"><h2>${esc(BRAND[b.k].ko)}<small>${esc(BRAND[b.k].kind)}</small></h2><a class="axlink" href="${b.href}">전체 ${b.items.length}종 보기</a></div><ul class="hgrid">${(b.k === "ondeung" ? masters.filter((p) => p.series === "H") : b.k === "adeuk" ? HPICK : b.items).slice(0, n).map((p) => hCard(p, b)).join("")}</ul></section>`).join("\n"); // 브랜드마다 대표 n점. 첫 화면은 8점, 빈 장바구니와 없는 페이지는 4점
   page({ path: "/shop/", brand: "", ax: true, title: "공룡 화석 피규어 아득, 한국 무늬 무드등 온등 | 유어팀 쇼핑몰", desc: "유어팀이 직접 디자인하고 만드는 브랜드 쇼핑몰. 공룡 화석 피규어를 직접 조립하는 화석 골격 조립 키트 아득, 한국 무늬 무드등 온등을 한곳에서 만나 보세요.",
     img: tx.photos[0].f + "-1600.webp",
     // 첫 화면 순서: 배너(관리자 배너가 앞에 붙음) → 검색 → 베스트 → 지금 구매 → 선물 추천 → 후기 → 브랜드마다 대표 몇 점 → 세트 → 출시 알림 (2026-12-22 사장님 '조잡하다' → 바로가기 · 탭 · 이야기 · 곧 출시 칸을 덜어냄, 검색 칸은 돋보기를 누르면 열림)
@@ -584,7 +585,7 @@ ${reviewSec(p.sku)}`,
 <div class="chips hgift__c" role="group" aria-label="가격대"><button type="button" class="chip" aria-pressed="true" data-gb="">모든 가격</button><button type="button" class="chip" aria-pressed="false" data-gb="lo">3만원 이하</button><button type="button" class="chip" aria-pressed="false" data-gb="mid">3~6만원</button><button type="button" class="chip" aria-pressed="false" data-gb="hi">6만원 이상</button></div></div>
 <p class="hgift__note" data-gnote aria-live="polite"></p>${GIFT.map(([k, , d]) => `<template data-gd="${k}">${esc(d)}</template>`).join("")}<ul class="hgrid"></ul></section>
 <section class="axw hsec hrv" data-home-rv hidden aria-labelledby="hr-t"><div class="axhead"><h2 id="hr-t">손님 후기</h2><p class="axsec__sub">별점 4개 이상 남겨 주신 최근 후기예요.</p></div><ul class="hrv__l" tabindex="0" aria-label="후기 목록 (옆으로 넘겨 보기)"></ul></section>
-${HB.map((b, i) => `<section class="axw hsec hpick htab"${i ? "" : ' id="brands"'}>${b.pic ? `<a class="hpick__pic hpick__pic--${b.k}" href="${b.href}" tabindex="-1" aria-hidden="true"><img src="${b.pic}" alt="" loading="lazy"></a>` : ""}<div class="hpick__h"><h2>${esc(BRAND[b.k].ko)}<small>${esc(BRAND[b.k].kind)}</small></h2><a class="axlink" href="${b.href}">전체 ${b.items.length}종 보기</a></div><ul class="hgrid">${(b.k === "ondeung" ? masters.filter((p) => p.series === "H") : b.k === "adeuk" ? HPICK : b.items).slice(0, 8).map((p) => hCard(p, b)).join("")}</ul></section>`).join("\n")}
+${picks(8)}
 <section class="axw sets" id="sets" data-sets="" hidden><div class="axhead"><h2>세트</h2></div><ul class="sets__l"></ul></section>
 <div class="oxnt" id="notify">${notifyBox("", "", "쇼핑몰 전체")}</div>`,
   });
@@ -630,7 +631,7 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
       Q.push(["조립이 어렵나요?", [p.pins === 0 ? `부품이 ${p.parts}개뿐이라 꼬리를 끼우고 받침봉에 올리면 돼요.` : p.parts && `부품 ${p.parts}개에 모두 번호가 있어, 부품 배치 그림의 순서대로 핀을 끼우면 돼요.`, p.glue && `접착제: ${p.glue}.`, p.time && `조립 시간: ${p.time}.`, p.age && `권장: ${p.age}.`].filter(Boolean).join(" ")]);
       if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, ${/^기본판/.test(p.scale) ? "" : "실물의 "}${p.scale}` : ""}${p.realLen ? `. 실제 ${p.base}는 ${realSay(p.realLen)}예요` : ""}.`]);
       if ((p.colors || []).length) Q.push(["색상은 어떻게 고르나요?", `구매 상자에서 ${p.colors.join(" · ")} 중에 골라요. 받침판은 모든 색상에서 검정이에요.`]);
-    } else if (p.size) Q.push(["크기가 얼마나 되나요?", `지름 ${p.size.split("×")[0]} × 높이 ${p.size.split("×")[1] || ""} mm 예요.`]);
+    } else if (p.size) Q.push(["크기가 얼마나 되나요?", `지름 ${p.size.split("×")[0]} × 높이 ${p.size.split("×")[1] || ""} mm예요.`]);
     Q.push(["언제 받을 수 있나요?", (brand === "adeuk" ? "주문 제작 상품이라 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고). 우체국 택배로 보내 드려요. " : "") + "주문을 받은 뒤 하나씩 만들고 검수해서 보내요. 발송 예정 기간은 위 구매 상자에 적혀 있고, 보내는 날 택배사와 송장 번호를 문자로 알려 드려요."]);
     Q.push(["선물로 보낼 수 있나요?", "주문서에서 '선물로 보내요'를 고르면 받는 분께는 주문 · 금액 알림이 가지 않고, 가격이 적힌 종이도 넣지 않아요. 메시지 카드와 선물 포장도 고를 수 있어요."]);
     if (brand === "adeuk") Q.push(["주문을 취소하거나 반품할 수 있나요?", APOL.cancel + " " + APOL.change.join(" ") + " " + APOL.named], ["부품이 깨지거나 빠져서 왔다면요?", [APOL.defect0, ...APOL.defect].join(" ")]);
@@ -694,7 +695,7 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
 <div class="mto" data-enbox hidden><p id="en-t" data-en="A kit engraved with your name is made only for you. Once we start engraving, you can't cancel or return any part of that kit for a change of mind. Before engraving starts, you can cancel at any time for a full refund. If the lettering is wrong or the item is faulty, we will exchange or refund it.">${APOL.named}</p><label class="agree"><input type="checkbox" name="enAgree" data-v="2026-12-22" aria-describedby="en-t"><span data-en="[Required] I understand and agree that once engraving starts, I can't cancel or return any part of the engraved kit for a change of mind.">[필수] 이름을 새기기 시작한 뒤에는 마음이 바뀌어도 키트 전체를 취소하거나 반품할 수 없다는 것을 확인했고 동의해요.</span></label></div>
 <div data-mtobox="etc" hidden><label class="agree"><input type="checkbox" name="mtoAgree2"><span data-en="&lt;b&gt;Made to order.&lt;/b&gt; Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you."><b>주문 제작 상품</b>이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.</span></label></div>
 <label class="agree"><input type="checkbox" name="agree" required><span data-en="I have checked my order and agree to the &lt;a href=&quot;/shop/guide/&quot; target=&quot;_blank&quot;&gt;shipping and refund policy&lt;/a&gt; and to the use of my name, contact details and address to process this order.">주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>
-<div class="paybar"><div class="paybar__in"><p class="co__msg" role="status" aria-live="polite"></p><p class="paybar__t"><small data-bartl>결제 금액</small><b data-bartot></b></p><div class="paybar__b"><button class="btn btn--main" data-pay>결제하기</button></div></div></div><p class="muted" data-en="Payment is processed securely by Toss Payments. Your order is confirmed once payment is complete.">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
+<div class="paybar"><div class="paybar__in"><p class="co__msg" role="status" aria-live="polite"></p><p class="paybar__t"><small data-bartl>결제 금액</small><b data-bartot></b></p><div class="paybar__b"><button class="btn btn--main" data-pay>결제하기</button></div></div></div><p class="muted" data-en="Payment is processed securely by Toss Payments. Your order is confirmed once payment is complete.">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section><div class="cartrec">${picks(4)}</div>`,
   });
   page({ path: "/shop/order/", brand: "", ax: true, noindex: true, title: "주문 조회 | 아득 · 온등", desc: "주문 번호와 휴대폰 뒷자리로 주문 진행 상황을 확인해요.",
     body: `<section class="wrap od"><div data-order></div><form class="od__form" data-lookup><h1>주문 조회</h1><p class="muted">결제 완료 문자에 적힌 주문 번호와 휴대폰 번호 뒷자리 4자리를 넣어 주세요.</p>
@@ -709,7 +710,7 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
 <h2>주문 제작 · 선물</h2><ul><li>재고가 없을 때 '주문 제작'으로 받는 상품은 주문을 받고 만들어 보내요. 발송까지 걸리는 기간은 구매 상자에 따로 적혀 있어요.</li><li>주문서에서 <b>선물로 보내요</b>를 고르면 알림은 보내는 분께만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드와 선물 포장을 고를 수 있어요(포장비가 있으면 주문서에 보여요).</li></ul>
 <section class="gd" id="adeuk"><h2>아득 상품의 취소, 교환, 환불</h2>${APOL_B.map(([h, x]) => `<h3>${h}</h3>${x}`).join("\n")}</section>
 <section class="gd" id="others"><h2>온등과 입점 브랜드 상품의 취소, 교환, 환불</h2><h3>주문 취소</h3><p>제작을 시작하기 전(결제 뒤 보통 하루 안, 주문 조회 화면에 '결제 완료'로 보일 때)에는 <a href="/shop/order/">주문 조회</a>에서 <b>주문 취소</b> 단추를 눌러 바로 전액 환불받을 수 있어요. 제작을 이미 시작했더라도 발송 전이라면 주문 조회 화면의 연락처로 말씀해 주시면 취소해 드려요.</p>
-<h3>교환 · 반품</h3><ul><li><a href="/shop/order/">주문 조회</a>에서 <b>교환 · 반품 신청</b>을 누르고 사유를 적으면 바로 접수돼요. 접수 뒤 1~2일 안에 연락드려요.</li><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환 · 환불할 수 있고 배송비는 저희가 내요.</li>
+<h3>교환 · 반품</h3><ul><li><a href="/shop/order/">주문 조회</a>에서 <b>교환 · 반품 신청</b>을 누르고 사유를 적으면 바로 접수돼요. 접수 뒤 1~2일 안에 연락드려요.</li><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환하거나 환불할 수 있고 배송비는 저희가 내요.</li>
 <li>단순 변심으로 반품하면 반품 배송비 10,000원, 교환하면 왕복 배송비 10,000원을 내셔야 해요.</li><li>주문 제작 상품이라 제작을 시작한 뒤에는 단순 변심에 의한 취소와 반품이 제한될 수 있어요. 이 내용은 결제 전에 따로 동의를 받아요. 불량이나 파손은 언제나 교환, 환불돼요.</li><li>조립을 시작해 핀을 끼웠거나, 쓰면서 상품 가치가 크게 줄었다면 교환 · 반품이 어려워요.</li></ul>
 <h3>환불</h3><p>반품 상품이 도착하면 3영업일 안에 환불해 드려요(보통 1~2일). 카드사에 따라 취소가 반영되기까지 며칠 더 걸릴 수 있어요.</p></section>
 <h2>구매 후기</h2><p>배송이 끝나면 주문 조회 화면에서 별점과 짧은 후기를 남길 수 있어요. 실제로 주문한 분만 쓸 수 있고, 이름은 첫 글자만 보여요. 욕설 · 개인정보가 담긴 후기는 가릴 수 있어요.</p>
@@ -725,7 +726,7 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
   function partnersPage() {
     const ex = 100000, fee = Math.round((ex * PRATE) / 100);
     const faqs = [
-      ["손님에게 파는 사람은 누구인가요?", `유어팀(${org.legalName})이에요. 위탁판매라서 손님은 유어팀 쇼핑몰에서 유어팀에게 결제하고, 주문 확인 · 문의 · 교환 · 환불도 유어팀이 받아요. 상품 페이지에는 만든 브랜드 이름이 그대로 보여요.`],
+      ["손님에게 파는 사람은 누구인가요?", `유어팀이에요. 위탁판매라서 손님은 유어팀 쇼핑몰에서 유어팀에게 결제하고, 주문 확인 · 문의 · 교환 · 환불도 유어팀이 받아요. 상품 페이지에는 만든 브랜드 이름이 그대로 보여요.`],
       ["수수료는 정해져 있나요?", `기본은 판매 수수료 ${PRATE}%이고, 카드 · 간편결제 수수료도 이 안에 들어 있어요. 상품 가격대 · 물량 · 배송 방식에 따라 협의할 수 있어요.`],
       ["배송은 누가 하나요?", "두 가지 중에서 골라요. ① 주문이 들어오면 브랜드가 직접 보내기 — 결제가 끝나면 주문 번호 · 상품 · 수량과 받는 분 이름 · 연락처 · 주소를 문자로 알려 드려요. ② 유어팀 창고에 미리 입고 — 유어팀이 포장해서 보내요."],
       ["손님 개인정보는 어떻게 받나요?", "브랜드가 직접 보내는 경우에만, 배송에 필요한 받는 분 이름 · 연락처 · 주소 · 배송 메모를 받아요. 결제 정보와 이메일은 넘기지 않고, 받은 정보는 배송에만 써야 해요."],
@@ -820,7 +821,7 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
   ].join("\n").replace(/\s*·\s*/g, ", "));
   // 없는 주소 (Pages 는 가장 가까운 404.html 을 쓴다)
   page({ path: "/shop/404/", file: "shop/404.html", brand: "", ax: true, noindex: true, title: "페이지를 찾을 수 없어요 | 아득과 온등", desc: "주소가 바뀌었거나 판매를 마친 상품일 수 있어요.",
-    body: `<section class="wrap doc"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 판매를 마친 상품일 수 있어요.</p><p><a href="/shop/adeuk/">아득 둘러보기</a>, <a href="/shop/ondeung/">온등 둘러보기</a></p></section>` });
+    body: `<section class="wrap co"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 판매를 마친 상품일 수 있어요.</p><p class="nf"><a href="/shop/adeuk/">아득 둘러보기</a>, <a href="/shop/ondeung/">온등 둘러보기</a></p></section>${picks(4)}` });
   // 사장님 규칙 검사: 쇼핑몰 화면(HTML · llms.txt)에 가운뎃점이 남아 있으면 빌드를 멈춘다
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : /\.(html|txt)$/.test(e.name) ? [join(d, e.name)] : []);
   const dotted = walk(join(DIST, "shop")).filter((f) => readFileSync(f, "utf8").includes("·"));
