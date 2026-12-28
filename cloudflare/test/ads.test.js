@@ -1638,6 +1638,17 @@ test("연동 API credentials: 열쇠 칸의 네이버 검색 키가 있으면 �
   forgetStoredKeys(env.DB);
   j = await (await api("GET", "/ads/api/credentials")).json();
   assert.deepEqual(j.datalab, { clientId: "abcdEFGH1234", clientSecret: "secretXYZ9" });
+  // 새 방식(NAVER API HUB) 열쇠가 둘 다 있으면 그쪽이 먼저, 하나만 있으면 예전 열쇠 그대로
+  await D.setSetting(env.DB, "key_NAVER_HUB_ID", "hubID12345");
+  forgetStoredKeys(env.DB);
+  j = await (await api("GET", "/ads/api/credentials")).json();
+  assert.deepEqual(j.datalab, { clientId: "abcdEFGH1234", clientSecret: "secretXYZ9" });
+  await D.setSetting(env.DB, "key_NAVER_HUB_SECRET", "hubSECRET678");
+  forgetStoredKeys(env.DB);
+  j = await (await api("GET", "/ads/api/credentials")).json();
+  assert.deepEqual(j.datalab, { clientId: "hubID12345", clientSecret: "hubSECRET678", hub: true });
+  await D.setSetting(env.DB, "key_NAVER_HUB_ID", "");
+  await D.setSetting(env.DB, "key_NAVER_HUB_SECRET", "");
   await D.setSetting(env.DB, "key_NAVER_SEARCH_ID", "");
   forgetStoredKeys(env.DB);
 });

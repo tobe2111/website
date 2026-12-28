@@ -912,11 +912,14 @@ export async function handleApi({ env, db, url, request }) {
     // 운영사 콘솔 '설정 · 보안 → 열쇠 칸'에 넣은 대행사 키도 함께, 네이버 키를 GitHub 에 또 넣지 않아도 되게
     const agency = naverAdsReady(env) && /^\d{3,20}$/.test(String(env.NAVER_ADS_CUSTOMER_ID || "").trim())
       ? { customerId: String(env.NAVER_ADS_CUSTOMER_ID).trim(), apiKey: String(env.NAVER_ADS_API_KEY).trim(), secret: String(env.NAVER_ADS_SECRET).trim() } : null;
-    // 네이버 데이터랩(검색 트렌드), 열쇠 칸의 네이버 검색 Client ID/Secret 이 있으면 같이 (수요 예측용, 데이터랩 권한이 켜진 앱이어야 함)
+    // 네이버 검색어 트렌드(수요 예측용). 새 방식(네이버 클라우드 NAVER API HUB) 열쇠가 있으면 그것을, 없으면 예전 개발자센터 열쇠를 함께 보냄.
+    // 두 방식은 주소와 머리글이 달라 hub 표시로 구분 (개발자센터 쪽은 데이터랩 권한이 켜진 앱이어야 하고, 2027-06-30 에 끝난다고 알려짐)
     const { withStoredKeys } = await import("./keys.js");
     const k = await withStoredKeys(env, db, db);
-    const dl = String(k.NAVER_SEARCH_ID || "").trim() && String(k.NAVER_SEARCH_SECRET || "").trim()
-      ? { clientId: String(k.NAVER_SEARCH_ID).trim(), clientSecret: String(k.NAVER_SEARCH_SECRET).trim() } : null;
+    const pair = (id, secret) => (String(id || "").trim() && String(secret || "").trim()
+      ? { clientId: String(id).trim(), clientSecret: String(secret).trim() } : null);
+    const hub = pair(k.NAVER_HUB_ID, k.NAVER_HUB_SECRET);
+    const dl = hub ? { ...hub, hub: true } : pair(k.NAVER_SEARCH_ID, k.NAVER_SEARCH_SECRET);
     // 모든 고객 키를 내주는 곳이라 꺼낼 때마다 기록을 남김 (연동 키가 새면 운영 기록에서 바로 보이게, 키 값은 남기지 않음)
     await D.logAudit(db, { associationId: null, userId: null, actorName: "자동 실행(연동 키)", action: "ads.credentials",
       detail: `네이버 키 ${out.length}개 꺼냄${everyone ? " (시험 실행)" : ""}` }).catch(() => {});
