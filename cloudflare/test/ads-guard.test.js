@@ -388,6 +388,20 @@ test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 
     if (want) assert.equal(store["nkw-t"].bidAmt, bid);
     if (!want) assert.match(h.skipped.at(-1).reason, /가장 많이 쓰는 시험 키워드: 이미 비싼 자리/);
   }
+  // 등록한 지 7일이 지난 시험 키워드도 똑같이 낮추고, 그만큼은 '줄인 돈'이 되어 새 후보 자리가 생김 (예전엔 여기서 멈췄음)
+  await env.DB.prepare("DELETE FROM ads_actions WHERE op='bid_down'").run();
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE op='add_keyword' AND customer_id='5077'", new Date(Date.now() - 9 * day).toISOString());
+  store["nkw-t"].bidAmt = 70; store["nkw-t"].useGroupBidAmt = true;
+  const old = rep({ cost: 20000 }, cand);
+  await A.saveReport(env.DB, "5077", old, JSON.stringify(old));
+  assert.equal((await A.spendGuard(env.DB, c, old)).check("pos:grp-t|새후보", "add_keyword", {}).full, true);
+  const h9 = await runAP(envKeys, env.DB, c, "expand", o);
+  assert.equal(h9.done.filter((d) => d.op === "bid_down").length, 1, JSON.stringify(h9));
+  const used = (await A.spendGuard(env.DB, c, old)).used;
+  assert.equal(Math.round(used.down), -600);                                             // 열흘 20,000원 = 하루 2,000원의 30%
+  assert.equal(used.up, 0);
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE op='add_keyword' AND customer_id='5077'", new Date(Date.now() - 5 * day).toISOString());
+  assert.equal((await A.spendGuard(env.DB, c, old)).used.down, 0);                       // 이번 주에 등록한 것이면 두 번 세지 않음
   await env.DB.prepare("DELETE FROM ads_actions WHERE op='bid_down'").run();
   store["nkw-t"].bidAmt = 70; store["nkw-t"].useGroupBidAmt = true;
   await A.saveReport(env.DB, "5077", rep({}), JSON.stringify(rep({})));

@@ -1928,20 +1928,30 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
   // 광고가 멈춘 날은 뺌: 0원이 섞이면 상한까지 여유가 있어 보여 다시 켠 뒤 너무 많이 늘리게 됨
   const h = await runningDays(db, client.customer_id, 7);
   const recent = h.length >= 3 ? h.reduce((a, r) => a + (Number(r.cost) || 0), 0) / h.length : 0;
-  const pausedOf = new Map((await autoTrials(db, client.customer_id)).map((a) => [a.id, a.paused]));
+  const objOf = (r) => { try { return String((JSON.parse(r.apply_json || "{}") || {}).objId || ""); } catch { return ""; } };
+  const trialsNow = await autoTrials(db, client.customer_id);
+  const pausedOf = new Map(trialsNow.map((a) => [a.id, a.paused])), trialOf = new Map(trialsNow.map((a) => [objOf(a), a]));
   const capBase = Math.max(base, recent) * capScale;
   let up = 0, down = 0, trialEst = 0, trialNow = 0;
   // 최근 7일 네이버에 적용한 조치, 자동 운영뿐 아니라 운영사가 버튼으로 적용한 것도 함께 셈 (겹치면 한도를 넘던 것).
   // 되돌린 조치는 '되돌린 날'에 반대로 셈, 되돌려서 늘어난 광고비가 한도 밖으로 새지 않게
   const since7 = new Date(Date.now() - 7 * DAY).toISOString();
-  for (const r of await D.all(db, `SELECT id, op, before_json, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND applied=1
-      AND ((undone_at='' AND done_at > ?) OR undone_at > ?)`, client.customer_id, since7, since7)) {
+  const week = await D.all(db, `SELECT id, op, item_id, before_json, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND applied=1
+      AND ((undone_at='' AND done_at > ?) OR undone_at > ?)`, client.customer_id, since7, since7);
+  const addedNow = new Set(week.filter((r) => r.op === "add_keyword").map(objOf));      // 이번 주 셈에 등록 자체가 들어 있는 시험 키워드
+  for (const r of week) {
     let b = {}, ap = {};
     try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
-    if (ap.tag === "trial") continue;          // 시험 키워드 자리 낮추기: 그 키워드의 실제 광고비로 이미 셈, '줄인 돈'으로 두 번 세지 않음
+    // 시험 키워드 자리 낮추기: 이번 주에 등록한 것이면 그 키워드의 실제 광고비로 이미 셈, '줄인 돈'으로 두 번 세지 않음.
+    // 등록한 지 7일이 지난 것은 위 셈에 없으므로 '줄인 돈'으로 셈 (예전엔 이것도 빼서, 낮춰도 새 후보를 시험할 자리가 안 생겼음, 12-28)
+    const cutId = ap.tag === "trial" ? String(ap.objId || r.item_id || "") : "";
+    if (cutId && addedNow.has(cutId)) continue;
     if (ap.tag === "shift") continue;          // 예산 옮기기는 같은 금액을 빼고 더함, 늘림 · 줄임 어느 쪽 한도도 쓰지 않음
-    let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
+    // 갓 넣은 키워드는 기간(28일)으로 나누면 하루 광고비가 실제보다 적게 나옴, 등록한 날부터 나눔
+    const cutAdd = cutId ? trialOf.get(cutId) : null, cutItem = cutAdd ? findItem("naver", report, null, cutId) : null;
+    const perDay = cutItem ? trialDaily(0, cutItem, report, cutAdd.done_at, cutAdd.paused || 0) : b.perDay && b.perDay.cost;
+    let d = estimateSpendDelta(r.op, perDay, ap.beforeValue, ap.afterValue);
     if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
     // 등록할 때 어림한 값과 실제로 쓰고 있는 광고비 중 큰 쪽 (어림보다 많이 쓰는 새 키워드가 한도 밖으로 새지 않게)
     if (r.op === "add_keyword") {
@@ -1971,9 +1981,9 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       // 전환 추적이 없는 계정: 매출을 모르니 광고비 총액은 늘리지 않고, 이번 주 줄인 만큼만 클릭 효율 좋은 키워드로 옮김.
       // 시뮬레이션(추적 없는 시장 · 120개): 증액 없음 대비 8주 이익 합계 +73만 · 한도 없이 늘리면 오히려 나빠짐
       if (d > 0 && report && report.mode === "efficiency" && up + d > -down && trialNow > 0 && trialNow + d > -down && down < 0)
-        return { ok: false, d, reason: TRIAL_FULL };
+        return { ok: false, d, full: true, reason: TRIAL_FULL };
       if (d > 0 && report && report.mode === "efficiency" && up + d > -down)
-        return { ok: false, d, reason: effWhy(report) + " 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김, 더 줄인 뒤에 이어서" };
+        return { ok: false, d, full: true, reason: effWhy(report) + " 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김, 더 줄인 뒤에 이어서" };
       if (d > 0 && prereq.length)
         return { ok: false, d, reason: `광고비를 늘리기 전 준비가 안 됨, ${prereq.join(" · ")}` };
       if (d > 0 && warm)
@@ -2770,7 +2780,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const waiting = !regulatedOf(client, report) && liveTrials.length < MAX_TRIALS
       ? (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead" && !bad.texts.has(String(x.term))) : [];
     const checks = waiting.map((k) => guard.check(`pos:${k.adgroupId}|${k.term}`, "add_keyword", {}));
-    const blocked = checks.length > 0 && checks.every((g) => !g.ok) && checks.some((g) => g.reason === TRIAL_FULL);
+    const blocked = checks.length > 0 && checks.every((g) => !g.ok) && checks.some((g) => g.full);      // 등록한 지 7일이 지나면 이유가 '줄인 광고비만큼만'으로 바뀌므로 글이 아니라 표시로 봄
     let seatNote = "";
     for (const t of trialSeats(report, liveTrials, { blocked })) {
       if (t.why) { if (blocked && !seatNote) seatNote = t.why; continue; }
