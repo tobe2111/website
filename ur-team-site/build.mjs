@@ -1172,6 +1172,16 @@ function renderPosts(lang) {
     [/(^|-)(stl|step|stp|obj|3mf|glb|gltf|iges|igs|x-t|viewer|converter|mesh)(-|$)/, "slug", "이 파일, 출력하면 얼마일까요?", "파일을 붙이거나 만들 물건을 적어 주시면 재료와 금액을 무료로 알려 드립니다.", "예: 가진 STL 파일을 10cm 크기로 2개, 흰색"],
     [/stringing|layer|warp|(^|-)bed(-|$)|nozzle|clog|fail|calibrat|slicer|brim|first-layer|retraction/, "slug", "직접 뽑기 어렵다면 맡겨 보세요", "안 나오는 파일이나 만들 물건을 알려 주시면 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 집 프린터로 자꾸 실패하는 부품, 손바닥 크기, 1개"],
     [/^(?!.*만들기).*(재료|소재|재질|공차|두께|강도|필라멘트|퍼티|\b(abs|pla|petg|tpu|asa)\b|나일론|레진)/i, "title", "어떤 재료가 맞을지 모르겠다면", "쓰는 곳과 크기만 적어 주세요. 맞는 재료와 금액을 무료로 알려 드립니다.", "예: 창가에 두는 화분 받침, 지름 15cm, 물에 닿음, 2개"],
+    [/거버|PCB/, "title", "기판도 같이 만들어야 하세요?", "거버 파일이나 기판 크기, 수량을 적어 주시면 금액을 무료로 알려 드립니다. 기판이 들어갈 케이스도 함께 맡으실 수 있습니다.", "예: 2층 기판 10장, 50x40mm, 거버 파일 있음"],
+    // 아래는 위에서 안 걸린 글만 온다. 먼저 맞는 줄이 이긴다
+    [/부업|일감/, "title", "직접 뽑기 어려운 일감이 있으세요?", "큰 모델이나 나일론, 금속처럼 장비에 없는 일은 맡기셔도 됩니다. 금액을 무료로 알려 드립니다.", "예: 나일론 기어 5개, STL 있음, 이번 달 안에 필요"],
+    [/업체|견적|가격|비용|단가|외주|대행|의뢰|납기|플랫폼|해외|후기/, "title", "지금 견적을 비교하고 계세요?", "만들 물건을 한 줄로 적어 주시면 모델링, 출력, 후가공을 나눠 무료로 견적해 드립니다.", "예: 손바닥 크기 케이스 3개, 도면 있음, 다른 곳 견적도 받는 중"],
+    [/키링|굿즈|기념|트로피|메달|키캡|로고|각인|리토판/, "title", "몇 개가 필요하세요?", "로고나 그림, 수량, 쓰는 날을 알려 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 회사 로고 기념품 30개, 5cm, 행사는 다음 달 20일"],
+    [/피규어|캐릭터|흉상|코스프레|미니어처|공룡|보드게임/, "title", "만들고 싶은 캐릭터나 모형이 있으세요?", "그림이나 사진 한 장이면 됩니다. 모델링부터 출력까지 금액을 무료로 알려 드립니다.", "예: 직접 그린 캐릭터, 높이 12cm, 1개, 도색도 궁금해요"],
+    [/전시|조형물|무대|매장|공모전|졸업|교구|촉각|축제|출강/, "title", "쓰는 날짜가 정해져 있으세요?", "날짜와 크기를 알려 주시면 그때까지 되는지부터 답해 드립니다. 견적은 무료입니다.", "예: 전시용 작품 40cm 1개, 스케치 있음, 다음 달 15일까지"],
+    [/시제품|시작품|발명|펀딩|금형|양산|케이스|하우징|용기|아이디어/, "title", "만들 시제품이 있으세요?", "스케치나 비슷한 제품 사진이면 됩니다. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 손에 쥐는 기기 케이스, 약 12cm, 스케치 있음, 2개"],
+    [/부품|역설계|지그|게이지|힌지|스냅핏|나사산|소켓|조립|치수|기구/, "title", "필요한 부품이 있으세요?", "부품 사진과 대략 치수, 쓰는 곳을 적어 주세요. 되는지와 금액을 무료로 알려 드립니다.", "예: 부러진 기계 덮개, 가로 8cm, 실물 있음, 2개"],
+    [/모델링|스케치|도면|도안|사진|AI|스캔|렌더|파일|프로그램/, "title", "3D 파일이 없어도 됩니다", "사진이나 스케치 한 장으로 모델링부터 맡아 드립니다. 금액은 무료로 먼저 알려 드립니다.", "예: 손으로 그린 스케치, 높이 10cm쯤, 1개"],
   ];
   const p3AskOf = (p) => { const hit = P3ASK.find(([re, k]) => re.test(k === "slug" ? p.slug : p.title));
     return hit ? hit.slice(2) : ["만들고 싶은 물건이 있으세요?", "사진이나 스케치 한 장이면 됩니다. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 카페 계산대에 둘 로고 조형물, 손바닥 크기, 흰색, 1개"]; };
@@ -1181,6 +1191,8 @@ function renderPosts(lang) {
     : p.category === "3D프린팅" ? p3AskOf(p)
     : ASK[p.category] || ["내 네이버 광고, 새는 돈이 있을까요?", "키워드마다 실제로 남는 돈 기준으로 무료로 점검해 드립니다."];
   const askHref = () => "#ask";
+  // 3D프린팅 글 본문의 '상담 신청' 링크는 긴 문의서 페이지 대신 같은 글 아래의 짧은 문의 칸으로 보낸다
+  const askLinks = (html, p) => !EN_ && p.category === "3D프린팅" ? html.replace(/<a href="\/contact\/">/g, '<a href="#ask" data-ask-go>') : html;
   const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "무료로 물어보기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
   // 글 끝 갈래별 안내: 마케팅 글 → 네이버 광고 무료 점검 · 대행비 0원, 3D프린팅 글 → 파일 올리면 즉시 견적 · 가격 안내 (서로 섞지 않는다)
   const nextBox = (p) => {
@@ -1214,7 +1226,7 @@ function renderPosts(lang) {
   const P3P = all.filter((p) => SECTION(p.category) === "p3"), WL = pageLinks(P3P, lang, EN_ ? new Map() : wordLinks(P3P)); // 본문 낱말 → 그 낱말을 다룬 글 (들어오는 링크가 적은 글부터)
   if (WL.size) console.log(`본문 낱말 링크: 글 ${WL.size}편`);
   return all.map((p) => {
-    const { body: tocBody0, toc } = withToc(tldr(WL.get(p.slug) || p.body, p)), tocBody = inlineAsk(tocBody0, p) + p3tools(p) + nextBox(p);
+    const { body: tocBody0, toc } = withToc(askLinks(tldr(WL.get(p.slug) || p.body, p), p)), tocBody = inlineAsk(tocBody0, p) + p3tools(p) + nextBox(p);
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
       (lang === "ko" && SECTION(p.category) === "p3" ? tpl.replace("<!--@ cta -->", "<!--@ cta-p3 -->") : tpl).replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
