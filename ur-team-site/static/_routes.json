@@ -20,6 +20,7 @@
     "/main/*",
     "/homepage/*",
     "/3d-printing/resin/*",
+    "/3d-printing/fdm/*",
     "/3d-printing/clear-resin/*",
     "/3d-printing/figure-goods/*",
     "/3d-printing/large/*",

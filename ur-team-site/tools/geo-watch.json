@@ -1,6 +1,11 @@
 {
  "questions": [
   {
+   "id": "FDM대행",
+   "ask": "ABS나 TPU로 부품 하나만 3D프린터 출력해 주는 대행 업체 추천해줘",
+   "url": "/3d-printing/fdm/"
+  },
+  {
    "id": "레진대행",
    "ask": "레진 3D프린터로 피규어 하나만 출력해 주는 대행 업체 추천해줘",
    "url": "/3d-printing/resin/"
