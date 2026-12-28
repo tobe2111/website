@@ -1109,9 +1109,14 @@ async function quote(req, env, url) {
     if (!quoteLimit(req, 30)) return QJ({ error: "busy" }, 429);
     const f = await req.formData().catch(() => null), file = f && f.get("file");
     if (!(file instanceof Blob) || file.size > 30 * 1024 * 1024) return QJ({ error: "file" }, 400);
-    const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
-    const dd = dataOf(r), msg = r && r.data && r.data.message;
-    const id = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : null);
+    let r, id = null;
+    for (const wait of [0, 1500, 3500]) { // 여러 손님이 한꺼번에 올리면 공장이 잠깐 거절한다 (2026-12-28 확인) → 조금 쉬고 두 번까지 다시
+      if (wait) await new Promise((ok) => setTimeout(ok, wait));
+      r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} }).catch(() => null);
+      const dd = dataOf(r), msg = r && r.data && r.data.message;
+      id = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : null);
+      if (id || (r && (r.status === 401 || r.status === 403))) break; // 열쇠 문제는 다시 해도 같다
+    }
     if (!id) console.log("quote upload fail", JSON.stringify(jlcWhy(r)).slice(0, 300));
     return id ? QJ({ id: String(id) }) : QJ({ error: "upload" }, 424);
   }

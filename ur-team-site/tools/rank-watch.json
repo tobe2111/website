@@ -1,6 +1,14 @@
 {
  "targets": [
   {
+   "kw": "레진 3d프린터 출력 대행",
+   "url": "/3d-printing/resin/"
+  },
+  {
+   "kw": "레진 출력 대행",
+   "url": "/3d-printing/resin/"
+  },
+  {
    "kw": "3d프린팅 견적 계산기",
    "url": "/3d-tools/size-quote/"
   },
