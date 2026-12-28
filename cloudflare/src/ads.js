@@ -237,8 +237,22 @@ export async function getReport(db, id) {
 // 아침 실행 · 리허설이 받아 가는 고객 설정 전부. 지켜보기를 일찍 끝낸 고객도 알려 줌 (메일이 '손해 줄이기만 하는 중'이라고 잘못 말하지 않게)
 async function clientsOut(db) {
   const early = await warmEarlyIds(db), out = {};
-  for (const r of await listClients(db)) out[r.customer_id] = { ...clientOut(r), autopilotWarmEarly: early.includes(String(r.customer_id)) };
+  for (const r of await listClients(db)) out[r.customer_id] = { ...clientOut(r), autopilotWarmEarly: early.includes(String(r.customer_id)),
+    ...(r.autopilot && r.autopilot_plus ? { restGroups: await restGroups(db, r.customer_id).catch(() => null) } : {}) };
   return out;
+}
+// 지금 새 문구 · 홍보문구를 넣을 수 없는 광고그룹 (앞서 넣은 문구가 겨루는 중 · 최근 6일 안에 등록이 안 됨). 분석이 AI 문구를 쓸 그룹을 고를 때 뒤로 보냄.
+// 분석은 노출이 큰 몇 곳만 고르는데 그곳들이 늘 막혀 있으면 뒤의 그룹은 영영 차례가 없었음 (12-28)
+export async function restGroups(db, cid) {
+  const fails = (await tryFails(db, cid)).ids(), gid = (x) => (/(?:^|[:|])(grp-[A-Za-z0-9-]+)/.exec(x) || [])[1];
+  const copy = await testingGroups(db, cid), ext = new Set(fails.filter((x) => x.startsWith("ext:")).map(gid).filter(Boolean));
+  for (const x of fails) if (x.startsWith("copyg:")) copy.add(gid(x));
+  return { copy: [...copy].slice(0, 200), ext: [...ext].slice(0, 200) };
+}
+// 새 문구가 겨루는 중(4주)인 광고그룹
+async function testingGroups(db, cid) {
+  const recent = await D.all(db, `SELECT apply_json FROM ads_actions WHERE customer_id=? AND op='add_ad' AND applied=1 AND undone_at='' AND done_at > ?`, cid, await runningAgo(db, cid, COPY_TEST_DAYS));
+  return new Set(recent.map((r) => { try { return String((JSON.parse(r.apply_json || "{}") || {}).adgroupId || ""); } catch { return ""; } }).filter(Boolean));
 }
 export function clientOut(r) {
   const o = {
@@ -2978,9 +2992,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     if (lately.has("add_ad") && lately.has("add_ext") && !bad.notes.length) return { ok: true, skipped: "새 문구 · 홍보문구는 이번 주에 이미 바꿈, 7일 뒤 다시", done: [] };
     // 같은 광고그룹에 새 문구를 매주 쌓지 않는다: 앞서 넣은 문구가 겨루는 중(4주)이거나 문구가 이미 많으면(노출이 잘게 쪼개져
     // A/B 가 끝나지 않음) 건너뜀. 예전엔 7일 잠금만 있어, 약한 문구가 남아 있으면 그 그룹에 매주 하나씩 늘어났다.
-    const recent = await D.all(db, `SELECT apply_json FROM ads_actions WHERE customer_id=? AND op='add_ad' AND applied=1 AND undone_at='' AND done_at > ?`,
-      client.customer_id, await runningAgo(db, client.customer_id, COPY_TEST_DAYS));
-    const testing = new Set(recent.map((r) => { try { return String((JSON.parse(r.apply_json || "{}") || {}).adgroupId || ""); } catch { return ""; } }).filter(Boolean));
+    const testing = await testingGroups(db, client.customer_id), fails = await tryFails(db, client.customer_id);
     const cands = lately.has("add_ad") ? [] : (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && (x.slotsFull || (Array.isArray(x.suggestions) && x.suggestions.length)));
     for (const ac of cands) {
       if (done.length >= AUTO_LIMIT.copy) break;
@@ -2995,7 +3007,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       if (ac.slotsFull) { skipped.push({ name: ac.headline || ac.adId, reason: "이 광고그룹에 네이버가 받는 문구 자리가 다 참 (꺼 둔 문구도 자리를 차지), AI 가 만들어 진 문구는 끈 지 4주 뒤 스스로 지움, 사람이 만든 것은 직접 지워야 함" }); continue; }
       const k = ac.suggestions.findIndex((x) => x && x.headline && !bad.texts.has(String(x.headline)));
       if (k < 0 || k > 9) { skipped.push({ name: ac.headline || ac.adId, reason: "제안이 모두 전에 반려된 문구라 새 제안을 기다림" }); continue; }
-      await run(`copy:${ac.adId}|${k}`, "add_ad", ac.suggestions[k].headline);
+      if (await run(`copy:${ac.adId}|${k}`, "add_ad", ac.suggestions[k].headline) !== true && gid && !authFail) fails.add(`copyg:${gid}`);
       if (gid) testing.add(gid);
     }
     // 확장소재가 모자란 광고그룹에 홍보문구 · 추가제목 · 추가설명 달기 (한 주에 광고그룹 2곳, 그 그룹에 빠진 종류를 한 번에). 광고가 커져 클릭률이 오름
@@ -3008,8 +3020,9 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
         if (n < 0) continue;
         if ((await run(`ext:${ei.adgroupId}${kind || n ? `|${kind}` : ""}${n ? `|${n}` : ""}`, "add_ext", `${ei.adgroup}: ${String(ei[k.field][n]).trim()}`)) === true) any = true;   // 이미 있는 곳은 자리를 차지하지 않게
       }
-      if (any) ext++;
+      if (any) ext++; else if (!authFail) fails.add(`ext:${ei.adgroupId}`);
     }
+    await fails.save();
     if (!done.length && !skipped.length) skipped.push({ name: "새 문구", reason: lately.size ? "이번 주에 이미 바꿈, 7일 뒤 다시" : COPY_IDLE });
   } else if (task === "expand") {
     const bad = await sweepRejected(env, db, client, o, ["add_keyword"]);      // 자리를 세기 전에
@@ -3205,6 +3218,7 @@ async function tryFails(db, cid) {
   return {
     last: (list, idOf) => [...list.filter((x) => !map.has(idOf(x))), ...list.filter((x) => map.has(idOf(x)))],
     has: (id) => map.has(String(id)),
+    ids: () => [...map.keys()],
     add: (id) => fresh.add(String(id)),
     save: async () => {
       if (!fresh.size) return;
