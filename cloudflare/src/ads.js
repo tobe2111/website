@@ -501,6 +501,7 @@ const SHADOW_MAX_PER_DAY = 60;
 const SHADOW_MODES = ["profit", "efficiency"];
 const SHADOW_EFF_MIN_CLK = 3, SHADOW_EFF_DEAR = 1.2;
 export function shadowPlan(report, client) {
+  client = withSite(client, report);
   if (!report || (report.mode && !SHADOW_MODES.includes(report.mode))) return [];     // 문의 기준 계정은 아직 채점할 수 없음
   const out = [];
   if (report.mode === "efficiency") {
@@ -1121,7 +1122,7 @@ export async function superAdsExport(ctx) {
     // 고객을 알아볼 수 있는 값: 통째로 같으면 별칭으로. 숫자(고객번호 · 전화)는 통째로 같을 때만, 금액 속 숫자를 건드리지 않게.
     // 글자 이름은 4자 이상이고 숫자만이 아닐 때만 문장 속에서도 바꿈 (짧은 이름이 '원목가구' 같은 키워드를 망가뜨리지 않게)
     const rep = reports.get(c.customer_id), repData = rep ? parse(rep.json) : null;
-    const shops = (Array.isArray(repData && repData.placeNames) ? repData.placeNames : []).map(String);     // 플레이스에서 읽은 가게 이름도 이름
+    const shops = [...(Array.isArray(repData && repData.placeNames) ? repData.placeNames : []), (repData && repData.siteName) || ""].map(String);     // 플레이스 · 광고 페이지에서 읽은 가게 이름도 이름
     const exact = new Set([...shops, c.name, c.naver_name, c.login_id, c.email, c.phone, c.token, c.customer_id, c.meta_account_id, c.google_customer_id]
       .map((v) => String(v || "").trim()).filter(Boolean));
     const inner = [...shops, c.name, c.naver_name, c.login_id, c.email]
@@ -1769,6 +1770,7 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   const cid = client.customer_id;
   report = await attachControls(db, cid, report);
+  client = withSite(client, report);
   const isAuto = !!(opts && opts.by === "auto");
   // 운영사가 '전체 멈춤'을 누르면 이미 돌고 있던 자동 운영도 다음 조치부터 멈춤 (시작할 때만 보던 것을 매 조치마다)
   if (isAuto && !preview && (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { error: "운영사가 자동 운영을 전체 멈춤" };
@@ -2223,11 +2225,13 @@ export function holidayTail(today = kstToday()) {
 // 안 적었으면 상호 전체(붙여 쓴 꼴)와 지점명을 뗀 꼴만. 상호를 띄어쓰기로 쪼갠 조각('인테리어' · '서초')은 쓰지 않음,
 // 일반 단어가 업체명으로 보호돼 손해 키워드가 꺼지지 않던 문제 (첫 고객 점검)
 export const BRAND_NONE = /^(없음|none|-)$/i;
+// 등록된 이름과 광고 페이지의 상호가 다른 고객이 있어(12-28), 리포트가 읽은 상호도 업체명으로 봄 (운영사가 직접 적은 값이 있으면 그것만)
+export const withSite = (client, report) => (client && report && typeof report.siteName === "string" && report.siteName ? { ...client, site_name: report.siteName } : client);
 export function brandTerms(client) {
   const custom = String((client && client.brand_terms) || "").trim();
   if (custom) return BRAND_NONE.test(custom) ? [] : [...new Set(custom.split(/[,\n]/).map((x) => x.replace(/\s+/g, "").toLowerCase()).filter((x) => x.length >= 2))].slice(0, 20);
   const out = new Set();
-  for (const raw of [client && client.name, client && client.naver_name]) {
+  for (const raw of [client && client.name, client && client.naver_name, client && client.site_name]) {
     let s = String(raw || "").toLowerCase()
       .replace(/\(주\)|㈜|주식회사|유한회사|\(유\)|co\.?,?\s*ltd\.?|inc\.?|corp\.?/g, " ");
     const parts = s.split(/[\s·,/()\[\]_-]+/).filter(Boolean);
@@ -2623,6 +2627,7 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
+  client = withSite(client, report);
   const wd = warmupDays(report);     // 추적 있는 계정 7일 · 없는 계정 14일
   // 운영사가 '지켜보기를 일찍 끝냄'으로 정한 고객 (12-16 사용자 결정: 한 고객은 바로 확장 운영). 광고비 한도 규칙은 그대로
   // (전환 추적이 없는 계정은 이번 주 줄인 광고비만큼만 옮기고, 예산은 흑자일 때만 올림)

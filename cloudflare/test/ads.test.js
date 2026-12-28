@@ -1340,13 +1340,13 @@ test("운영사가 고객을 직접 추가: 번호만 · 키 확인 후 저장 �
 test("분석용 데이터 내려받기: 운영사만 · 고객 이름 · 아이디 · 메일 · 링크 · 키는 빠지고 별칭으로", async () => {
   await A.syncClients(env.DB, [{ id: "990011", name: "가구몰" }]);
   await D.run(env.DB, "UPDATE ads_clients SET name='비밀가구', email='boss@secret.kr', naver_creds='SEALED' WHERE customer_id='990011'");
-  await D.run(env.DB, "INSERT OR REPLACE INTO ads_reports (customer_id, json) VALUES ('990011', ?)", JSON.stringify({ client: "비밀가구", placeNames: ["몰래카페"], note: "몰래카페 강남", id: "990011", totals: { cost: 1234, sales: 99001100 } }));
+  await D.run(env.DB, "INSERT OR REPLACE INTO ads_reports (customer_id, json) VALUES ('990011', ?)", JSON.stringify({ client: "비밀가구", placeNames: ["몰래카페"], siteName: "숨은래빗", note: "몰래카페 강남 숨은래빗", id: "990011", totals: { cost: 1234, sales: 99001100 } }));
   const c = await A.getClient(env.DB, "990011");
   const r = await f("/super/ads/export", { headers: { cookie: superJar } });
   assert.equal(r.status, 200);
   assert.match(r.headers.get("content-disposition") || "", /attachment/);
   const text = await r.text();
-  for (const secret of ["비밀가구", "몰래카페", "boss@secret.kr", '"990011"', "SEALED", c.token]) assert.ok(!text.includes(secret), secret);
+  for (const secret of ["비밀가구", "몰래카페", "숨은래빗", "boss@secret.kr", '"990011"', "SEALED", c.token]) assert.ok(!text.includes(secret), secret);
   const data = JSON.parse(text);
   const row = data.clients.find((x) => x.report?.data?.totals?.cost === 1234);
   assert.ok(row);
