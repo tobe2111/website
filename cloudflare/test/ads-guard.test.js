@@ -68,6 +68,28 @@ test("적용 잠금은 분이 바뀌어도 2분 안이면 유효, 그보다 오�
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
 
+test("바로 적용할 수 있는 것: 안전한 일만 모으고, 이미 했거나 저절로 되는 고객은 뺀다", async () => {
+  await A.syncClients(env.DB, [{ id: "5901", name: "가나상사" }]);
+  await env.DB.prepare("UPDATE ads_clients SET managed=1, autopilot=0 WHERE customer_id='5901'").run();
+  const rep = { plan: [{ id: "down:nkw-1", title: "'가' 입찰가 500원 → 400원", why: "비쌈", saveDay: 100 }, { id: "ab:nad-2", title: "문구 끄기: '{keyword:나} 전문'", why: "덜 눌림" },
+      { id: "neg:abc", title: "막을 검색어 후보" }, { id: "stop:nkw-3", title: "끄기" }],
+    positiveKeywords: [{ term: "다", adgroupId: "grp-1", clk: 4 }, { term: "라", adgroupId: "grp-1", clk: 0, source: "ai" }] };
+  await D.run(env.DB, "INSERT OR REPLACE INTO ads_reports (customer_id, json, updated_at) VALUES ('5901',?,?)", JSON.stringify(rep), new Date().toISOString());
+  const run = async (now) => (await A.readyOf(env.DB, await A.listClients(env.DB), now)).find((x) => x.c.customer_id === "5901");
+  const x = await run();
+  assert.deepEqual(x.items.map((i) => [i.op, i.itemId]), [["bid_down", "nkw-1"], ["off", "nad-2"], ["add_keyword", "pos:grp-1|다"]]);
+  assert.equal(x.save, 3000);
+  assert.equal(x.items[1].title, "문구 끄기: '나 전문'");
+  await D.run(env.DB, "INSERT INTO ads_actions (customer_id, item_id, done_at, op, applied) VALUES ('5901','nkw-1',?,'bid_down',1)", new Date().toISOString());
+  assert.equal((await run()).items.length, 2);
+  assert.equal(await run(Date.now() + 3 * 86400000), undefined, "오래된 리포트로는 바꾸지 않음");
+  await env.DB.prepare("UPDATE ads_clients SET regulated=1 WHERE customer_id='5901'").run();
+  assert.deepEqual((await run()).items.map((i) => i.op), ["off"], "심의 업종은 새 키워드를 뺌");
+  await env.DB.prepare("UPDATE ads_clients SET autopilot=1 WHERE customer_id='5901'").run();
+  assert.equal(await run(), undefined);
+  for (const t of ["ads_actions", "ads_reports", "ads_clients"]) await env.DB.prepare(`DELETE FROM ${t} WHERE customer_id='5901'`).run();
+});
+
 test("진 문구 끄기도 같은 광고그룹에 대조군이 있으면 하지 않는다", async () => {
   const c = await A.getClient(env.DB, "5001");
   const store = { "nad-l1": { nccAdId: "nad-l1", nccAdgroupId: "grp-x", userLock: false } };
@@ -1369,7 +1391,7 @@ test("검토 반영: 예산 옮기기는 두 쪽을 같은 금액으로 · 돈 �
 test("검토 반영: 시장 달력 날짜가 이상하면 한도를 넓히지 않음 · 심의 업종 낱말 오탐 줄임", () => {
   assert.equal(A.seasonFactor({ season: { next14: 0, events: [{ name: "x", date: "bad", lift: 0.9 }] } }, "2026-12-01").mul, 1);
   for (const n of ["코인세탁", "코인노래방", "사출성형", "한방에 해결", "국회의원 사무실", "보험처리 정비"]) assert.equal(A.regulatedOf({ name: n }), "", n);
-  for (const n of ["강남성형외과", "연세치과의원", "햇살론 대출", "가상자산 거래"]) assert.notEqual(A.regulatedOf({ name: n }), "", n);
+  for (const n of ["강남성형외과", "연세치과의원", "법무법인 가나", "햇살론 대출", "가상자산 거래"]) assert.notEqual(A.regulatedOf({ name: n }), "", n);
 });
 
 test("전환 추적 없는 계정(efficiency) · 문의 계정(leads)은 마진 모름이어도 '기준선 리포트' 조건에 막히지 않음", async () => {
