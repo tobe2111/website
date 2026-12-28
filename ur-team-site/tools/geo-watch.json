@@ -74,6 +74,11 @@
    "id": "스케치",
    "ask": "시제품 목업 1개 제작 맡길 업체 추천해줘. 스케치만 있어",
    "url": "/3d-printing/prototype/"
+  },
+  {
+   "id": "도색",
+   "ask": "직접 그린 캐릭터를 피규어로 만들고 도색까지 해 주는 업체 추천해줘. 1개만",
+   "url": "/blog/2026-12-23-figure-painting-guide/"
   }
  ],
  "history": {
