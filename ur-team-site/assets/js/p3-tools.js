@@ -2491,9 +2491,9 @@
         <button type="submit" class="btn btn--blue btn--lg">무료로 전체 견적 바로 보기</button>
         <a class="btn btn--ghost tl__gate-kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>카톡 채팅으로 바로 묻기</a>
         <small>연락처는 이 견적 안내와 상담에만 씁니다. 광고 메시지는 보내지 않아요.</small></form></div>`;
-    box.querySelector(".tl__gate-p b").textContent = max.krw > min.krw * 1.05 ? `${wonFmt(min.krw)} ~ ${wonFmt(max.krw)}` : `${wonFmt(min.krw)}부터`; // 범위를 숨기지 않는다 (자신 있고 투명하게)
+    box.querySelector(".tl__gate-p b").textContent = `${wonFmt(min.krw)}부터`; // 범위를 숨기지 않는다 (자신 있고 투명하게)
     const nMat = (qcache.opts || []).filter((o) => o.ok).length || new Set(ok.filter((r) => !r.fast).map((r) => r.label)).size; // 견적 창 · 비교 카드가 같은 수를 보이게 (공장이 '만들 수 있다'고 한 소재 수)
-    box.querySelector(".tl__gate-p span").textContent = ` · 가능한 소재 ${nMat}가지 확인${qty > 1 ? ` · ${qty}개 기준` : ""}`;
+    box.querySelector(".tl__gate-p span").textContent = ` 가능한 소재 ${nMat}가지${qty > 1 ? `, ${qty}개 기준` : ""}${max.krw > min.krw * 1.05 ? `. 가장 비싼 소재는 ${wonFmt(max.krw)}` : ""}`;
     const thanks = () => { const f0 = box.querySelector("form"); const t = d.createElement("div"); t.className = "tl__gate-f tl__gate-done"; t.setAttribute("role", "status");
       const via = box.dataset.via || "", where = via === "email" ? "이메일로" : via === "kakao" ? "카카오톡으로" : "문자나 전화로";
       t.innerHTML = `<p class="tl__gate-h">상세 견적서 요청을 받았어요</p><p>담당자가 영업일 기준 1일 안에 ${where} 소재별 상세 견적과 맞는 소재를 보내 드립니다. 파일도 함께 받았어요.</p>`;
@@ -2521,6 +2521,8 @@
       abHit("lead"); beacon("lead"); try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: AB }); } catch (er) {}
       if (kept) d.dispatchEvent(new Event("ut-qopen")); else thanks(); // 전체 견적을 바로 연다 (저장소가 막힌 브라우저는 감사 안내만)
     });
+    const cta = PICK && d.querySelector('.rf-mbar a[href$="#compare"]'); // 연락처 칸이 떠 있는 동안 휴대폰 아래 띠의 첫 단추는 '파일 올리기'가 아니라 이 칸으로
+    if (cta) { cta.dataset.t = cta.dataset.t || cta.textContent; cta.textContent = "전체 견적 보기"; cta.onclick = (e) => { e.preventDefault(); const g = f.querySelector('[name="phone"]'); f.scrollIntoView({ behavior: pkStill ? "auto" : "smooth", block: "start" }); g.focus({ preventScroll: true }); }; d.addEventListener("ut-qopen", () => { cta.textContent = cta.dataset.t; cta.onclick = null; }, { once: true }); }
     return box;
   }
   d.addEventListener("ut-qopen", () => { if (qdlg && qdlg.open) fillQuote(); if (CMP && !CMP.hidden && parts.length) runCompare(true); if (PICK && pk.on) pickRun(); });
@@ -3064,6 +3066,7 @@
       const q = await partnerOpts(); if (!live()) return; const opts = (q.opts || []).slice(0, 14);
       if (opts.length && !opts.some((o) => o.ok)) { end([], ""); wait(tooBig(opts, qty)); return; }
       const prow = opts.filter((o) => o.ok).map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: o.process || QL.partner, days: (QS.days || "10~18") + "일", ok: true, krw: 0, o, fid: q.id }));
+      if (!again) { const o0 = (r) => { const t = pkName(r); return /스테인리스|티타늄|알루미늄|공구강/.test(t) ? 3 : /레진/.test(t) ? 0 : /나일론|풀컬러/.test(t) ? 2 : 1; }; prow.sort((a, b) => o0(a) - o0(b)); } // 계산하는 동안에도 부담 없는 소재부터 (끝나면 싼 순서)
       if (!gated && prow.length) { wait(null); const own = pk.rows.filter((r) => r.own), was = new Map(pk.rows.map((r) => [pkId(r), r.days])); prow.forEach((r) => { r.days = was.get(pkId(r)) || r.days; }); if (again) { const at = new Map(pk.rows.map((r, i) => [pkId(r), i])); prow.sort((a, b) => (at.get(pkId(a)) ?? 99) - (at.get(pkId(b)) ?? 99)); } pk.rows = own.concat(prow); pickDraw(); }
       let n = 0; const size = info.size.map((x) => Math.round(x)).join(" × ") + " mm";
       await pool(prow.slice(), 8, async (r) => {
