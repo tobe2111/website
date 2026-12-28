@@ -489,6 +489,8 @@
     const out = [], S = 1000;
     const visit = async (ni, parent) => {
       const n = json.nodes[ni], m = mul(parent, trs(n));
+      // 면 방향: glTF 도 우리도 바깥에서 볼 때 반시계 방향이고 축 바꾸기는 돌리기일 뿐이라 순서를 그대로 둔다. 거울처럼 뒤집는 변환(행렬식 음수)일 때만 바꾼다
+      const mir = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0, o1 = mir ? 2 : 1, o2 = mir ? 1 : 2;
       if (n.mesh != null) {
         const pos = [], idx = [], keys = [], txs = []; let ccs = null, uvs = null; // 색 · 그림 좌표는 처음 필요할 때 만든다 (그 앞 삼각형은 채워 넣음)
         for (const pr of json.meshes[n.mesh].primitives) {
@@ -507,9 +509,9 @@
           if (vc && !ccs) { ccs = []; for (const k of keys) { const b = KEYB(k); ccs.push(...b, ...b, ...b); } }
           if (h && tc && !uvs) uvs = new Array(keys.length * 6).fill(0);
           const tb = KEYB(mk);
-          for (let i = 0; i < ix.length; i += 3) { idx.push(base + ix[i], base + ix[i + 2], base + ix[i + 1]); const v = ix[i] * vn;
+          for (let i = 0; i < ix.length; i += 3) { idx.push(base + ix[i], base + ix[i + o1], base + ix[i + o2]); const v = ix[i] * vn;
             keys.push(vc && (!mk || mk === "#ffffff") ? qKey(lin2s(vc[v] / vcMax), lin2s(vc[v + 1] / vcMax), lin2s(vc[v + 2] / vcMax)) : mk);
-            for (const j of [ix[i], ix[i + 2], ix[i + 1]]) { // 꼭짓점 색 = COLOR_0 × 기본 색 (선형 값으로 곱한 뒤 화면 값으로)
+            for (const j of [ix[i], ix[i + o1], ix[i + o2]]) { // 꼭짓점 색 = COLOR_0 × 기본 색 (선형 값으로 곱한 뒤 화면 값으로)
               if (vc) for (let k = 0; k < 3; k++) ccs.push(Math.round(Math.max(0, Math.min(1, lin2s((vc[j * vn + k] / vcMax) * (h ? 1 : fl[k])))) * 255)); else if (ccs) ccs.push(tb[0], tb[1], tb[2]);
               if (uvs) { if (h && tc) { const q = uvAt(j); uvs.push(q[0], q[1]); } else uvs.push(0, 0); } }
             txs.push(h && tc ? h : null); }
@@ -2054,16 +2056,17 @@
       (EN ? `${fmt(mb, 1)} MB · ` : `${fmt(mb, 1)} MB · `) + (mb > 20 ? (EN ? "large files can take 10–30 seconds" : "큰 파일은 10~30초 걸릴 수 있습니다") : (EN ? "just a moment" : "잠시만 기다려 주세요")));
     await paint();
     try {
-      const list = [], all = [];
+      const list = [], all = [], skip = []; // skip = ZIP 안의 모델이 아닌 파일(설명서 .txt · .pdf 등). 이것 때문에 ZIP 전체를 거부하지 않고 건너뛴다
       for (const f of files) { // ZIP 은 풀어서 안의 모델 · 그림 · 재질 파일을 함께 쓴다 (풀컬러 OBJ · glTF 를 묶어 올리는 경우)
         if (!/\.zip$/i.test(f.name)) { all.push(f); continue; }
         const z = await unzip(await f.arrayBuffer());
-        for (const [n, pr] of Object.entries(z)) { if (/\/$/.test(n) || /(^|\/)(__MACOSX|\.)/.test(n)) continue; all.push(new File([await pr], n.split("/").pop())); }
+        for (const [n, pr] of Object.entries(z)) { if (/\/$/.test(n) || /(^|\/)(__MACOSX|\.)/.test(n)) continue; const nm = n.split("/").pop(), x = nm.split(".").pop().toLowerCase(); if (!IN.includes(x) && !SIDEX.includes(x)) { skip.push(nm); pr.catch(() => {}); continue; } all.push(new File([await pr], nm)); }
       }
       const side = new Map(); for (const f of all) if (isSide(f)) side.set(fileKey(f.name), f);
       const ctx = texCtx(side);
       for (const f of all) if (/\.mtl$/i.test(f.name)) readMTL(await f.text(), ctx.mtl); // OBJ와 같이 고른 재질 파일(색 · 그림 이름)
       files = all.filter((f) => !isSide(f));
+      if (!all.length) throw new Error(EN ? "There is no 3D model file in this ZIP." : "ZIP 안에 3D 모델 파일이 없습니다.");
       if (!files.length) throw new Error(all.every((f) => /\.mtl$/i.test(f.name)) ? (EN ? "Please choose the .obj together with the .mtl file." : ".mtl 은 색 정보 파일입니다. .obj 파일과 함께 골라 주세요.")
         : (EN ? "Images, .mtl and .bin files belong to a model. Choose them together with the 3D model file (.obj, .gltf, .wrl …), or upload one .zip." : "그림 · .mtl · .bin 은 모델에 딸린 파일입니다. 3D 모델 파일(.obj · .gltf · .wrl 등)과 함께 고르거나 ZIP 하나로 묶어 올려 주세요."));
       for (const f of files) {
@@ -2095,6 +2098,7 @@
       $("[data-islands]").hidden = !loose;
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
       say(TIDY && !PICK ? "" : QS.jlc && root.hasAttribute("data-compare") ? (EN ? "Ready. Sending your file to calculate the quote." : "준비됐습니다. 견적을 계산하려고 파일을 보냅니다.") : parts.length > 1 ? L.manyParts(parts.length) : L.done);
+      if (skip.length) { const sk = [...new Set(skip)], ks = sk.slice(0, 3).join(", ") + (sk.length > 3 ? ` +${sk.length - 3}` : ""); say(EN ? `Opened the models. Files in the ZIP that are not 3D models were skipped (${ks}).` : `모델을 열었습니다. ZIP 안의 3D 모델이 아닌 파일(${ks})은 건너뛰었습니다.`); }
       if (ctx.miss.size) { const ms = [...ctx.miss].slice(0, 3).join(", ") + (ctx.miss.size > 3 ? ` +${ctx.miss.size - 3}` : "");
         say(EN ? `Some texture images were not included (${ms}), so those surfaces show the base color. Choose the images together with the model, or upload everything as one .zip.` : `겉면 그림 파일(${ms})이 없어 그 부분은 기본 색으로 보입니다. 그림 파일을 모델과 함께 고르거나 ZIP 하나로 묶어 올려 주세요.`); }
       busy(false); showView();
