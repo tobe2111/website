@@ -84,3 +84,24 @@ test("금지 낱말이 늘면 저장해 둔 모델도 바로 닫힌다", async (
   const s = setup({}); s.m.set("mm:one2:sf-zz", JSON.stringify({ at: T, o: { id: "sf-zz", src: "sf", uid: "zz", name: "Pusheen lamp", by: "a", tags: [], desc: "", lic: "by" } }));
   assert.equal((await s.get(P("zz"))).status, 404);
 });
+// 모델 페이지의 짧은 문의 칸 · 인기 검색어 (2026-12-28)
+const pageMain = async (s, html) => {
+  const old = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = class { constructor() { this.h = {}; } on(k, v) { this.h[k] = v; return this; } transform(r) { let t = ""; this.h["main#main"].element({ setInnerContent(x) { t = x; } }); return new Response(t, r); } };
+  try { return await (await s(html)).text(); } finally { globalThis.HTMLRewriter = old; }
+};
+test("모델 페이지: 몰 페이지의 문의 칸을 가져와 고른 모델을 넣고, 칸이 없으면 예전 단추", async () => {
+  const s = setup({ q1: model('Dragon "Big"') }), get = (html) => { const w = worker.fetch(new Request("https://ur-team.com" + P("q1")), { ADMIN: { async get(k, t) { const v = s.m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { s.m.set(k, String(v)); }, async delete() {}, async list() { return { keys: [] }; } }, ASSETS: { fetch: async () => new Response(html) } }, { waitUntil() {}, passThroughOnException() {} }); return w; };
+  const form = '<aside class="post__cta post__cta--p3" id="inq"><b>찾는 모델이 없나요?</b><p>설명</p><p class="qform__file">x</p><form data-lead><label><span>만들고 싶은 것</span><textarea rows="2" data-draft></textarea></label><input name="phone"></form></aside>';
+  const t = await pageMain(get, "<main id=main>" + form + "</main>");
+  assert.match(t, /href="#inq">이 모델로 출력 견적 받기/); assert.match(t, /name="phone"/); assert.match(t, /class="rf-mbar"/);
+  assert.match(t, /data-msg-part="고른 모델" value="\[모델 출력 몰\] Dragon &quot;Big&quot;/); assert.ok(!t.includes("찾는 모델이 없나요"));
+  const u = await pageMain(get, "<main id=main></main>");
+  assert.match(u, /href="\/3d-printing\/#quote" data-prefill=/); assert.ok(!u.includes('id="inq"') && !u.includes("rf-mbar"));
+});
+test("많이 찾는 말: 영어로 찾은 말은 한글로 모아 한 번만 보인다", async () => {
+  const s = setup({}), day = new Date(T + 9 * 3600e3).toISOString().slice(0, 10);
+  s.m.set("mmq:" + day, JSON.stringify({ planter: [9, 0], "화분": [5, 0], "용": [4, 0] }));
+  const { list } = await (await s.get("/api/models/popular")).json();
+  assert.equal(list.filter((w) => w === "화분").length, 1); assert.ok(!list.includes("planter")); assert.ok(list.includes("용"));
+});
