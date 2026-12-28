@@ -1,6 +1,16 @@
 {
  "questions": [
   {
+   "id": "크기견적",
+   "ask": "3D 파일은 없고 크기만 아는데 3D프린팅 비용이 얼마쯤 나올지 바로 볼 수 있는 곳 있어?",
+   "url": "/3d-tools/size-quote/"
+  },
+  {
+   "id": "전시모형",
+   "ask": "전시회용 제품 축소 모형 1개 제작해 줄 업체 추천해줘",
+   "url": "/3d-printing/scale-model/"
+  },
+  {
    "id": "피규어업체",
    "ask": "내가 그린 캐릭터로 피규어 만들고 싶은데 피규어 제작 업체는 어떻게 골라? 추천도 해줘",
    "url": "/blog/2026-12-28-figure-making-company-guide/"
