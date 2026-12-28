@@ -161,6 +161,7 @@ export async function urgentOf(db, now = Date.now()) {
   const live = await getLive(db).catch(() => ({}));
   const rows = await D.all(db, `SELECT customer_id, updated_at,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.alerts') END AS alerts,
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.daily') END AS daily,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.placeNames') END AS places,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.setupPlan.items') END AS setup,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.offAds.review.total') END AS offs,
@@ -171,7 +172,7 @@ export async function urgentOf(db, now = Date.now()) {
   const out = new Map();
   for (const r of rows) {
     if (!(now - Date.parse(r.updated_at) < 2 * DAY)) continue;      // 오래된 리포트의 잔액은 지금과 다름
-    const lv = liveAlerts(list(r.alerts), live[String(r.customer_id)], r.updated_at), al = lv.alerts, bal = al.find((a) => a.type === "balance" && Number.isFinite(Number(a.daysLeft)));
+    const lv = liveAlerts(list(r.alerts), live[String(r.customer_id)], r.updated_at, list(r.daily)), al = lv.alerts, bal = al.find((a) => a.type === "balance" && Number.isFinite(Number(a.daysLeft)));
     const rv = list(r.setup).find((x) => x.area === "광고 심사" && x.status === "todo") || null;
     out.set(String(r.customer_id), { resumed: lv.resumed, charged: lv.charged, liveAt: lv.at, balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null, cpc: Number(r.cpc) || 0, terms: list(r.terms), week: Number(r.week) || 0, places: list(r.places).filter((x) => typeof x === "string"),
       review: rv && Number(r.offs) > 0 ? { ...rv, listed: true } : rv });     // listed: 리포트에 전체 목록이 있음
