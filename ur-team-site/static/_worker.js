@@ -5778,7 +5778,16 @@ function mmGeo(o) { // o: { name, en, by, cat, licKo, sell, kind: "mall"|"mk", p
   const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: qa.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return { html, faq, def, how: how[0] };
 }
-const MM_GEO_CSS = ".mm-geo{margin:28px 0 8px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}.mm-def{font-size:16px;line-height:1.7}.mm-links{font-size:14px;color:var(--ink-2)}.mm-links a{color:inherit}.mm-faq{margin:18px 0}.mm-faq details{border-bottom:1px solid var(--line);padding:12px 0}.mm-faq summary{font-weight:700;cursor:pointer}.mm-faq p{margin:8px 0 0;color:var(--ink-2);line-height:1.7}";
+const MM_GEO_CSS = "#inq{margin:36px 0}.mm-geo{margin:28px 0 8px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}.mm-def{font-size:16px;line-height:1.7}.mm-links{font-size:14px;color:var(--ink-2)}.mm-links a{color:inherit}.mm-faq{margin:18px 0}.mm-faq details{border-bottom:1px solid var(--line);padding:12px 0}.mm-faq summary{font-weight:700;cursor:pointer}.mm-faq p{margin:8px 0 0;color:var(--ink-2);line-height:1.7}";
+// 모델 페이지 안의 짧은 문의 칸: 빌드가 몰 페이지(#mm-ask)에 만들어 둔 칸을 그대로 가져와 고른 모델 이름 · 주소를 숨은 칸으로 넣는다.
+// 예전에는 3D 첫 페이지의 긴 문의서로 넘어가야 했다(2026-12-28). 칸을 못 찾으면 빈 글 → 예전 단추 그대로
+function mmAsk(html, name, pre) {
+  const m = /<aside class="post__cta post__cta--p3" id="inq">[\s\S]*?<\/aside>/.exec(html); if (!m) return "";
+  return m[0].replace(/<b>[\s\S]*?<\/b>/, () => `<b>${mmEsc(name)}, 어떤 크기로 만들어 드릴까요?</b>`)
+    .replace(/<p>[\s\S]*?<\/p>/, () => "<p>크기와 색, 개수만 적어 주세요. 파일은 저희가 원본에서 확인하니 따로 안 보내셔도 됩니다. 영업일 기준 1일 안에 연락드려요.</p>")
+    .replace(/<p class="qform__file">[\s\S]*?<\/p>/, () => `<p class="qform__file">대략 얼마인지 먼저 보려면 <a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a></p>`)
+    .replace(/<label><span>[^<]*<\/span><textarea[\s\S]*?<\/textarea><\/label>/, () => `<input type="hidden" data-msg-part="고른 모델" value="${mmEsc(pre)}"><label><span>크기, 색, 개수</span><textarea rows="2" maxlength="600" data-msg-part="원하는 크기 · 색 · 개수" placeholder="예: 높이 10cm, 흰색, 1개. 선물용이라 언제까지 필요한지도 적어 주세요"></textarea></label>`);
+}
 async function mmPage(req, env, url) {
   const id = url.pathname.split("/")[3] || "", base = "https://ur-team.com";
   if (!url.pathname.endsWith("/")) return Response.redirect(url.origin + url.pathname + "/", 301);
@@ -5794,22 +5803,23 @@ async function mmPage(req, env, url) {
   const viewer = o.src === "sf" ? `<iframe title="${mmEsc(o.name)} 3D 미리보기" src="https://sketchfab.com/models/${mmEsc(o.uid)}/embed?ui_hint=0&ui_infos=0&ui_watermark_link=0" allow="autoplay; fullscreen; xr-spatial-tracking" loading="lazy"></iframe>`
     : `<img src="${mmEsc(o.img)}" alt="${mmEsc(name)} 3D 모델 사진" referrerpolicy="no-referrer">`;
   const cat = mmGuessCat(o.name, "", o.tags), geo = mmGeo({ name: ko || o.name, en: o.name, by: o.by, cat, licKo, lic: o.lic, faces: o.faces, kind: "mall" });
-  const pre = `[모델 출력 몰] ${o.name} (작가 ${o.by}, ${licKo}) ${o.url}`, rel = await mmRelated(req, env, url, cat, id).catch(() => "");
+  const pre = `[모델 출력 몰] ${o.name} (작가 ${o.by}, ${licKo}) ${o.url}`, rel = await mmRelated(req, env, url, cat, id).catch(() => ""), html = await tpl.text(), ask = mmAsk(html, ko || o.name, pre);
   const body = `<section class="sec mm-hero"><div class="wrap">
 <nav class="mm-crumb" aria-label="현재 위치"><a href="/3d-printing/">유어팀 3D프린팅</a> › <a href="/3d-printing/models/">3D 모델 출력 몰</a> › <span>${mmEsc(ko || o.name)}</span></nav>
 <h1 class="h1">${mmEsc(ko || o.name)} 3D프린팅 출력</h1>
 <p class="lead">${mmEsc(o.name)} · 작가 <a href="${mmEsc(o.byUrl || o.url)}" target="_blank" rel="noopener nofollow">${mmEsc(o.by)}</a> · <a href="${MM_LICURL[o.lic]}" target="_blank" rel="noopener license">${mmEsc(licKo)}</a></p>
 <div class="mm-one"><div class="mm-one__v">${viewer}</div><div class="mm-one__b">
 <p>이 3D 모델은 출력물 판매가 허락된 라이선스라 유어팀 3D프린팅에서 그대로 출력해 드릴 수 있습니다. 원하는 크기(cm) · 색 · 수량을 알려 주시면 파일을 확인하고 견적을 보내 드려요.</p>
-<div class="mm-dlg__btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote" data-prefill="${mmEsc(pre)}">이 모델로 출력 견적 받기</a><a class="btn btn--ghost" href="${mmEsc(o.url)}" target="_blank" rel="noopener nofollow">원본 페이지 보기</a><button class="btn btn--ghost" type="button" data-mm-share>공유하기</button></div>
+<div class="mm-dlg__btns">${ask ? `<a class="btn btn--blue btn--lg" href="#inq">이 모델로 출력 견적 받기</a>` : `<a class="btn btn--blue btn--lg" href="/3d-printing/#quote" data-prefill="${mmEsc(pre)}">이 모델로 출력 견적 받기</a>`}<a class="btn btn--ghost" href="${mmEsc(o.url)}" target="_blank" rel="noopener nofollow">원본 페이지 보기</a><button class="btn btn--ghost" type="button" data-mm-share>공유하기</button></div>
 <dl class="spec"><div><dt>모델 이름</dt><dd>${mmEsc(o.name)}</dd></div><div><dt>만든 사람</dt><dd>${mmEsc(o.by)}</dd></div><div><dt>라이선스</dt><dd>${mmEsc(licKo)}</dd></div><div><dt>출력</dt><dd>유어팀 3D프린팅 (크기 · 소재 · 색은 견적 때 정함)</dd></div></dl>
 ${tagsKo.length ? `<p class="mm-tags">${tagsKo.map((t) => `<span class="mm-lic">${mmEsc(t)}</span>`).join(" ")}</p>` : ""}
 </div></div>
 ${o.desc ? `<details class="mm-desc"><summary>작가 설명 (원문)</summary><p>${mmEsc(o.desc)}</p></details>` : ""}
+${ask}
 ${rel}
 ${geo.html}
 <p class="mm-note">공개 라이선스로 올라온 모델입니다. 저작권은 작가에게 있고, 출력물에는 라이선스 조건(작가 표시 등)을 지킵니다. 주문 전에 사람이 라이선스를 한 번 더 확인합니다. <a href="/3d-printing/models/">다른 모델 더 보기</a></p>
-</div></section><script defer src="/assets/js/mm-share.js"></script>`;
+</div></section>${ask ? `<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="#inq">이 모델로 견적 받기</a><a class="btn btn--kakao" href="${ORG.kakao}" target="_blank" rel="noopener">카톡 상담</a></nav>` : ""}<script defer src="/assets/js/mm-share.js"></script>`;
   const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "3DModel", name: o.name, alternateName: ko || undefined, image: o.img || undefined, url: canon, license: MM_LICURL[o.lic], isBasedOn: o.url,
       author: { "@type": "Person", name: o.by, url: o.byUrl || undefined }, keywords: [ko && ko + " 3D프린팅", o.name + " 3D print", "유어팀 3D프린팅", ...tagsKo].filter(Boolean).join(", "),
       description: geo.def, inLanguage: "ko", genre: cat ? cat.ko : undefined, provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam", url: base + "/3d-printing/" } },
@@ -5826,7 +5836,7 @@ ${geo.html}
     .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>${MM_ONE_CSS}${MM_GEO_CSS}${MM_REL_CSS}</style>`, { html: true }); } })
     .on("main#main", { element(el) { el.setInnerContent(body, { html: true }); } })
     // 한글 이름이 없는 모델은 한국어로 찾을 말이 없는 얇은 페이지라 검색에서만 뺀다(손님은 그대로 본다). 구글이 본 모델 페이지의 절반 넘게가 '색인 안 됨'이었다
-    .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600", ...(ko ? {} : { "x-robots-tag": "noindex, follow" }) } }));
+    .transform(new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600", ...(ko ? {} : { "x-robots-tag": "noindex, follow" }) } }));
   return res;
 }
 // 작가 판매 모델 페이지 /3d-printing/model/mk-<id>/ — 사진 · 가격 · 사기(결제) · 산 뒤 내려받기와 '유어팀에서 출력하기'
@@ -6093,7 +6103,7 @@ async function mmQStats(env, days) { const kv = store(env), all = {}; if (!kv) r
     for (const [w, [n, z]] of Object.entries(d)) { const e = all[w] || (all[w] = [0, 0]); e[0] += n; e[1] += z; } } return all; }
 const MM_POP_DEF = ["공룡", "화분", "휴대폰 거치대", "무드등", "피규어", "가면"];
 async function mmPopular(env) { const kv = store(env), hide = kv ? new Set(JSON.parse(await kv.get("mm:qhide") || "[]")) : new Set();
-  const st = await mmQStats(env, 14), top = Object.entries(st).filter(([w, [n, z]]) => n >= 3 && z * 2 < n && !hide.has(w)).sort((a, b) => b[1][0] - a[1][0]).map(([w]) => w).slice(0, 8);
+  const st = await mmQStats(env, 14), top = Object.entries(st).filter(([w, [n, z]]) => n >= 3 && z * 2 < n && !hide.has(w)).sort((a, b) => b[1][0] - a[1][0]).map(([w]) => (/[가-힣]/.test(w) ? w : mmEn2Ko(w) || w)).filter((w, i, a) => a.indexOf(w) === i).slice(0, 8); // 'planter' 와 '화분'이 나란히 보이지 않게 한글로 모은다
   for (const w of MM_POP_DEF) if (top.length < 6 && !top.includes(w)) top.push(w); return top; }
 // 구글에 알릴 만큼 내용이 있는 모델: 한글 이름이 있고, 작가 설명이 주소 · 메일을 빼고 80자 넘는 것. 나머지도 손님은 그대로 보고, 몰에서 이어진 링크로 구글도 갈 수 있다
 const mmSolid = (o) => !!o && !!mmEn2Ko(o.name) && String(o.desc || "").replace(/https?:\/\/\S+|\S+@\S+/g, " ").replace(/\s+/g, " ").trim().length >= 80;
