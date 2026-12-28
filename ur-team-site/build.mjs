@@ -880,7 +880,7 @@ const TOOL_TOPIC = [
 ];
 const TOOL_SVC = {
   ko: [["/3d-printing/", "3D프린팅 출력 대행 · 무료 즉시 견적"], ["/3d-printing/models/", "3D 모델 출력 몰"], ["/3d-printing/cases/", "3D프린팅 작업 사례"],
-    ["/3d-printing/prototype/", "시제품 제작"], ["/3d-printing/small-batch/", "소량 생산"], ["/3d-printing/figure-goods/", "피규어 · 굿즈 제작"]],
+    ["/3d-printing/prototype/", "시제품 제작"], ["/3d-printing/small-batch/", "소량 생산"], ["/3d-printing/figure-goods/", "피규어 · 굿즈 제작"], ["/3d-printing/resin/", "레진 출력 대행"]],
   en: [["/en/3d-printing/", "3D printing service"], ["/en/3d-printing/price/", "3D printing price · instant quote"], ["/en/3d-printing/nylon/", "Nylon SLS · MJF"], ["/en/3d-printing/metal/", "Metal 3D printing"], ["/en/3d-printing/clear-resin/", "Clear resin"]],
 };
 // 3D프린팅 글 아래 도구 · 서비스 바로가기 (글 → 도구 · 모델 몰 · 작업 사례로 이어지게)
@@ -945,7 +945,7 @@ const POST_SVC = {
     [/대형|분할|나눠|큰 모델|간판|진열|무대|지형 모형/, "large", "대형 · 분할 출력"], [/소량 생산|대량 단가|플라스틱 주문/, "small-batch", "3D프린팅 소량 생산"], [/시제품|목업|금형|크라우드펀딩|프로토타입/, "prototype", "시제품 제작"],
     [/부품|기어|지그|고정구|브래킷|역설계|단종|공차|나사|강도|끼움|조립|CNC|레이저|TPU|탄소|ABS|ASA|내열|열에|PETG|야외용|스냅핏|게이지|인필|외벽/, "parts", "플라스틱 부품 제작"],
     [/모델링|스케치|도면|스캔|로고|저작권|AI|STL|STEP|IGES|3MF|OBJ|메시|메쉬|폴리곤|렌더|점검표|단위와/, "modeling", "3D 모델링 의뢰"],
-    [/레진|SLA/, "clear-resin", "고정밀 레진 3D프린팅"],
+    [/레진|SLA/, "resin", "레진 출력 대행"],
     [/업체|대행|외주|견적|비용|단가|가격|납기|재주문|포장|검수|출고|의뢰|플랫폼|주문/, "small-batch", "3D프린팅 소량 생산"]],
   en: [[/keychain/i, "keyring", "Custom keychains"], [/metal/i, "metal", "Metal 3D printing"], [/nylon|SLS|MJF/i, "nylon", "Nylon 3D printing"], [/clear resin/i, "clear-resin", "Clear resin 3D printing"],
     [/\bparts?\b|\bFit\b|Tolerance|STEP|IGES/, "parts", "Custom plastic parts"]],
