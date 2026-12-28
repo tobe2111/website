@@ -31,6 +31,35 @@
       }).catch(function () {});
   });
 
+  // 바로 적용: 1) 네이버의 지금 값으로 '전 → 후'를 받아 보여 주고 2) 확인하면 그 값 그대로 적용
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-ready-id]");
+    if (!b || b.disabled) return;
+    var label = b.textContent;
+    var send = function (f) {
+      var fd = new FormData();
+      fd.append("_csrf", b.getAttribute("data-csrf") || "");
+      fd.append("item_id", b.getAttribute("data-ready-id")); fd.append("op", b.getAttribute("data-ready-op"));
+      for (var k in f) fd.append(k, f[k]);
+      return fetch(b.getAttribute("data-ready-url"), { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) {
+        return r.json().catch(function () { return { error: "요청이 거절됐습니다. 새로고침한 뒤 다시 해 주세요." }; });
+      });
+    };
+    var back = function (msg) { b.disabled = false; b.textContent = label; if (msg) window.alert(msg); };
+    var step = "read";
+    b.disabled = true; b.textContent = "확인 중…";
+    send({ preview: "1" }).then(function (p) {
+      if (!p || !p.preview) return back((p && p.error) || "네이버의 지금 값을 읽지 못했습니다.");
+      if (!window.confirm("네이버 광고에 바로 반영합니다.\n\n" + p.label + (p.note ? "\n(" + p.note + ")" : "") + "\n\n계속할까요?")) return back();
+      step = "write"; b.textContent = "적용 중…";
+      return send({ expected: String(p.after) }).then(function (j) {
+        if (j && j.ok) { b.textContent = "적용됨"; b.className = "btn btn-ghost btn-xs"; } else back((j && j.error) || "적용하지 못했습니다.");
+      });
+    }).catch(function () {
+      back(step === "write" ? "연결이 끊겼습니다. 새로고침해서 이 줄이 사라졌으면 적용된 것입니다." : "연결이 끊겼습니다. 다시 해 주세요.");
+    });
+  });
+
   // 쿠팡 보고서 올리기, 파일은 이 브라우저 안에서만 읽고 계산한다. 서버로는 결과(JSON)만 간다.
   // (파일 칸에는 name 이 없어 폼을 보내도 파일 자체는 실리지 않는다)
   document.addEventListener("change", function (e) {

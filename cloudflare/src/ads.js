@@ -176,6 +176,34 @@ export async function urgentOf(db, now = Date.now()) {
   }
   return out;
 }
+// 고객 리포트를 하나씩 열지 않고 콘솔에서 바로 누를 수 있는 할 일: 줄이기 · 덜 눌리는 문구 끄기 · 손님이 실제로 검색한 말 등록.
+// 막을 검색어(사람이 읽어 봐야 함) · 키워드 끄기 · 예산은 넣지 않음. 자동 운영이 켜진 고객은 저절로 하므로 뺌.
+const READY_NEW_MAX = 5;
+export async function readyOf(db, clients, now = Date.now()) {
+  const by = new Map(clients.filter((c) => isManaged(c) && !c.autopilot).map((c) => [String(c.customer_id), c]));
+  if (!by.size) return [];
+  const [rows, acts] = await Promise.all([
+    D.all(db, `SELECT customer_id, updated_at, CASE WHEN json_valid(json) THEN json_extract(json, '$.plan') END AS plan,
+      CASE WHEN json_valid(json) THEN json_extract(json, '$.positiveKeywords') END AS pos FROM ads_reports`),
+    D.all(db, "SELECT customer_id, item_id FROM ads_actions WHERE applied=1 AND done_at > ?", new Date(now - APPLY_GAP_DAYS * DAY).toISOString())]);
+  const list = (s) => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v.filter(Boolean) : []; } catch { return []; } };
+  const done = new Set(acts.map((a) => `${a.customer_id} ${a.item_id}`)), out = [];
+  for (const r of rows) {
+    const c = by.get(String(r.customer_id));
+    if (!c || !(now - Date.parse(r.updated_at) < 2 * DAY)) continue;      // 오래된 리포트의 판단으로 광고를 바꾸지 않게
+    const items = [];
+    for (const p of list(r.plan)) {
+      const m = /^(down|shopdown|ab):((?:nkw|grp|nad)-.+)$/.exec(String(p.id || ""));
+      if (m) items.push({ itemId: m[2], op: m[1] === "ab" ? "off" : "bid_down", title: String(p.title || "").replace(/\{keyword:([^{}]*)\}/gi, "$1"), why: String(p.why || ""), save: Math.round((Number(p.saveDay) || 0) * 30) });
+    }
+    // 심의 업종(법률 · 의료 등)은 새 키워드를 고객과 먼저 이야기해야 하므로 뺌
+    if (!regulatedOf(c)) for (const k of list(r.pos).filter((x) => x.source !== "ai" && x.adgroupId && x.term && Number(x.clk) > 0).slice(0, READY_NEW_MAX))
+      items.push({ itemId: `pos:${k.adgroupId}|${k.term}`, op: "add_keyword", title: `'${k.term}' 키워드로 등록`, why: `손님이 실제로 검색해 ${Math.round(Number(k.clk))}번 클릭한 말입니다. 다른 업체 이름이면 등록하지 마세요`, save: 0 });
+    const left = items.filter((x) => !done.has(`${r.customer_id} ${x.itemId}`));
+    if (left.length) out.push({ c, items: left, save: left.reduce((a, x) => a + x.save, 0) });
+  }
+  return out.sort((a, b) => b.save - a.save || b.items.length - a.items.length);
+}
 // 기간 일수가 숫자가 아닌 리포트는 시작 · 끝 날짜로 다시 셈 (12-27: 분석 쪽 오류로 날짜 목록이 들어와 광고비 한도 계산이 0일로 됨)
 const fixDays = (rep) => (rep.period && !(typeof rep.period.days === "number" && rep.period.days > 0) ? { period: { ...rep.period, days: periodDays({ since: rep.period.since, until: rep.period.until }) } } : {});
 // 같은 오류로 고객이 읽는 문장에 "최근 ['2026-12-26', …]일" 처럼 날짜 목록이 그대로 들어간 것도 날 수로 바꿈.
@@ -2068,12 +2096,13 @@ export function seasonFactor(report, today = kstToday()) {
   return { mul, why };
 }
 // ---------- 심의 업종 ----------
-// 병원 · 의원 · 치과 · 한의원(의료광고 사전심의) · 건강기능식품 · 의료기기(표시 · 광고 심의) · 금융 · 대부 · 보험(광고 심의 · 금지 표현)은
+// 병원 · 의원 · 치과 · 한의원(의료광고 사전심의) · 건강기능식품 · 의료기기(표시 · 광고 심의) · 금융 · 대부 · 보험(광고 심의 · 금지 표현) · 변호사(변호사 광고 규정)는
 // AI 가 새 광고 문구를 자동 등록하지 않고(심의 받은 문구만 써야 함) 새 키워드도 자동 등록하지 않음. 입찰가 · 끄기 · 제외 키워드는 계속.
 // 업체 이름 · 업체명 키워드 · 광고 키워드 이름으로 자동 판단 (운영사가 고객 설정 '심의 업종'으로 직접 켜거나 끌 수 있음)
 const REGULATED = [
   ["의료", /병원|(?<!국회)의원|치과|한의원|한방병원|피부과|성형외과|성형수술|클리닉|정형외과|신경외과|안과|이비인후과|산부인과|비뇨|내과|소아과|재활의학|의료|임플란트|치아교정|라식|라섹|보톡스|필러|탈모치료|도수치료|건강검진|약국/],
   ["건강기능식품 · 의료기기", /건강기능식품|건기식|영양제|다이어트약|의료기기|보청기|콘택트렌즈/],
+  ["법률", /법무법인|법률사무소|변호사|로펌/],
   ["금융 · 대부 · 보험", /대출|대부업|카드론|햇살론|보험상품|보험가입|보험설계|실비보험|암보험|저축은행|투자자문|주식리딩|코인투자|코인 투자|가상자산/],
 ];
 export function regulatedOf(client, report = null) {

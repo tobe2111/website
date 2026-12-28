@@ -1257,6 +1257,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const origin = await publicOrigin(ctx);
   const on = clients.filter((c) => c.enabled);
   const urgentP = A.urgentOf(db).catch(() => new Map());
+  const readyP = early(A.readyOf(db, clients).catch(() => []));
   const wins = await winsP;
   // 문의 추적, 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
   const leadCounts = new Map();
@@ -1379,6 +1380,17 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">마지막 리포트 기준입니다. 그 뒤에 충전했거나 고친 고객도 다음 리포트까지는 보일 수 있습니다.</p>
     <ul class="ads-todo">${low.map((x) => soonRow(Number(x.u.stoppedDays) > 0 ? "멈춤" : chargeWords(x.u).empty ? "바닥" : Number(x.u.daysLeft) < 1 ? "오늘" : `${Math.floor(Number(x.u.daysLeft))}일 뒤`, x, `충전금 ${won(x.u.bizmoney)} 남음${Number(x.u.stoppedDays) > 0 ? ` · 광고가 ${Number(x.u.stoppedDays)}일째 안 나감` : ""} · 하루 광고비 ${won(x.u.avgCost)}`, balanceAsk(x.c, x.u, x.link))).join("")}
     ${rej.map((x) => soonRow("반려", x, String(x.u.title || "네이버 심사에서 반려된 광고가 있음"), reviewAsk(x.c, x.link, x.u))).join("")}</ul></section>` : "";
+  // 바로 적용할 수 있는 것: 리포트를 하나씩 열지 않고 여기서 누름 (추천이 쌓이기만 하고 아무도 적용하지 않던 것)
+  const ready = (await readyP).filter((x) => naverAdsReady(ctx.env) || x.c.naver_creds);
+  const READY_BTN = { bid_down: "낮추기", off: "끄기", add_keyword: "등록" };
+  const readyRow = (c, x) => `<li><div><b>${esc(x.title)}</b><span class="ads-sub2">${x.save > 0 ? `광고비 한 달 약 ${won(x.save)} 줄어듦 (어림) · ` : ""}${esc(x.why)}</span></div>
+      <button type="button" class="btn btn-primary btn-xs" style="margin-left:auto" data-ready-url="/super/ads/client/${esc(c.customer_id)}/apply" data-ready-id="${esc(x.itemId)}" data-ready-op="${esc(x.op)}" data-csrf="${esc(csrf)}" aria-label="${esc(`${c.name} ${x.title} ${READY_BTN[x.op]}`)}">${READY_BTN[x.op]}</button></li>`;
+  const readyN = ready.reduce((a, x) => a + x.items.length, 0);
+  const readyPanel = readyN ? `<section class="panel" id="ads-ready">
+    <h2 class="panel-title">바로 적용할 수 있는 것 <span class="badge badge-wait">${ready.length}곳 · ${readyN}개</span></h2>
+    <p class="panel-hint">누르면 네이버의 지금 값을 읽어 무엇이 어떻게 바뀌는지 먼저 보여 드리고, 확인을 눌러야 바뀝니다. 바꾼 것은 고객 리포트의 조치 기록에서 되돌릴 수 있습니다. 입찰가를 낮추면 광고로 오는 손님도 조금 줄 수 있습니다.</p>
+    ${ready.map((x, i) => `<details class="ads-help"${i ? "" : " open"}><summary><b>${esc(x.c.name)}</b> ${x.items.length}개${x.save > 0 ? ` · 광고비 한 달 약 ${won(x.save)} 줄어듦 (어림)` : ""}</summary>
+      <ul class="ads-todo">${x.items.map((it) => readyRow(x.c, it)).join("")}</ul></details>`).join("")}</section>` : "";
   // 오늘 손볼 곳, 고객마다 가장 급한 한 가지(높은 경고 · 끌 키워드 · 예산 옮기기 · 올릴 키워드). 광고비 큰 순서로 10곳
   const todoRows = [];
   const poolReps = await poolP;
@@ -1760,7 +1772,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${noPlanPanel}${haltPanel}${soonPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${noPlanPanel}${haltPanel}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}
