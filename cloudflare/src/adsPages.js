@@ -1118,6 +1118,14 @@ function marginsBlock(c) {
   </details>`;
 }
 
+// 이름이 로그인 아이디뿐인 고객: 문구에 이름을 못 쓰고 분석도 가게 이름을 모름. 플레이스에서 읽은 이름을 바로 쓰게
+function renameBlock(c, places) {
+  if (!places || !places.length || callName(c.name) !== callName("")) return "";
+  return `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/name" class="ads-small">
+    <input type="hidden" name="name" value="${esc(places[0])}" />플레이스 이름은 <b>${esc(places[0])}</b>입니다
+    <button class="btn btn-ghost btn-xs">이 이름으로 바꾸기</button></form>`;
+}
+
 // 추천 적중률 (지난 4주 검증), 운영사용
 function backtestBlock(c) {
   let b = null;
@@ -1500,7 +1508,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <div class="ads-client-id"><b class="ads-client-name">${esc(c.name)}</b>
           <span class="ads-client-tags"><span class="badge ${A.isManaged(c) ? "badge-ok" : "badge-muted"}">${A.isManaged(c) ? "AI 관리 켜짐" : "AI 관리 꺼짐"}</span>
           <span class="badge ${c.enabled ? "badge-ok" : "badge-muted"}">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}</span>${c.autopilot ? ' <span class="badge badge-ok">자동 운영</span>' : ""}${rk.length ? ` ${riskBadges(c)}` : ""}</span>
-          <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id ? ` · ${esc(c.login_id)}` : ""} · 고객번호 ${esc(c.customer_id)}</div></div>
+          <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id ? ` · ${esc(c.login_id)}` : ""} · 고객번호 ${esc(c.customer_id)}</div>
+          ${renameBlock(c, (urgent.get(String(c.customer_id)) || {}).places)}</div>
         <form method="post" action="/super/ads/client/${esc(c.customer_id)}/managed" class="inline-form ads-managed"
           title="켜면 매일 아침 8시에 이 고객 광고를 분석하고, 자동 운영이 켜져 있으면 광고를 손봅니다. 끄면 아침 실행에서 빠집니다 (메일 발송 설정과 따로)">
           <input type="hidden" name="on" value="${A.isManaged(c) ? "0" : "1"}" />

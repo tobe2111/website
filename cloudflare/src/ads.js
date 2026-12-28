@@ -159,6 +159,7 @@ export const getClientByToken = (db, token) => D.first(db, "SELECT * FROM ads_cl
 export async function urgentOf(db, now = Date.now()) {
   const rows = await D.all(db, `SELECT customer_id, updated_at,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.alerts') END AS alerts,
+    CASE WHEN json_valid(json) THEN json_extract(json, '$.placeNames') END AS places,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.setupPlan.items') END AS setup,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.offAds.review.total') END AS offs,
     CASE WHEN json_valid(json) THEN json_extract(json, '$.totals.cost') * 1.0 / NULLIF(json_extract(json, '$.totals.clk'), 0) END AS cpc,
@@ -170,7 +171,7 @@ export async function urgentOf(db, now = Date.now()) {
     if (!(now - Date.parse(r.updated_at) < 2 * DAY)) continue;      // 오래된 리포트의 잔액은 지금과 다름
     const al = list(r.alerts), bal = al.find((a) => a.type === "balance" && Number.isFinite(Number(a.daysLeft)));
     const rv = list(r.setup).find((x) => x.area === "광고 심사" && x.status === "todo") || null;
-    out.set(String(r.customer_id), { balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null, cpc: Number(r.cpc) || 0, terms: list(r.terms), week: Number(r.week) || 0,
+    out.set(String(r.customer_id), { balance: bal || null, stopped: al.find((a) => a.type === "stopped") || null, cpc: Number(r.cpc) || 0, terms: list(r.terms), week: Number(r.week) || 0, places: list(r.places).filter((x) => typeof x === "string"),
       review: rv && Number(r.offs) > 0 ? { ...rv, listed: true } : rv });     // listed: 리포트에 전체 목록이 있음
   }
   return out;
@@ -1088,9 +1089,11 @@ export async function superAdsExport(ctx) {
     const alias = `고객${i + 1}`;
     // 고객을 알아볼 수 있는 값: 통째로 같으면 별칭으로. 숫자(고객번호 · 전화)는 통째로 같을 때만, 금액 속 숫자를 건드리지 않게.
     // 글자 이름은 4자 이상이고 숫자만이 아닐 때만 문장 속에서도 바꿈 (짧은 이름이 '원목가구' 같은 키워드를 망가뜨리지 않게)
-    const exact = new Set([c.name, c.naver_name, c.login_id, c.email, c.phone, c.token, c.customer_id, c.meta_account_id, c.google_customer_id]
+    const rep = reports.get(c.customer_id), repData = rep ? parse(rep.json) : null;
+    const shops = (Array.isArray(repData && repData.placeNames) ? repData.placeNames : []).map(String);     // 플레이스에서 읽은 가게 이름도 이름
+    const exact = new Set([...shops, c.name, c.naver_name, c.login_id, c.email, c.phone, c.token, c.customer_id, c.meta_account_id, c.google_customer_id]
       .map((v) => String(v || "").trim()).filter(Boolean));
-    const inner = [c.name, c.naver_name, c.login_id, c.email]
+    const inner = [...shops, c.name, c.naver_name, c.login_id, c.email]
       .map((v) => String(v || "").trim()).filter((v) => v.length >= 4 && !/^\d+$/.test(v)).sort((x, y) => y.length - x.length);
     const scrub = (v, key) => {
       if (Array.isArray(v)) return v.map((x) => scrub(x, key));
@@ -1111,7 +1114,6 @@ export async function superAdsExport(ctx) {
       if (c.customer_id && r.includes(String(c.customer_id))) r = r.replace(new RegExp(`(^|\\D)${String(c.customer_id)}(?!\\d)`, "g"), `$1${alias}`);
       return r;
     };
-    const rep = reports.get(c.customer_id);
     const row = {
       alias,
       settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, organic: c.organic, minClicks: c.min_clicks, vat: !!c.vat,
@@ -1123,7 +1125,7 @@ export async function superAdsExport(ctx) {
         diag: parse(c.last_diag), tracking: parse(c.last_tracking), backtest: parse(c.last_backtest) },
       history: (hist.get(c.customer_id) || []).map(({ customer_id, ...r }) => r),
       actions: (acts.get(c.customer_id) || []).slice(0, 2000).map(({ customer_id, ...a }) => ({ ...a, before_json: parse(a.before_json), apply_json: parse(a.apply_json) })),
-      report: rep ? { updatedAt: rep.updated_at, data: parse(rep.json) } : null,
+      report: rep ? { updatedAt: rep.updated_at, data: repData } : null,
       monthly: (months.get(c.customer_id) || []).map((m) => ({ month: m.month, data: parse(m.json) })),
     };
     out.push(scrub(row));
@@ -3737,6 +3739,16 @@ export async function superAdsAutopilotPause(ctx) {
 }
 
 // 고객 카드의 'AI 관리' 켜기 · 끄기, 끄면 매일 아침 분석 · 자동 운영에서 빠짐 (메일 발송 설정은 그대로)
+// 이름이 로그인 아이디로만 등록된 고객: 플레이스에서 읽은 가게 이름으로 한 번에 바꿈 (다른 설정은 건드리지 않음)
+export async function superAdsRename(ctx) {
+  const c = await getClient(ctx.db, ctx.params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const name = cap(String((ctx.form && ctx.form.get("name")) || "").trim(), 100);
+  if (!name) return back(`${HERE}#c-${c.customer_id}`, "이름이 비어 있습니다.", true);
+  await D.run(ctx.db, "UPDATE ads_clients SET name=? WHERE customer_id=?", name, c.customer_id);
+  await audit(ctx, "광고고객이름", `고객번호 ${c.customer_id}`);
+  return back(`${HERE}#c-${c.customer_id}`, `표시 이름을 '${name}'(으)로 바꿨습니다. 고객 리포트와 메일, 보낼 문구에 이 이름이 쓰입니다.`);
+}
 export async function superAdsManaged(ctx) {
   const c = await getClient(ctx.db, ctx.params.id);
   if (!c) return back(HERE, "없는 고객입니다.", true);
