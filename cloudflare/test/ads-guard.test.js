@@ -1754,3 +1754,26 @@ test("예산 옮기기 되돌리기: 줄인 쪽이 역효과면 받은 쪽부터
     else { assert.deepEqual([st["cmp-a"].dailyBudget, st["cmp-b"].dailyBudget], [17000, 30000], JSON.stringify(r)); assert.ok(r.skipped.some((x) => /한쪽만 되돌리면/.test(x.reason)), JSON.stringify(r)); }
   }
 });
+
+test("막힌 항목이 앞자리를 차지해도 뒤의 후보 차례가 옴: 진 문구 끄기 · 예산 올리기", async () => {
+  const day = 86400000, ids = Array.from({ length: 7 }, (_, i) => `nad-q${i}`), camps = ["cmp-q0", "cmp-q1", "cmp-q2"];
+  await A.syncClients(env.DB, [{ id: "5301", name: "지어낸 가게" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, managed=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5301'");
+  const store = { groupAds: [{ nccAdId: "nad-win" }] };
+  for (const id of ids) store[id] = { nccAdId: id, nccAdgroupId: "grp-q", userLock: false };
+  for (const id of camps) store[id] = { nccCampaignId: id, dailyBudget: 10000, useDailyBudget: true };
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", totals: { cost: 2800000, profit: 900000 }, settings: { step: 0.1 }, alerts: [],
+    period: { since: new Date(Date.now() - 28 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 }, items: [],
+    campaigns: camps.map((id) => ({ id, campaignId: id, name: id, verdict: "증액", cost: 280000 })),
+    adTests: ids.map((id) => ({ adgroupId: "grp-q", loserAdId: id, loser: id, campaign: "c" })),
+    budgetLimited: camps.map((id) => ({ campaignId: id, campaign: id, budget: 10000, verdict: "증액", steady: true })) };
+  await A.saveReport(env.DB, "5301", rep, JSON.stringify(rep));
+  // 앞의 다섯 문구와 두 캠페인은 자동 운영이 바꾼 뒤 사람이 직접 되돌려 둔 것
+  for (const id of [...ids.slice(0, 5), ...camps.slice(0, 2)]) await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5301','naver',?,?,'ad','c','','',?,'{}','auto','off',1,?)`, id, id, new Date(Date.now() - 10 * day).toISOString(), JSON.stringify({ driftAt: new Date(Date.now() - 9 * day).toISOString(), drift: 0 }));
+  const c = await A.getClient(env.DB, "5301"), o = { fetchImpl: naverMock(store).fn };
+  const ab = await runAP(envKeys, env.DB, c, "abtest", o, "2026-11-30");
+  assert.deepEqual(ab.done.map((x) => x.name), ["진 문구: nad-q5", "진 문구: nad-q6"], JSON.stringify(ab));
+  const b = await runAP(envKeys, env.DB, c, "budget", o, "2026-11-30");
+  assert.deepEqual(b.done.map((x) => x.name), ["cmp-q2"], JSON.stringify(b));
+});

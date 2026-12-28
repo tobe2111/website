@@ -217,6 +217,9 @@ export const createKeywords = (env, cid, adgroupId, list, opts = {}) =>
 export const createTextAd = (env, cid, adgroupId, { headline, description, url }, opts = {}) =>
   naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: "TEXT_45", nccAdgroupId: adgroupId,
     ad: { headline, description, pc: { final: url }, mobile: { final: url } } } });
+// 문구 하나 지우기 (자리가 찼을 때 AI 가 만들고 스스로 끈 문구만, ads.js 의 dropLostAd)
+export const deleteAd = (env, cid, adId, opts = {}) => (!/^nad-/.test(String(adId || "")) || !NAVER_ID.test(String(adId)) ? Promise.resolve(badId(adId))
+  : naverCall(env, cid, "DELETE", `/ncc/ads/${adId}`, opts));
 export const deleteCampaign = (env, cid, campaignId, opts = {}) => (!NAVER_ID.test(String(campaignId || "")) ? Promise.resolve(badId(campaignId))
   : naverCall(env, cid, "DELETE", `/ncc/campaigns/${campaignId}`, opts));
 

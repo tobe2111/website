@@ -18,7 +18,7 @@ import { getLive, liveAlerts, saveLive } from "./adsLive.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
-import { naverAdsReady, naverCall, listInGroup, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, adLikeBody, levelOf, sealCreds, openCreds, listExtensions, createExtension, extBody, extTextOk, hasExtKind, EXT_KINDS,
+import { naverAdsReady, naverCall, listInGroup, getObject, putObject, deleteAd, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, adLikeBody, levelOf, sealCreds, openCreds, listExtensions, createExtension, extBody, extTextOk, hasExtKind, EXT_KINDS,
   listChannels, createCampaign, createAdgroup, createKeywords, createTextAd, deleteCampaign } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
@@ -525,7 +525,7 @@ export function shadowPlan(report, client) {
     }
     return out.slice(0, SHADOW_MAX_PER_DAY);
   }
-  for (const p of stopPlan(report, client).plan) out.push({ itemId: p.itemId, op: "off", name: p.name });
+  for (const p of stopPlan(report, client).plan.slice(0, AUTO_LIMIT.stop)) out.push({ itemId: p.itemId, op: "off", name: p.name });
   const offIds = new Set(out.map((x) => x.itemId));
   for (const i of Array.isArray(report.items) ? report.items : []) {
     if (!i || !/^nkw-/.test(String(i.id ?? "")) || offIds.has(String(i.id))) continue;
@@ -1716,7 +1716,7 @@ export async function superAdsAlimtalk(ctx) {
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
-  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "확장소재 등록", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤", setup_create: "세팅안으로 새로 만듦" };
+  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "확장소재 등록", add_ad: "새 광고 문구 추가", del_ad: "진 문구 지움", device_weight: "기기 입찰 가중치 낮춤", setup_create: "세팅안으로 새로 만듦" };
 // 기기 입찰 가중치, 네이버 API 명세(ncc-heroes-ncc.json): PUT /ncc/adgroups/{id}?fields=networkBidWeight, 10~500%
 const WEIGHT_FIELD = { PC: "pcNetworkBidWeight", MOBILE: "mobileNetworkBidWeight" };
 const WEIGHT_MIN = 10;
@@ -2371,6 +2371,28 @@ async function sweepRejected(env, db, client, opts, ops) {
   }
   return { texts, notes };
 }
+// 네이버 문구 자리(반응형 3 · 단일형 5)가 다 찬 광고그룹에서 자리 하나를 비움 (12-28 사용자 허락).
+// 지우는 것은 되살릴 수 없으므로: 자동 운영이 만들었고, 자동 운영이 져서 껐고, 끈 지 4주가 지났고, 네이버에서 지금도 꺼져 있는 것만. 한 번에 하나.
+// 돌려주는 값: null = 지울 것이 없음
+const LOST_AD_DAYS = 28;
+async function dropLostAd(env, db, client, gid, report, opts) {
+  const parse = (a) => { try { return JSON.parse(a.apply_json || "{}") || {}; } catch { return {}; } };
+  const made = await D.all(db, "SELECT item_name, campaign, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op='add_ad' AND applied=1 AND undone_at='' ORDER BY id", client.customer_id);
+  for (const m of made) {
+    const ap = parse(m), id = String(ap.objId || "");
+    if (!id || String(ap.adgroupId || "") !== gid) continue;
+    const acts = await D.all(db, "SELECT op, by_who, done_at, undone_at, apply_json FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 ORDER BY id DESC", client.customer_id, id), last = acts[0];
+    if (!last || last.op !== "off" || acts.some((x) => x.by_who !== "auto" || x.undone_at || parse(x).driftAt)) continue;      // 사람이 한 번이라도 손댔거나 다시 켠 문구는 지우지 않음
+    if (!(Date.now() - Date.parse(last.done_at) > LOST_AD_DAYS * DAY)) continue;
+    const got = await getObject(env, client.customer_id, "ad", id, opts).catch(() => null);
+    if (!got || !got.ok || !got.data || got.data.nccAdId !== id || got.data.nccAdgroupId !== gid || fieldValue(got.data, "userLock") !== 1) continue;      // 사람이 다시 켰거나 이미 지움
+    const r = await applyLogged(db, client, { by: "auto", itemId: id, name: m.item_name, level: "ad", campaign: m.campaign, op: "del_ad", stats: {}, report,
+      apply: { level: "ad", objId: id, adgroupId: gid, text: got.data.ad || null, assets: (Array.isArray(got.data.assets) ? got.data.assets : []).map((x) => [x && x.linkType, x && x.assetData && x.assetData.text]) } },
+      () => deleteAd(env, client.customer_id, id, opts));
+    return r.ok ? { ok: true, name: m.item_name } : { name: m.item_name, error: r.error || "진 문구를 지우지 못함" };
+  }
+  return null;
+}
 const COPY_TEST_DAYS = 28, MAX_GROUP_ADS = 4;   // 새 문구는 그룹마다 4주에 하나 · 문구 4개까지
 const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2, stop: 10 };
 // '중단 검토'(어떤 입찰가로도 이익이 안 나는) 키워드를 자동 운영이 그대로 두면, 시뮬레이션(못 본 30개 계정 × 2개 시장)에서
@@ -2459,7 +2481,7 @@ export function stopPlan(report, client = null, shop = AUTO_SHOPPING_VERIFIED, s
   const loss = items.filter((i) => i.verdict === "중단 검토").reduce((s, i) => s + (Number(i.cost) || 0), 0);   // 대조군·광고그룹 포함
   if (total > 0 && loss / total > STOP_MAX_SHARE)
     return { plan: [], reason: "손해 키워드가 광고비의 절반이 넘어 전환 추적부터 확인해야 함, 끄지 않음" };
-  const plan = cand.sort((a, b) => (Number(a.profit) || 0) - (Number(b.profit) || 0)).slice(0, AUTO_LIMIT.stop)
+  const plan = cand.sort((a, b) => (Number(a.profit) || 0) - (Number(b.profit) || 0))
     .map((i) => ({ itemId: String(i.id), op: "off", name: String(i.name || "") }));
   return { plan, reason: "" };
 }
@@ -2758,6 +2780,19 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     skipped.push({ name, reason: (r && r.error) || "적용 실패" });
     return false;
   };
+  // 후보를 앞에서부터 '성공한 것이 limit 개가 될 때까지'. 예전엔 앞 limit 개만 잘라 놓고 시도해서, 이번 주에 이미 바꿨거나 사람이 되돌린 항목이
+  // 그 자리를 계속 차지하면 뒤의 후보는 영영 차례가 오지 않았음 (12-28, 제외 키워드 30개 중 10개만 등록되던 것에서 발견)
+  const runUpTo = async (list, limit, pick) => {
+    let ok = 0, tried = 0, rest = 0;
+    for (const x of list) {
+      if (ok >= limit || tried >= limit * 3 || authFail) break;
+      const [id, op, name] = pick(x);
+      if (await recentlyApplied(db, client.customer_id, id, true)) { rest++; continue; }
+      tried++;
+      if (await run(id, op, name) === true) ok++;
+    }
+    if (rest && !tried) skipped.push({ name: "오늘", reason: `후보 ${rest}개 모두 최근에 바꿨거나 사람이 직접 바꿔 쉬는 중` });
+  };
   if (task === "undo") {
     await settleUncertain(env, db, client, o).catch(() => {});
     for (const d of await driftCheck(env, db, client, o))
@@ -2820,11 +2855,10 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : holdSales ? { plan: [], reason: holdSales } : stopPlan(report, client, !!(opts.verified && opts.verified.shop), await learnedStrict(db));
     const anyStop = [...(report.items || []), ...(report.shoppingProducts || [])].some((i) => i && i.verdict === "중단 검토");
     if (sp.reason && (anyStop || report.mode === "efficiency")) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
-    for (const p of sp.plan) await run(p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`);
+    await runUpTo(sp.plan, AUTO_LIMIT.stop, (p) => [p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`]);
     return { ok: true, done, skipped, remaining: r.remaining, planned: r.planned };
   } else if (task === "abtest") {
-    for (const t of (Array.isArray(report.adTests) ? report.adTests : []).filter((t) => t && t.loserAdId).slice(0, AUTO_LIMIT.abtest))
-      await run(String(t.loserAdId), "off", `진 문구: ${t.loser || ""}`);
+    await runUpTo((Array.isArray(report.adTests) ? report.adTests : []).filter((t) => t && t.loserAdId), AUTO_LIMIT.abtest, (t) => [String(t.loserAdId), "off", `진 문구: ${t.loser || ""}`]);
   } else if (task === "negatives") {
     // 자동 등록은 '살 사람이 아닌 말'(무료·알바 …)이 든 검색어만. '성과 나쁜 그룹의 검색어'는 검색어별 구매 수를 몰라
     // 잘 팔리는 검색어까지 영영 막을 수 있어 사람이 보고 정한다. (kind 가 없는 옛 리포트는 이유 문구로 가림)
@@ -2865,9 +2899,14 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       else skipped.push({ name: first.term, reason: "등록했다는데 네이버 제외 키워드 목록에서 보이지 않음, 자동 등록은 계속 잠가 둠 (대시보드 조치 기록에서 확인)" });
       return { ok: true, done, skipped, verifiedNow: !!seen };
     }
-    for (const n of cands.slice(0, AUTO_LIMIT.negatives))
-      { if (isBrandKeyword(n.term, client)) { skipped.push({ name: n.term, reason: "업체명이 든 검색어라 막지 않음" }); continue; }
-        await run(`neg:${n.adgroupId}|${n.term}`, "negative", n.term); }
+    // 한 번 등록한 말은 다시 등록하지 않음 (등록 전에 쓴 돈이 7일 동안 보고서에 남아 후보로 계속 올라옴, 사람이 되돌린 것은 막지 말라는 뜻)
+    const had = new Set((await D.all(db, "SELECT DISTINCT item_id FROM ads_actions WHERE customer_id=? AND op='negative' AND applied=1", client.customer_id)).map((x) => x.item_id));
+    const fresh = [];
+    for (const n of cands.filter((x) => !had.has(`neg:${x.adgroupId}|${x.term}`))) {
+      if (isBrandKeyword(n.term, client)) skipped.push({ name: n.term, reason: "업체명이 든 검색어라 막지 않음" });
+      else fresh.push(n);
+    }
+    await runUpTo(fresh, AUTO_LIMIT.negatives, (n) => [`neg:${n.adgroupId}|${n.term}`, "negative", n.term]);
   } else if (task === "copy") {
     const reg = regulatedOf(client, report);
     if (reg) return { ok: true, done, skipped: [{ name: "AI 새 문구", reason: `${reg}, 광고 문구는 사전 심의가 필요해 AI 가 자동으로 등록하지 않음 (추천만)` }] };
@@ -2889,7 +2928,12 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       const gid = String(ac.adgroupId || "");
       if (gid && testing.has(gid)) { skipped.push({ name: ac.headline || ac.adId, reason: "앞서 넣은 새 문구가 아직 겨루는 중" }); continue; }
       if (Number(ac.groupAds) >= MAX_GROUP_ADS) { skipped.push({ name: ac.headline || ac.adId, reason: `이 광고그룹 문구가 이미 ${MAX_GROUP_ADS}개 이상` }); continue; }
-      if (ac.slotsFull) { skipped.push({ name: ac.headline || ac.adId, reason: "이 광고그룹에 네이버가 받는 문구 자리가 다 참 (꺼 둔 문구도 자리를 차지), 안 쓰는 문구를 지우면 새 문구를 시험함" }); continue; }
+      if (ac.slotsFull && gid) {
+        const del = await dropLostAd(env, db, client, gid, report, o);
+        if (del && del.ok) { done.push({ name: del.name, op: "del_ad" }); continue; }      // 빈자리에 넣을 새 문구는 다음 리포트에서
+        if (del) { skipped.push({ name: del.name, reason: del.error }); continue; }
+      }
+      if (ac.slotsFull) { skipped.push({ name: ac.headline || ac.adId, reason: "이 광고그룹에 네이버가 받는 문구 자리가 다 참 (꺼 둔 문구도 자리를 차지), AI 가 만들어 진 문구는 끈 지 4주 뒤 스스로 지움, 사람이 만든 것은 직접 지워야 함" }); continue; }
       const k = ac.suggestions.findIndex((x) => x && x.headline && !bad.texts.has(String(x.headline)));
       if (k < 0 || k > 9) { skipped.push({ name: ac.headline || ac.adId, reason: "제안이 모두 전에 반려된 문구라 새 제안을 기다림" }); continue; }
       await run(`copy:${ac.adId}|${k}`, "add_ad", ac.suggestions[k].headline);
@@ -3024,11 +3068,9 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 매출을 세지 못하는 계정은 '손해'도 알 수 없음, 예산을 줄이지도 늘리지도 않음
     if (report.mode === "efficiency") return { ok: true, skipped: effWhy(report) + " 예산을 바꾸지 않음", done: [] };
     // 손해 나는데 예산에 늘 걸리는 캠페인은 예산을 줄임 (광고비를 줄이는 쪽이라 계정 흑자 여부와 상관없이)
-    for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "중단 검토" && x.steady === true).slice(0, AUTO_LIMIT.budget))
-      await run(String(b.campaignId), "budget_down", b.campaign || "");
+    await runUpTo((Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "중단 검토" && x.steady === true), AUTO_LIMIT.budget, (b) => [String(b.campaignId), "budget_down", b.campaign || ""]);
     if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, done, skipped: [...skipped, { name: "예산 올리기", reason: "계정이 흑자일 때만 예산을 올림" }] };
-    for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액" && x.steady === true /* 최근 7일도 늘 모자란 곳만 */).slice(0, AUTO_LIMIT.budget))
-      await run(String(b.campaignId), "budget_up", b.campaign || "");
+    await runUpTo((Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액" && x.steady === true /* 최근 7일도 늘 모자란 곳만 */), AUTO_LIMIT.budget, (b) => [String(b.campaignId), "budget_up", b.campaign || ""]);
   }
   if (IDLE_REASON[task] && !done.length && !skipped.length) skipped.push({ name: "오늘", reason: IDLE_REASON[task] });
   return { ok: true, done, skipped };
@@ -3604,6 +3646,7 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   if (!(opts.trialOff && a.op === "add_keyword") && Date.now() - Date.parse(a.done_at) > UNDO_DAYS * DAY) return { error: `적용한 지 ${UNDO_DAYS}일이 지나 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요.` };
   let ap = {};
   try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+  if (a.op === "del_ad") return { error: "지운 문구는 되살릴 수 없습니다. 필요하면 네이버 광고시스템에서 새로 등록해 주세요.", manual: [a.item_name] };
   if (a.op === "negative") return undoNegative(env, db, client, a, ap, opts);
   if (a.op === "setup_create") {
     // 세팅안으로 만든 캠페인은 끄는 대신 통째로 지움 (광고그룹 · 키워드 · 문구도 함께)
