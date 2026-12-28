@@ -32,11 +32,21 @@ test("멈춘 광고: 오늘 다시 나가면 멈춤이 아니고, 충전만 됐�
   const [ask] = asksOf({}, { win: { stopped: 5 }, urgent: { stopped: c.alerts[0] } });
   assert.match(ask.text, /충전하신 것은 확인했습니다/); assert.doesNotMatch(ask.text, /충전하시면|7일치 충전액/);
 });
+test("아침에는 넉넉했는데 낮에 빨리 줄어든 고객도 찾는다", () => {
+  const days = (...n) => n.map((cost, i) => ({ date: `2026-12-2${i}`, cost })), week = days(10000, 0, 10000, 10000);
+  const f = (biz, cost, d = week) => liveAlerts([], row(biz, cost), T0, d).alerts;
+  assert.deepEqual([f(20000, 3000)[0].daysLeft, f(20000, 3000)[0].avgCost], [2, 10000]);
+  assert.equal(f(20000, 40000)[0].daysLeft, 0.5);      // 오늘 벌써 네 배를 씀
+  assert.deepEqual(f(30000, 3000), []); assert.deepEqual(f(100, 0, days(10000, 0)), []); assert.deepEqual(f(100, 0, null), []); assert.deepEqual(f(null, 5000), []);
+  assert.deepEqual(liveAlerts([{ ...stop, cause: "off" }], row(100, 0), T0, week).alerts.map((a) => a.type), ["stopped"]);
+  const l = liveReport({ generatedAt: T0, alerts: [], daily: week, plan: [{ id: "x" }] }, row(5000, 3000)).report;
+  assert.equal(l.plan[0].title, "비즈머니 충전, 잔액 5,000원"); assert.match(l.plan[0].why, /하루치가 안 됩니다\. 오늘 안에 광고가 멈출/); assert.equal(l.plan.length, 2);
+});
 test("고객 리포트: 풀린 할 일만 빠진다", () => {
   const rep = { generatedAt: T0, alerts: [low, { type: "spike" }], plan: [{ id: "money:bizmoney", title: "비즈머니 충전, 잔액 2,000원" }, { id: "x" }] };
   const l = liveReport(rep, row(50000)); assert.deepEqual(l.report.plan, [{ id: "x" }]); assert.deepEqual(l.report.alerts, [{ type: "spike" }]);
   assert.equal(liveReport(rep, row(15000)).report.plan[0].title, "비즈머니 충전, 잔액 15,000원");
-  assert.equal(liveReport(rep, row(1900)).report, rep); assert.equal(liveReport(null, row(1)).report, null);
+  assert.equal(liveReport(rep, row(1900)).report.plan[0].title, "비즈머니 충전, 잔액 1,900원"); assert.equal(liveReport(rep, row(2000)).report, rep); assert.equal(liveReport(null, row(1)).report, null);
 });
 test("이어진 흐름: 넘겨받은 값으로 연락할 고객에서 빠진다", async () => {
   const e = makeEnv(); await ensureSchema(e.DB);

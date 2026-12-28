@@ -82,7 +82,7 @@ export async function channelRows(db, now = Date.now()) {
     const ch = (rep && rep.channels) || {}, known = Number(c.margin_confirmed) === 1, link = `/super/ads#c-${c.customer_id}`;
     let google = gCell;
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
-    const track = A.trackState(c, now), naver = cellOf(rep && { ...rep, alerts: liveAlerts(rep.alerts, live[String(c.customer_id)], rep.generatedAt).alerts }, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
+    const track = A.trackState(c, now), naver = cellOf(rep && { ...rep, alerts: liveAlerts(rep.alerts, live[String(c.customer_id)], rep.generatedAt, rep.daily).alerts }, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
     if (naver && naver.why === "마진 확인 전" && c.margin_unknown) naver.why = "마진율 모름으로 표시됨";      // 이미 모른다고 한 고객에게 또 묻지 않는다
     if (naver) { naver.track = track.key; naver.askCalls = track.key === "platform" && naver.cost > 0 && !called.has(String(c.customer_id)) && !(idleDays(rep.daily) >= A.CALL_IDLE); }
     let meta = mCell;
