@@ -21,6 +21,7 @@ export function asksOf(c, { win = null, urgent = null, months = null } = {}) {
   const low = bal && !stop, gone = low ? Number(bal.stoppedDays) || 0 : 0;
   if (stop || gone) {
     const why = cause === "balance" || gone ? "광고 충전금(비즈머니)이 거의 남지 않아 멈춘 것으로 보입니다. 충전하시면 다시 나갑니다."
+      : cause === "charged" ? "충전하신 것은 확인했습니다. 그런데도 나가지 않으니, 꺼 둔 캠페인이 있는지 확인해 주세요."
       : cause === "off" ? "켜져 있는 광고가 하나도 없습니다." : "충전금(비즈머니)이 떨어졌거나 광고가 꺼진 것일 수 있습니다.";
     const lost = haltWords(stop ? A.haltFacts(win, u.stopped, u.cpc) : { dayCost: bal.avgCost, cpc: u.cpc, charge: true });
     out.push({ k: `광고 ${stop || gone}일째 멈춤`, hot: true, text: `네이버 광고가 ${stop || gone}일째 나가지 않고 있습니다. ${why}${lost ? ` ${lost}` : ""} 일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
@@ -74,6 +75,7 @@ ${list.every((a) => a.k === INTRO) ? "궁금한 점은 이 메시지에 답장 �
 export async function contactList(db, clients, now = Date.now(), chan = []) {
   const [wins, urgent, clicks] = await Promise.all([A.costWindows(db).catch(() => new Map()), A.urgentOf(db, now).catch(() => new Map()),
     D.all(db, "SELECT customer_id AS id, CASE WHEN json_valid(json) THEN json_extract(json,'$.totals.clk') END AS n FROM ads_reports").then((l) => new Map(l.map((x) => [String(x.id), Number(x.n) || 0]))).catch(() => new Map())]);
+  A.dropResumed(wins, urgent);
   const rows = await Promise.all(clients.map(async (c) => {
     const id = String(c.customer_id), plat = c.last_at && Number(c.last_cost) > 0 && A.trackState(c, now).key === "platform";
     const asks = asksOf(c, { win: wins.get(c.customer_id), urgent: urgent.get(id), months: plat ? await A.callMonths(db, id, now).catch(() => null) : null });

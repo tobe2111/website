@@ -8,6 +8,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
+import { getLive, liveAlerts } from "./adsLive.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { contactList, contactPanel } from "./contactPlan.js";
@@ -69,6 +70,7 @@ export async function channelRows(db, now = Date.now()) {
     if (lead && lead.recent > 0) { c.counted = lead.recent; c.why = `문의 · 신청 ${lead.recent}건`; }
     return c;
   };
+  const live = await getLive(db).catch(() => ({}));
   // 고객마다 리포트를 차례로 읽으면 고객 수만큼 기다림이 쌓인다(12곳이면 12번). 모두 한꺼번에 읽고, 순서는 그대로 둔다.
   const perClient = await Promise.all(clients.slice(0, 300).map(async (c) => {
     const gid = G.digits(c.google_customer_id || ""), mid = M.digits(c.meta_account_id || "");
@@ -80,7 +82,7 @@ export async function channelRows(db, now = Date.now()) {
     const ch = (rep && rep.channels) || {}, known = Number(c.margin_confirmed) === 1, link = `/super/ads#c-${c.customer_id}`;
     let google = gCell;
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
-    const track = A.trackState(c, now), naver = cellOf(rep, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
+    const track = A.trackState(c, now), naver = cellOf(rep && { ...rep, alerts: liveAlerts(rep.alerts, live[String(c.customer_id)], rep.generatedAt).alerts }, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
     if (naver && naver.why === "마진 확인 전" && c.margin_unknown) naver.why = "마진율 모름으로 표시됨";      // 이미 모른다고 한 고객에게 또 묻지 않는다
     if (naver) { naver.track = track.key; naver.askCalls = track.key === "platform" && naver.cost > 0 && !called.has(String(c.customer_id)) && !(idleDays(rep.daily) >= A.CALL_IDLE); }
     let meta = mCell;
