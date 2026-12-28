@@ -1,6 +1,10 @@
 {
  "targets": [
   {
+   "kw": "3d프린팅 견적 계산기",
+   "url": "/3d-tools/size-quote/"
+  },
+  {
    "kw": "피규어 제작 업체",
    "url": "/blog/2026-12-28-figure-making-company-guide/",
    "vol": 90

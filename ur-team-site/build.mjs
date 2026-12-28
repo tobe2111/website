@@ -642,7 +642,7 @@ const askAlt = (en) => `<p class="qform__alt">${en ? "Rather not type?" : "글�
 const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post__cta post__cta--p3" id="${id}">
       <div class="post__cta-tx"><b>${title}</b>
         <p>${text} 영업일 기준 1일 안에 연락드려요.</p>
-        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a></p></div>
+        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a>${from === "3D프린팅 견적 계산기" ? "" : `<br>파일이 없다면 <a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a>`}</p></div>
       <form class="qform" method="post" action="${esc(site.form?.endpoint || "#")}" data-lead novalidate>
         <input type="hidden" name="message" value="">
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
@@ -713,9 +713,11 @@ const p3PageAsk = (html, name) => {
 };
 // 무료 3D 도구(뷰어 · 변환기 · 도구): 끝에 있던 '견적 받기' 단추 상자를 그 자리에서 바로 적는 짧은 문의 칸으로 바꾼다
 const p3ToolAsk = (html, name) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
-  `<section class="sec sec--light"><div class="wrap">` + p3Ask({ id: "inq", title: "이 모델, 실물로 만들어 드릴까요?", text: "크기와 개수만 적어 주세요. 파일을 함께 올리시면 만들 수 있는지, 고칠 곳이 있는지 먼저 확인하고 금액을 알려 드립니다.",
-    hint: "예: 지금 연 파일을 높이 10cm로 2개, 흰색으로. 책상 위에 둘 거예요", from: esc(name), fromKey: "보고 온 페이지" }) + `</div></section>
-<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-p3tool/.test(html) ? "3D 모델, 실물로 만들어 드릴까요?" : "만들고 싶은 물건이 있으세요?"}</b></p><a class="btn btn--blue" href="#inq">견적 문의하기</a><button type="button" class="ask-bar__x" data-ask-x aria-label="닫기">×</button></div>`);
+  `<section class="sec sec--light"><div class="wrap">` + p3Ask({ id: "inq", ...(/data-est>/.test(html) // 크기만 넣는 견적 계산기: 파일이 아니라 사진 · 스케치로 묻는 손님
+    ? { title: "사진이나 스케치로 정확한 견적을 받아 보세요", text: "만들고 싶은 물건의 사진이나 손그림을 붙여 주세요. 실제 모양을 보고 3D 모델링부터 출력까지 금액을 나눠 알려 드립니다.", hint: "예: 서랍 손잡이가 부러졌어요. 8 × 3 × 2 cm, 2개" }
+    : { title: "이 모델, 실물로 만들어 드릴까요?", text: "크기와 개수만 적어 주세요. 파일을 함께 올리시면 만들 수 있는지, 고칠 곳이 있는지 먼저 확인하고 금액을 알려 드립니다.", hint: "예: 지금 연 파일을 높이 10cm로 2개, 흰색으로. 책상 위에 둘 거예요" }),
+     from: esc(name), fromKey: "보고 온 페이지" }) + `</div></section>
+<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : /data-est>/.test(html) ? "section.est" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-p3tool/.test(html) ? "3D 모델, 실물로 만들어 드릴까요?" : "만들고 싶은 물건이 있으세요?"}</b></p><a class="btn btn--blue" href="#inq">견적 문의하기</a><button type="button" class="ask-bar__x" data-ask-x aria-label="닫기">×</button></div>`);
 
 function renderRaw(raw, file, route, lang, post, hub) {
   const { meta, body: rawBody } = metaOf(raw, file);
@@ -870,7 +872,7 @@ function topicSection([topic, pickFn], lang) {
 // (2026-12-20 서치콘솔 '크롤링됨-미색인' · '발견됨-미색인' 줄이기 — 도구 ↔ 글 ↔ 서비스가 서로 이어지게)
 const TOOL_TOPIC = [
   [/step|iges/, /step|stp|iges|cad/i], [/3mf/, /3mf/i], [/obj/, /obj/i], [/glb|gltf/, /glb|gltf|obj-vs/i], [/ply|off|amf/, /stl-file-format|file-format|obj-vs/i],
-  [/split-zip|stl-reduce/, /polygon|file-size|split|용량/i], [/print-time/, /print-time|weight|filament|무게|필라멘트|-cost-|\bpla\b/i], [/filament|weight/, /weight|filament|무게|필라멘트|-cost-|\bpla\b/i],
+  [/split-zip|stl-reduce/, /polygon|file-size|split|용량/i], [/print-time/, /print-time|weight|filament|무게|필라멘트|-cost-|\bpla\b/i], [/size-quote/, /-cost-|비용|견적|업체|외주/i], [/filament|weight/, /weight|filament|무게|필라멘트|-cost-|\bpla\b/i],
   [/wall-thickness/, /wall-thickness|wall-count|벽 두께|modeling-guide/i],
   [/stl-repair|stl-check/, /repair|error|check|오류/i], [/stl-resize/, /resize|scale|크기/i], [/stl-split/, /split|large|분할/i],
   [/keychain|qr/, /keychain|키링|name|명판/i], [/lithophane/, /lithophane|리토판/i], [/fit-tolerance/, /tolerance|fit|공차/i],
@@ -964,7 +966,7 @@ function postSvc2(slug, first) {
 function postTools(lang, slug) {
   const EN = lang === "en", pm = !EN && POST_MODELS[slug], sv = postSvc(lang, slug), s2 = EN ? null : postSvc2(slug, sv);
   const tools = EN ? [["/en/3d-viewer/", "Free 3D viewer"], ["/en/3d-viewer/step/", "STEP viewer"], ["/en/3d-converter/step-to-stl/", "STEP to STL"], ["/en/3d-tools/print-weight/", "Print weight calculator"], ["/en/3d-tools/filament-calculator/", "Filament calculator"], ["/en/3d-converter/split-zip/", "STL compressor"]]
-    : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/print-weight/", "무게 · 견적 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
+    : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/size-quote/", "크기로 보는 견적 계산기"], ["/3d-tools/print-weight/", "무게 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
   return `<ul class="tl__links">${[...(sv ? [sv] : []), ...(s2 ? [s2] : []), ...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 3)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
 }
 function toolGuide(path, lang) {
@@ -1135,6 +1137,7 @@ function renderPosts(lang) {
     [/wall|thick|얇|두께|modeling|모델링/, "/3d-tools/wall-thickness/", "STL 벽 두께 검사", "얇은 벽을 빨간색으로 찾아 줍니다"],
     [/mesh|error|repair|hole|normal|manifold|오류|수리/, "/3d-tools/stl-check/", "STL 오류 검사", "파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다"],
     [/stl|obj|3mf|glb|gltf|step|format|file|파일|형식/, "/3d-converter/", "3D 파일 변환기", "STL · OBJ · 3MF · GLB를 서로 바꿉니다"],
+    [/cost|price|quote|비용|단가|견적/, "/3d-tools/size-quote/", "3D프린팅 견적 계산기", "파일이 없어도 크기만 넣으면 소재별 예상 금액이 나옵니다"],
     [/cost|price|weight|batch|quote|비용|단가|견적|무게/, "/3d-tools/print-weight/", "3D프린팅 무게 계산기", "모델을 올리면 재료별 출력 무게를 계산합니다"],
     [/pla|petg|abs|asa|tpu|filament|nylon|필라멘트|재료/, "/3d-tools/filament-calculator/", "필라멘트 계산기", "무게 ↔ 길이, 스풀에 남은 양을 계산합니다"],
     [/resin|sla|레진/, "/3d-tools/print-weight/", "레진 사용량 계산", "모델을 올리면 레진이 몇 ml 드는지 계산합니다"],

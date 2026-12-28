@@ -5613,3 +5613,46 @@ body.is-tlnear .float { display: none; }
 }
 @media (max-width: 370px) { .pk .pk__bt .btn { font-size: 15px; } .pk__use button { padding: 6px 11px; } }
 @media (prefers-reduced-motion: reduce) { .pk__x, .pk__d::after, .pk__pg, .pk__pg i { transition: none; } }
+
+/* 크기만 넣는 예상 금액 (/3d-tools/size-quote/, 2026-12-28 사장님이 시안 확인). 소재 줄은 3D프린팅 첫 화면의 .pk 를 그대로 쓴다 */
+.est { padding: calc(var(--hd) + clamp(28px, 4vw, 48px)) 0 clamp(36px, 5vw, 64px); }
+.est__g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+.est__k { margin: 0; font-weight: 700; color: var(--accent-ink); }
+.est__h1 { margin: 6px 0 10px; font-size: clamp(28px, 3.4vw, 38px); line-height: 1.3; }
+.est__d { margin: 0; font-size: 17px; line-height: 1.6; color: var(--ink-2); }
+.est fieldset { min-width: 0; margin: 28px 0 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.est legend { padding: 0; margin-bottom: 12px; font-size: 18px; font-weight: 700; color: var(--ink); }
+.est__s { gap: 8px; }
+.est__s label { position: relative; padding: 10px 4px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: #fff; text-align: center; cursor: pointer; transition: border-color .18s, box-shadow .18s, transform .1s; }
+.est__s label:active { transform: scale(.98); }
+.est__s label:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.est__s label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.est__s input, .est__i { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.est__s svg { display: block; width: 52px; height: 48px; margin: 0 auto 4px; }
+.est__s b { display: block; font-size: 14.5px; line-height: 1.35; color: var(--ink); }
+.est__s small { font-size: 13px; color: var(--muted); }
+.est__f { gap: 16px; }
+.est__f label { font-size: 14px; color: var(--muted); }
+.est__f em { font-style: normal; }
+.est__f span { display: flex; align-items: baseline; border-bottom: 2px solid var(--ink); }
+.est__f span:focus-within { border-color: var(--accent); }
+.est__f input { width: 100%; min-width: 0; min-height: 46px; padding: 6px 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 24px; font-weight: 700; }
+.est__f i { flex: none; font-style: normal; color: var(--muted); }
+.est__hint { min-height: 24px; margin: 10px 0 0; font-size: 14.5px; color: var(--muted); }
+.est__hint.is-bad { color: #b3261e; }
+.est .est__b { width: 100%; min-height: 54px; margin-top: 16px; padding: 0 12px; border-radius: 10px; justify-content: center; transition: transform .1s, background .2s; }
+.est .est__b:active { transform: scale(.985); }
+.est .est__b[hidden] { display: none; }
+.est__r.pk { padding-bottom: 0; }
+.est__q { margin: 14px 0 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.est__n { margin: 14px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.est__lk { margin: 14px 0 0; font-size: 14.5px; text-align: center; color: var(--ink-2); }
+.est__lk a { color: var(--accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 860px) {
+  .est__g { grid-template-columns: minmax(0, 1fr); }
+  .est fieldset.est__s { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .est fieldset.est__f { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .est__s label, .est .est__b { transition: none; } }
+.pqh__sz { margin: 14px 0 0; font-size: 15px; color: var(--ink-2); }
+.pqh__sz a { color: var(--accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

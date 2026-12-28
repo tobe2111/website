@@ -1,0 +1,78 @@
+<!-- {"title": "3D프린팅 견적 계산기 · 파일 없이 크기만 넣기", "name": "3D프린팅 견적 계산기", "description": "3D프린팅 견적 계산기입니다. 3D 파일이 없어도 모양, 가로 세로 높이, 수량만 넣으면 레진, ABS, 나일론, 풀컬러의 예상 금액이 배송비까지 더해 10초쯤 뒤에 나옵니다. 회원가입 없이 무료입니다.", "nav": "print3d", "image": "/assets/img/p3/tools/size-quote.webp", "app": true, "keywords": ["3D프린팅 견적 계산기", "3D프린팅 가격 계산기", "3D프린터 출력 비용 계산", "파일 없이 견적"]} -->
+<section class="est" data-est>
+  <div class="wrap est__g">
+    <div>
+      <p class="est__k">3D 파일이 없어도 됩니다</p>
+      <h1 class="h1 est__h1">3D프린팅 견적 계산기</h1>
+      <p class="est__d">크기만 넣으면 소재별 예상 금액이 나와요. 파일을 만들기 전에 예산부터 가늠해 보세요.</p>
+      <form data-est-form novalidate>
+        <fieldset class="est__s"><legend>어떤 모양에 가까운가요?</legend>
+          <label><input type="radio" name="shape" value="solid"><svg viewBox="0 0 64 60" aria-hidden="true"><path d="M12 14v32c0 11 40 11 40 0V14" fill="#e9a27f"/><ellipse cx="32" cy="14" rx="20" ry="8" fill="#f6d3c1" stroke="#b83e0c" stroke-width="2"/></svg><b>속이 찬 덩어리</b><small>손잡이, 받침</small></label>
+          <label><input type="radio" name="shape" value="box" checked><svg viewBox="0 0 64 60" aria-hidden="true"><path d="M18 22l14-7 14 7-14 7z" fill="#e9a27f"/><path d="M12 42V20l20-10 20 10v22L32 52zM12 20l20 10 20-10M32 30v22" fill="none" stroke="#b83e0c" stroke-width="2" stroke-linejoin="round"/></svg><b>속이 빈 통</b><small>케이스, 상자</small></label>
+          <label><input type="radio" name="shape" value="plate"><svg viewBox="0 0 64 60" aria-hidden="true"><path d="M6 31l26-13 26 13-26 13z" fill="#e9a27f"/><path d="M6 31v5l26 13 26-13v-5" fill="none" stroke="#b83e0c" stroke-width="2" stroke-linejoin="round"/></svg><b>납작한 판</b><small>명판, 키링</small></label>
+          <label><input type="radio" name="shape" value="figure"><svg viewBox="0 0 64 60" aria-hidden="true"><circle cx="32" cy="18" r="9" fill="#e9a27f"/><path d="M20 50q0-22 12-22t12 22z" fill="#e9a27f"/><path d="M14 52h36" stroke="#b83e0c" stroke-width="3"/></svg><b>피규어, 장식</b><small>굴곡이 많은 모양</small></label>
+        </fieldset>
+        <fieldset class="est__f"><legend>크기와 수량</legend>
+          <label>가로<span><input name="x" inputmode="decimal" autocomplete="off" value="8" maxlength="6"><i>cm</i></span></label>
+          <label>세로<span><input name="y" inputmode="decimal" autocomplete="off" value="5" maxlength="6"><i>cm</i></span></label>
+          <label data-est-z><em>높이</em><span><input name="z" inputmode="decimal" autocomplete="off" value="3" maxlength="6"><i>cm</i></span></label>
+          <label>수량<span><input name="q" inputmode="numeric" autocomplete="off" value="1" maxlength="4"><i>개</i></span></label>
+        </fieldset>
+        <p class="est__hint" data-est-hint aria-live="polite"></p>
+        <button class="btn btn--blue est__b" type="submit" data-est-go>예상 금액 보기</button>
+      </form>
+    </div>
+    <div class="est__r pk" data-est-out>
+      <h2 class="pk__h">예상 금액</h2>
+      <p class="pk__st" data-est-st role="status" aria-live="polite">크기를 넣고 '예상 금액 보기'를 누르면 10초쯤 뒤에 나와요.</p>
+      <div class="pk__pg is-done" data-est-pg><i></i></div>
+      <div class="pk__list" role="radiogroup" aria-label="소재 고르기" data-est-list></div>
+      <button type="button" class="pk__more" data-est-more hidden>말랑한 소재, 금속도 보기</button>
+      <p class="est__q" data-est-tier hidden></p>
+      <p class="est__n" data-est-note>같은 크기의 단순한 모양으로 계산한 어림값이에요. 모양이 복잡하면 달라지고, 3D 모델링은 따로 견적해 드려요.</p>
+      <a class="btn btn--blue est__b" href="#inq" data-est-ask hidden>사진이나 스케치 보내고 정확한 견적 받기</a>
+      <p class="est__lk">3D 파일이 있다면 <a href="/3d-printing/#compare">파일 올리고 금액 보기</a></p>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/p3-size.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">크기만으로 어떻게 금액이 나오나요?</h2>
+    <p class="lead">고른 모양을 입력한 크기로 그 자리에서 만들어, 실제 3D 파일을 올렸을 때와 같은 즉시 견적에 넣어 계산합니다. 미리 적어 둔 가격표를 보여 주는 3D프린팅 가격 계산기가 아니라, 지금 견적이 나오는 방식 그대로입니다. 배송비도 들어 있습니다.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">고른 모양</th><th scope="col">계산에 쓰는 모양</th><th scope="col">잘 맞는 물건</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">속이 찬 덩어리</th><td>속까지 찬 기둥. 가로, 세로, 높이로 잰 상자의 약 78%</td><td>손잡이, 받침, 블록</td></tr>
+        <tr><th scope="row">속이 빈 통</th><td>위가 열린 상자. 벽 두께 2mm, 긴 변이 15cm를 넘으면 3mm</td><td><a href="/3d-printing/enclosure/">전자기기 케이스</a>, 정리함</td></tr>
+        <tr><th scope="row">납작한 판</th><td>두께가 고른 판</td><td>명판, <a href="/3d-printing/keyring/">키링</a>, 이름표</td></tr>
+        <tr><th scope="row">피규어, 장식</th><td>받침과 몸통, 머리로 된 모양. 상자의 약 31%</td><td><a href="/3d-printing/figure-goods/">피규어</a>, 장식품</td></tr>
+      </tbody></table></div></div>
+  </div>
+</section>
+<section class="sec sec--soft" id="diff">
+  <div class="wrap">
+    <h2 class="h2">실제 견적과 달라지는 경우</h2>
+    <ul class="tl__notes">
+      <li>모양이 다를 때: 같은 크기라도 속이 많이 비면 싸지고, 꽉 차면 비싸집니다. 길이가 두 배면 부피는 여덟 배입니다.</li>
+      <li>3D 파일이 없을 때: 사진이나 스케치로 시작하면 <a href="/3d-printing/modeling/">3D 모델링</a> 비용이 따로 더해집니다. 모델링 견적은 무료입니다.</li>
+      <li>후가공을 원할 때: 표면 연마나 도색은 이 금액에 없습니다. 문의에 적어 주시면 함께 견적해 드립니다.</li>
+      <li>한 번에 만들기 어려운 크기일 때: 나눠서 만들어 붙이면 되는 경우가 많아, 금액 대신 문의 안내가 나옵니다.</li>
+    </ul>
+    <p>금액을 정하는 기준이 궁금하면 <a href="/3d-printing/price/">3D프린팅 가격 안내</a>를, 파일이 있다면 <a href="/3d-tools/print-weight/">3D프린팅 무게 계산기</a>를 함께 보세요.</p>
+  </div>
+</section>
+<section class="sec" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>3D 파일 없이 견적을 볼 수 있나요?</summary><div class="acc__body"><p>네. 이 3D프린팅 견적 계산기에서 모양을 고르고 가로, 세로, 높이, 수량만 넣으면 레진, ABS, 나일론, 풀컬러의 예상 금액이 나옵니다. 회원가입은 필요 없습니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>여기서 나온 금액이 최종 금액인가요?</summary><div class="acc__body"><p>아닙니다. 같은 크기의 단순한 모양으로 계산한 어림값입니다. 사진이나 스케치를 보내 주시면 실제 모양을 보고 모델링 비용까지 나눠 견적서로 드립니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>배송비가 들어 있나요?</summary><div class="acc__body"><p>네. 보이는 금액에 배송비가 들어 있습니다. 3D 모델링과 후가공 비용은 들어 있지 않습니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>여러 개를 만들면 개당 금액이 내려가나요?</summary><div class="acc__body"><p>대부분 내려갑니다. 배송비와 준비 비용을 나눠 갖기 때문입니다. 수량을 바꾸면 전체 금액과 개당 금액이 함께 나옵니다. 3D프린터 출력 비용 계산에서 개수가 중요한 이유입니다. 더 많은 수량은 <a href="/3d-printing/small-batch/">소량 생산</a>을 보세요.</p></div></details>
+      <details><summary><span class="l">Q5</span>크기를 정확히 몰라도 되나요?</summary><div class="acc__body"><p>대략이어도 됩니다. 신용카드 긴 변이 약 8.6cm, A4 종이 긴 변이 29.7cm이니 견주어 넣어 보세요. 다른 물건에 끼우는 부품이라면 문의하실 때 정확한 치수를 알려 주세요.</p></div></details>
+      <details><summary><span class="l">Q6</span>어떤 소재를 골라야 하나요?</summary><div class="acc__body"><p>매끈한 모양이면 레진, 평소에 쓰는 케이스나 부품이면 ABS, 힘을 받거나 자주 휘는 곳이면 나일론, 색이 여러 가지면 풀컬러 레진이 잘 맞습니다. 정하기 어려우면 쓰실 곳만 적어 주세요. 골라서 알려 드립니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="cta"><div class="wrap"><a class="btn btn--blue" href="/3d-printing/#quote">견적 받기</a></div></section>
