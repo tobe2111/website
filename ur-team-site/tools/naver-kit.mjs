@@ -108,14 +108,15 @@ function inline(text, campaign, plain = false) {
 // 스마트에디터 ONE 은 붙여 넣은 글의 h2 · ul 같은 구조를 지우거나 바꾸는 일이 많아서,
 // 누구 손에서도 같게 보이도록 '굵고 큰 글자 문단', '1) · 점을 직접 적은 문단'으로 만든다. 문단 사이에는 빈 줄.
 const GAP = `<p><br></p>`;
-export function clipHtml(d) {
-  const c = d.campaign, out = [];
+export function clipHtml(d, marks = false) { // marks: 사진 대신 [사진 1] 자리 글자
+  const c = d.campaign, out = []; let n = 0;
   for (const b of d.blocks) {
     if (b.type === "heading") out.push(`<p><span style="font-size:${b.level === 3 ? 16 : 19}px"><b>${inline(b.text, c)}</b></span></p>`);
     else if (b.type === "paragraph") out.push(`<p>${inline(b.text, c)}</p>`);
     else if (b.type === "quote") out.push(`<blockquote><p>“${inline(b.text, c)}”</p></blockquote>`);
     else if (b.type === "list") out.push(b.items.map((t, k) => `<p>${b.ordered ? `${(b.start || 1) + k}) ` : "· "}${inline(t, c)}</p>`).join(""));
     else if (b.type === "hr") out.push(`<hr>`);
+    else if (b.type === "image" && marks) out.push(`<p>[사진 ${++n}]</p>` + (b.caption ? `<p><span style="font-size:13px;color:#777777">${esc(b.caption)}</span></p>` : ""));
     else if (b.type === "image") out.push(`<p><img src="${esc(abs(b.src))}" alt="${esc(b.alt)}" style="max-width:100%"></p>` + (b.caption ? `<p><span style="font-size:13px;color:#777777">${esc(b.caption)}</span></p>` : ""));
     else if (b.type === "cta") { const h = esc(tag(b.url, c)); out.push(`<p><b>▶ <a href="${h}" target="_blank">${esc(b.text)}</a></b></p><p><a href="${h}" target="_blank">${esc(clean(b.url))}</a></p>`); }
   }
@@ -194,10 +195,7 @@ const head = (title) => `<!doctype html>
 <div class="top"><b>네이버 올리기 도우미</b><a href="/admin/naver/">원고 목록</a><a href="/admin/">관리자</a></div>`;
 
 // 페이지 안 동작(복사 · 사진 받기 · 올렸어요 표시) — 원고 자료는 <script type="application/json"> 에서 읽는다
-const JS = String.raw`(function(){
-var D=JSON.parse(document.getElementById("kit-data").textContent);
-var KEY="naverkit:posted:"+D.id;
-function toast(m){var t=document.getElementById("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},2600)}
+const LIB = String.raw`function toast(m){var t=document.getElementById("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},2600)}
 function mark(b){b.classList.add("done");var o=b.getAttribute("data-label");b.textContent="✓ 복사했어요";setTimeout(function(){b.textContent=o;b.classList.remove("done")},2200)}
 // 예전 방식: 화면의 글을 골라 잡고 복사 명령. 서식(굵게 · 링크 · 사진)도 같이 간다
 function selectCopy(el){
@@ -267,6 +265,11 @@ function saveZip(b){
   .then(function(fs){give(zip(fs),D.id+"-photos.zip");toast("사진 "+fs.length+"장을 묶어 받았어요")},function(){toast("묶음 받기가 안 됐어요. 아래에서 한 장씩 받아 주세요")})
   .then(function(){b.disabled=false;b.textContent=o});
 }
+`;
+const JS = String.raw`(function(){
+var D=JSON.parse(document.getElementById("kit-data").textContent);
+var KEY="naverkit:posted:"+D.id;
+`+LIB+String.raw`
 // 올렸어요 표시 — 이 기기에만 기억
 var cb=document.getElementById("posted");
 function paint(){document.getElementById("posted-card").classList.toggle("posted",cb.checked)}
@@ -279,12 +282,14 @@ tabs.forEach(function(t){t.addEventListener("click",function(){show(t.getAttribu
 show(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)?"phone":"pc");
 })();`;
 
-function draftPage(d) {
-  const images = d.blocks.filter((b) => b.type === "image").map((b, i) => {
+const pics = (d) => d.blocks.filter((b) => b.type === "image").map((b, i) => {
     const loc = local(b.src) || b.src;
     const stem = basename(loc).replace(/\.\w+$/, "").replace(/\.w\d+$/, "");
     return { local: loc, abs: abs(b.src), name: `${String(i + 1).padStart(2, "0")}-${stem}.jpg`, caption: b.caption || "", alt: b.alt };
   });
+
+function draftPage(d) {
+  const images = pics(d);
   const data = { id: d.id, title: d.title, tags: d.tags, text: clipText(d), images: images.map(({ local, name }) => ({ local, name })) };
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   const chars = clipText(d).replace(/\s/g, "").length;
@@ -372,6 +377,7 @@ function count(){var n=document.querySelectorAll("[data-id] input:not(:checked)"
 <main>
 <h1>네이버 블로그 원고</h1>
 <p class="lead">원고를 누르면 제목 · 본문 · 사진 · 태그를 단추로 복사할 수 있어요. <b id="left"></b></p>
+<p><a class="big" href="/admin/naver/reserve/">한 화면에서 차례로 예약 걸기</a></p>
 ${first.length ? `<h2>먼저 올릴 순서</h2>
 <p class="muted">하루에 하나씩, 위에서부터 올려 주세요.</p>
 <ol class="list">
@@ -384,6 +390,119 @@ ${ds.filter((d) => !d.order).map((d) => row(d)).join("\n")}
 <p class="muted" style="margin-top:16px">체크(올렸어요)는 이 기기에만 기억돼요.</p>
 </main>
 <script>${LJS}</script>
+</body>
+</html>
+`;
+}
+
+// ── 한 화면에서 차례로 예약 걸기 (/admin/naver/reserve/) ──────
+// naver/schedule.json 의 순서대로 글을 하나씩 보여 준다. 네이버에 저절로 올리지는 않는다(사람이 '예약' 발행을 누른다).
+const RCSS = `main.rs{max-width:620px;padding-top:14px}
+.rs-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:var(--muted)}
+.rs-bar{height:6px;border-radius:3px;background:var(--line);margin:6px 0 14px;overflow:hidden}.rs-bar i{display:block;height:100%;width:0;background:var(--good);transition:width .3s}
+.rs h1{font-size:20px;margin:0 0 12px}
+.st{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.st:first-of-type{border-top:0}
+.st>b{flex:none;width:28px;height:28px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:14px}
+.st.ok>b{background:var(--good);color:#fff}.st>div{flex:1;min-width:0}.st p{margin:6px 0 0}
+.st .big{min-height:48px;font-size:16px}.when{font-size:19px;font-weight:800;letter-spacing:-.02em}
+.rs-pic{display:flex;gap:10px;align-items:center;margin-top:8px}.rs-pic img{width:84px;height:60px;object-fit:cover;border-radius:6px;background:#eee;flex:none}.rs-pic span{font-size:13px;color:var(--ink2);flex:1;min-width:0}
+.rs-list{list-style:none;margin:0;padding:0}.rs-list button{display:flex;gap:10px;width:100%;padding:10px 4px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:14px;text-align:left;cursor:pointer;color:var(--ink)}
+.rs-list li:first-child button{border-top:0}.rs-list time{flex:none;width:106px;color:var(--muted)}.rs-list em{margin-left:auto;font-style:normal;flex:none;color:var(--good);font-weight:700}
+.rs-list button[aria-current=true]{font-weight:800}.rs-date{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}.rs-date input{min-height:40px;padding:0 10px;border:1px solid var(--line2);border-radius:9px;font:inherit}
+@media(prefers-reduced-motion:reduce){.rs-bar i{transition:none}}`;
+const RJS = String.raw`(function(){
+var ALL=JSON.parse(document.getElementById("kit-data").textContent),D=ALL[0],cur=0,SK="naverkit:reserve",S={start:"",done:{},step:{}};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(SK)||"{}"))}catch(e){}
+function save(){try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
+function $(i){return document.getElementById(i)}
+`+LIB+String.raw`
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function day(s,n){var p=s.split("-");return new Date(+p[0],p[1]-1,+p[2]+(n||0))}
+function ko(s,y){var d=day(s);return(y?d.getFullYear()+"년 ":"")+(d.getMonth()+1)+"월 "+d.getDate()+"일 ("+"일월화수목금토"[d.getDay()]+")"}
+// 예약한 글은 예약한 날짜를 지키고, 남은 글은 시작 날짜부터 하루에 하나씩(이미 예약한 날은 건너뜀)
+function dates(){
+  if(!S.start)return ALL.map(function(a){return S.done[a.id]||a.date});
+  var used={},n=0;Object.keys(S.done).forEach(function(k){used[S.done[k]]=1});
+  return ALL.map(function(a){if(S.done[a.id])return S.done[a.id];var x;do{x=iso(day(S.start,n++))}while(used[x]);return x});
+}
+function late(){var ds=dates(),t=iso(new Date());return ALL.some(function(a,i){return!S.done[a.id]&&ds[i]<t})}
+function draw(){
+  D=ALL[cur];var ds=dates(),n=ALL.filter(function(a){return S.done[a.id]}).length,st=S.step[D.id]||{};
+  $("cnt").textContent=ALL.length+"편 가운데 "+n+"편 예약했어요";$("bar").style.width=n/ALL.length*100+"%";
+  $("ttl").textContent=D.title;$("no").textContent=(cur+1)+"번째 글";$("when").textContent=ko(ds[cur],1);$("tags").textContent=D.tags.map(function(t){return"#"+t}).join(" ");
+  $("clip").innerHTML=D.html;$("late").hidden=!late();$("start").value=S.start||ds[cur];
+  $("pn").textContent=D.images.length;$("pics").textContent="";
+  D.images.forEach(function(p,i){var r=document.createElement("div");r.className="rs-pic";var im=new Image();im.src=p.local;im.alt="";var s=document.createElement("span");s.textContent="[사진 "+(i+1)+"] "+p.cap;
+    var b=document.createElement("button");b.type="button";b.className="sm";b.textContent="사진 "+(i+1)+" 복사";b.setAttribute("data-label",b.textContent);b.setAttribute("data-r","pic");b.setAttribute("data-i",i);r.append(im,s,b);$("pics").append(r)});
+  document.querySelectorAll(".st").forEach(function(x){x.classList.toggle("ok",!!st[x.getAttribute("data-s")]||!!S.done[D.id])});
+  var ok=!!S.done[D.id];$("next").textContent=ok?"예약 표시 지우기":"예약했어요, 다음 글";$("next").classList.toggle("done",ok);
+  $("list").textContent="";ALL.forEach(function(a,i){var li=document.createElement("li"),b=document.createElement("button"),t=document.createElement("time"),s=document.createElement("span");b.type="button";b.setAttribute("data-go",i);b.setAttribute("aria-current",i===cur);t.textContent=ko(ds[i]);s.textContent=a.title;b.append(t,s);if(S.done[a.id]){var e=document.createElement("em");e.textContent="예약함";b.append(e)}li.append(b);$("list").append(li)});
+  $("all").hidden=n<ALL.length;
+}
+function step(k){var id=D.id;(S.step[id]=S.step[id]||{})[k]=1;save();var x=document.querySelector('.st[data-s="'+k+'"]');if(x)x.classList.add("ok")}
+function rich(html,b,msg){ // 서식까지 복사. 막히면 화면에 숨긴 글을 골라 잡아 복사
+  var ok=function(){mark(b);toast(msg);step("body")},no=function(){var h=$("hold");h.innerHTML=html;h.hidden=false;var r=selectCopy(h);h.hidden=true;h.textContent="";r?ok():toast("복사가 막혔어요. 크롬에서 열어 다시 눌러 주세요")};
+  try{if(navigator.clipboard&&window.ClipboardItem&&navigator.clipboard.write){navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([D.text],{type:"text/plain"})})]).then(ok,no);return}}catch(e){}no();
+}
+function png(src){return new Promise(function(ok,no){var im=new Image();im.onload=function(){var c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);c.toBlob(function(j){j?ok(j):no()},"image/png")};im.onerror=no;im.src=src})}
+function pic(i,b){var bad=function(){toast("사진 복사가 안 됐어요. '사진 모두 받기'를 써 주세요")};
+  try{navigator.clipboard.write([new ClipboardItem({"image/png":png(D.images[i].local)})]).then(function(){mark(b);toast("사진 "+(i+1)+"을 복사했어요. [사진 "+(i+1)+"] 글자를 지운 자리에 붙여 넣으세요");step("pic")},bad)}catch(e){bad()}}
+function nextUp(){for(var k=1;k<=ALL.length;k++){var i=(cur+k)%ALL.length;if(!S.done[ALL[i].id])return i}return cur}
+document.addEventListener("click",function(e){
+  var g=e.target.closest("[data-go]");if(g){cur=+g.getAttribute("data-go");draw();scrollTo(0,0);return}
+  var b=e.target.closest("[data-r]");if(!b)return;var a=b.getAttribute("data-r");
+  if(a==="title"){copyText(D.title,b,"제목을 복사했어요. 제목 칸에 붙여 넣으세요");step("title")}
+  else if(a==="body")rich(D.html,b,"본문을 복사했어요. 본문 칸에 붙여 넣으세요");
+  else if(a==="marks")rich(D.marks,b,"사진 자리를 표시한 본문을 복사했어요");
+  else if(a==="tags"){copyText(D.tags.map(function(t){return"#"+t}).join(" "),b,"태그를 복사했어요. 발행 창의 태그 칸에 붙여 넣으세요");step("tags")}
+  else if(a==="pic")pic(+b.getAttribute("data-i"),b);
+  else if(a==="zip")saveZip(b);
+  else if(a==="open"){var w=Math.max(700,screen.availWidth-660);window.open("https://blog.naver.com/GoBlogWrite.naver","naverwrite","left="+(screen.availWidth-w)+",top=0,width="+w+",height="+screen.availHeight)}
+  else if(a==="shift"){S.start=iso(day(iso(new Date()),1));save();draw();toast("남은 글을 내일부터 하루에 하나씩으로 바꿨어요")}
+  else if(a==="next"){
+    if(S.done[D.id]){delete S.done[D.id];try{localStorage.removeItem("naverkit:posted:"+D.id)}catch(x){}save();draw();return}
+    S.done[D.id]=dates()[cur];try{localStorage.setItem("naverkit:posted:"+D.id,"1")}catch(x){}save();cur=nextUp();draw();scrollTo(0,0);toast("예약한 글로 표시했어요")}
+});
+$("start").addEventListener("change",function(){if(this.value){S.start=this.value;save();draw();toast("남은 글을 이 날짜부터 하루에 하나씩으로 바꿨어요")}});
+for(var i=0;i<ALL.length;i++)if(!S.done[ALL[i].id]){cur=i;break}
+draw();
+})();`;
+
+function reservePage(ds, plan) {
+  const by = new Map(ds.map((d) => [d.id, d])), seen = new Set();
+  const all = plan.map(({ date, id }) => {
+    const d = by.get(id);
+    if (!d) throw new Error(`schedule.json: 원고가 없습니다: ${id}`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || seen.has(date) || seen.has(id)) throw new Error(`schedule.json: 날짜가 틀렸거나 겹칩니다: ${date} ${id}`);
+    seen.add(date).add(id);
+    return { id, date, title: d.title, tags: d.tags, text: clipText(d), html: clipHtml(d), marks: clipHtml(d, true), images: pics(d).map((p) => ({ local: p.local, name: p.name, cap: p.caption || p.alt })) };
+  });
+  const st = (k, n, html) => `<div class="st" data-s="${k}"><b>${n}</b><div>${html}</div></div>`;
+  return `${head("차례로 예약 걸기").replace("</style>", RCSS + "</style>")}
+<main class="rs">
+<div class="rs-top"><span id="cnt"></span><button type="button" class="sm" data-r="open">네이버 글쓰기 옆에 열기</button></div>
+<div class="rs-bar"><i id="bar"></i></div>
+<p class="warn" id="late" hidden>날짜가 지난 글이 있어요. <button type="button" class="sm" data-r="shift">남은 글을 내일부터 다시 매기기</button></p>
+<p class="card posted" id="all" hidden><b>모두 예약했어요.</b> 네이버 블로그 글쓰기의 예약 글 목록에서 날짜를 한 번 더 확인해 주세요.</p>
+<section class="card">
+<p class="muted" style="margin:0" id="no"></p>
+<h1 id="ttl"></h1>
+${st("title", 1, `<button type="button" class="big" data-r="title" data-label="제목 복사">제목 복사</button><p class="muted">네이버 제목 칸을 누르고 Ctrl+V</p>`)}
+${st("body", 2, `<button type="button" class="big" data-r="body" data-label="본문 복사">본문 복사</button><p class="muted">본문 칸을 누르고 Ctrl+V. 사진이 보이면 3번은 건너뛰세요.</p>`)}
+${st("pic", 3, `<details><summary><b>사진이 안 보일 때만</b> (사진 <span id="pn"></span>장)</summary><p class="muted">붙인 본문을 지우고 아래 단추로 다시 붙이면 사진 자리에 [사진 1]처럼 적혀요. 그 글자를 지우고 사진을 복사해 붙여 넣으세요.</p><p><button type="button" class="sm" data-r="marks" data-label="사진 자리를 표시한 본문 복사">사진 자리를 표시한 본문 복사</button></p><div id="pics"></div><p><button type="button" class="sm" data-r="zip">사진 모두 받기 (zip)</button></p></details>`)}
+${st("tags", 4, `<button type="button" class="big" data-r="tags" data-label="태그 복사">태그 복사</button><p class="muted">오른쪽 위 발행을 누르면 태그 칸이 나와요.</p><p class="muted" id="tags"></p>`)}
+${st("when", 5, `<span class="when" id="when"></span><p class="muted">같은 발행 창에서 발행 시간을 '예약'으로 바꾸고 이 날짜를 고른 뒤 발행을 누르세요. 시간은 편한 때로, 매일 같게 하면 편해요.</p>`)}
+<button type="button" class="big" id="next" data-r="next" style="margin-top:8px"></button>
+</section>
+<section class="card"><h2>전체 순서</h2><ul class="rs-list" id="list"></ul>
+<p class="rs-date" style="margin:14px 0 0"><label for="start">남은 글 시작 날짜</label><input type="date" id="start"><span class="muted">하루에 하나씩 다시 매겨요</span></p></section>
+<details class="card"><summary>본문 미리보기</summary><div class="preview" id="preview" style="margin-top:12px"><div id="clip"></div></div></details>
+<p class="muted">표시는 이 컴퓨터의 이 브라우저에만 기억돼요. 여기서 날짜를 바꿔도 네이버에 이미 걸어 둔 예약은 바뀌지 않아요.</p>
+</main>
+<div id="hold" hidden style="position:absolute;left:-9999px;width:600px"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="application/json" id="kit-data">${JSON.stringify(all).replace(/</g, "\\u003c")}</script>
+<script>${RJS}</script>
 </body>
 </html>
 `;
@@ -403,5 +522,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     mkdirSync(join(OUT, d.id), { recursive: true });
     writeFileSync(join(OUT, d.id, "index.html"), draftPage(d));
   }
+  mkdirSync(join(OUT, "reserve"), { recursive: true });
+  writeFileSync(join(OUT, "reserve", "index.html"), reservePage(ds, JSON.parse(readFileSync(join(SRC, "schedule.json"), "utf8"))));
   console.log(`네이버 올리기 도우미: 원고 ${ds.length}개 → static/admin/naver/`);
 }
