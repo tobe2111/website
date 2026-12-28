@@ -1525,7 +1525,7 @@ export function haltedDays(rows) {
 export const DARK_NOW = 4.6, DARK_PAST = 6, DARK_LAG = 2, DARK_MIN_DAYS = 3;
 export function darkDays(rows) {
   const halted = haltedDays(rows), sold = (r) => Number(r.conv) > 0 || Number(r.sales) > 0, clk = (l) => l.reduce((a, r) => a + (Number(r.clk) || 0), 0);
-  const run = rows.slice(DARK_LAG).filter((r) => !halted.has(String(r.date))).reverse(), out = { days: new Set(), now: false };
+  const run = rows.slice(DARK_LAG).filter((r) => !halted.has(String(r.date))).reverse(), out = { days: new Set(), now: false, gap: null };
   const first = run.findIndex(sold);      // 전환 추적을 달기 전의 0건은 '끊김'이 아님
   if (first < 0) return out;
   const live = run.slice(first + 1), conv = live.reduce((a, r) => a + (Number(r.conv) || (Number(r.sales) > 0 ? 1 : 0)), 0);
@@ -1534,16 +1534,57 @@ export function darkDays(rows) {
     let j = i; while (j < live.length && !sold(live[j])) j++;
     const gap = live.slice(i, j), rest = clk(live) - clk(gap), miss = rest > 0 ? (conv / rest) * clk(gap) : 0, now = j === live.length;
     if (gap.length >= DARK_MIN_DAYS && miss >= (now ? DARK_NOW : DARK_PAST)) { gap.forEach((r) => out.days.add(String(r.date))); if (now) out.now = true; }
+    if (now && gap.length >= DARK_MIN_DAYS) out.gap = { from: String(gap[0].date), days: gap.length, miss, cost: gap.reduce((a, r) => a + (Number(r.cost) || 0), 0) };
     i = j;
+  }
+  return out;
+}
+// '그동안 실제 주문이 있었나요?'에 대한 답. 자료만으로는 '정말 안 팔림'과 '팔렸는데 못 셈'을 가를 수 없어, 답을 받을 곳이 없던 때는
+// 몇 달이 지나도 판단을 미룬 채 광고비만 나갔음 (12-28, 0건이 끝없이 이어지는 12주 시험에서 발견).
+// sold=true: 추적 고장이 확실 → 다시 잡힐 때까지 그 날들로 판단하지 않음. sold=false: 0건이 사실 → 보통 날처럼 판단.
+// '없었음'은 답한 날부터 SOLD_ANSWER_DAYS 일까지만 (그 뒤에 추적까지 고장 날 수 있어 다시 물음)
+export const SOLD_KEY = "ads_sold:", SOLD_ANSWER_DAYS = 14, SOLD_ASK = 3;      // 평소 3건쯤 났을 동안 0건이면 물어봄 (우연이면 5%)
+export async function soldAnswer(db, cid) {
+  try { const a = JSON.parse((await D.getSetting(db, SOLD_KEY + cid)) || "null"); return a && a.from && a.at ? a : null; } catch { return null; }
+}
+export function applySold(d, rows, ans) {
+  const out = { ...d, days: new Set(d.days), dry: false };
+  if (!ans) return out;
+  if (ans.sold) {
+    for (const r of rows.slice(DARK_LAG).filter((r) => String(r.date) >= ans.from).reverse()) {
+      if (Number(r.conv) > 0 || Number(r.sales) > 0) break;
+      if (Number(r.cost) > 0) out.days.add(String(r.date));
+    }
+    if (d.gap && d.gap.from === ans.from) out.now = true;
+    return out;
+  }
+  const until = ymdOf(dayNum(kstToday(Date.parse(ans.at))) + SOLD_ANSWER_DAYS);
+  for (const x of d.days) if (x >= ans.from && x <= until) out.days.delete(x);
+  if (d.gap && d.gap.from === ans.from) {
+    const later = rows.slice(DARK_LAG).filter((r) => String(r.date) > until && Number(r.cost) > 0).length;
+    out.dry = later < DARK_MIN_DAYS;
+    if (out.dry) out.now = false;
+  }
+  return out;
+}
+// 운영 콘솔에 물어볼 것: 지금 0건이 이어지는 자동 운영 고객 (답은 구간마다 한 번, '없었음'은 기한이 지나면 다시)
+export async function soldQuestions(db, clients) {
+  const out = [];
+  for (const c of clients) {
+    if (String(c.last_mode || "") === "leads") continue;
+    const rows = await historyOf(db, c.customer_id), d = darkDays(rows);
+    if (!d.gap || d.gap.miss < SOLD_ASK) continue;
+    const ans = await soldAnswer(db, c.customer_id), mine = ans && ans.from === d.gap.from ? ans : null, st = applySold(d, rows, mine);
+    out.push({ c, ...d.gap, answer: mine && (mine.sold || st.dry) ? mine : null, again: !!mine && !mine.sold && !st.dry });
   }
   return out;
 }
 // 지금 '팔렸나'로 판단해도 되나. hold = 안 되는 까닭 (빈 글이면 됨). 판단 기간 28일에 끊긴 날이 7일 이하로 남으면 다시 판단
 async function darkState(db, client, report, today) {
-  const none = { days: new Set(), now: false, hold: "" };
+  const none = { days: new Set(), now: false, dry: false, hold: "" };
   if (!report || report.mode === "leads" || (report.mode === "efficiency" && !effTracked(report))) return none;      // 전환으로 판단하지 않는 계정
-  const d = darkDays(await historyOf(db, client.customer_id)), from = ymdOf(dayNum(today) - 28), n = [...d.days].filter((x) => x >= from).length;
-  return { ...d, hold: d.now ? "평소라면 팔렸을 동안 전환이 0건이라 전환 추적 · 결제부터 확인이 필요함, 안 팔렸다는 이유로 줄이거나 끄지 않음"
+  const rows = await historyOf(db, client.customer_id), d = applySold(darkDays(rows), rows, await soldAnswer(db, client.customer_id)), from = ymdOf(dayNum(today) - 28), n = [...d.days].filter((x) => x >= from).length;
+  return { ...d, hold: d.now ? "평소라면 팔렸을 동안 전환이 0건이라 전환 추적 · 결제부터 확인이 필요함, 안 팔렸다는 이유로 줄이거나 끄지 않음 (운영 콘솔에서 실제 주문이 있었는지 답하면 이어서 판단)"
     : n > 7 ? `최근 4주에 전환이 끊겼던 날이 ${n}일 섞여 있음, 안 팔렸다는 판단은 그 날들이 지나간 뒤 다시` : "" };
 }
 const historyOf = (db, cid) => D.all(db, "SELECT date, cost, profit, conv, sales, clk FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 120", String(cid)).catch(() => []);
@@ -2713,8 +2754,11 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   const genAt = Date.parse(report.generatedAt || "");
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
-  if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && (a.level === "높음" || a.type === "stopped")))
-    return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음", done: [] };
+  // 전환 0건 신호는 '실제로 주문이 없었음'이라는 답을 받았으면 까닭을 아는 것이라 멈추지 않음. 예전엔 0건이 이어지는 동안 자동 운영 전체가 끝없이 쉬었음 (12-28)
+  const halts = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && (a.level === "높음" || a.type === "stopped")), isDry = (a) => /^최근 \d+일 전환 0건/.test(String(a.title || ""));
+  if (halts.some((a) => !isDry(a))) return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음", done: [] };
+  if (halts.length && !(await darkState(db, client, report, today)).dry)
+    return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음 (전환 0건이 이어짐, 운영 콘솔에서 실제 주문이 있었는지 답해 주세요)", done: [] };
   // 같은 날 같은 일을 두 번 하지 않음 (예비 실행 · 다시 보내기가 자동 운영을 또 부르면 새 키워드 · 문구 · 되돌리기가 겹쳐 쌓임).
   // 입찰가는 하루 여러 번(15개씩 이어서) 부르므로 BIDS_CALLS_PER_DAY 까지.
   if (!opts.noDailyLimit && !(await takeQuota(db, `autoday:${task}:${client.customer_id}`, task === "bids" ? BIDS_CALLS_PER_DAY : 1, today)))
@@ -3016,9 +3060,10 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 2) 새 키워드 시험 등록, 동시에 시험 중인 키워드는 MAX_TRIALS 개까지 (하루 5개씩 끝없이 늘지 않게)
     const live = { n: (await autoTrials(db, client.customer_id)).filter((a) => a.age < TRIAL_DAYS).length };
     const reg = regulatedOf(client, report);
-    const room = reg || dark.now ? 0 : Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
+    const room = reg || dark.now || dark.dry ? 0 : Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
     if (reg) skipped.push({ name: "새 키워드 시험", reason: `${reg}, 새 키워드는 사람이 확인 후 등록 (금지 표현 · 심의)` });
     else if (dark.now) skipped.push({ name: "새 키워드 시험", reason: "전환이 끊겨 있어 지금 시험하면 팔렸는지 알 수 없음, 전환이 다시 잡히면 이어서" });
+    else if (dark.dry) skipped.push({ name: "새 키워드 시험", reason: "실제로 주문이 없는 기간이라 쉼, 주문이 다시 들어오면 이어서" });
     else if (!room) skipped.push({ name: "새 키워드 시험", reason: `이미 ${MAX_TRIALS}개를 시험 중, 결과가 난 뒤 더 등록` });
     const posC = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead" && !bad.texts.has(String(x.term)));   // 반려된 말은 다시 넣지 않음 · 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
     if (room && !posC.length) skipped.push({ name: "새 키워드 시험", reason: "리포트에 새 키워드 후보가 없음 (검색어 · AI 발굴 모두 0개)" });
@@ -4071,6 +4116,18 @@ export async function superAdsAutopilotPause(ctx) {
   await D.setSetting(ctx.db, AUTOPILOT_PAUSE_KEY, pause ? "1" : "0");
   await audit(ctx, pause ? "광고자동운영전체멈춤" : "광고자동운영다시시작", "");
   return back(`${HERE}#autopilot`, pause ? "모든 고객의 자동 운영을 멈췄습니다. 리포트 · 메일은 그대로 나갑니다." : "자동 운영을 다시 시작했습니다. 다음 아침 실행부터 켜진 고객에 적용됩니다.");
+}
+
+// '그동안 실제 주문이 있었나요?' 답 저장. 화면을 연 뒤 구간이 바뀌었으면(그새 팔림) 받지 않음
+export async function superAdsSold(ctx) {
+  const c = await getClient(ctx.db, ctx.params.id), v = ctx.form.get("sold"), from = String(ctx.form.get("from") || "");
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const d = darkDays(await historyOf(ctx.db, c.customer_id));
+  if (!["1", "0"].includes(v) || !d.gap || d.gap.from !== from) return back(`${HERE}#ads-sold`, "그새 상황이 바뀌었습니다. 화면을 새로 고친 뒤 다시 답해 주세요.", true);
+  await D.setSetting(ctx.db, SOLD_KEY + c.customer_id, JSON.stringify({ from, at: new Date().toISOString(), sold: v === "1" }));
+  await audit(ctx, "광고실제주문답", `고객번호 ${c.customer_id} · ${v === "1" ? "있었음" : "없었음"}`);
+  return back(`${HERE}#ads-sold`, v === "1" ? "'주문이 있었음'으로 저장했습니다. 전환 추적이 고장 난 것이니 주문 완료 페이지의 전환 스크립트를 고쳐 주세요. 그때까지 AI 는 안 팔렸다는 이유로 줄이거나 끄지 않습니다."
+    : `'주문이 없었음'으로 저장했습니다. 다음 아침부터 AI 가 0건을 사실로 보고 판단합니다. ${SOLD_ANSWER_DAYS}일 뒤에도 0건이면 다시 묻습니다.`);
 }
 
 // 고객 카드의 'AI 관리' 켜기 · 끄기, 끄면 매일 아침 분석 · 자동 운영에서 빠짐 (메일 발송 설정은 그대로)
