@@ -189,6 +189,7 @@ function saveZip(b){
   .then(function(fs){give(zip(fs),D.id+"-photos.zip");toast("사진 "+fs.length+"장을 묶어 받았어요")},function(){toast("묶음 받기가 안 됐어요. 아래에서 한 장씩 받아 주세요")})
   .then(function(){b.disabled=false;b.textContent=o});
 }
+
 // 올렸어요 표시 — 이 기기에만 기억
 var cb=document.getElementById("posted");
 function paint(){document.getElementById("posted-card").classList.toggle("posted",cb.checked)}
