@@ -14,6 +14,7 @@ function naverMock(store) {
     const path = new URL(String(u)).pathname, m = init.method;
     calls.push({ m, path, body: init.body ? JSON.parse(init.body) : undefined });
     const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (m === "GET" && path === "/ncc/ads" && store.groupAds) return j(200, store.groupAds);
     if (m === "GET") { const o = store[path.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
     if (m === "PUT") { const b = calls.at(-1).body; for (const o of Array.isArray(b) ? b : [b]) store[o.nccKeywordId || o.nccAdId || o.nccAdgroupId || o.nccCampaignId] = o; return j(200, b); }
     if (m === "POST") return j(200, [{ nccKeywordId: "nkw-new" + calls.length }]);
@@ -205,7 +206,12 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   assert.equal(bids.done.length, 1);
   assert.equal((await runAP(envKeys, env.DB, c, "bids", o, "2026-12-02")).done.length, 0);
   assert.equal(Number(store["nkw-u1"].bidAmt) > 1000 && Number(store["nkw-u1"].bidAmt) <= 1300, true);
-  // 진 문구 끄기 · 제외 키워드
+  // 진 문구 끄기: 그 광고그룹에 지금 나가는 다른 문구가 있을 때만 (못 읽었거나, 다른 문구가 꺼졌거나 검수에 막혔으면 끄지 않음)
+  assert.match(JSON.stringify(await runAP(envKeys, env.DB, c, "abtest", o)), /확인하지 못해/);
+  store.groupAds = [{ nccAdId: "nad-lose" }, { nccAdId: "nad-win", userLock: true }, { nccAdId: "nad-rej", statusReason: "AD_DISAPPROVED" }];
+  assert.match(JSON.stringify(await runAP(envKeys, env.DB, c, "abtest", o)), /이것뿐이라/);
+  assert.ok(!store["nad-lose"].userLock);
+  store.groupAds = [{ nccAdId: "nad-lose" }, { nccAdId: "nad-win" }];
   assert.equal((await runAP(envKeys, env.DB, c, "abtest", o)).done.length, 1);
   assert.ok(store["nad-lose"].userLock);
   // 제외 키워드: 실제 계정 확인 전이면 '살 사람이 아닌 검색어' 하나만 등록하고 네이버 목록을 다시 읽어 확인.
@@ -519,6 +525,12 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   const crowded = { ...rep, adCopy: rep.adCopy.map((x) => ({ ...x, groupAds: 4 })) };
   await A.saveReport(env.DB, "5004", crowded, JSON.stringify(crowded));
   assert.equal((await runAP(envKeys, env.DB, c, "copy", o, "2026-12-28")).done.length, 0);
+  // 네이버 자리(반응형 3개 · 단일형 5개)가 다 찬 그룹: 거절당할 등록을 매일 되풀이하지 않고 이유를 남김
+  const noSlot = { ...rep, adCopy: rep.adCopy.map((x) => ({ ...x, groupAds: 1, slotsFull: true, suggestions: [] })) };
+  await A.saveReport(env.DB, "5004", noSlot, JSON.stringify(noSlot));
+  const slotRun = await runAP(envKeys, env.DB, c, "copy", o, "2026-12-28");
+  assert.equal(slotRun.done.length, 0);
+  assert.match(JSON.stringify(slotRun), /문구 자리가 다 참/);
   await A.saveReport(env.DB, "5004", rep, JSON.stringify(rep));
   const ex = await runAP(envKeys, env.DB, c, "expand", o);
   assert.equal(ex.done.length, 1);
