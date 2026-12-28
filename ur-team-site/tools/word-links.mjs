@@ -41,7 +41,10 @@ export const WORDS = [
   ["교구", "2025-05-05-3d-printed-educational-teaching-aids"],
   ["포장 용기|화장품 용기|용기 목업", "2025-11-14-packaging-container-mockup-3d-printing"],
   ["아이디어 상품|장난감", "2026-12-08-toy-model-idea-prototype-3d-printing"],
-  ["업체를 고를 때|업체 고르는 (?:법|기준)|업체를 고르는 일|업체 선택", "2025-06-25-3d-printing-service-how-to-choose"],
+  // 맡기는 법을 다룬 글
+  ["3D프린(?:팅|터) (?:출력 ?)?대행(?! ?업체)|출력 ?대행(?! ?(?:비|업체))", "2026-12-07-3d-printing-agency"],
+  ["3D프린팅 외주|외주(?= 맡|를 맡|로 맡| 출력| 생산| 제작)", "2026-12-07-3d-printing-outsourcing-guide"],
+  ["업체를 고를 때|업체 고르는 (?:법|기준)|업체를 고르는 일|업체 선택|(?:3D프린팅|출력|대행) 업체(?=[를는에와마] ?| )", "2025-06-25-3d-printing-service-how-to-choose"],
   ["몇 개를 뽑|시제품 수량|몇 개가 필요", "2025-04-24-how-many-prototypes-3d-printing"],
   ["기념품", "2025-07-25-festival-souvenir-3d-printing"],
   ["3D프린팅이란|3D프린팅(?=은 [^<]{0,40}쌓)", "2025-01-06-what-is-3d-printing"],
@@ -57,7 +60,8 @@ export const WORDS = [
 export const PAGES = {
   ko: [["흉상", "/3d-printing/bust/"], ["키캡", "/3d-printing/keycap/"], ["PCB(?! ?(?:검사|지그))|인쇄 회로 ?기판|회로 기판", "/3d-printing/pcb/"], ["입체 로고|로고 조형물|입체 간판", "/3d-printing/logo/"],
     ["반려동물 피규어|강아지 피규어", "/3d-printing/pet-figure/"], ["축소 모형|미니어처", "/3d-printing/scale-model/"], ["건축 ?모형", "/3d-printing/architecture/"],
-    ["전자 ?(?:기기|제품) (?:케이스|하우징)|하우징", "/3d-printing/enclosure/"], ["나눠(?:서)? (?:출력|뽑)|분할 출력", "/3d-tools/stl-split/"], ["폴리곤 수|파일 용량", "/3d-tools/stl-reduce/"], ["출력 시간", "/3d-tools/print-time/"]],
+    ["전자 ?(?:기기|제품) (?:케이스|하우징)|하우징", "/3d-printing/enclosure/"], ["나눠(?:서)? (?:출력|뽑)|분할 출력", "/3d-tools/stl-split/"], ["폴리곤 수|파일 용량", "/3d-tools/stl-reduce/"], ["출력 시간", "/3d-tools/print-time/"],
+    ["소량 (?:출력|제작|생산)|소량으로 (?:출력|제작|만들)", "/3d-printing/small-batch/"], ["시제품 (?:제작 )?비용|목업 (?:제작 )?비용", "/3d-printing/prototype/"]],
   en: [["[Ww]all thickness|thin walls?", "/en/3d-tools/wall-thickness/"], ["[Ff]ull[- ]colou?r", "/en/3d-printing/full-color/"], ["figurines?", "/en/3d-printing/figure-goods/"],
     ["enclosures?", "/en/3d-printing/enclosure/"], ["prototypes?", "/en/3d-printing/prototype/"], ["print times?", "/en/3d-tools/print-time/"], ["large (?:parts?|models?)", "/en/3d-printing/large/"]],
 };
