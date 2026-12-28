@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false } = {}) {
+export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false, slots = 0, onAds = null, junk = 0 } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -25,6 +25,8 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     for (let i = 0; i < 6; i++) add(`nkw-b${i}`, `기존${i}`, 1000, 6, start - 60 * DAY, i < 4);
     let seq = 0;
     const ads = [], faults = [];
+    let adSeq = 0;
+    const blocked = [];      // 등록된 제외 키워드
     let rs = seed;
     const rnd = () => (rs = (rs * 48271) % 2147483647) / 2147483647;      // 늘 같은 순서의 우연
     const calls = [];
@@ -53,7 +55,8 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     const answer = async (m, path, id, body, j) => {
       if (m === "GET") {
         if (path === "/ncc/keywords") return j(200, [...kw.values()].map((k) => ({ nccKeywordId: k.id, keyword: k.name, userLock: !k.on })));
-        if (path === "/ncc/ads") return j(200, ads);
+        if (path.endsWith("/restricted-keywords")) return j(200, blocked.map((k, i) => ({ nccRestrictKeywordId: `r${i}`, keyword: k })));
+        if (path === "/ncc/ads") return j(200, slots ? [{ nccAdId: "nad-1" }, ...ads] : ads);
         const k = kw.get(id);
         if (k) return j(200, { nccKeywordId: id, nccAdgroupId: "grp-1", bidAmt: k.follow ? 70 : k.bid, useGroupBidAmt: k.follow, userLock: !k.on, inspectStatus: refused(k.name) ? "REJECTED" : "APPROVED" });
         if (budget[id]) return j(200, { nccCampaignId: id, dailyBudget: budget[id], useDailyBudget: true });
@@ -62,17 +65,21 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
         return j(404, {});
       }
       calls.push({ day: kst(Date.now()), m, path });
+      if (m === "DELETE" && path.startsWith("/ncc/ads/")) { const i = ads.findIndex((a) => a.nccAdId === id); if (i < 0) return j(404, {}); ads.splice(i, 1); return j(200, {}); }
+      if (m === "PUT" && path.startsWith("/ncc/ads/")) { const a = ads.find((x) => x.nccAdId === id); if (a) Object.assign(a, body); return j(200, body); }
       if (m === "PUT") {
         if (budget[id]) budget[id] = Number(body.dailyBudget) || budget[id];
         if (id === "grp-1" && body.bidAmt) { grpBid = body.bidAmt; for (const k of kw.values()) if (k.follow) k.bid = grpBid; }
         for (const o of Array.isArray(body) ? body : [body]) { const k = kw.get(o.nccKeywordId); if (k) { if (o.useGroupBidAmt !== undefined) k.follow = !!o.useGroupBidAmt; if (k.follow) k.bid = grpBid; else if (o.bidAmt) k.bid = o.bidAmt; if (o.userLock !== undefined) k.on = !o.userLock; } }
         return j(200, body);
       }
+      if (m === "POST" && path.endsWith("/restricted-keywords")) { blocked.push(...body.map((b) => b.keyword)); return j(200, body); }
       if (m === "POST" && path.endsWith("/keywords")) {
         const made = body.map((b) => { const nid = `nkw-n${++seq}`; add(nid, b.keyword, b.bidAmt || 1000, 5, Date.now(), sells.has(b.keyword)); return { ...b, nccKeywordId: nid, inspectStatus: "APPROVED" }; });
         return j(200, made);
       }
-      if (m === "POST" && path.endsWith("/ads")) { const a = { ...(Array.isArray(body) ? body[0] : body), nccAdId: `nad-n${ads.length + 1}`, inspectStatus: "APPROVED", at: day0(Date.now()) }; ads.push(a); return j(200, a); }
+      if (m === "POST" && path.endsWith("/ads")) {
+        if (slots && ads.length + 1 >= slots) return j(400, { title: "소재 등록 개수 초과" }); const a = { ...(Array.isArray(body) ? body[0] : body), nccAdId: `nad-n${++adSeq}`, inspectStatus: "APPROVED", at: day0(Date.now()) }; ads.push(a); return j(200, a); }
       return j(200, [{}]);
     };
     // 하루치 광고: 클릭 · 광고비 · 구매 (구매는 우연 없이 클릭 40번에 하나, 시험이 늘 같은 결과를 내게)
@@ -114,10 +121,10 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
       const dryAlert = dry >= 3 && usual >= 4.6 ? [{ level: mode === "profit" ? "높음" : "주의", title: `최근 ${dry}일 전환 0건` }] : [];
       return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : dryAlert,
         period: { since: l[0].date, until: l.at(-1).date, days: 28 }, totals: { cost: sum(l, "cost"), clk: sum(l, "clk"), conv: sum(l, "conv"), sales: sum(l, "sales"), profit: 0 },
-        daily: total.slice(-62), items, adTests: [],
+        daily: total.slice(-62), items, adTests: slots ? ads.filter((a) => !a.userLock && day0(Date.now()) - a.at >= 21).map((a) => ({ adgroupId: "grp-1", loserAdId: a.nccAdId, loser: "진 문구", campaign: "c" })) : [],
         campaigns: camps ? [{ id: "cmp-win", name: "cmp-win", campaignId: "cmp-win", cost: 1, verdict: "유지" }, { id: "cmp-loss", name: "cmp-loss", campaignId: "cmp-loss", cost: 1, verdict: "감액" }] : [],
-        ...(camps && mode !== "efficiency" ? { budgetShift: shiftPlan() } : {}), negativeKeywords: [], extensionIdeas: [],
-        adCopy: copy ? [{ adId: "nad-1", adgroupId: "grp-1", campaign: "c", headline: "기존 문구", groupAds: 1 + ads.length, suggestions: [0, 1, 2].map((i) => ({ headline: `새 제목 ${ads.length}-${i}`, description: `지어낸 가게의 설명 문장입니다 ${ads.length}-${i}` })) }] : [],
+        ...(camps && mode !== "efficiency" ? { budgetShift: shiftPlan() } : {}), negativeKeywords: Array.from({ length: junk }, (_, i) => ({ term: `무료 나눔${i}`, adgroupId: "grp-1", campaign: "c", cost: 3000 - i, clk: 5, kind: "junk" })), extensionIdeas: [],
+        adCopy: copy ? [{ adId: "nad-1", adgroupId: "grp-1", campaign: "c", headline: "기존 문구", groupAds: 1 + ads.filter((a) => !a.userLock).length, slotsFull: !!slots && ads.length + 1 >= slots, suggestions: slots && ads.length + 1 >= slots ? [] : [0, 1, 2].map((i) => ({ headline: `새 제목 ${adSeq}-${i}`, description: `지어낸 가게의 설명 문장입니다 ${adSeq}-${i}` })) }] : [],
         positiveKeywords: Array.from({ length: candidates }, (_, i) => `후보${i + 1}`).filter((n) => !names.has(n)).map((term) => ({ term, adgroupId: "grp-1", campaign: "c", cost: 0, clk: 0, bid: 500, estDaily: 1500 })) };
     };
     const log = [];
@@ -125,6 +132,7 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
       mock.timers.setTime(start + d * DAY);
       if (typeof modeIn === "function") mode = modeIn(d);
       if (missing.includes(d)) { simDay(Date.now()); log.push({ d, date: kst(Date.now()), out: {} }); continue; }      // 아침 실행이 통째로 빠진 날
+      if (onAds) onAds(d, ads);
       if (human) human(d, kw);      // 사람이 네이버 화면에서 직접 바꾼 것
       const r = report();
       await A.saveReport(env.DB, "9001", r, JSON.stringify(r));
@@ -140,7 +148,7 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
       simDay(Date.now());
       log.push(day);
     }
-    return { log, kw, total, calls, env, ads, faults, budget };
+    return { log, kw, total, calls, env, ads, faults, budget, blocked };
   } finally { mock.timers.reset(); }
 }
 
@@ -333,4 +341,26 @@ test("광고그룹 입찰가를 따르는 키워드: 한 키워드를 낮춰도 
   for (const d of log) for (const o of Object.values(d.out)) assert.ok(!o.error && !o.fault, JSON.stringify(o));
   assert.ok(kw.get("nkw-b4").bid < 300);
   for (let i = 0; i < 4; i++) assert.equal(kw.get(`nkw-b${i}`).bid, 1000);
+});
+
+test("문구 자리(반응형 3개)가 차도 새 문구 시험이 끊기지 않음: AI 가 만들고 져서 끈 지 4주 지난 것만 지움", async () => {
+  const { log, ads, calls } = await runWeeks({ days: 210, copy: true, slots: 3 });
+  const added = log.filter((d) => of(d, "copy", "add_ad").length).map((d) => d.d), gone = log.filter((d) => of(d, "copy", "del_ad").length).map((d) => d.d);
+  assert.ok(added.length >= 5, `30주 동안 시험한 새 문구 ${added.length}개 (${added})`);
+  assert.ok(gone.length >= 3 && gone.length <= added.length, `지운 문구 ${gone}`);
+  assert.ok(ads.length <= 2);
+  const offAt = new Map(calls.filter((c) => c.m === "PUT" && c.path.startsWith("/ncc/ads/")).map((c) => [c.path, c.day]));
+  for (const c of calls.filter((c) => c.m === "DELETE" && c.path.startsWith("/ncc/ads/"))) assert.ok(c.path !== "/ncc/ads/nad-1" && (Date.parse(c.day) - Date.parse(offAt.get(c.path))) / DAY >= 28, `${c.path}: 끈 날 ${offAt.get(c.path)}, 지운 날 ${c.day}`);
+  // 사람이 만든 문구가 자리를 채웠거나, 져서 끈 것을 사람이 다시 켰으면 하나도 지우지 않음
+  const own = await runWeeks({ days: 84, copy: true, slots: 3, onAds: (d, l) => { if (!d) l.push({ nccAdId: "nad-h1", nccAdgroupId: "grp-1", userLock: 1, at: 0 }, { nccAdId: "nad-h2", nccAdgroupId: "grp-1", userLock: 1, at: 0 }); } });
+  assert.equal(own.calls.filter((c) => c.m === "DELETE" && c.path.startsWith("/ncc/ads/")).length, 0);
+  assert.match(whyOf(own.log.at(-1).out.copy), /사람이 만든 것은 직접/);
+  const back = await runWeeks({ days: 120, copy: true, slots: 3, onAds: (d, l) => { for (const a of l) if (a.userLock && !a.back) { a.back = true; a.userLock = 0; } } });
+  assert.equal(back.calls.filter((c) => c.m === "DELETE" && c.path.startsWith("/ncc/ads/")).length, 0);
+});
+
+test("제외 키워드 후보가 하루 한도보다 많아도 며칠에 걸쳐 모두 등록하고, 같은 말을 두 번 등록하지 않음", async () => {
+  const { blocked } = await runWeeks({ days: 21, junk: 30 });
+  assert.equal(new Set(blocked).size, 30, `등록한 말 ${new Set(blocked).size}개`);
+  assert.equal(blocked.length, 30);
 });
