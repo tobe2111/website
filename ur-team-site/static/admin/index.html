@@ -2110,7 +2110,7 @@ function sayBox() { // 문의 상세 맨 위 한 문장 (저장하면 다시 그
   const more = [esc(S[1]), q && `${days > 0 ? `견적을 보낸 지 ${days}일 됐어요` : "오늘 견적을 보냈어요"}.${l.followAt ? ` 마지막 연락 ${leadMD(l.followAt)}.` : ""}${old ? " 답이 없으니 전화나 문자로 한 번 연락해 보세요." : ""}`].filter(Boolean).join(" ");
   el.innerHTML = `<p class="note${S[2] || old ? " warn" : ""}"><b>${esc(S[0])}</b>${more ? "<br>" + more : ""}</p>`;
 }
-const FUN = { "instant-pay": "즉시 견적에서 '바로 결제'를 누름", "instant-quote": "즉시 견적에서 견적서만 받음", "quote-gate": "견적 문의서", "shop-notify": "쇼핑몰 출시 알림", mail: "메일", "mk-print": "모델 페이지에서 출력 주문", reorder: "다시 주문", ai3d: "AI 3D 만들기 구독" };
+const FUN = { "instant-pay": "즉시 견적에서 '바로 결제'를 누름", "instant-quote": "즉시 견적에서 견적서만 받음", "quote-gate": "견적 문의서", "shop-notify": "쇼핑몰 출시 알림", mail: "메일", "mk-print": "산 모델의 출력 견적 요청", reorder: "다시 주문", ai3d: "AI 3D 만들기 구독" };
 function openLead(id) {
   cur = LEADS.find((l) => l.id === id); if (!cur) return;
   $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}${cur.no ? " · 문의 번호 " + cur.no : ""}`;
