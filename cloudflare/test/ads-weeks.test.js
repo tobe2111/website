@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null } = {}) {
+export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -106,12 +106,17 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     for (let d = 0; d < days; d++) {
       mock.timers.setTime(start + d * DAY);
       if (missing.includes(d)) { simDay(Date.now()); log.push({ d, date: kst(Date.now()), out: {} }); continue; }      // 아침 실행이 통째로 빠진 날
+      if (human) human(d, kw);      // 사람이 네이버 화면에서 직접 바꾼 것
       const r = report();
       await A.saveReport(env.DB, "9001", r, JSON.stringify(r));
       const c = await A.getClient(env.DB, "9001"), day = { d, date: kst(Date.now()), out: {} };
       for (const t of TASKS) {
         day.out[t] = await A.autopilotRun(keys, env.DB, c, t, { fetchImpl });
         if (twice) day.again = [...(day.again || []), await A.autopilotRun(keys, env.DB, c, t, { fetchImpl })];
+      }
+      if (spike && spike.includes(d)) {      // 낮에 갑자기 비싼 클릭이 몰림 → 1시간마다 도는 감시가 그날만 낮춤
+        const w = A.runawayWatchItems(c, r).slice(0, 2).map((x) => ({ id: x.id, today: Math.max(20000, x.avg * 5), conv: 0 }));
+        day.runaway = await A.runawayRun(keys, env.DB, c, w, undefined, { fetchImpl });
       }
       simDay(Date.now());
       log.push(day);
@@ -237,4 +242,31 @@ test("전환이 끊긴 날 찾기: 우연히 이어진 0건 · 추적을 달기 
   assert.deepEqual(n([...rep(30, [50, 0]), ...ok]), [0, false]);                      // 추적을 달기 전
   assert.deepEqual(n([...ok, ...rep(10, [0, 0]), ...ok]), [0, false]);                // 광고가 멈춘 날
   assert.deepEqual(n(rep(30, [50, 0])), [0, false]);                                  // 전환이 한 번도 없던 계정
+});
+
+test("사람이 네이버에서 직접 바꾼 것을 존중: 28일은 덮어쓰지 않고, 지우거나 끈 시험은 다시 넣지 않으며, 새 시험은 이어 감", async () => {
+  const by = (kw, n) => [...kw.values()].find((k) => k.name === n), acts = (log, name) => log.flatMap((d) => Object.values(d.out).flatMap((o) => o.done || []).filter((x) => x.name.endsWith(name)).map((x) => ({ d: d.d, op: x.op })));
+  const notes = (log, name) => log.flatMap((d) => Object.values(d.out).flatMap((o) => (Array.isArray(o.skipped) ? o.skipped : []).filter((x) => x.name === name && /사람이/.test(x.reason))));
+  const up = await runWeeks({ days: 63, human: (d, kw) => { if (d === 16) by(kw, "기존4").bid = 1500; } });
+  assert.deepEqual(acts(up.log, "기존4").filter((x) => x.d >= 16 && x.d < 44), [], "사람이 올린 입찰가를 28일 안에 다시 바꿈");
+  assert.equal(notes(up.log, "기존4").length, 1, "한 번만 알림");
+  const on = await runWeeks({ days: 42, mode: "profit", human: (d, kw) => { if (d === 12) by(kw, "기존4").on = true; } });
+  assert.ok(acts(on.log, "기존4").some((x) => x.d < 12 && x.op === "off"));
+  assert.deepEqual(acts(on.log, "기존4").filter((x) => x.d >= 12 && x.d < 40), [], "사람이 다시 켠 키워드를 28일 안에 또 끔");
+  const gone = [];
+  const del = await runWeeks({ days: 84, human: (d, kw) => { if (d === 12) for (const [id, how] of [["nkw-n1", "del"], ["nkw-n2", "off"]]) { const k = kw.get(id); gone.push(k.name); if (how === "del") kw.delete(id); else k.on = false; } } });
+  for (const name of gone) assert.ok(!acts(del.log, name).some((x) => x.d >= 12), `사람이 지우거나 끈 ${name} 을 또 건드림`);
+  assert.ok(del.log.filter((d) => d.d > 12 && of(d, "expand", "add_keyword").length).length >= 9, "사람이 지운 뒤 새 시험이 멈춤");
+});
+
+test("돈 새는 키워드 감시: 그날만 낮추고 다음 날 되돌리며, 되돌릴 수 없게 되면 매일 되풀이하지 않음", async () => {
+  const ok = await runWeeks({ days: 14, spike: [8] });
+  assert.deepEqual(ok.log[8].runaway.done.map((x) => [x.name, x.after]), [["기존0", 800], ["기존1", 800]]);
+  assert.equal(ok.log[9].out.undo.done.filter((x) => x.runaway).length, 2);
+  assert.equal(ok.kw.get("nkw-b0").bid, 1000);
+  // 다음 날 아침 전에 사람이 하나는 바꾸고 하나는 지움
+  const { log, kw } = await runWeeks({ days: 28, spike: [8], human: (d, k) => { if (d === 9) { k.get("nkw-b0").bid = 950; k.delete("nkw-b1"); } } });
+  const failed = log.flatMap((d) => (Array.isArray(d.out.undo.skipped) ? d.out.undo.skipped : []).filter((x) => /돈 새는/.test(x.reason)).map(() => d.d));
+  assert.deepEqual(failed, [9, 9]);
+  assert.equal(kw.get("nkw-b0").bid, 950);
 });
