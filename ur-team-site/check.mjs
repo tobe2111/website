@@ -85,6 +85,8 @@ const englishReady = existsSync(join(DIST, "en", "index.html"));
 for (let [from, to] of Object.entries(site.redirects)) {
   if (!englishReady && to.startsWith("/en/")) to = "/"; // 영어판이 올라가기 전에는 한국어 첫 화면으로 보낸다
   if (!existsSync(join(DIST, from, "index.html"))) bad.push(`예전 주소 ${from} 가 이어지지 않음`);
+  // 넘김 주소와 같은 주소로 새 페이지를 만들면 실제 사이트에서는 페이지 대신 넘어가 버린다 (2026-12-28 /3d-printing/resin/)
+  if (indexable.has(BASE + from.replace(/\/$/, "") + "/")) bad.push(`예전 주소 ${from} 와 같은 주소의 페이지가 있음 → site.json redirects 에서 빼세요`);
   if (!existsSync(resolve(to.replace(/[#?].*$/, "")))) bad.push(`예전 주소 ${from} → ${to} 의 새 페이지가 없음`);
 }
 // 제목 · 설명 겹침
