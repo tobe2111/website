@@ -19,6 +19,7 @@ const plMm = (t) => (!t ? "" : !/\d\s*×/.test(t) ? t : /\(/.test(t) ? t.replace
 const pinRows = (v) => { const [n, d, more] = v.split(" — "); return `<b class="axpin__n">${esc(n)}</b>` + [...d.split(/, (?=(?:작은 )?[A-Z](?:\([A-Z]\))?(?:핀|봉)[ (])/), more].filter(Boolean).map((x) => `<span class="axpin">${esc(x)}</span>`).join(""); };
 // 숫자와 단위가 줄 끝에서 갈라지지 않게 (약 280 g, 566 mm, 5,000만 년 전)
 const keep = (v) => v.replace(/약 (?=\d)/g, "약\u00a0").replace(/(\d) (?=(?:mm|cm|m|g)(?![a-z]))/g, "$1\u00a0").replace(/년 전/g, "년\u00a0전").replace(/만 년/g, "만\u00a0년").replace(/억 (?=\d)/g, "억\u00a0");
+const realSay = (v) => v.replace(/^실제 성체 /, "다 자라면 ").replace(/^표본 (?=\d)/, "표본 기준 약 "); // 질문 답에 쓰는 말 (2026-12-28 사장님 확인)
 const memo = (t) => String(t || "").replace(/\s*\([^)]*\brev[^)]*\)/g, "").replace(/레진 키 [A-Z]{2}-\d+, /g, "").replace(/\s*\((?:L등급[^)]*|통일 규격)\)/g, "").replace(/,\s*L등급/g, "").trim();
 const plNote = (t) => String(t || "").replace(/밤부\s*/g, "").replace(/FDM\s*/g, "").replace(/\s*직접 출력/g, "").replace(/\(?채움\s*\d+\s*%\)?,?\s*/g, "").replace(/^2단, /, "2단 구성, ").replace(/,\s*$/, "").trim();
 const noPrint = (t) => String(t || "").replace(/한 번에 뽑음/g, "한 번에 빚음").replace(/직접 뽑아/g, "하나씩 빚어").replace(/따로 뽑아/g, "따로 빚어");
@@ -348,7 +349,7 @@ ${amM ? `<div class="axreal__size axr"><p class="axtile__k">사람과 견주면<
 ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidden"}>${facts(x)}${buyBox(x, "adeuk")}</div>`).join("\n")}`;
     const rows = [["완성 크기", p.sizeNote], ["축척", p.scale], ["레진 부품", p.parts && `${p.parts}개`], ["받침판", [plMm(p.plate), plNote(p.plateNote)].filter(Boolean).join(" · ")],
       ["스테인리스 핀", p.pins && `${p.pins}개 — ${memo(p.pinsDetail)}`], ["받침봉", p.rods ? `${p.rods}개 — ${memo(p.rodsDetail)}` : ""], ["완성 무게", p.weight && `${memo(p.weight).replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
-      ["접착제", p.glue], ["권장 연령 · 난이도", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", `${ADEUK_COLORS.map((c) => c.n).join(" · ")} (기본 ${ADEUK_COLORS[0].n})`]].filter(([, v]) => v);
+      ["접착제", p.glue], [/,/.test(p.age) ? "권장 연령 · 난이도" : "권장 연령", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", `${ADEUK_COLORS.map((c) => c.n).join(" · ")} (기본 ${ADEUK_COLORS[0].n})`]].filter(([, v]) => v);
     const box = [`레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, plOne(p)].filter(Boolean);
     const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
     const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
@@ -627,7 +628,7 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
     const Q = [];
     if (brand === "adeuk") {
       Q.push(["조립이 어렵나요?", [p.pins === 0 ? `부품이 ${p.parts}개뿐이라 꼬리를 끼우고 받침봉에 올리면 돼요.` : p.parts && `부품 ${p.parts}개에 모두 번호가 있어, 부품 배치 그림의 순서대로 핀을 끼우면 돼요.`, p.glue && `접착제: ${p.glue}.`, p.time && `조립 시간: ${p.time}.`, p.age && `권장: ${p.age}.`].filter(Boolean).join(" ")]);
-      if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, ${/^기본판/.test(p.scale) ? "" : "실물의 "}${p.scale}` : ""}${p.realLen ? `. 실제 ${p.name}는 ${p.realLen}예요` : ""}.`]);
+      if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, ${/^기본판/.test(p.scale) ? "" : "실물의 "}${p.scale}` : ""}${p.realLen ? `. 실제 ${p.base}는 ${realSay(p.realLen)}예요` : ""}.`]);
       if ((p.colors || []).length) Q.push(["색상은 어떻게 고르나요?", `구매 상자에서 ${p.colors.join(" · ")} 중에 골라요. 받침판은 모든 색상에서 검정이에요.`]);
     } else if (p.size) Q.push(["크기가 얼마나 되나요?", `지름 ${p.size.split("×")[0]} × 높이 ${p.size.split("×")[1] || ""} mm 예요.`]);
     Q.push(["언제 받을 수 있나요?", (brand === "adeuk" ? "주문 제작 상품이라 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고). 우체국 택배로 보내 드려요. " : "") + "주문을 받은 뒤 하나씩 만들고 검수해서 보내요. 발송 예정 기간은 위 구매 상자에 적혀 있고, 보내는 날 택배사와 송장 번호를 문자로 알려 드려요."]);

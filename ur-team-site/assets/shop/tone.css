@@ -275,3 +275,5 @@
 .ax.ox .axpd__buy .axbox, .ax.ox .axbox { padding-inline: 0; }
 @media (max-width: 860px) { .ax .oxlight__txt { padding: 24px 0 0; } }
 @media (min-width: 901px) { .ax .oxpd .gal__main { margin-left: 0; } } /* 사진 왼쪽을 위 경로 글과 같은 줄에 */
+/* 제목 옆 개수: 휴대폰에서도 읽히게 */
+.ax .cnt { font-size: max(.5em, 12px); }
