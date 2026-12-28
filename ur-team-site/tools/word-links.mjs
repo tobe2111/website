@@ -3,6 +3,7 @@
 // 규칙: 글마다 최대 2곳 · 문단(p)과 목록(li)의 맨 처음 나온 낱말만 · 이미 이어진 글은 건너뜀 · 들어오는 링크가 적은 글부터 · 한 글이 받는 자동 링크는 최대 8개.
 // 낱말은 뜻이 하나로 정해지는 것만 넣는다('출력' '소재'처럼 넓은 말은 넣지 않는다).
 export const WORDS = [
+  ["로고 키캡|키캡 굿즈", "2026-12-28-logo-keycap-goods-making"],
   ["메달(?! ?리스트)(?= |을|이|은|과|도|,)", "2026-12-28-custom-medal-making-small-quantity"],
   ["로봇 (?:부품|팔|그리퍼)|로봇팔|그리퍼", "2026-12-28-robot-parts-3d-printing"],
   ["드론(?: 부품)?", "2026-12-27-drone-parts-3d-printing"],
@@ -48,11 +49,19 @@ export const WORDS = [
   ["다림질|아이로닝", "2026-12-04-3d-printing-ironing-top-surface"],
   ["검사용 게이지|검사 게이지|게이지", "2025-03-24-go-no-go-gauge-3d-printing"],
 ];
+// 글 본문 → 제작 페이지 · 도구 (2026-12-28). 들어오는 링크가 적은 곳만. 글마다 1곳, 한 페이지가 받는 자동 링크는 최대 12개.
+export const PAGES = {
+  ko: [["흉상", "/3d-printing/bust/"], ["키캡", "/3d-printing/keycap/"], ["PCB(?! ?(?:검사|지그))|인쇄 회로 ?기판|회로 기판", "/3d-printing/pcb/"], ["입체 로고|로고 조형물|입체 간판", "/3d-printing/logo/"],
+    ["반려동물 피규어|강아지 피규어", "/3d-printing/pet-figure/"], ["축소 모형|미니어처", "/3d-printing/scale-model/"], ["건축 ?모형", "/3d-printing/architecture/"],
+    ["전자 ?(?:기기|제품) (?:케이스|하우징)|하우징", "/3d-printing/enclosure/"], ["나눠(?:서)? (?:출력|뽑)|분할 출력", "/3d-tools/stl-split/"], ["폴리곤 수|파일 용량", "/3d-tools/stl-reduce/"], ["출력 시간", "/3d-tools/print-time/"]],
+  en: [["[Ww]all thickness|thin walls?", "/en/3d-tools/wall-thickness/"], ["[Ff]ull[- ]colou?r", "/en/3d-printing/full-color/"], ["figurines?", "/en/3d-printing/figure-goods/"],
+    ["enclosures?", "/en/3d-printing/enclosure/"], ["prototypes?", "/en/3d-printing/prototype/"], ["print times?", "/en/3d-tools/print-time/"], ["large (?:parts?|models?)", "/en/3d-printing/large/"]],
+};
 const inbound = (posts) => { const n = new Map(); for (const p of posts) for (const m of new Set([...p.body.matchAll(/href="\/blog\/([^"\/#?]+)\//g)].map((x) => x[1]))) if (m !== p.slug) n.set(m, (n.get(m) || 0) + 1); return n; };
 // 태그 밖 글자에서만 첫 낱말을 링크로. 제목 · 표 · 강조 상자 · 이미 링크인 곳은 건드리지 않는다
 function linkOnce(body, re, href) {
   let from = body.search(/<h2[\s>]/); if (from < 0) return null; // 요약 상자 아래(첫 소제목 뒤)부터
-  const end = body.search(/<h2[^>]*>\s*자주 묻는 질문/), stop = end > from ? end : body.length;
+  const end = body.search(/<h2[^>]*>\s*(?:자주 묻는 질문|FAQ|Frequently asked)/), stop = end > from ? end : body.length;
   const block = /<(p|li)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g; block.lastIndex = from; let m;
   while ((m = block.exec(body)) && m.index < stop) {
     if (/<(p|li|table|figure|details|ul|ol|mark)\b|\(\s+\)|: \(/.test(m[2])) continue; // 겹친 상자, 손님이 베껴 쓰는 빈칸 양식은 건너뜀
@@ -77,5 +86,17 @@ export function wordLinks(posts, { per = 2, cap = 8 } = {}) { // posts: [{ slug,
     }
     if (k) out.set(p.slug, body);
   }
+  return out;
+}
+export function pageLinks(posts, lang, prev = new Map(), { cap = 12 } = {}) { // wordLinks 다음에 부른다. 결과는 prev 까지 합친 Map
+  const L = PAGES[lang] || [], bodies = posts.map((p) => prev.get(p.slug) || p.body), out = new Map(prev), got = new Map();
+  const n = new Map(L.map(([, u]) => [u, bodies.filter((b) => b.includes(`"${u}"`)).length]));
+  posts.forEach((p, i) => {
+    if (/request-template/.test(p.slug)) return;
+    for (const [w, u] of L.filter(([, u]) => !bodies[i].includes(`"${u}`) && (got.get(u) || 0) < cap).sort((a, b) => n.get(a[1]) - n.get(b[1]))) {
+      const b = linkOnce(bodies[i], new RegExp(w), u); if (!b) continue;
+      out.set(p.slug, b); got.set(u, (got.get(u) || 0) + 1); n.set(u, n.get(u) + 1); return;
+    }
+  });
   return out;
 }
