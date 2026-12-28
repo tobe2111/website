@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false } = {}) {
+export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -20,7 +20,8 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     await env.DB.prepare("UPDATE ads_clients SET autopilot=1, managed=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at=? WHERE customer_id='9001'").bind(new Date(start - 40 * DAY).toISOString()).run();
     // 키워드마다 '입찰가 1,000원일 때 하루 클릭'과 '클릭당 값', 광고비는 입찰가를 따라 움직임
     const kw = new Map();
-    const add = (id, name, bid, clk, born, sell) => kw.set(id, { id, name, bid, clk, born, sell, on: true, days: [], seen: (kw.size * 11) % 40 });
+    let grpBid = 1000;      // 광고그룹 입찰가 (groupBid 면 기존 키워드가 이것을 따름)
+    const add = (id, name, bid, clk, born, sell) => kw.set(id, { id, name, bid, clk, born, sell, on: true, follow: groupBid && id.startsWith("nkw-b"), days: [], seen: (kw.size * 11) % 40 });
     for (let i = 0; i < 6; i++) add(`nkw-b${i}`, `기존${i}`, 1000, 6, start - 60 * DAY, i < 4);
     let seq = 0;
     const ads = [], faults = [];
@@ -54,16 +55,17 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
         if (path === "/ncc/keywords") return j(200, [...kw.values()].map((k) => ({ nccKeywordId: k.id, keyword: k.name, userLock: !k.on })));
         if (path === "/ncc/ads") return j(200, ads);
         const k = kw.get(id);
-        if (k) return j(200, { nccKeywordId: id, nccAdgroupId: "grp-1", bidAmt: k.bid, useGroupBidAmt: false, userLock: !k.on, inspectStatus: refused(k.name) ? "REJECTED" : "APPROVED" });
+        if (k) return j(200, { nccKeywordId: id, nccAdgroupId: "grp-1", bidAmt: k.follow ? 70 : k.bid, useGroupBidAmt: k.follow, userLock: !k.on, inspectStatus: refused(k.name) ? "REJECTED" : "APPROVED" });
         if (budget[id]) return j(200, { nccCampaignId: id, dailyBudget: budget[id], useDailyBudget: true });
-        if (id === "grp-1") return j(200, { nccAdgroupId: "grp-1", bidAmt: 1000 });
+        if (id === "grp-1") return j(200, { nccAdgroupId: "grp-1", bidAmt: grpBid });
         if (id === "nad-1" || ads.some((a) => a.nccAdId === id)) return j(200, ads.find((a) => a.nccAdId === id) || { nccAdId: "nad-1", nccAdgroupId: "grp-1", type: "TEXT_45", ad: { headline: "기존 문구", description: "지어낸 가게", pc: { final: "https://example.com" }, mobile: { final: "https://example.com" } }, inspectStatus: "APPROVED" });
         return j(404, {});
       }
       calls.push({ day: kst(Date.now()), m, path });
       if (m === "PUT") {
         if (budget[id]) budget[id] = Number(body.dailyBudget) || budget[id];
-        for (const o of Array.isArray(body) ? body : [body]) { const k = kw.get(o.nccKeywordId); if (k) { if (o.bidAmt) k.bid = o.bidAmt; if (o.userLock !== undefined) k.on = !o.userLock; } }
+        if (id === "grp-1" && body.bidAmt) { grpBid = body.bidAmt; for (const k of kw.values()) if (k.follow) k.bid = grpBid; }
+        for (const o of Array.isArray(body) ? body : [body]) { const k = kw.get(o.nccKeywordId); if (k) { if (o.useGroupBidAmt !== undefined) k.follow = !!o.useGroupBidAmt; if (k.follow) k.bid = grpBid; else if (o.bidAmt) k.bid = o.bidAmt; if (o.userLock !== undefined) k.on = !o.userLock; } }
         return j(200, body);
       }
       if (m === "POST" && path.endsWith("/keywords")) {
@@ -94,14 +96,14 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     // 실제 엔진(revate analyze.py)의 판정: 이익 기준은 매출로, 클릭 기준은 클릭 값 · 클릭률로만 봐서 안 팔려도 클릭 값이 보통이면 '유지'.
     // 클릭 기준에서 '비싼 클릭'은 팔리지 않는 기존 키워드 둘로 둠
     const verdictOf = (k, clk, conv, cost) => clk < 30 ? "판단 보류"
-      : mode === "profit" ? (conv ? (conv * 30000 > cost * 1.5 ? "증액" : "유지") : clk > 120 ? "중단 검토" : "감액")
+      : mode !== "efficiency" ? (conv ? (conv * 30000 > cost * 1.5 ? "증액" : "유지") : clk > 120 ? "중단 검토" : "감액")
         : k.id.startsWith("nkw-b") && !k.sell ? "감액" : "유지";
     const report = () => {
       const since = Date.now() - 28 * DAY - DAY / 2, names = new Set([...kw.values()].map((k) => k.name));
       const sum = (l, f) => l.reduce((a, x) => a + x[f], 0);
       const items = [...kw.values()].filter((k) => k.on).map((k) => {
         const l = k.days.filter((x) => x.t > since), clk = Math.round(sum(l, "clk")), cost = sum(l, "cost"), conv = sum(l, "conv");
-        return { id: k.id, name: k.name, campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, clk, imp: clk * 30, cost, conv, sales: conv * 60000, profit: 0,
+        return { id: k.id, name: k.name, campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, clk, imp: clk * 30, cost, conv, sales: mode === "leads" ? 0 : conv * 60000, profit: 0, ...(mode === "leads" ? { leads: conv } : {}),
           rank: k.bid > 900 ? 1.5 : 3, verdict: verdictOf(k, clk, conv, cost) };
       });
       const l = total.slice(-28);
@@ -114,7 +116,7 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
         period: { since: l[0].date, until: l.at(-1).date, days: 28 }, totals: { cost: sum(l, "cost"), clk: sum(l, "clk"), conv: sum(l, "conv"), sales: sum(l, "sales"), profit: 0 },
         daily: total.slice(-62), items, adTests: [],
         campaigns: camps ? [{ id: "cmp-win", name: "cmp-win", campaignId: "cmp-win", cost: 1, verdict: "유지" }, { id: "cmp-loss", name: "cmp-loss", campaignId: "cmp-loss", cost: 1, verdict: "감액" }] : [],
-        ...(camps && mode === "profit" ? { budgetShift: shiftPlan() } : {}), negativeKeywords: [], extensionIdeas: [],
+        ...(camps && mode !== "efficiency" ? { budgetShift: shiftPlan() } : {}), negativeKeywords: [], extensionIdeas: [],
         adCopy: copy ? [{ adId: "nad-1", adgroupId: "grp-1", campaign: "c", headline: "기존 문구", groupAds: 1 + ads.length, suggestions: [0, 1, 2].map((i) => ({ headline: `새 제목 ${ads.length}-${i}`, description: `지어낸 가게의 설명 문장입니다 ${ads.length}-${i}` })) }] : [],
         positiveKeywords: Array.from({ length: candidates }, (_, i) => `후보${i + 1}`).filter((n) => !names.has(n)).map((term) => ({ term, adgroupId: "grp-1", campaign: "c", cost: 0, clk: 0, bid: 500, estDaily: 1500 })) };
     };
@@ -313,4 +315,22 @@ test("네이버 검수 반려: 빈자리에 다른 후보를 시험하고, 반�
   const added = log.flatMap((d) => of(d, "expand", "add_keyword").map((x) => x.name));
   assert.equal(new Set(added).size, added.length);
   assert.ok(added.length >= 15, `새 시험 ${added.length}개`);
+});
+
+test("문의 기준 계정(문의 1건의 가치를 모름): 광고비는 켜기 전보다 늘지 않고, 문의 없는 키워드는 입찰가가 내려가며, 새 시험이 이어짐", async () => {
+  for (const camps of [false, true]) {
+    const { log, kw, total } = await runWeeks({ days: 84, mode: "leads", camps });
+    const avg = (a) => a.reduce((x, y) => x + y.cost, 0) / a.length, before = avg(total.slice(0, 60));
+    for (let w = 0; w < 12; w++) assert.ok(avg(total.slice(60 + w * 7, 67 + w * 7)) <= before * 1.02, `${w + 1}주째 광고비 ${Math.round(avg(total.slice(60 + w * 7, 67 + w * 7)) / before * 100)}%`);
+    for (const n of ["nkw-b4", "nkw-b5"]) { assert.ok(kw.get(n).bid <= 300, `${n} ${kw.get(n).bid}원`); assert.ok(kw.get(n).on, "문의 기준 계정은 끄지 않음"); }
+    for (let i = 0; i < 4; i++) assert.equal(kw.get(`nkw-b${i}`).on, true);
+    assert.ok(log.filter((d) => of(d, "expand", "add_keyword").length).length >= 8);
+  }
+});
+
+test("광고그룹 입찰가를 따르는 키워드: 한 키워드를 낮춰도 같은 그룹의 다른 키워드는 그대로", async () => {
+  const { log, kw } = await runWeeks({ days: 56, groupBid: true });
+  for (const d of log) for (const o of Object.values(d.out)) assert.ok(!o.error && !o.fault, JSON.stringify(o));
+  assert.ok(kw.get("nkw-b4").bid < 300);
+  for (let i = 0; i < 4; i++) assert.equal(kw.get(`nkw-b${i}`).bid, 1000);
 });
