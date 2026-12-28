@@ -479,6 +479,7 @@ export async function saveReport(db, id, report, text) {
     at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && ["efficiency", "leads"].includes(report.mode) ? report.mode : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
+  if (report && report.mode === "efficiency") await D.setSetting(db, EFF_AT + String(id), new Date().toISOString()).catch(() => {});
   await ensureBaseline(db, id);
   await rebaselineOnModeChange(db, id, report).catch(() => {});
   // 실행 계획표 합계, 운영 콘솔이 '지금 할 일을 모두 하면 한 달 약 얼마'로 보여 주고, 켜지 않아 놓치는 돈이 큰 고객을 위로 올린다
@@ -1994,6 +1995,7 @@ export async function promoPreview(env, db, client, opts = {}) {
   return out;
 }
 export const REAL_COST_ROOM = 1.1;
+export const EFF_AT = "ads_eff_at:", EFF_ROOF_DAYS = 14;      // 마지막으로 클릭 값으로 판단한 때 (고객마다)
 export const SAVED_CARRY_DAYS = 28;      // 아낀 광고비를 새 시험에 이어 쓸 수 있는 기간
 export async function spendGuard(db, client, report, { warm = false } = {}) {
   const days = Number(report && report.period && report.period.days) || 0;
@@ -2013,6 +2015,10 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
     client.customer_id, String(client.autopilot_on_at)).catch(() => []) : [];
   const preOff = haltedDays(preRows), pre14 = preRows.filter((r) => !preOff.has(String(r.date))).slice(0, 14);
   const pre = pre14.length >= 7 ? pre14.reduce((a, r) => a + (Number(r.cost) || 0), 0) / pre14.length : 0;
+  // 전환이 적은 계정은 '클릭 값 판단'과 '이익 판단'을 며칠마다 오감. 이익 판단인 날에만 아래 천장(켜기 전의 1.1배)이 풀려
+  // 광고비가 조금씩 늘던 것: 최근 14일에 한 번이라도 클릭 값으로 판단했으면 천장을 그대로 둠 (12-28, 이어 돌리기 시험에서 발견)
+  const effAt = String(await D.getSetting(db, EFF_AT + client.customer_id).catch(() => "") || "");
+  const costRoof = !!report && (report.mode === "efficiency" || ((report.mode || "profit") === "profit" && effAt > new Date(Date.now() - EFF_ROOF_DAYS * DAY).toISOString()));
   if (!(Number(client.max_daily_cost) > 0)) {
     const preAvg = pre || base;
     capAuto = preAvg > 0 ? Math.round(preAvg * AUTO_CAP_RATIO * capScale) : 0;
@@ -2087,8 +2093,8 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       // 전환 추적이 없는 계정: 매출을 모르니 광고비 총액은 늘리지 않고, 이번 주 줄인 만큼만 클릭 효율 좋은 키워드로 옮김.
       // 시뮬레이션(추적 없는 시장 · 120개): 증액 없음 대비 8주 이익 합계 +73만 · 한도 없이 늘리면 오히려 나빠짐
       // 매출로 이익을 잴 수 없는 계정은 총 광고비를 늘리지 않음: 장부가 어긋나도 실제 광고비로 한 번 더 막음 (하루 출렁임 10%는 봐줌)
-      if (d > 0 && report && report.mode === "efficiency" && pre > 0 && recent + d > pre * REAL_COST_ROOM)
-        return { ok: false, d, full: true, reason: effWhy(report) + " 총 광고비를 켜기 전보다 늘리지 않음, 최근 하루 광고비가 켜기 전 수준까지 차서 더 줄인 뒤에 이어서" };
+      if (d > 0 && costRoof && pre > 0 && recent + d > pre * REAL_COST_ROOM)
+        return { ok: false, d, full: true, reason: (report.mode === "efficiency" ? effWhy(report) : "이익 판단으로 바뀐 지 2주가 안 돼") + " 총 광고비를 켜기 전보다 늘리지 않음, 최근 하루 광고비가 켜기 전 수준까지 차서 더 줄인 뒤에 이어서" };
       if (d > 0 && report && report.mode === "efficiency" && up + d > -down && !carryOk(d) && trialNow > 0 && trialNow + d > -down && down < 0)
         return { ok: false, d, full: true, reason: TRIAL_FULL };
       if (d > 0 && report && report.mode === "efficiency" && up + d > -down && !carryOk(d))
@@ -2977,21 +2983,23 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const budgetOk = !!(await D.getSetting(db, READBACK_OK + "budget").catch(() => ""));
     for (const s of (Array.isArray(report.budgetShift) ? report.budgetShift : []).filter((x) => x && x.fromId && x.toId && Number(x.amount) > 0).slice(0, budgetOk ? 2 : 1)) {
       const amt = Math.round(Number(s.amount));
+      // 주는 쪽이 예산을 다 쓰지 않던 캠페인이면 안 쓰던 몫(idle)까지 함께 줄여야 받는 쪽이 더 쓰는 만큼 실제로 덜 씀 (12-28)
+      const idle = Math.max(0, Math.round(Number(s.cut) || 0) - amt);
       const so = { ...o, amount: amt };
-      const pvD = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", preview: true }, report, so);
+      const pvD = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", preview: true }, report, { ...o, amount: amt + idle });
       const pvU = pvD && pvD.preview ? await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", preview: true }, report, so) : null;
       if (!pvD || !pvD.preview || !pvU || !pvU.preview) { skipped.push({ name: `${s.from} → ${s.to}`, reason: (pvD && pvD.error) || (pvU && pvU.error) || "미리보기 실패" }); continue; }
       // 양쪽 한도(±30%) 때문에 줄이는 금액과 올리는 금액이 달라질 수 있음, 작은 쪽으로 맞춰 두 쪽을 똑같이 (총액 그대로)
-      const moved = Math.floor(Math.min(Number(pvD.before) - Number(pvD.after), Number(pvU.after) - Number(pvU.before)) / 100) * 100;
+      const moved = Math.floor(Math.min(Number(pvD.before) - Number(pvD.after) - idle, Number(pvU.after) - Number(pvU.before)) / 100) * 100;
       if (!(moved >= 1000)) { skipped.push({ name: `${s.from} → ${s.to}`, reason: "옮길 금액이 너무 작음" }); continue; }
-      const so2 = { ...o, amount: moved, tag: "shift" };
-      const pD = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", preview: true }, report, so2);
+      const so2 = { ...o, amount: moved, tag: "shift" }, soD = { ...so2, amount: moved + idle };
+      const pD = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", preview: true }, report, soD);
       const pU = pD && pD.preview ? await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", preview: true }, report, so2) : null;
-      if (!pD || !pD.preview || !pU || !pU.preview || Number(pD.before) - Number(pD.after) !== Number(pU.after) - Number(pU.before)) {
+      if (!pD || !pD.preview || !pU || !pU.preview || Math.abs(Number(pD.before) - Number(pD.after) - idle - (Number(pU.after) - Number(pU.before))) > (idle ? 10 : 0)) {
         skipped.push({ name: `${s.from} → ${s.to}`, reason: "두 캠페인 예산을 같은 금액으로 맞추지 못해 이번엔 옮기지 않음" }); continue;
       }
       pvD.after = pD.after; pvU.after = pU.after;
-      const d = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", expected: String(pvD.after) }, report, so2);
+      const d = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", expected: String(pvD.after) }, report, soD);
       if (!(d && d.ok)) { skipped.push({ name: s.from, reason: (d && d.error) || "예산 줄이기 실패" }); continue; }
       done.push({ name: s.from, op: "budget_down", before: pvD.before, after: pvD.after });
       const u = await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", expected: String(pvU.after) }, report, so2);

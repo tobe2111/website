@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null } = {}) {
+export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -27,6 +27,16 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     let rs = seed;
     const rnd = () => (rs = (rs * 48271) % 2147483647) / 2147483647;      // 늘 같은 순서의 우연
     const calls = [];
+    // 진짜 엔진(budget_shift)과 같은 규칙: 주는 쪽이 최근 7일 실제로 쓰던 돈에서 덜 쓰게 되는 만큼만 옮김
+    const shiftPlan = () => {
+      const spent = [...kw.values()].filter((k) => campOf(k) === "cmp-loss").reduce((a, k) => a + k.days.slice(-7).reduce((x, y) => x + y.cost, 0), 0) / 7;
+      const idle = Math.max(0, budget["cmp-loss"] - spent), amount = Math.floor(Math.min(budget["cmp-loss"] * 0.3 - idle, spent * 0.45, budget["cmp-win"] * 0.3) / 1000) * 1000;
+      return amount >= 1000 ? [{ from: "cmp-loss", fromId: "cmp-loss", to: "cmp-win", toId: "cmp-win", amount, cut: Math.ceil((idle + amount) / 100) * 100 }] : [];
+    };
+    let mode = typeof modeIn === "function" ? modeIn(0) : modeIn;      // 전환이 적은 계정은 '클릭 값 판단'과 '이익 판단'을 오감
+    const refused = (name) => !!reject && reject.test(name);           // 네이버 검수에서 반려되는 말 (광고가 안 나감)
+    // 캠페인 둘: 잘 되는데 예산이 모자란 곳(기존0~3)과 손해 나는 곳(기존4 · 5). 하루 예산까지만 광고가 나감
+    const budget = { "cmp-win": 9000, "cmp-loss": 12000 }, campOf = (k) => (!camps ? "cmp-1" : k.id.startsWith("nkw-b") && !k.sell ? "cmp-loss" : "cmp-win");
     const fetchImpl = async (u, init) => {
       const path = new URL(String(u)).pathname, m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
       const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
@@ -44,13 +54,15 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
         if (path === "/ncc/keywords") return j(200, [...kw.values()].map((k) => ({ nccKeywordId: k.id, keyword: k.name, userLock: !k.on })));
         if (path === "/ncc/ads") return j(200, ads);
         const k = kw.get(id);
-        if (k) return j(200, { nccKeywordId: id, nccAdgroupId: "grp-1", bidAmt: k.bid, useGroupBidAmt: false, userLock: !k.on, inspectStatus: "APPROVED" });
+        if (k) return j(200, { nccKeywordId: id, nccAdgroupId: "grp-1", bidAmt: k.bid, useGroupBidAmt: false, userLock: !k.on, inspectStatus: refused(k.name) ? "REJECTED" : "APPROVED" });
+        if (budget[id]) return j(200, { nccCampaignId: id, dailyBudget: budget[id], useDailyBudget: true });
         if (id === "grp-1") return j(200, { nccAdgroupId: "grp-1", bidAmt: 1000 });
         if (id === "nad-1" || ads.some((a) => a.nccAdId === id)) return j(200, ads.find((a) => a.nccAdId === id) || { nccAdId: "nad-1", nccAdgroupId: "grp-1", type: "TEXT_45", ad: { headline: "기존 문구", description: "지어낸 가게", pc: { final: "https://example.com" }, mobile: { final: "https://example.com" } }, inspectStatus: "APPROVED" });
         return j(404, {});
       }
       calls.push({ day: kst(Date.now()), m, path });
       if (m === "PUT") {
+        if (budget[id]) budget[id] = Number(body.dailyBudget) || budget[id];
         for (const o of Array.isArray(body) ? body : [body]) { const k = kw.get(o.nccKeywordId); if (k) { if (o.bidAmt) k.bid = o.bidAmt; if (o.userLock !== undefined) k.on = !o.userLock; } }
         return j(200, body);
       }
@@ -67,8 +79,10 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     const lostTrack = (t) => !!broken && day0(t) >= broken[0] && day0(t) < broken[1];      // 팔리는데 전환 추적이 끊겨 0건으로 보이는 날
     const simDay = (t) => {
       let cost = 0, sales = 0, conv = 0, clk = 0;
+      const wants = (k) => (!stopped(t) && k.on && t >= k.born && !refused(k.name) ? k.clk * k.bid / 1000 : 0), room = {};
+      if (camps) for (const id of Object.keys(budget)) room[id] = Math.min(1, budget[id] / ([...kw.values()].filter((k) => campOf(k) === id).reduce((a, k) => a + wants(k) * k.bid * 0.8, 0) || 1));
       for (const k of kw.values()) {
-        const c = !stopped(t) && k.on && t >= k.born ? k.clk * k.bid / 1000 : 0, w = c * k.bid * 0.8;
+        const c = wants(k) * (camps ? room[campOf(k)] : 1), w = c * k.bid * 0.8;
         k.seen = (k.seen || 0) + (k.sell ? c : 0);
         const real = Math.floor(k.seen / 40), v = lostTrack(t) ? 0 : real; k.seen -= real * 40;
         k.days.push({ t, clk: c, cost: w, conv: v });
@@ -87,7 +101,7 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
       const sum = (l, f) => l.reduce((a, x) => a + x[f], 0);
       const items = [...kw.values()].filter((k) => k.on).map((k) => {
         const l = k.days.filter((x) => x.t > since), clk = Math.round(sum(l, "clk")), cost = sum(l, "cost"), conv = sum(l, "conv");
-        return { id: k.id, name: k.name, campaign: "c", campaignId: "cmp-1", adgroupId: "grp-1", bidAmt: k.bid, clk, imp: clk * 30, cost, conv, sales: conv * 60000, profit: 0,
+        return { id: k.id, name: k.name, campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, clk, imp: clk * 30, cost, conv, sales: conv * 60000, profit: 0,
           rank: k.bid > 900 ? 1.5 : 3, verdict: verdictOf(k, clk, conv, cost) };
       });
       const l = total.slice(-28);
@@ -98,13 +112,16 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
       const dryAlert = dry >= 3 && usual >= 4.6 ? [{ level: mode === "profit" ? "높음" : "주의", title: `최근 ${dry}일 전환 0건` }] : [];
       return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : dryAlert,
         period: { since: l[0].date, until: l.at(-1).date, days: 28 }, totals: { cost: sum(l, "cost"), clk: sum(l, "clk"), conv: sum(l, "conv"), sales: sum(l, "sales"), profit: 0 },
-        daily: total.slice(-62), items, campaigns: [], adTests: [], negativeKeywords: [], extensionIdeas: [],
+        daily: total.slice(-62), items, adTests: [],
+        campaigns: camps ? [{ id: "cmp-win", name: "cmp-win", campaignId: "cmp-win", cost: 1, verdict: "유지" }, { id: "cmp-loss", name: "cmp-loss", campaignId: "cmp-loss", cost: 1, verdict: "감액" }] : [],
+        ...(camps && mode === "profit" ? { budgetShift: shiftPlan() } : {}), negativeKeywords: [], extensionIdeas: [],
         adCopy: copy ? [{ adId: "nad-1", adgroupId: "grp-1", campaign: "c", headline: "기존 문구", groupAds: 1 + ads.length, suggestions: [0, 1, 2].map((i) => ({ headline: `새 제목 ${ads.length}-${i}`, description: `지어낸 가게의 설명 문장입니다 ${ads.length}-${i}` })) }] : [],
         positiveKeywords: Array.from({ length: candidates }, (_, i) => `후보${i + 1}`).filter((n) => !names.has(n)).map((term) => ({ term, adgroupId: "grp-1", campaign: "c", cost: 0, clk: 0, bid: 500, estDaily: 1500 })) };
     };
     const log = [];
     for (let d = 0; d < days; d++) {
       mock.timers.setTime(start + d * DAY);
+      if (typeof modeIn === "function") mode = modeIn(d);
       if (missing.includes(d)) { simDay(Date.now()); log.push({ d, date: kst(Date.now()), out: {} }); continue; }      // 아침 실행이 통째로 빠진 날
       if (human) human(d, kw);      // 사람이 네이버 화면에서 직접 바꾼 것
       const r = report();
@@ -121,7 +138,7 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
       simDay(Date.now());
       log.push(day);
     }
-    return { log, kw, total, calls, env, ads, faults };
+    return { log, kw, total, calls, env, ads, faults, budget };
   } finally { mock.timers.reset(); }
 }
 
@@ -269,4 +286,31 @@ test("돈 새는 키워드 감시: 그날만 낮추고 다음 날 되돌리며, 
   const failed = log.flatMap((d) => (Array.isArray(d.out.undo.skipped) ? d.out.undo.skipped : []).filter((x) => /돈 새는/.test(x.reason)).map(() => d.d));
   assert.deepEqual(failed, [9, 9]);
   assert.equal(kw.get("nkw-b0").bid, 950);
+});
+
+test("판단 방식이 며칠마다 오가도: 오류 없이 이어 가고, 광고비는 켜기 전의 1.1배 안 (이익 판단인 날에만 천장이 풀리지 않게)", async () => {
+  for (const every of [2, 7]) {
+    const { log, total } = await runWeeks({ days: 84, mode: (d) => (Math.floor(d / every) % 2 ? "profit" : "efficiency") });
+    const avg = (a) => a.reduce((x, y) => x + y.cost, 0) / a.length, before = avg(total.slice(0, 60));
+    for (let w = 0; w < 12; w++) assert.ok(avg(total.slice(60 + w * 7, 67 + w * 7)) <= before * 1.11, `${every}일마다 바뀜, ${w + 1}주째 광고비 ${Math.round(avg(total.slice(60 + w * 7, 67 + w * 7)) / before * 100)}%`);
+    assert.ok(log.filter((d) => of(d, "expand", "add_keyword").length).length >= 10, "새 시험이 멈춤");
+    for (const d of log) for (const o of Object.values(d.out)) assert.ok(!o.error, JSON.stringify(o));
+  }
+});
+
+test("예산 옮기기를 여러 주: 광고비 합계가 늘지 않고, 이미 끈 캠페인의 남는 예산을 또 옮기지 않음", async () => {
+  const { log, total, budget } = await runWeeks({ days: 56, mode: "profit", camps: true });
+  const avg = (a) => a.reduce((x, y) => x + y.cost, 0) / a.length;
+  assert.ok(log.some((d) => of(d, "shift", "budget_down").length));
+  for (let w = 0; w < 8; w++) assert.ok(avg(total.slice(60 + w * 7, 67 + w * 7)) <= avg(total.slice(0, 60)) * 1.02);
+  const offDay = log.find((d) => of(d, "bids", "off").length).d;
+  assert.ok(!log.some((d) => d.d > offDay + 7 && of(d, "shift", "budget_up").length), "끈 뒤에도 예산을 옮김");
+  assert.ok(budget["cmp-win"] > 9000);
+});
+
+test("네이버 검수 반려: 빈자리에 다른 후보를 시험하고, 반려된 말은 다시 넣지 않음", async () => {
+  const { log } = await runWeeks({ days: 84, reject: /후보([1359]|1[13579])$/ });
+  const added = log.flatMap((d) => of(d, "expand", "add_keyword").map((x) => x.name));
+  assert.equal(new Set(added).size, added.length);
+  assert.ok(added.length >= 15, `새 시험 ${added.length}개`);
 });
