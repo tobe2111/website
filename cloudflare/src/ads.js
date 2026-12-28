@@ -1742,6 +1742,10 @@ async function recentlyApplied(db, cid, itemId, auto = false) {
   const notRunaway = ` AND apply_json NOT LIKE '%"tag":"runaway"%'`;
   if (await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?" + notRunaway,
     String(cid), String(itemId), auto ? await runningAgo(db, cid, APPLY_GAP_DAYS) : new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString())) return true;
+  // 자동 운영이 바꾼 뒤 사람이 네이버에서 직접 다른 값으로 바꾼 항목은 28일 동안 그대로 둠 (driftCheck 가 찾아 driftAt 을 남김).
+  // 예전엔 사람이 올린 입찰가를 며칠 뒤 다시 내리고, 다시 켠 키워드를 다음 월요일에 또 껐음 (12-28, 이어 돌리기 시험에서 발견)
+  if (auto && await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND json_valid(apply_json) AND json_extract(apply_json, '$.driftAt') > ?",
+    String(cid), String(itemId), new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString())) return true;
   return auto && !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at != '' AND undone_at > ? AND apply_json NOT LIKE '%\"rejected\":true%'" + notRunaway,
     String(cid), String(itemId), new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString()));
 }
@@ -1788,7 +1792,7 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   }
   // 기기 가중치는 같은 광고그룹 · 기기를 한 항목으로 본다 (제안 비율이 바뀌어도 7일 잠금 · 되돌리기 순서가 이어지게)
   const lockItem = op === "device_weight" ? weightItem(itemId) : itemId;
-  if (await recentlyApplied(db, cid, lockItem, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다(자동 운영은 되돌린 뒤 28일도 쉼). 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
+  if (await recentlyApplied(db, cid, lockItem, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다(자동 운영은 되돌린 뒤나 사람이 직접 바꾼 뒤 28일도 쉼). 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
   const genAt = Date.parse(report.generatedAt || "");
   if (!preview && (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY))
     return { error: `리포트가 ${REPORT_MAX_AGE_DAYS}일보다 오래돼 적용하지 않습니다. 새 리포트가 온 뒤 다시 해 주세요.` };
@@ -2321,9 +2325,19 @@ async function sweepRejected(env, db, client, opts, ops) {
   const texts = new Set(), notes = [];
   for (const a of rows) {
     const ap = parse(a);
-    if (ap.rejected) { for (const t of [ap.afterValue, ...(Array.isArray(ap.fresh) ? ap.fresh : [])]) texts.add(String(t || "")); continue; }
+    if (ap.rejected || ap.byHuman) { for (const t of [ap.afterValue, ...(Array.isArray(ap.fresh) ? ap.fresh : [])]) texts.add(String(t || "")); continue; }
     if (a.undone_at || !ap.objId || Date.now() - Date.parse(a.done_at) > 30 * DAY) continue;     // 네이버에 묻는 것은 최근 30일 것만
     const got = await getObject(env, client.customer_id, ap.level, ap.objId, opts).catch(() => null);
+    // 사람이 네이버에서 지웠거나(404) 끈 시험 키워드: 시험이 끝난 것으로 적어 자리와 돈을 비우고, 같은 말을 다시 등록하지 않음.
+    // 예전엔 지운 키워드를 다시 등록했고, 없는 키워드가 시험할 돈을 붙잡아 새 시험이 거의 멈췄음 (12-28)
+    const goneByHuman = got && (got.status === 404 || (ap.level === "keyword" && got.ok && fieldValue(got.data, "userLock") === 1 && !isRejected(got.data)
+      && !(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND op='off' AND applied=1 AND undone_at=''", client.customer_id, String(ap.objId)))));
+    if (goneByHuman) {
+      await D.run(db, "UPDATE ads_actions SET undone_at=?, apply_json=? WHERE id=?", new Date().toISOString(), JSON.stringify({ ...ap, byHuman: true }), a.id);
+      for (const t of [ap.afterValue, ...(Array.isArray(ap.fresh) ? ap.fresh : [])]) texts.add(String(t || ""));
+      notes.push({ name: a.item_name, reason: `사람이 네이버에서 ${got.status === 404 ? "지운" : "끈"} 것이라 시험을 끝내고 다시 등록하지 않음` });
+      continue;
+    }
     if (!got || !got.ok || !(isRejected(got.data) || newTextsRejected(got.data, ap.fresh))) continue;          // 못 읽었으면 모르는 것, 그대로 둠
     for (const t of [ap.afterValue, ...(Array.isArray(ap.fresh) ? ap.fresh : [])]) texts.add(String(t || ""));
     const u = await undoAction(env, db, client, a.id, opts);
@@ -2387,10 +2401,19 @@ export async function runawayRun(env, db, client, list, today = kstToday(), extr
 export async function runawayRestore(env, db, client, opts, today = kstToday()) {
   const startToday = new Date(Date.parse(today + "T00:00:00+09:00")).toISOString();
   const rows = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND applied=1 AND undone_at='' AND by_who='auto' AND op='bid_down'
-    AND apply_json LIKE '%"tag":"runaway"%' AND done_at < ? AND done_at > ?`, client.customer_id, startToday, new Date(Date.now() - 30 * DAY).toISOString()).catch(() => []);
+    AND apply_json LIKE '%"tag":"runaway"%' AND apply_json NOT LIKE '%"noRestore"%' AND done_at < ? AND done_at > ?`, client.customer_id, startToday, new Date(Date.now() - 30 * DAY).toISOString()).catch(() => []);
   const out = [];
   for (const a of rows) {
-    const r = await undoChain(env, db, client, [a], opts);
+    let r = await undoChain(env, db, client, [a], opts);
+    if (r && !r.ok && (r.status === 404 || r.live != null)) {
+      // 되돌릴 수 없는 것을 매일 되풀이하지 않음: 이미 원래 값이면(지난번 응답만 끊김) 되돌린 것으로, 지워졌거나 사람이 바꿨으면 그대로 두고 한 번만 알림
+      let ap = {};
+      try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+      if (r.live != null && r.live === String(ap.beforeValue)) {
+        await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", new Date().toISOString(), a.id);
+        r = { ok: true };
+      } else await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, noRestore: true, ...(r.live != null ? { drift: r.live, driftAt: new Date().toISOString() } : {}) }), a.id);
+    }
     out.push({ name: a.item_name, op: "undo", ok: !!(r && r.ok), reason: r && r.error });
   }
   return out;
@@ -3436,22 +3459,27 @@ export async function settleUncertain(env, db, client, opts = {}) {
   }
   return out;
 }
-// 매일 아침: 최근 7일 자동 조치(최대 20개)의 네이버 지금 값이 기록(바꾼 값)과 같은지, 조용한 실패 · 사람이 직접 바꾼 것을 찾음.
+// 매일 아침: 최근 28일 자동 조치(항목마다 마지막 것, 최대 40개)의 네이버 지금 값이 기록(바꾼 값)과 같은지, 조용한 실패 · 사람이 직접 바꾼 것을 찾음.
 // 다르면 한 번만 알림(drift 표시). 그 항목은 되돌리기가 이미 '지금 값이 다르면 안 되돌림'으로 막혀 있음
+const DRIFT_READS = 40;
 export async function driftCheck(env, db, client, opts = {}) {
   const rows = await D.all(db, `SELECT id, item_id, item_name, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at=''
-    AND done_at > ? AND apply_json NOT LIKE '%"drift"%' AND apply_json NOT LIKE '%"uncertain"%' AND apply_json NOT LIKE '%"readback":"mismatch"%' ORDER BY done_at DESC LIMIT 20`,
-    client.customer_id, new Date(Date.now() - 7 * DAY).toISOString()).catch(() => []);
-  const out = [];
+    AND done_at > ? ORDER BY done_at DESC LIMIT 200`,
+    client.customer_id, new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString()).catch(() => []);
+  const out = [], seen = new Set();
   for (const a of rows) {
+    if (seen.has(a.item_id)) continue;      // 항목마다 가장 최근 조치만 (그 앞 것은 값이 다른 게 당연함)
+    if (seen.size >= DRIFT_READS) break;
     let ap = {};
     try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch { continue; }
+    seen.add(a.item_id);
+    if (ap.drift !== undefined || ap.status === "uncertain" || ap.readback === "mismatch") continue;      // 이미 알린 것 · 됐는지 모르는 것
     if (!ap.level || !ap.field || ap.created || ap.afterValue == null) continue;
     const got = await getObject(env, client.customer_id, ap.level, ap.field === "networkBidWeight" ? ap.objId : a.item_id, opts).catch(() => null);
     if (!got || !got.ok || !got.data) continue;
     const live = fieldValue(got.data, ap.field, ap.weightKey);
     if (String(live) === String(ap.afterValue)) continue;
-    await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, drift: live }), a.id).catch(() => {});
+    await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, drift: live, driftAt: new Date().toISOString() }), a.id).catch(() => {});
     out.push({ name: a.item_name, live, expected: ap.afterValue });
   }
   return out;
@@ -3544,14 +3572,18 @@ export async function undoAction(env, db, client, aid, opts = {}) {
     client.customer_id, a.item_id, a.id);
   if (newer) return { error: "이 항목에 더 최근에 적용한 것이 있습니다. 최근 것부터 되돌려 주세요." };
   const got = await getObject(env, client.customer_id, ap.level, objId, opts);
-  if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
+  if (opts.trialOff && got.status === 404) {      // 이미 지워진 시험 키워드, 끌 것이 없음
+    await D.run(db, "UPDATE ads_actions SET undone_at=?, apply_json=? WHERE id=?", new Date().toISOString(), JSON.stringify({ ...ap, byHuman: true }), a.id);
+    return { ok: true };
+  }
+  if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다.", status: got.status };
   const obj = got.data;
   // 지금 값이 우리가 바꾼 값 그대로일 때만 되돌림 (그 사이 사람이 광고시스템에서 바꿨으면 덮어쓰지 않음)
   if (!ap.created) {
     const live = ap.field === "budget" ? Number(obj.dailyBudget) : ap.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
       : ap.field === "networkBidWeight" ? Number(obj[ap.weightKey]) : ap.field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
     if (String(live) !== String(ap.afterValue))
-      return { error: `네이버의 지금 값(${live})이 적용했던 값(${ap.afterValue})과 달라 되돌리지 않습니다. 그 사이 다른 곳에서 바꿨을 수 있습니다.` };
+      return { error: `네이버의 지금 값(${live})이 적용했던 값(${ap.afterValue})과 달라 되돌리지 않습니다. 그 사이 다른 곳에서 바꿨을 수 있습니다.`, live: String(live) };
   }
   const modified = ap.created ? { ...obj, userLock: 1 } : ap.field === "budget" ? { ...obj, dailyBudget: ap.beforeValue } : ap.field === "userLock" ? { ...obj, userLock: 0 }
     : ap.field === "networkBidWeight" ? { ...obj, [ap.weightKey]: ap.beforeValue }
