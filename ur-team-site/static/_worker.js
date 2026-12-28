@@ -1514,7 +1514,7 @@ function replyDraft(L, cfg) {
   const m = String(L.message || ""), d = is3dLead(L) || /3d|3D|프린팅|출력/.test(m), hit = [], body = [];
   for (const [k, re, f] of REPLY_RULES) if (re.test(m)) { const t = f(cfg || SHOP_CFG0, d, m); if (t) { hit.push(k); body.push(t); } }
   const name = String(L.name || "").trim();
-  const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 메시지에 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요."].join("\n\n");
+  const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 메시지에 답장 주시거나 카카오톡으로 물어봐 주세요.\n카카오톡 채팅: https://pf.kakao.com/_AITdn/chat"].join("\n\n");
   return { t, hit };
 }
 // ── 3D프린팅 문의 접수 알림톡 (SENS) ──
@@ -1725,7 +1725,7 @@ async function p3PayRemind(env, now = Date.now()) {
   let sms = 0; const call = [];
   for (const L of rows) {
     const q = await kv.get("qdoc:" + L.qdoc, "json"); if (!q || q.paidAt) continue;
-    const ok = await shopSms(env, L.phone, `[유어팀] ${L.name || "고객"}님, 3D프린팅 ${L.funnel === "instant-quote" ? "견적서" : "주문서"}(${won0(L.amount)}원)가 준비돼 있어요. 확인 · 결제: https://ur-team.com/q/${L.qdoc} 궁금한 점은 카카오톡 '유어팀'으로 물어봐 주세요.`).catch(() => false);
+    const ok = await shopSms(env, L.phone, `[유어팀] ${L.name || "고객"}님, 3D프린팅 ${L.funnel === "instant-quote" ? "견적서" : "주문서"}(${won0(L.amount)}원)가 준비돼 있어요. 확인 · 결제: https://ur-team.com/q/${L.qdoc} 궁금한 점은 카카오톡으로 물어봐 주세요: https://pf.kakao.com/_AITdn/chat`).catch(() => false);
     if (ok) sms++; else call.push(`${L.name || "이름 없음"} ${L.phone || ""} ${won0(L.amount)}원`);
     const { id, ...v } = L; v.payAsk = now; v.payAskBy = ok ? "sms" : "call"; await kv.put("lead:" + id, JSON.stringify(v), { expirationTtl: LEAD_TTL });
   }
@@ -5285,6 +5285,7 @@ async function p3ReviewAsk(env, now = Date.now()) { // 발송 · 완료 5~30일 
   let sent = 0, fail = 0;
   for (const { id, ...L } of await listJson(kv, "lead:", 500)) {
     if (sent + fail >= 20) break;
+    if ([...(L.replies || []), ...(L.mails || [])].some((r) => r.st !== "fail" && /#review/.test(r.t || ""))) continue; // 문의함에서 사람이 이미 부탁했다
     if (!p3CanReview(L) || L.p3rv || L.p3ask || !L.qdoc || !/^01\d{8,9}$/.test(String(L.phone || "").replace(/\D/g, ""))) continue;
     const base = L.doneAt || L.shipAt || L.updatedAt || 0; if (!base || now - base < 5 * 864e5 || now - base > 30 * 864e5) continue;
     const q = await kv.get("qdoc:" + L.qdoc, "json"); if (!q || !q.no || q.lead !== id) continue;

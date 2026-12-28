@@ -2083,10 +2083,10 @@ const MST = (r) => (r.st === "sent" ? "보냄" : r.st === "fail" ? "실패: " + 
 function replyBox(L) {
   const d = L.draft; if (!d || (!L.phone && !L.email)) return "";
   const sent = (L.replies || []).map((r) => `<p class="muted" style="margin:6px 0 0">${new Date(r.at).toLocaleString("ko-KR")} 문자로 보냄 — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("") + (L.mails || []).map((r) => `<p class="muted" style="margin:6px 0 0">${tKST(r.at)} 메일 ${MST(r)} — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("");
-  const subj = L.funnel === "mail" ? "Re: " + ((L.message || "").split("\n")[0].replace("[메일 문의] ", "") || "문의") : "유어팀입니다. 문의 주신 내용 답변드립니다";
-  const ch = chase(L);
-  return `<div class="note" style="margin-top:10px"><b>답장 초안</b> ${ch ? '<span class="muted">(견적을 받고 결제하지 않은 손님께 보낼 글이에요. 고쳐서 보내세요)</span>' : d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
-    <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(ch ? quoteDraft(L) : d.t)}</textarea>
+  const subj = L.funnel === "mail" ? "Re: " + ((L.message || "").split("\n")[0].replace("[메일 문의] ", "") || "문의") : rvAsk(L) ? "유어팀입니다. 맡겨 주신 작업은 잘 받으셨나요?" : "유어팀입니다. 문의 주신 내용 답변드립니다";
+  const ch = chase(L), rv = rvAsk(L);
+  return `<div class="note" style="margin-top:10px"><b>답장 초안</b> ${ch ? '<span class="muted">(견적을 받고 결제하지 않은 손님께 보낼 글이에요. 고쳐서 보내세요)</span>' : rv ? '<span class="muted">(작업을 마친 손님께 후기를 부탁하는 글이에요. 고쳐서 보내세요)</span>' : d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
+    <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(lateDraft(L) || d.t)}</textarea>
     ${L.email && LGM ? `<label style="display:block;margin-top:6px">메일 제목${L.funnel === "mail" ? ' <span class="muted">(손님 메일에 이어서 답장하면 원래 제목으로 나갑니다)</span>' : ""}<input id="rpSubj" maxlength="150" value="${esc(subj)}" style="width:100%"></label>` : ""}
     <div class="row" style="margin-top:6px">${L.email && LGM ? '<button class="btn sm pri" type="button" id="rpMail">메일로 보내기</button> ' : ""}<button class="btn sm" type="button" id="rpCopy">복사</button>${L.phone && LSMS ? ` <button class="btn sm pri" type="button" id="rpSend">문자로 보내기</button>` : ""} <span class="muted" id="rpMsg" role="status">${L.phone && !LSMS ? "문자 열쇠(네이버 SENS 또는 알리고)를 넣으면 문자로도 보낼 수 있어요." : ""}${L.email && !LGM ? " 설정 · 백업에서 '메일 문의 자동 등록'을 연결하면 여기서 메일로 바로 보낼 수 있어요." : ""}</span></div>${sent}</div>`;
 }
@@ -2115,18 +2115,23 @@ function quoteMore(l) {
   if (l.payAsk) a.push(l.payAskBy === "sms" ? `안내 문자는 ${leadMD(l.payAsk)}에 저절로 한 번 나갔어요.` : l.payAskBy === "call" ? "안내 문자는 나가지 않았어요. 직접 연락해 주세요." : `${leadMD(l.payAsk)}에 자동 안내를 한 번 했어요.`);
   return a.join(" ");
 }
+const KTAIL = "궁금하신 점은 이 메시지에 답장 주시거나 카카오톡으로 물어봐 주세요.\n카카오톡 채팅: https://pf.kakao.com/_AITdn/chat";
 // 견적까지 보낸 손님에게는 첫 인사 대신 '결제 전 확인' 초안을 (사장님이 고쳐서 직접 보냄)
 function quoteDraft(l) {
-  const who = l.name ? l.name + "님, " : "", end = l.q && l.q.end, tail = "궁금하신 점은 이 메시지에 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요.";
+  const who = l.name ? l.name + "님, " : "", end = l.q && l.q.end, tail = KTAIL;
   if (quoteOver(l)) return `안녕하세요, 유어팀입니다. ${who}보내 드린 3D프린팅 견적서의 기한이 지나 연락드렸습니다.\n\n아직 필요하시면 답장 주세요. 지금 기준으로 새 견적서를 보내 드리겠습니다. 소재나 수량을 바꾸고 싶으시면 함께 적어 주세요.\n\n${tail}`;
   return `안녕하세요, 유어팀입니다. ${who}${l.q && l.q.viewedAt ? "3D프린팅 견적을 확인해 주셔서 고맙습니다. 아직 결제 전이라 연락드렸습니다." : "보내 드린 3D프린팅 견적서를 잘 받으셨는지 여쭙고자 연락드렸습니다."}\n\n소재, 수량, 납기 중 궁금한 점이 있으시거나 결제가 잘 안 되셨다면 편하게 말씀해 주세요. 카드 결제가 어려우시면 계좌이체로도 도와드립니다.\n\n견적서: https://ur-team.com/q/${l.qdoc}${end ? ` (${leadMD(end)}까지)` : ""}\n\n${tail}`;
 }
 const chase = (l) => l.status === "quoted" && !!l.qdoc && leadCat(l) === "3d" && !(l.asks || []).length && !(l.q && l.q.paidAt);
+// 발송 · 완료된 3D 작업: 후기 부탁 초안 (이미 썼거나, 부탁했거나, 자동 문자가 나갔으면 안 나옴)
+const rvAsk = (l) => ["shipped", "done"].includes(l.status) && !!l.qdoc && leadCat(l) === "3d" && !l.p3rv && !(l.p3ask && !l.p3askFail) && ![...(l.replies || []), ...(l.mails || [])].some((r) => r.st !== "fail" && /#review/.test(r.t || ""));
+const reviewDraft = (l) => `안녕하세요, 유어팀입니다. ${l.name ? l.name + "님, " : ""}맡겨 주신 3D프린팅 결과물은 잘 받으셨나요?\n\n쓰시면서 불편한 점이 있으면 편하게 말씀해 주세요. 괜찮으셨다면 짧은 후기를 부탁드려도 될까요? 1분이면 되고, 사진은 선택입니다.\n\n후기 남기기: https://ur-team.com/order/${l.q && l.q.no ? "?no=" + l.q.no : ""}#review\n${l.q && l.q.no ? `견적 번호 ${l.q.no} 와 연락처` : "견적 번호와 연락처"} 뒷자리 4자리로 들어가실 수 있어요.\n\n${KTAIL}`;
+const lateDraft = (l) => (chase(l) ? quoteDraft(l) : rvAsk(l) ? reviewDraft(l) : "");
 async function quoteLoad(l) { // 견적서 상태를 받아 맨 위 문장과 초안을 새로 그린다 (고치던 글은 지킨다)
-  const was = $("#rpT") ? $("#rpT").value : "", first = chase(l) ? quoteDraft(l) : "";
+  const was = $("#rpT") ? $("#rpT").value : "", first = lateDraft(l);
   const j = await fetch("/api/admin/leads?q=" + encodeURIComponent(l.id), { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
   if (!j.q) return; l.q = j.q; if (cur !== l) return; sayBox();
-  const t = $("#rpT"); if (t && first && t.value === first && was === first) t.value = chase(l) ? quoteDraft(l) : l.draft.t;
+  const t = $("#rpT"); if (t && first && t.value === first && was === first) t.value = lateDraft(l) || l.draft.t;
 }
 function sayBox() { // 문의 상세 맨 위 한 문장 (저장하면 다시 그린다)
   const l = cur, S = leadSay(l), el = $("#idSay"); if (!el) return; if (!S) { el.innerHTML = ""; return; }
