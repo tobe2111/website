@@ -1168,6 +1168,7 @@ function renderPosts(lang) {
     [/support-program/, "slug", "사업계획서에 넣을 견적이 필요하세요?", "만들 시제품을 적어 주시면 모델링, 출력, 후가공을 나눈 견적서를 무료로 보내 드립니다.", "예: 손에 쥐는 측정기 케이스 3개, 스케치 있음, 예비창업패키지 신청용"],
     [/mockup-vs|mockup-making/, "slug", "만들 목업이 있으세요?", "무엇을 확인할 목업인지 한 줄이면 됩니다. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 기판이 들어가는 리모컨 케이스, 뚜껑 여닫기 확인, 1개"],
     [/model-making-company|scale-model-3d|architecture-model|terrain-model/, "slug", "만들 모형이 있으세요?", "사진과 놓을 자리의 크기만 알려 주시면 축척과 금액을 무료로 제안해 드립니다.", "예: 3m 포장 기계를 책상에 올릴 30cm 모형으로, 사진 있음, 1개"],
+    [/figure-making-company/, "slug", "만들고 싶은 피규어가 있으세요?", "그림이나 사진 한 장이면 됩니다. 모델링, 출력, 도색을 나눠 무료로 견적해 드립니다.", "예: 직접 그린 고양이 캐릭터, 높이 12cm, 1개, 전체 도색"],
     [/figure-painting/, "slug", "색까지 칠한 피규어가 필요하세요?", "그림이나 사진 한 장이면 됩니다. 모델링, 출력, 도색 금액을 나눠서 무료로 견적해 드립니다.", "예: 직접 그린 캐릭터 피규어, 높이 15cm, 무광 도색, 1개"],
     [/(^|-)(stl|step|stp|obj|3mf|glb|gltf|iges|igs|x-t|viewer|converter|mesh)(-|$)/, "slug", "이 파일, 출력하면 얼마일까요?", "파일을 붙이거나 만들 물건을 적어 주시면 재료와 금액을 무료로 알려 드립니다.", "예: 가진 STL 파일을 10cm 크기로 2개, 흰색"],
     [/stringing|layer|warp|(^|-)bed(-|$)|nozzle|clog|fail|calibrat|slicer|brim|first-layer|retraction/, "slug", "직접 뽑기 어렵다면 맡겨 보세요", "안 나오는 파일이나 만들 물건을 알려 주시면 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 집 프린터로 자꾸 실패하는 부품, 손바닥 크기, 1개"],
@@ -1196,7 +1197,8 @@ function renderPosts(lang) {
   const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "무료로 물어보기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
   // 글 끝 갈래별 안내: 마케팅 글 → 네이버 광고 무료 점검 · 대행비 0원, 3D프린팅 글 → 파일 올리면 즉시 견적 · 가격 안내 (서로 섞지 않는다)
   // 3D프린팅 글 끝 '처음 맡기신다면': 글 주제에 맞는 맡기는 법 글 하나로. 자기 자신은 건너뛴다
-  const FIRST = [[/모형|미니어처|디오라마/, "2026-12-28-model-making-company-guide", "모형 제작 업체 고르는 법"],
+  const FIRST = [[/피규어|캐릭터|흉상/, "2026-12-28-figure-making-company-guide", "피규어 제작 업체 고르는 법"],
+    [/모형|미니어처|디오라마/, "2026-12-28-model-making-company-guide", "모형 제작 업체 고르는 법"],
     [/시제품|목업|양산|금형|발명|펀딩/, "2026-12-23-prototype-company-guide", "시제품 제작 업체 고르는 법"],
     [/견적|가격|비용|단가|업체|납기|후기|플랫폼/, "2025-06-25-3d-printing-service-how-to-choose", "3D프린터 출력 대행 업체 고르는 법"],
     [/부품|케이스|하우징|기구|조립|지그|게이지|나일론|금속/, "2026-12-07-3d-printing-outsourcing-guide", "3D프린팅 외주 맡기는 5단계"],
