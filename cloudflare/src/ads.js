@@ -2784,13 +2784,16 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
   // 그 자리를 계속 차지하면 뒤의 후보는 영영 차례가 오지 않았음 (12-28, 제외 키워드 30개 중 10개만 등록되던 것에서 발견)
   const runUpTo = async (list, limit, pick) => {
     let ok = 0, tried = 0, rest = 0;
-    for (const x of list) {
+    const fails = await tryFails(db, client.customer_id);
+    for (const x of fails.last(list, (y) => pick(y)[0])) {
       if (ok >= limit || tried >= limit * 3 || authFail) break;
       const [id, op, name] = pick(x);
       if (await recentlyApplied(db, client.customer_id, id, true)) { rest++; continue; }
       tried++;
       if (await run(id, op, name) === true) ok++;
+      else if (!authFail && !(skipped.at(-1) || {}).guard) fails.add(id);
     }
+    await fails.save();
     if (rest && !tried) skipped.push({ name: "오늘", reason: `후보 ${rest}개 모두 최근에 바꿨거나 사람이 직접 바꿔 쉬는 중` });
   };
   if (task === "undo") {
@@ -3020,16 +3023,18 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const posC = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead" && !bad.texts.has(String(x.term)));   // 반려된 말은 다시 넣지 않음 · 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
     if (room && !posC.length) skipped.push({ name: "새 키워드 시험", reason: "리포트에 새 키워드 후보가 없음 (검색어 · AI 발굴 모두 0개)" });
     // 광고비 한도에 걸리는 후보는 건너뛰고 다음(더 싼) 후보를 봄. 예전엔 검색량이 많은 비싼 5개만 보고 끝나 한 개도 못 넣었음
-    let tries = 0;
-    const held = [];
-    for (const k of room ? posC : []) {
-      if (tries >= room) break;
+    let tries = 0, okN = 0;
+    const held = [], fails = await tryFails(db, client.customer_id);
+    for (const k of room ? fails.last(posC, (x) => `pos:${x.adgroupId}|${x.term}`) : []) {
+      if (okN >= room || tries >= room * 3 || authFail) break;      // 거절된 후보는 자리에 안 셈
       const id = `pos:${k.adgroupId}|${k.term}`;
       const g = guard.check(id, "add_keyword", {});
       if (!g.ok) { held.push({ name: k.term, reason: g.reason, guard: true }); continue; }
       tries++;
-      await run(id, "add_keyword", k.term);
+      if (await run(id, "add_keyword", k.term) === true) okN++;
+      else if (!authFail) fails.add(id);
     }
+    await fails.save();
     if (!tries) skipped.push(...held.slice(0, AUTO_LIMIT.expand));
     // 시험할 돈이 막혀 있으면 돈을 가장 많이 쓰는 시험 키워드를 왜 안 낮췄는지도 남김 (조용히 지나가지 않게, 막힌 이유 뒤에 붙임)
     if (!tries && held.length && seatNote) skipped.push({ name: "시험 자리값", reason: `가장 많이 쓰는 시험 키워드: ${seatNote}` });
@@ -3133,6 +3138,24 @@ export function weeklyPlan(report, { auto = false, shop = AUTO_SHOPPING_VERIFIED
     .sort((a, b) => (eff ? (a.verdict !== "증액" ? 0 : 1) - (b.verdict !== "증액" ? 0 : 1) : 0) || (Number(b.cost) || 0) - (Number(a.cost) || 0))   // 이익을 못 재는 계정은 줄이기 먼저 (늘리기는 줄인 만큼만)
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
 }
+// 최근 6일 안에 해 봤는데 안 된 후보 (네이버가 거절 · 이미 최저 입찰가 등). 매일 같은 후보가 앞자리를 차지해 뒤의 후보가
+// 영영 차례를 못 받던 것을 막으려고, 빼지는 않고 맨 뒤로 보냄 (12-28, 되지 않는 후보가 앞에 몰린 시험에서 발견)
+const TRY_FAIL = "ads_try_fail:", TRY_FAIL_DAYS = 6, TRY_FAIL_MAX = 400;
+async function tryFails(db, cid) {
+  let m = {};
+  try { m = JSON.parse((await D.getSetting(db, TRY_FAIL + cid)) || "{}") || {}; } catch {}
+  const from = Date.now() - TRY_FAIL_DAYS * DAY, map = new Map(Object.entries(m).filter(([, t]) => Number(t) > from)), fresh = new Set();
+  return {
+    last: (list, idOf) => [...list.filter((x) => !map.has(idOf(x))), ...list.filter((x) => map.has(idOf(x)))],
+    has: (id) => map.has(String(id)),
+    add: (id) => fresh.add(String(id)),
+    save: async () => {
+      if (!fresh.size) return;
+      for (const id of fresh) { map.delete(id); map.set(id, Date.now()); }
+      await D.setSetting(db, TRY_FAIL + cid, JSON.stringify(Object.fromEntries([...map].slice(-TRY_FAIL_MAX)))).catch(() => {});
+    },
+  };
+}
 export async function applyWeek(env, db, client, report, opts = {}) {
   opts = await withCreds(env, client, opts);
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
@@ -3143,21 +3166,45 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   const applied = [], skipped = [];
   if (plan.length < all.length) skipped.push({ name: "입찰가 내리기", reason: opts.holdDown });
   let tried = 0, looked = 0;
-  for (const p of plan) {
+  // 자동 운영은 줄이기 먼저(아낀 돈으로 올림), 최근에 안 된 것은 맨 뒤
+  const fails = opts.by === "auto" ? await tryFails(db, client.customer_id) : null;
+  const queue = fails ? fails.last([...plan.filter((p) => p.op === "bid_down"), ...plan.filter((p) => p.op !== "bid_down")], (p) => p.itemId) : plan;
+  for (const p of queue) {
     if (await recentlyApplied(db, client.customer_id, p.itemId, opts.by === "auto")) continue;      // 이미 이번 주에 바꿈, 개수에 안 셈
     if (tried >= WEEK_BATCH || looked >= WEEK_BATCH * 3) break;
     looked++;
     const pv = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, preview: true }, report, opts);
     // 미리보기에서 걸러진 것(그룹 입찰가를 막 바꿔 쉬는 쇼핑 상품 등)은 이번 주 개수에 넣지 않음, 그런 상품이 많은 그룹이
     // 하루 한도를 다 써서 키워드가 한 주 내내 조정되지 않던 것. 대신 살펴보는 수는 한도의 3배까지(네이버 호출 수)
-    if (!pv || !pv.preview) { skipped.push({ name: p.name, reason: (pv && pv.error) || "미리보기 실패" }); continue; }
-    tried++;
+    if (!pv || !pv.preview) { if (fails) fails.add(p.itemId); skipped.push({ name: p.name, reason: (pv && pv.error) || "미리보기 실패" }); continue; }
     const g = opts.guard ? opts.guard.check(p.itemId, p.op, pv) : { ok: true, d: 0 };     // 자동 운영만 광고비 한도를 봄
-    if (!g.ok) { skipped.push({ name: p.name, reason: g.reason, guard: true }); continue; }
+    if (!g.ok) { skipped.push({ name: p.name, reason: g.reason, guard: true }); continue; }      // 한도에 막힌 것은 개수에 안 셈
+    tried++;
     const r = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, expected: String(pv.after) }, report, opts);
     if (r && r.ok) { applied.push({ name: p.name, op: p.op, before: pv.before, after: pv.after }); if (opts.guard) opts.guard.commit(g.d); }
-    else skipped.push({ name: p.name, reason: (r && r.error) || "적용 실패" });
+    else { if (fails) fails.add(p.itemId); skipped.push({ name: p.name, reason: (r && r.error) || "적용 실패" }); }
   }
+  // 쇼핑 상품 입찰가는 실제 계정에서 되는지 확인 전이면 잠겨 있음. 예전엔 운영사가 버튼을 누를 때까지 쇼핑 상품을 하나도 조정하지 않으면서
+  // '판정이 난 키워드가 없음'이라고만 적었음 (12-28, 쇼핑 계정 이어 돌리기 시험에서 발견).
+  // 손해 상품 하나만 낮춰 보고(광고비가 줄어드는 쪽) 네이버 값을 다시 읽어 맞으면 스스로 풂. 안 되면 6일 뒤 다시
+  if (fails && !(opts.verified && opts.verified.shop) && !AUTO_SHOPPING_VERIFIED) {
+    const locked = weeklyPlan(report, { auto: true, shop: true, client }).filter((p) => p.itemId.startsWith("nad-"));
+    const p = opts.holdDown || locked.some((x) => fails.has(x.itemId)) ? null : locked.find((x) => x.op === "bid_down");
+    let why = opts.holdDown || (p ? "" : locked.some((x) => fails.has(x.itemId)) ? "최근에 해 봤지만 안 됨, 6일 뒤 다시" : "낮춰 볼 손해 상품이 아직 없음"), ok = false;
+    if (p && !(await recentlyApplied(db, client.customer_id, p.itemId, true))) {
+      const pv = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, preview: true }, report, opts);
+      const r = pv && pv.preview ? await applyAction(env, db, client, { itemId: p.itemId, op: p.op, expected: String(pv.after) }, report, opts) : pv;
+      if (r && r.ok) {
+        applied.push({ name: p.name, op: p.op, before: pv.before, after: pv.after });
+        if (opts.guard) opts.guard.commit(opts.guard.check(p.itemId, p.op, pv).d);
+        ok = !!(await D.getSetting(db, READBACK_OK + "adAttr").catch(() => ""));      // 다시 읽어 맞은 것만
+        if (ok) await D.setSetting(db, VERIFIED_KEYS.shop, new Date().toISOString());
+        else why = "바꿨지만 네이버 값을 다시 읽지 못해 아직 확인 전";
+      } else { fails.add(p.itemId); why = (r && r.error) || "적용 실패"; }
+    } else if (p) why = "이번 주에 이미 해 봄";
+    if (locked.length && !ok) skipped.push({ name: `쇼핑 상품 ${locked.length}개`, reason: `입찰가 자동 조정이 되는지 확인 전이라 기다림: ${why}` });
+  }
+  if (fails) await fails.save();
   let remaining = 0;
   for (const p of plan) if (!(await recentlyApplied(db, client.customer_id, p.itemId, opts.by === "auto"))) remaining++;
   // 아무것도 안 바꾼 날, 왜 그런지 (판정이 없어서인지 · 이번 주 이미 다 바꿔서인지), 실행 기록에서 바로 보이게

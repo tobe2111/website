@@ -1,6 +1,6 @@
 // 광고 '적용' 안전장치, 독립 검토에서 확인된 세 가지가 다시 생기지 않게
 // 실행: node --experimental-sqlite --test cloudflare/test/ads-guard.test.js
-import { test, before } from "node:test";
+import { test, before, mock } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./shim.js";
 import { ensureSchema } from "../src/schema.js";
@@ -1776,4 +1776,64 @@ test("막힌 항목이 앞자리를 차지해도 뒤의 후보 차례가 옴: �
   assert.deepEqual(ab.done.map((x) => x.name), ["진 문구: nad-q5", "진 문구: nad-q6"], JSON.stringify(ab));
   const b = await runAP(envKeys, env.DB, c, "budget", o, "2026-11-30");
   assert.deepEqual(b.done.map((x) => x.name), ["cmp-q2"], JSON.stringify(b));
+});
+
+test("되지 않는 후보가 앞에 몰려 있어도 뒤의 후보가 며칠 안에 차례를 받음: 새 키워드 · 입찰가", async () => {
+  const day = 86400000, start = Date.parse("2027-04-05T23:10:00Z");
+  await A.syncClients(env.DB, [{ id: "5302", name: "지어낸 가게" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, managed=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5302'");
+  const bids = new Map(), added = [];
+  // 광고비가 큰 60개는 올리기(한도에 막힘), 그 다음 60개는 이미 최저 입찰가, 마지막 5개만 실제로 내릴 수 있음
+  const items = Array.from({ length: 125 }, (_, i) => ({ id: `nkw-h${i}`, name: `키워드${i}`, campaign: "c", adgroupId: "grp-h", clk: 100, cost: 900000 - i * 1000, sales: i < 60 ? 9000000 : 0, profit: i < 60 ? 900000 : -5000, verdict: i < 60 ? "증액" : "감액" }));
+  items.forEach((x, i) => bids.set(x.id, i >= 60 && i < 120 ? 70 : 1000));
+  const fetchImpl = async (u, init) => {
+    const path = new URL(String(u)).pathname, m = init.method, id = path.split("/").pop(), body = init.body ? JSON.parse(init.body) : null;
+    const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (m === "GET" && bids.has(id)) return j(200, { nccKeywordId: id, nccAdgroupId: "grp-h", bidAmt: bids.get(id), useGroupBidAmt: false, userLock: false });
+    if (m === "GET" && path === "/ncc/keywords") return j(200, []);
+    if (m === "GET" && id === "grp-h") return j(200, { nccAdgroupId: "grp-h", bidAmt: 500 });
+    if (m === "PUT") { for (const o of body) bids.set(o.nccKeywordId, o.bidAmt); return j(200, body); }
+    if (m === "POST") { if (/^안되는/.test(body[0].keyword)) return j(400, { title: "등록할 수 없는 키워드" }); added.push(body[0].keyword); return j(200, [{ nccKeywordId: `nkw-t${added.length}`, keyword: body[0].keyword }]); }
+    return j(404, {});
+  };
+  mock.timers.enable({ apis: ["Date"], now: start });
+  try {
+    for (let d = 0; d < 6; d++) {
+      mock.timers.setTime(start + d * day);
+      const rep = { generatedAt: new Date().toISOString(), mode: "profit", totals: { cost: 28000000, profit: 9000000 }, settings: { step: 0.2 }, alerts: [], items,
+        period: { since: new Date(Date.now() - 28 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 },
+        positiveKeywords: [...Array.from({ length: 40 }, (_, i) => `안되는말${i}`), "되는말1", "되는말2"].map((term) => ({ term, adgroupId: "grp-h", campaign: "c", cost: 0, clk: 0, bid: 300, estDaily: 1000 })) };
+      await A.saveReport(env.DB, "5302", rep, JSON.stringify(rep));
+      const c = await A.getClient(env.DB, "5302");
+      await runAP(envKeys, env.DB, c, "bids", { fetchImpl });
+      await runAP(envKeys, env.DB, c, "expand", { fetchImpl });
+    }
+  } finally { mock.timers.reset(); }
+  assert.deepEqual(items.slice(120).map((x) => bids.get(x.id) < 1000), [true, true, true, true, true], "내릴 수 있는 키워드가 차례를 못 받음");
+  assert.deepEqual(added.sort(), ["되는말1", "되는말2"]);
+});
+
+test("쇼핑 상품 입찰가: 확인 전이면 손해 상품 하나만 낮춰 보고, 네이버 값이 맞을 때만 풀림 (안 되면 이유를 남기고 매일 되풀이하지 않음)", async () => {
+  for (const works of [true, false]) {
+    const e = makeEnv(); await ensureSchema(e.DB);
+    const keys = { ...e, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }, puts = [], bid = { "nad-s1": 500, "nad-s2": 500, "nad-s3": 500 };
+    await A.syncClients(e.DB, [{ id: "5303", name: "지어낸 가게" }]);
+    await D.run(e.DB, "UPDATE ads_clients SET autopilot=1, managed=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5303'");
+    const rep = { generatedAt: new Date().toISOString(), mode: "profit", totals: { cost: 280000, profit: 1000 }, settings: { step: 0.2 }, alerts: [], items: [],
+      period: { since: "2026-11-02", until: "2026-11-29", days: 28 },
+      shoppingProducts: [["nad-s1", "증액"], ["nad-s2", "감액"], ["nad-s3", "감액"]].map(([id, verdict], i) => ({ id, name: id, campaign: "c", adgroupId: "grp-s", verdict, cost: 90000 - i, clk: 90 })) };
+    await A.saveReport(e.DB, "5303", rep, JSON.stringify(rep));
+    const fetchImpl = async (u, init) => {
+      const id = new URL(String(u)).pathname.split("/").pop(), j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+      if (init.method === "PUT") { puts.push(id); if (!works) return j(400, { title: "거절" }); bid[id] = JSON.parse(init.body).adAttr.bidAmt; return j(200, {}); }
+      return bid[id] ? j(200, { nccAdId: id, nccAdgroupId: "grp-s", userLock: false, adAttr: { bidAmt: bid[id], useGroupBidAmt: false } }) : j(404, {});
+    };
+    const go = async () => { await D.run(e.DB, "DELETE FROM ads_limits WHERE k LIKE 'autoday:%'"); return A.autopilotRun(keys, e.DB, await A.getClient(e.DB, "5303"), "bids", { fetchImpl }, "2026-12-01"); };
+    const first = await go();
+    assert.deepEqual(puts, ["nad-s2"], JSON.stringify(first));
+    assert.equal((await A.verifiedOf(e.DB)).shop, works);
+    const next = await go();
+    if (works) assert.ok(puts.includes("nad-s3") && bid["nad-s2"] === 400);
+    else { assert.equal(puts.length, 1); assert.match(JSON.stringify(next.skipped), /쇼핑 상품 3개.*6일 뒤 다시/); }
+  }
 });
