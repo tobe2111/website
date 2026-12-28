@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode = "efficiency", halt = null, copy = false } = {}) {
+export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -23,13 +23,26 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     const add = (id, name, bid, clk, born, sell) => kw.set(id, { id, name, bid, clk, born, sell, on: true, days: [], seen: (kw.size * 11) % 40 });
     for (let i = 0; i < 6; i++) add(`nkw-b${i}`, `기존${i}`, 1000, 6, start - 60 * DAY, i < 4);
     let seq = 0;
-    const ads = [];
+    const ads = [], faults = [];
+    let rs = seed;
+    const rnd = () => (rs = (rs * 48271) % 2147483647) / 2147483647;      // 늘 같은 순서의 우연
     const calls = [];
     const fetchImpl = async (u, init) => {
       const path = new URL(String(u)).pathname, m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
       const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
       const id = path.split("/").pop();
+      // 네이버가 가끔 오류: 아예 안 됨(503) · 바뀌었는데 응답만 못 받음(시간 초과)
+      const bad = flaky && rnd() < flaky ? (rnd() < 0.5 ? "refuse" : "lost") : "";
+      if (bad) faults.push({ day: day0(Date.now()), m, path, bad });
+      if (bad === "refuse" || (bad && m === "GET")) return j(503, { title: "Service Unavailable" });
+      const done = await answer(m, path, id, body, j);
+      if (bad === "lost") throw new Error("The operation was aborted due to timeout");
+      return done;
+    };
+    const answer = async (m, path, id, body, j) => {
       if (m === "GET") {
+        if (path === "/ncc/keywords") return j(200, [...kw.values()].map((k) => ({ nccKeywordId: k.id, keyword: k.name, userLock: !k.on })));
+        if (path === "/ncc/ads") return j(200, ads);
         const k = kw.get(id);
         if (k) return j(200, { nccKeywordId: id, nccAdgroupId: "grp-1", bidAmt: k.bid, useGroupBidAmt: false, userLock: !k.on, inspectStatus: "APPROVED" });
         if (id === "grp-1") return j(200, { nccAdgroupId: "grp-1", bidAmt: 1000 });
@@ -82,14 +95,18 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     const log = [];
     for (let d = 0; d < days; d++) {
       mock.timers.setTime(start + d * DAY);
+      if (missing.includes(d)) { simDay(Date.now()); log.push({ d, date: kst(Date.now()), out: {} }); continue; }      // 아침 실행이 통째로 빠진 날
       const r = report();
       await A.saveReport(env.DB, "9001", r, JSON.stringify(r));
       const c = await A.getClient(env.DB, "9001"), day = { d, date: kst(Date.now()), out: {} };
-      for (const t of TASKS) day.out[t] = await A.autopilotRun(keys, env.DB, c, t, { fetchImpl });
+      for (const t of TASKS) {
+        day.out[t] = await A.autopilotRun(keys, env.DB, c, t, { fetchImpl });
+        if (twice) day.again = [...(day.again || []), await A.autopilotRun(keys, env.DB, c, t, { fetchImpl })];
+      }
       simDay(Date.now());
       log.push(day);
     }
-    return { log, kw, total, calls, env, ads };
+    return { log, kw, total, calls, env, ads, faults };
   } finally { mock.timers.reset(); }
 }
 
@@ -144,4 +161,41 @@ test("명절을 지나도 다시 움직임: 쉬는 동안은 바꾸지 않고, �
   const last = rest.at(-1).d;
   assert.ok(log.some((d) => d.d > last && d.d <= last + 21 && of(d, "expand", "add_keyword").length), "명절 뒤 3주 안에 새 시험이 다시 시작되지 않음");
   for (const day of log) for (const [t, o] of Object.entries(day.out)) assert.ok(!o.error && !o.fault, `${day.date} ${t}: ${o.error}`);
+});
+
+// 네이버의 실제 값과 우리 기록이 같은가: 어긋난 것들의 목록
+async function mismatches({ env, kw }, skipAfter) {
+  const out = [], acts = await D.all(env.DB, "SELECT * FROM ads_actions WHERE customer_id='9001' AND applied=1 ORDER BY id");
+  const known = new Set(), last = new Map();
+  for (const a of acts) {
+    const ap = JSON.parse(a.apply_json || "{}");
+    if (a.op === "add_keyword") known.add(ap.objId);
+    if (/^bid_/.test(a.op) && !a.undone_at) last.set(ap.objId || a.item_id, { v: Number(ap.afterValue), at: a.done_at });
+  }
+  for (const k of kw.values()) if (k.id.startsWith("nkw-n") && !known.has(k.id) && k.born < skipAfter) out.push(`기록에 없는 새 키워드 ${k.name}`);
+  for (const [id, x] of last) { const k = kw.get(id); if (k && k.bid !== x.v && Date.parse(x.at) < skipAfter) out.push(`${k.name} 입찰가 기록 ${x.v} · 실제 ${k.bid}`); }
+  return out;
+}
+
+test("네이버가 가끔 오류 · 응답 끊김: 다음 날이면 기록이 실제와 맞고, 총 광고비는 늘지 않음", async () => {
+  for (const seed of [7, 21, 99]) {
+    const start = Date.parse("2027-04-05T23:10:00Z"), r = await runWeeks({ days: 84, start, flaky: 0.1, seed, copy: true });
+    assert.ok(r.faults.length > 50 && r.faults.some((f) => f.bad === "lost" && f.m !== "GET"), "오류를 충분히 겪지 않음");
+    // 마지막 사흘에 생긴 것은 아직 확인할 기회가 없었음
+    assert.deepEqual(await mismatches(r, start + 80 * DAY), [], `우연 ${seed}`);
+    const before = r.total.slice(0, 60).reduce((a, x) => a + x.cost, 0) / 60;
+    for (let w = 0; w < 12; w++) {
+      const c = r.total.slice(60 + w * 7, 67 + w * 7).reduce((a, x) => a + x.cost, 0) / 7;
+      assert.ok(c <= before * 1.1, `우연 ${seed} ${w + 1}주째 하루 ${Math.round(c)}원, 시작 전 ${Math.round(before)}원`);
+    }
+    assert.ok(new Set([...r.kw.values()].map((k) => k.name)).size === r.kw.size, "같은 키워드를 두 번 등록");
+  }
+});
+
+test("아침 실행이 며칠 빠지거나 같은 날 두 번 불려도: 겹쳐 바꾸지 않고, 빠진 뒤 다시 이어 감", async () => {
+  const miss = await runWeeks({ days: 70, missing: [5, 6, 7, 20, 21, 22, 23, 24, 25, 40] });
+  for (const d of miss.log) for (const [t, o] of Object.entries(d.out)) assert.ok(!o.error && !o.fault, `${d.d}일째 ${t}: ${o.error}`);
+  assert.ok(miss.log.some((d) => d.d >= 26 && d.d <= 40 && d.out.bids && of(d, "bids", "bid_down").length), "여섯 날 빠진 뒤 다시 움직이지 않음");
+  const twice = await runWeeks({ days: 42, twice: true, copy: true });
+  assert.equal(twice.log.flatMap((d) => d.again).filter((o) => (o.done || []).length).length, 0, "두 번째 호출이 또 바꿈");
 });

@@ -120,6 +120,10 @@ export const createKeyword = (env, cid, adgroupId, keyword, opts = {}, bid = 0) 
   naverCall(env, cid, "POST", "/ncc/keywords", { ...opts, query: `nccAdgroupId=${encodeURIComponent(adgroupId)}`,
     body: [bid > 0 ? { keyword, bidAmt: bid, useGroupBidAmt: false } : { keyword }] });
 
+// 광고그룹의 키워드 · 광고 목록 (엔진이 매일 읽는 것과 같은 주소). 등록 응답을 못 받았을 때 정말 들어갔는지 확인하는 데 씀
+export const listInGroup = (env, cid, kind, adgroupId, opts = {}) => (!NAVER_ID.test(String(adgroupId || "")) ? Promise.resolve(badId(adgroupId))
+  : naverCall(env, cid, "GET", kind === "ad" ? "/ncc/ads" : "/ncc/keywords", { ...opts, query: `nccAdgroupId=${encodeURIComponent(adgroupId)}` }));
+
 // 새 광고 문구, 같은 광고그룹의 기존 광고 객체를 본떠(type · 연결 URL 등 그대로) 제목 · 설명만 바꿔 만든다.
 // ⚠️ 실제 계정으로 확인 전. 거절되면 '직접 등록' 안내.
 // 반응형(RSA_AD)은 제목 3~15개 · 설명 2~4개가 ad 가 아니라 assets 에 있음: 기존 것에 새 제목 · 설명을 맨 앞에 더해 만든다
