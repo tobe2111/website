@@ -1263,6 +1263,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const on = clients.filter((c) => c.enabled);
   const urgentP = A.urgentOf(db).catch(() => new Map());
   const readyP = early(A.readyOf(db, clients).catch(() => []));
+  const soldP = early(A.soldQuestions(db, autoOn).catch(() => []));
   const wins = await winsP, backOn = A.dropResumed(wins, await urgentP);      // 멈췄다가 오늘 다시 나가기 시작한 고객
   // 문의 추적, 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
   const leadCounts = new Map();
@@ -1367,6 +1368,17 @@ export async function superAds(ctx, { issued = "" } = {}) {
     ${noPlan.some((id) => askedFor.has(id)) ? `<p class="ads-small"><b>다시 분석을 요청했습니다</b> (${esc(stamp(runReq.at))}). 한 곳에 2~3분쯤 걸립니다.</p>`
       : `<form method="post" action="/super/ads/run"><input type="hidden" name="mode" value="test" /><input type="hidden" name="only" value="${esc(noPlan.join(","))}" />
       <button class="btn btn-primary btn-sm">${noPlan.length}곳 다시 분석</button></form>`}</section>` : "";
+  // 전환 0건이 이어지는데 자료만으로는 '정말 안 팔림'인지 '팔렸는데 못 셈'인지 모르는 것: 사람만 답할 수 있음
+  const soldQ = await soldP, md = (d) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`, soldWait = soldQ.filter((x) => !x.answer).length;
+  const soldBtn = (x, v, t, cls) => `<form method="post" action="/super/ads/client/${esc(x.c.customer_id)}/sold" class="inline-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="from" value="${esc(x.from)}" />
+      <input type="hidden" name="sold" value="${v}" /><button class="btn ${cls} btn-xs" aria-label="${esc(`${x.c.name} ${t}`)}">${t}</button></form>`;
+  const soldPanel = soldQ.length ? `<section class="panel${soldWait ? " panel-accent" : ""}" id="ads-sold">
+    <h2 class="panel-title">실제 주문이 있었나요? <span class="badge ${soldWait ? "badge-no" : "badge-wait"}">${soldWait ? `답을 기다림 ${soldWait}곳` : "답함"}</span></h2>
+    <p class="panel-hint">네이버에 구매가 0건으로 이어지는 고객입니다. 정말 안 팔린 것인지, 팔렸는데 전환 추적이 못 센 것인지는 자료만으로 알 수 없습니다. 쇼핑몰 주문 내역을 보고 답해 주세요.
+      <b>있었음</b>: 추적 고장으로 보고, 고칠 때까지 안 팔렸다는 이유로 줄이지 않습니다. <b>없었음</b>: 0건을 사실로 보고, 안 팔리는 키워드를 줄이거나 끕니다.</p>
+    <ul class="ads-todo">${soldQ.map((x) => `<li><span class="ads-todo-k">${x.days}일째</span><div><b>${esc(x.c.name)}</b><span class="ads-sub2">${md(x.from)}부터 0건 (최근 이틀은 늦게 잡힐 수 있어 뺌) · 평소라면 ${x.miss.toFixed(x.miss < 10 ? 1 : 0)}건쯤 났을 기간 · 그동안 광고비 ${won(x.cost)}${
+      x.answer ? ` · <b>${x.answer.sold ? "주문이 있었음" : "주문이 없었음"}</b>으로 답함 (${esc(stamp(x.answer.at))})${x.answer.sold ? ", 주문 완료 페이지의 전환 스크립트를 고쳐야 합니다" : ""}` : x.again ? " · 지난번에 '없었음'으로 답하셨습니다. 그 뒤로는 어땠나요?" : ""}</span></div>
+      <span style="margin-left:auto">${soldBtn(x, "1", "있었음", "btn-ghost")} ${soldBtn(x, "0", "없었음", "btn-ghost")}</span></li>`).join("")}</ul></section>` : "";
   const haltPanel = halted.length ? `<section class="panel panel-accent" id="ads-halted">
     <h2 class="panel-title">광고가 멈춘 고객 <span class="badge badge-no">${halted.length}곳</span></h2>
     <p class="panel-hint">${A.STOP_DAYS}일 이상 광고비가 0원입니다. 일부러 끈 것인지 먼저 물어보세요. '안내 문구 복사'를 눌러 카톡으로 보내면 됩니다.</p>
@@ -1778,7 +1790,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${noPlanPanel}${backLine}${haltPanel}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${noPlanPanel}${backLine}${soldPanel}${haltPanel}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

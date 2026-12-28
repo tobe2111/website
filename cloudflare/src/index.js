@@ -172,6 +172,7 @@ export const GLOBAL = [
   ["POST", "/super/ads/client/:id/apply/:aid/undo", adsPages.adsUndo, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/apply-week", adsPages.adsApplyWeek, "SUPERADMIN"],
   ["POST", "/super/ads/autopilot-pause", ads.superAdsAutopilotPause, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/sold", ads.superAdsSold, "SUPERADMIN"],
   ["POST", "/super/ads/connection-check", ads.superAdsConnectionCheck, "SUPERADMIN"],
   ["POST", "/super/ads/run", ads.superAdsRunRequest, "SUPERADMIN"],
   ["POST", "/super/ads/bulk-enable", ads.superAdsBulkEnable, "SUPERADMIN"],

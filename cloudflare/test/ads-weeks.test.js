@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false, slots = 0, onAds = null, junk = 0 } = {}) {
+export async function runWeeks({ days = 70, onDay = null, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false, slots = 0, onAds = null, junk = 0 } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -133,6 +133,7 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
       if (typeof modeIn === "function") mode = modeIn(d);
       if (missing.includes(d)) { simDay(Date.now()); log.push({ d, date: kst(Date.now()), out: {} }); continue; }      // 아침 실행이 통째로 빠진 날
       if (onAds) onAds(d, ads);
+      if (onDay) await onDay(d, env.DB);
       if (human) human(d, kw);      // 사람이 네이버 화면에서 직접 바꾼 것
       const r = report();
       await A.saveReport(env.DB, "9001", r, JSON.stringify(r));
@@ -363,4 +364,26 @@ test("제외 키워드 후보가 하루 한도보다 많아도 며칠에 걸쳐 
   const { blocked } = await runWeeks({ days: 21, junk: 30 });
   assert.equal(new Set(blocked).size, 30, `등록한 말 ${new Set(blocked).size}개`);
   assert.equal(blocked.length, 30);
+});
+
+test("전환 0건이 끝없이 이어질 때 '실제 주문이 있었나요?' 답: 없었음이면 줄이고 · 있었음이면 그대로 · 답이 없으면 기다림, 기한이 지나면 다시 물음", async () => {
+  const seen = {}, bad = new Set(["off", "trial_off", "bid_down"]);
+  for (const sold of [null, true, false]) {
+    let asked = -1, again = -1;
+    const { log, total } = await runWeeks({ days: 70, mode: "profit", broken: [10, 999], onDay: async (d, db) => {
+      const [q] = await A.soldQuestions(db, [await A.getClient(db, "9001")]);
+      if (q && !q.answer && asked < 0) {
+        asked = d;
+        if (sold !== null) await D.setSetting(db, A.SOLD_KEY + "9001", JSON.stringify({ from: q.from, at: new Date().toISOString(), sold }));
+      } else if (q && q.again && again < 0) again = d;
+    } });
+    for (const day of log) for (const [task, o] of Object.entries(day.out)) assert.ok(!o.error && !o.fault, `${day.d}일째 ${task}: ${o.error}`);
+    assert.ok(asked >= 12 && asked <= 20, `물어본 날 ${asked}`);
+    const during = log.filter((x) => x.d > asked + 1).flatMap((x) => Object.values(x.out).flatMap((o) => o.done || []));
+    seen[sold] = { cut: during.filter((x) => bad.has(x.op)).length, add: during.filter((x) => x.op === "add_keyword").length, again, cost: total.slice(-14).reduce((a, x) => a + x.cost, 0) };
+  }
+  assert.equal(seen.true.cut, 0);                                   // 팔리는데 못 센 것: 하나도 줄이지 않음
+  assert.ok(seen.false.cut >= 3 && seen.false.cost < seen.null.cost * 0.9, JSON.stringify(seen));
+  assert.equal(seen.false.add, 0);                                  // 정말 안 팔리는 동안 새 시험에 돈을 쓰지 않음
+  assert.ok(seen.false.again > 0 && seen.true.again < 0, JSON.stringify(seen));
 });

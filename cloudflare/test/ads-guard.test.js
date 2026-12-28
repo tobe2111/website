@@ -1837,3 +1837,21 @@ test("쇼핑 상품 입찰가: 확인 전이면 손해 상품 하나만 낮춰 �
     else { assert.equal(puts.length, 1); assert.match(JSON.stringify(next.skipped), /쇼핑 상품 3개.*6일 뒤 다시/); }
   }
 });
+
+test("운영 콘솔 '실제 주문이 있었나요?': 0건이 이어지는 자동 운영 고객만 묻고, 답을 저장하고, 그새 바뀐 구간의 답은 받지 않음", async () => {
+  const e = makeEnv(); await ensureSchema(e.DB);
+  await A.syncClients(e.DB, [{ id: "5304", name: "끊긴 가게" }, { id: "5305", name: "잘되는 가게" }]);
+  await D.run(e.DB, "UPDATE ads_clients SET autopilot=1, managed=1");
+  const day = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+  for (const id of ["5304", "5305"]) for (let n = 1; n <= 40; n++)
+    await D.run(e.DB, "INSERT INTO ads_history (customer_id, date, cost, profit, conv, sales, clk) VALUES (?,?,?,?,?,?,?)", id, day(n), 5000, 0, id === "5304" && n <= 10 ? 0 : 1, 0, 50);
+  const { superAds } = await import("../src/adsPages.js"), url = new URL("https://app.ur-team.com/super/ads");
+  const base = { db: e.DB, env: e, user: { id: 1, role: "SUPERADMIN", email: "s@e.kr" }, csrf: "c", query: url.searchParams, url, request: new Request(url) };
+  const panel = async () => ((await (await superAds(base)).text()).match(/id="ads-sold"[\s\S]*?<\/section>/) || [""])[0];
+  const p1 = await panel();
+  assert.match(p1, /끊긴 가게/); assert.doesNotMatch(p1, /잘되는 가게/); assert.match(p1, /답을 기다림 1곳/); assert.match(p1, /8일째/);
+  const from = p1.match(/name="from" value="([\d-]+)"/)[1], post = (sold, f) => A.superAdsSold({ ...base, params: { id: "5304" }, form: new URLSearchParams({ sold, from: f }) });
+  await post("0", "2020-01-01"); assert.equal(await A.soldAnswer(e.DB, "5304"), null);
+  await post("0", from); assert.equal((await A.soldAnswer(e.DB, "5304")).sold, false); assert.match(await panel(), /주문이 없었음<\/b>으로 답함/);
+  await post("1", from); assert.match(await panel(), /주문이 있었음<\/b>으로 답함/);
+});
