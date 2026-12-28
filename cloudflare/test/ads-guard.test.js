@@ -1722,3 +1722,23 @@ test("자동 운영이 도중에 끊기면 '오늘 이미 했음'으로 묻히�
   const d = await A.autopilotRun(envKeys, env.DB, c, "abtest", {}, "2026-12-03");
   assert.equal(d.fault, true); assert.ok(!d.retry); assert.match(d.error, /끝났다는 기록이 없음/);
 });
+
+test("예산 옮기기 되돌리기: 줄인 쪽이 역효과면 받은 쪽부터 함께 되돌리고, 짝을 못 되돌리면 그대로 둠 (한쪽만 되돌리면 총 광고비가 늘어남)", async () => {
+  A.setReadbackRetryMs(0);
+  const day = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10), at = (n, s = 0) => new Date(Date.now() - n * 86400000 + s * 1000).toISOString();
+  for (const [id, winLive] of [["5221", 23000], ["5222", 30000]]) {      // 두 번째는 사람이 받은 쪽 예산을 바꿔 둠
+    await A.syncClients(env.DB, [{ id, name: "지어낸" + id }]);
+    await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id=?", id);
+    const rep = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], settings: { step: 0.2, marginConfirmed: true }, period: { since: day(29), until: day(1), days: 28 }, totals: { cost: 1120000, profit: 500000, conv: 60, sales: 3000000 },
+      items: [], campaigns: [{ id: "cmp-a", name: "줄인곳", level: "campaign", verdict: "감액", cost: 280000, clk: 300, sales: 300000, profit: 0 }, { id: "cmp-b", name: "받은곳", level: "campaign", verdict: "증액", cost: 600000, clk: 600, sales: 3000000, profit: 700000 }] };
+    await A.saveReport(env.DB, id, rep, JSON.stringify(rep));
+    for (const [item, op, b, a, s] of [["cmp-a", "budget_down", 20000, 17000, 0], ["cmp-b", "budget_up", 20000, 23000, 2]])
+      await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, action, done_at, before_json, by_who, op, applied, apply_json) VALUES (?,'naver',?,?,'campaign','예산',?,?,'auto',?,1,?)`,
+        id, item, item, at(32, s), JSON.stringify({ since: day(60), until: day(33), days: 28, perDay: item === "cmp-a" ? { cost: 18000, clk: 20, sales: 120000, profit: 40000 } : { cost: 20000, clk: 20, sales: 100000, profit: 20000 } }), op,
+        JSON.stringify({ level: "campaign", field: "budget", objId: item, beforeValue: b, afterValue: a, tag: "shift" }));
+    const st = { "cmp-a": { nccCampaignId: "cmp-a", dailyBudget: 17000, useDailyBudget: true }, "cmp-b": { nccCampaignId: "cmp-b", dailyBudget: winLive, useDailyBudget: true } };
+    const r = await runAP(envKeys, env.DB, await A.getClient(env.DB, id), "undo", { fetchImpl: naverMock(st).fn });
+    if (id === "5221") assert.deepEqual([st["cmp-a"].dailyBudget, st["cmp-b"].dailyBudget], [20000, 20000], JSON.stringify(r));
+    else { assert.deepEqual([st["cmp-a"].dailyBudget, st["cmp-b"].dailyBudget], [17000, 30000], JSON.stringify(r)); assert.ok(r.skipped.some((x) => /한쪽만 되돌리면/.test(x.reason)), JSON.stringify(r)); }
+  }
+});

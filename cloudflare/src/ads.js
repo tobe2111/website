@@ -396,7 +396,10 @@ export const EFF_REASON = {
   noValue: "전환에 제대로 된 매출 금액이 없어",
 };
 export const effTracked = (report) => !!(report && report.mode === "efficiency" && EFF_REASON[report.effReason]);
-export const effWhy = (report) => (effTracked(report) ? EFF_REASON[report.effReason] : "전환 추적이 없어");
+// 광고로 남은 돈을 잴 수 없는 계정: 클릭 값으로 판단(efficiency) · 문의 수로만 판단(leads, 문의 1건 가치를 모름). 둘 다 총 광고비를 늘리지 않음.
+// 예전엔 문의 기준 계정에 이 규칙이 빠져 있어, 켜기 전보다 광고비가 35% 까지 늘었음 (12-28, 이어 돌리기 시험에서 발견)
+export const noProfit = (report) => !!report && (report.mode === "efficiency" || report.mode === "leads");
+export const effWhy = (report) => (report && report.mode === "leads" ? "문의 1건이 얼마의 가치인지 몰라" : effTracked(report) ? EFF_REASON[report.effReason] : "전환 추적이 없어");
 // 콘솔 목록은 리포트를 읽지 않으므로 저장해 둔 값으로: 매출이 있거나 추적 점검이 '정상'이면 추적은 되는 것
 export function clientTracked(c) {
   if (!c || !c.last_at) return false;
@@ -479,7 +482,7 @@ export async function saveReport(db, id, report, text) {
     at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && ["efficiency", "leads"].includes(report.mode) ? report.mode : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
-  if (report && report.mode === "efficiency") await D.setSetting(db, EFF_AT + String(id), new Date().toISOString()).catch(() => {});
+  if (noProfit(report)) await D.setSetting(db, EFF_AT + String(id), new Date().toISOString()).catch(() => {});
   await ensureBaseline(db, id);
   await rebaselineOnModeChange(db, id, report).catch(() => {});
   // 실행 계획표 합계, 운영 콘솔이 '지금 할 일을 모두 하면 한 달 약 얼마'로 보여 주고, 켜지 않아 놓치는 돈이 큰 고객을 위로 올린다
@@ -2018,7 +2021,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
   // 전환이 적은 계정은 '클릭 값 판단'과 '이익 판단'을 며칠마다 오감. 이익 판단인 날에만 아래 천장(켜기 전의 1.1배)이 풀려
   // 광고비가 조금씩 늘던 것: 최근 14일에 한 번이라도 클릭 값으로 판단했으면 천장을 그대로 둠 (12-28, 이어 돌리기 시험에서 발견)
   const effAt = String(await D.getSetting(db, EFF_AT + client.customer_id).catch(() => "") || "");
-  const costRoof = !!report && (report.mode === "efficiency" || ((report.mode || "profit") === "profit" && effAt > new Date(Date.now() - EFF_ROOF_DAYS * DAY).toISOString()));
+  const costRoof = !!report && (noProfit(report) || ((report.mode || "profit") === "profit" && effAt > new Date(Date.now() - EFF_ROOF_DAYS * DAY).toISOString()));
   if (!(Number(client.max_daily_cost) > 0)) {
     const preAvg = pre || base;
     capAuto = preAvg > 0 ? Math.round(preAvg * AUTO_CAP_RATIO * capScale) : 0;
@@ -2094,10 +2097,10 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       // 시뮬레이션(추적 없는 시장 · 120개): 증액 없음 대비 8주 이익 합계 +73만 · 한도 없이 늘리면 오히려 나빠짐
       // 매출로 이익을 잴 수 없는 계정은 총 광고비를 늘리지 않음: 장부가 어긋나도 실제 광고비로 한 번 더 막음 (하루 출렁임 10%는 봐줌)
       if (d > 0 && costRoof && pre > 0 && recent + d > pre * REAL_COST_ROOM)
-        return { ok: false, d, full: true, reason: (report.mode === "efficiency" ? effWhy(report) : "이익 판단으로 바뀐 지 2주가 안 돼") + " 총 광고비를 켜기 전보다 늘리지 않음, 최근 하루 광고비가 켜기 전 수준까지 차서 더 줄인 뒤에 이어서" };
-      if (d > 0 && report && report.mode === "efficiency" && up + d > -down && !carryOk(d) && trialNow > 0 && trialNow + d > -down && down < 0)
+        return { ok: false, d, full: true, reason: (noProfit(report) ? effWhy(report) : "이익 판단으로 바뀐 지 2주가 안 돼") + " 총 광고비를 켜기 전보다 늘리지 않음, 최근 하루 광고비가 켜기 전 수준까지 차서 더 줄인 뒤에 이어서" };
+      if (d > 0 && noProfit(report) && up + d > -down && !carryOk(d) && trialNow > 0 && trialNow + d > -down && down < 0)
         return { ok: false, d, full: true, reason: TRIAL_FULL };
-      if (d > 0 && report && report.mode === "efficiency" && up + d > -down && !carryOk(d))
+      if (d > 0 && noProfit(report) && up + d > -down && !carryOk(d))
         return { ok: false, d, full: true, reason: effWhy(report) + " 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김, 더 줄인 뒤에 이어서" };
       if (d > 0 && prereq.length)
         return { ok: false, d, reason: `광고비를 늘리기 전 준비가 안 됨, ${prereq.join(" · ")}` };
@@ -2121,6 +2124,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       if (!(d > 0)) return { ok: true, d };
       if (base <= 0) return { ok: false, d, reason: "계정 하루 광고비를 몰라 광고비가 늘어나는 되돌리기는 하지 않음" };
       if (convFallback) return { ok: false, d, reason: "오늘은 구매 전환 자료를 못 받아 광고비가 늘어나는 되돌리기는 쉼" };
+      if (costRoof && pre > 0 && recent + d > pre * REAL_COST_ROOM) return { ok: false, d, reason: "최근 하루 광고비가 켜기 전 수준까지 차서, 광고비가 늘어나는 되돌리기는 더 줄인 뒤에" };
       if (cap && capBase + (up + down + d) * capScale > cap) return { ok: false, d, reason: `하루 광고비 상한(${won(cap)})을 넘게 됨, 되돌리기 보류` };
       if (up + d > base * upPct) return { ok: false, d, reason: `이번 주 광고비 증가 한도에 도달, 되돌리기는 다음 주에` };
       return { ok: true, d };
@@ -2765,6 +2769,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       client.customer_id, new Date(Date.now() - UNDO_DAYS * DAY).toISOString());
     const chains = new Map();
     for (const a of rows) chains.set(a.item_id, [...(chains.get(a.item_id) || []), a]);
+    const tagOf = (a) => { try { return (JSON.parse(a.apply_json || "{}") || {}).tag || ""; } catch { return ""; } };
     let n = 0;
     for (const chain of chains.values()) {
       if (n >= AUTO_LIMIT.undo) break;
@@ -2792,6 +2797,13 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
         continue;
       }
       n++;
+      // 예산 옮기기로 줄인 쪽만 되돌리면 받은 쪽은 늘어난 채라 총 광고비가 늚 → 짝(바로 다음 기록)을 먼저 되돌리고 나서 (12-28)
+      if (chain.some((a) => a.op === "budget_down" && tagOf(a) === "shift")) {
+        const pair = chain.length === 1 ? rows.find((x) => x.id > chain[0].id && x.op === "budget_up" && tagOf(x) === "shift" && Date.parse(x.done_at) - Date.parse(chain[0].done_at) < 10 * 60000) : null;
+        const u = pair ? await undoAction(env, db, client, pair.id, opts) : { error: "그 뒤로 예산을 더 옮겨 짝을 맞출 수 없음" };
+        if (!u || !u.ok) { skipped.push({ name: chain[0].item_name, reason: `예산을 받은 캠페인을 함께 되돌리지 못해 그대로 둠 (한쪽만 되돌리면 총 광고비가 늘어남): ${(u && u.error) || ""}` }); continue; }
+        done.push({ name: pair.item_name, op: "undo", steps: 1, shift: true });
+      }
       const r = await undoChain(env, db, client, chain, opts);
       if (r && r.ok) { done.push({ name: chain[0].item_name, op: "undo", steps: chain.length }); guard.commit(g.d); }
       else skipped.push({ name: chain[0].item_name, reason: (r && r.error) || "되돌리기 실패" });
@@ -3065,13 +3077,17 @@ export async function markVerified(db, op, itemId, report = null) {
     await D.setSetting(db, VERIFIED_KEYS.shop, at).catch(() => {});
   }
 }
-export function weeklyPlan(report, { auto = false, shop = AUTO_SHOPPING_VERIFIED } = {}) {
+export function weeklyPlan(report, { auto = false, shop = AUTO_SHOPPING_VERIFIED, client = null } = {}) {
   // 키워드 · 광고그룹 + 쇼핑 상품(nad-), 쇼핑은 광고비가 큰 상품부터 같은 규칙(주 1회 · 한 번 최대 30% · 한도)으로
   const items = [...(Array.isArray(report && report.items) ? report.items : []), ...(Array.isArray(report && report.shoppingProducts) ? report.shoppingProducts : [])];
-  const eff = !!(report && report.mode === "efficiency");
+  const eff = noProfit(report);
+  // 문의 기준 계정은 '중단 검토'를 끄지 않는 대신 입찰가를 낮춤. 예전엔 '입찰가만 조정'한다고 해 놓고 가장 나쁜 키워드만 그대로 뒀음 (12-28).
+  // 한 주에 최대 30% 씩이라 '감액'과 같은 정도의 조치. 문의를 셀 수 없는 페이지로 가는 키워드(untracked)와 업체명 키워드는 그대로
+  const soft = !!report && report.mode === "leads";
+  const down = (i) => i.verdict === "감액" || (soft && i.verdict === "중단 검토" && !i.untracked && !(client && isBrandKeyword(i.name, client, i)));
   const re = auto && !shop ? /^(nkw|grp)-/ : /^(nkw|grp|nad)-/;     // 쇼핑 상품 입찰가는 실제 계정 확인 전, 자동 운영에서는 뺌
-  return items.filter((i) => i && re.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
-    .sort((a, b) => (eff ? (a.verdict === "감액" ? 0 : 1) - (b.verdict === "감액" ? 0 : 1) : 0) || (Number(b.cost) || 0) - (Number(a.cost) || 0))   // 효율 모드는 줄이기 먼저 (늘리기는 줄인 만큼만)
+  return items.filter((i) => i && re.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || down(i)))
+    .sort((a, b) => (eff ? (a.verdict !== "증액" ? 0 : 1) - (b.verdict !== "증액" ? 0 : 1) : 0) || (Number(b.cost) || 0) - (Number(a.cost) || 0))   // 이익을 못 재는 계정은 줄이기 먼저 (늘리기는 줄인 만큼만)
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
 }
 export async function applyWeek(env, db, client, report, opts = {}) {
@@ -3079,7 +3095,7 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   report = await attachControls(db, client.customer_id, report);
-  const all = weeklyPlan(report, { auto: opts.by === "auto", shop: !!(opts.verified && opts.verified.shop) });
+  const all = weeklyPlan(report, { auto: opts.by === "auto", shop: !!(opts.verified && opts.verified.shop), client });
   const plan = opts.holdDown ? all.filter((p) => p.op !== "bid_down") : all;
   const applied = [], skipped = [];
   if (plan.length < all.length) skipped.push({ name: "입찰가 내리기", reason: opts.holdDown });
