@@ -427,3 +427,59 @@ export async function sendAlertMail(env, db, account, report, send = null) {
     detail: `act_${account.account_id}: 이상 신호 ${al.length}건 메일` }).catch(() => {});
   return true;
 }
+
+// ---------- 꺼진 캠페인 만들기 (앱 검수 ads_management: 실제로 만드는 흐름) ----------
+// 사람이 콘솔에서 이름 · 목표를 넣고 누를 때만, 언제나 꺼진(PAUSED) 상태로. 예산 · 광고세트 · 광고는 만들지 않아 돈이 나가지 않는다.
+// 콘솔에서 만든 것만 기록해 두고, 그것만 콘솔에서 지울 수 있다 (꺼져 있을 때만).
+export const OBJECTIVES = { OUTCOME_TRAFFIC: "Traffic", OUTCOME_LEADS: "Leads", OUTCOME_SALES: "Sales", OUTCOME_ENGAGEMENT: "Engagement", OUTCOME_AWARENESS: "Awareness" };
+export const META_CREATED_KEY = "meta_created";
+const CREATED_MAX = 200;
+export async function createdList(db) {
+  try { const v = JSON.parse((await D.getSetting(db, META_CREATED_KEY)) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+const saveCreated = (db, list) => D.setSetting(db, META_CREATED_KEY, JSON.stringify(list.slice(-CREATED_MAX)));
+export async function listCampaigns(env, accountId, opts = {}) {
+  if (missingKeys(env).length) return { error: "No Meta token. 메타 토큰이 없습니다." };
+  try {
+    const j = await graph(env, "GET", `act_${digits(accountId)}/campaigns`, { fields: "id,name,status,effective_status,objective,created_time", limit: "25" }, opts);
+    return { campaigns: (Array.isArray(j.data) ? j.data : []).map((c) => ({ id: str(c.id), name: str(c.name).slice(0, 200), status: str(c.effective_status || c.status),
+      objective: str(c.objective), created: str(c.created_time) })).filter((c) => /^\d{5,25}$/.test(c.id)) };
+  } catch (e) { return { error: hintOf(e) }; }
+}
+export function campaignDraft(get) {
+  const name = str(get("name")).replace(/\s+/g, " ").trim();
+  const objective = str(get("objective")).trim().toUpperCase();
+  if (!name) return { error: "Enter a campaign name. 캠페인 이름을 넣어 주세요." };
+  if (name.length > 100) return { error: "The name can be up to 100 characters. 이름은 100자까지입니다." };
+  if (!OBJECTIVES[objective]) return { error: "Choose an objective. 목표를 골라 주세요." };
+  return { value: { name, objective } };
+}
+export async function createCampaign(env, db, account, draft, by, opts = {}) {
+  if (missingKeys(env).length) return { error: "No Meta token. 메타 토큰이 없습니다." };
+  let j;
+  try {
+    j = await graph(env, "POST", `act_${digits(account.account_id)}/campaigns`, { name: draft.name, objective: draft.objective, status: "PAUSED",
+      special_ad_categories: "[]", is_adset_budget_sharing_enabled: "false" }, opts);
+  } catch (e) { return { error: hintOf(e) }; }
+  const id = str(j.id);
+  if (!/^\d{5,25}$/.test(id)) return { error: "Meta did not return a campaign ID. 메타가 캠페인 번호를 주지 않았습니다." };
+  const list = await createdList(db);
+  list.push({ id, account: digits(account.account_id), name: draft.name, at: new Date().toISOString(), by: str(by).slice(0, 40), deleted: "" });
+  await saveCreated(db, list);
+  return { ok: true, id, name: draft.name };
+}
+export async function deleteCampaign(env, db, account, id, by, opts = {}) {
+  if (missingKeys(env).length) return { error: "No Meta token. 메타 토큰이 없습니다." };
+  const list = await createdList(db);
+  const x = list.find((c) => c.id === str(id) && c.account === digits(account.account_id));
+  if (!x) return { error: "Only campaigns created in this console can be deleted here. 이 콘솔에서 만든 캠페인만 지울 수 있습니다." };
+  if (x.deleted) return { error: "Already deleted. 이미 지웠습니다." };
+  let cur;
+  try { cur = await graph(env, "GET", x.id, { fields: "status" }, opts); } catch (e) { return { error: hintOf(e) }; }
+  if (str(cur.status) !== "PAUSED") return { error: `It is ${str(cur.status) || "not paused"} now, so it was not deleted. 지금 꺼져 있지 않아 지우지 않았습니다.` };
+  try { await graph(env, "POST", x.id, { status: "DELETED" }, opts); } catch (e) { return { error: hintOf(e) }; }
+  x.deleted = new Date().toISOString();
+  x.deletedBy = str(by).slice(0, 40);
+  await saveCreated(db, list);
+  return { ok: true, name: x.name };
+}

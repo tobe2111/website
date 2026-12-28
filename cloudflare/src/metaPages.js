@@ -163,6 +163,7 @@ export async function superMeta(ctx) {
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}</h2></div>
       ${reportBlock(a, report, csrf, done, actions)}
       ${historyRows(a, actions, csrf)}
+      <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/campaigns">캠페인 목록 · 꺼진 캠페인 만들기</a></p>
       <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
         <form method="post" action="${HERE}/account/${esc(a.account_id)}/delete" class="inline-form" data-confirm="이 메타 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">${hidden(csrf)}<button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
     </section>`);
@@ -201,7 +202,7 @@ export async function superMeta(ctx) {
       ${keyPanel}${foundPanel}${addPanel}
       ${blocks.join("") || `<p class="empty">아직 등록한 메타 계정이 없습니다. ${found.length ? "위 목록에서 고르거나 " : "위 "}<b>메타 계정 추가</b>로 넣어 주세요.</p>`}
       <p class="honest-line">바꾸는 것은 두 가지뿐입니다: 광고세트 하루 예산(한 번에 20% 이내) · 손해 나는 광고세트 / 소재 끄기.
-        새 광고를 만들거나 타기팅 · 소재를 고치지 않고, 캠페인 예산(CBO)을 쓰는 광고세트는 건드리지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다.</p>
+        타기팅 · 소재를 고치지 않고 (새 캠페인은 사람이 '캠페인' 화면에서 누를 때만 꺼진 상태로 만듦), 캠페인 예산(CBO)을 쓰는 광고세트는 건드리지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다.</p>
     </div></div></div></section>`;
   return html(layout({ title: "메타 광고", console: "super", user, body, csrf, head: CSS(),
     scripts: `<script src="${assetUrl("/js/ads-console.js")}" defer></script>` }), 200, NOSTORE);
@@ -355,4 +356,61 @@ export async function superMetaUndo(ctx) {
   if (r.error) return back(at, r.error, true);
   await audit(ctx, "meta.undo", `메타 되돌리기 act_${a.account_id}: ${r.label}`);
   return back(at, r.label);
+}
+
+// ---------- 캠페인: 목록 + 꺼진 캠페인 만들기 (영어 화면, 메타 앱 검수 녹화용으로도 씀) ----------
+const ST_CLASS = { ACTIVE: "badge-ok", PAUSED: "badge-muted", DELETED: "badge-no", ARCHIVED: "badge-no" };
+export async function superMetaCampaigns(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const env = await envOf(ctx);
+  const [r, created] = await Promise.all([M.listCampaigns(env, a.account_id, { fetchImpl: ctx.fetchImpl }), M.createdList(ctx.db)]);
+  const mine = new Map(created.filter((c) => c.account === a.account_id && !c.deleted).map((c) => [c.id, c]));
+  const fresh = String(ctx.query.get("new") || "");
+  const base = `${HERE}/${esc(a.account_id)}/campaigns`;
+  const rows = (r.campaigns || []).map((c) => `<tr${c.id === fresh ? ' class="ads-new" style="background:#eef7ee"' : ""}>
+      <td class="ads-l"><b>${esc(c.name)}</b>${c.id === fresh ? ' <span class="badge badge-ok">New</span>' : ""}<span class="ads-sub2">ID ${esc(c.id)}</span></td>
+      <td data-l="Status"><span class="badge ${ST_CLASS[c.status] || "badge-muted"}">${esc(c.status || "-")}</span></td>
+      <td data-l="Objective">${esc(M.OBJECTIVES[c.objective] || c.objective || "-")}</td>
+      <td data-l="Created">${esc(c.created ? stamp(c.created) : "-")}</td>
+      <td>${mine.has(c.id) && c.status === "PAUSED" ? `<form method="post" action="${base}/${esc(c.id)}/delete" class="inline-form" data-confirm="Delete this paused campaign in Meta? 이 꺼진 캠페인을 메타에서 지울까요?">${hidden(ctx.csrf)}<button class="btn btn-ghost btn-xs">Delete</button></form>` : ""}</td></tr>`).join("");
+  const opts = Object.entries(M.OBJECTIVES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+  const body = `<section class="dash dash-shell ads"><div class="container">
+    <div class="dash-head"><div><h1 class="dash-title">Meta Ads · Campaigns</h1>
+      <p class="dash-sub">${esc(a.name || "Ad account")} · act_${esc(a.account_id)} · 캠페인 목록과 꺼진 캠페인 만들기</p></div></div>
+    ${flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok")}
+    <div class="console-grid">${side("meta")}<div class="console-main">
+      <section class="panel"><h2 class="panel-title">Create a paused campaign</h2>
+        <p class="panel-hint">The new campaign is always created in the <b>PAUSED</b> state, with no budget, ad sets or ads, so it cannot spend money. A person reviews it and turns it on in Ads Manager. 언제나 꺼진 상태로 만들어 돈이 나가지 않습니다.</p>
+        <form method="post" action="${base}" class="ads-form">${hidden(ctx.csrf)}
+          <label>Campaign name <input name="name" maxlength="100" required placeholder="e.g. Winter sale - traffic" /></label>
+          <label>Objective <select name="objective">${opts}</select></label>
+          <div class="ads-row"><button class="btn btn-primary btn-sm">Create paused campaign</button></div></form></section>
+      <section class="panel"><h2 class="panel-title">Campaigns in this ad account <span class="badge badge-muted">${(r.campaigns || []).length}</span></h2>
+        ${r.error ? `<p class="empty">${esc(r.error)}</p>` : rows ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">Campaign</th><th>Status</th><th>Objective</th><th>Created</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          : `<p class="empty">No campaigns yet. 아직 캠페인이 없습니다.</p>`}
+        <p class="ads-small ads-muted">Read live from the Meta Marketing API just now. Delete is shown only for paused campaigns created in this console.</p>
+        <a class="btn btn-ghost btn-sm" href="${HERE}#m-${esc(a.account_id)}">Back · 돌아가기</a></section>
+    </div></div></div></section>`;
+  return html(layout({ title: "Meta Ads · Campaigns", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
+}
+export async function superMetaCampaignCreate(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const at = `${HERE}/${a.account_id}/campaigns`;
+  const d = M.campaignDraft((k) => ctx.form.get(k));
+  if (d.error) return back(at, d.error, true);
+  const r = await M.createCampaign(await envOf(ctx), ctx.db, a, d.value, ctx.user.name, { fetchImpl: ctx.fetchImpl });
+  if (r.error) return back(at, r.error, true);
+  await audit(ctx, "meta.campaign.create", `메타 꺼진 캠페인 만듦 act_${a.account_id}: ${r.name}`);
+  return back(`${at}?new=${encodeURIComponent(r.id)}`, `Created paused campaign "${r.name}" (ID ${r.id}). It is listed below. 꺼진 캠페인을 만들었습니다.`);
+}
+export async function superMetaCampaignDelete(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const at = `${HERE}/${a.account_id}/campaigns`;
+  const r = await M.deleteCampaign(await envOf(ctx), ctx.db, a, ctx.params.cid, ctx.user.name, { fetchImpl: ctx.fetchImpl });
+  if (r.error) return back(at, r.error, true);
+  await audit(ctx, "meta.campaign.delete", `메타 꺼진 캠페인 지움 act_${a.account_id}: ${r.name}`);
+  return back(at, `Deleted paused campaign "${r.name}". 지웠습니다.`);
 }
