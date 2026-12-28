@@ -17,6 +17,7 @@ import { html, json, notFoundResponse, redirect } from "./http.js";
 import { sessionTokenForUser, sessionCookie } from "./auth.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
+import { getLive, liveReport } from "./adsLive.js";
 import { BIZ, serviceHostPath, CHAT_TAG } from "./homepageSite.js";
 import { naverAdsReady, naverCall, sealCreds } from "./naverAds.js";
 import { askEnabled, askClaude, compactContext, ASK_MAX_CHARS, ASK_PER_DAY } from "./adsAi.js";
@@ -332,17 +333,20 @@ export async function adsDashboard(ctx) {
   }
   // 본 횟수 기록(쓰기)은 읽기와 상관없어 함께 보낸다(예전엔 다 읽은 뒤 따로 한 번 더 기다렸다)
   const viewP = isOperator(ctx) || machineOpen(ctx.request) ? null : A.recordView(ctx.db, c.customer_id).catch(() => {});
-  const [report, coupang, actions, months, experiment, leads, weekly, calls, wins] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
+  const [saved, coupang, actions, months, experiment, leads, weekly, calls, wins, live] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
     A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id),
     c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => []),
     A.clientPlatform(c) ? A.callMonths(ctx.db, c.customer_id).catch(() => null) : null,
-    A.costWindows(ctx.db, undefined, c.customer_id).catch(() => new Map())]);
+    A.costWindows(ctx.db, undefined, c.customer_id).catch(() => new Map()), getLive(ctx.db).catch(() => ({}))]);
+  const now1 = liveReport(saved, live[String(c.customer_id)]), report = now1.report;
+  if (now1.resumed) wins.clear();
   const title = `${c.name} 광고 리포트`;
   if (viewP) await viewP;
   // 멈춘 고객에게: 멈추기 전에 하루 몇 번 눌렸는지 · 7일치 충전액 (리포트에는 14일치 날짜뿐이라 쌓아 둔 광고비 기록으로)
   const rt = (report && report.totals) || {}, haltLine = haltWords(A.haltFacts(wins.get(String(c.customer_id)), ((report && report.alerts) || []).find((a) => a && a.type === "stopped"), Number(rt.clk) > 0 ? Number(rt.cost) / Number(rt.clk) : 0));
   if (report) { delete report.diagnostics; report.tracking = A.honestTracking(report.tracking); } // 운영사용 점검 메모는 고객에게 보내지 않는다
-  const note = flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok");
+  const note = flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok")
+    + (now1.resumed ? flash(`오늘 광고가 다시 나가기 시작했습니다 (${stamp(now1.at)} 확인).`, "ok") : now1.charged ? flash(`충전하신 것을 확인했습니다 (${stamp(now1.at)} 확인).`, "ok") : "");
   if (!report && !coupang) {
     // 처음 링크를 연 사장님이 '무엇을 하면 언제 무엇이 오는지'를 한눈에 보게: 3단계와 지금 어디인지
     const keyed = !!c.naver_creds;
@@ -373,7 +377,7 @@ export async function adsDashboard(ctx) {
   }
   const body = `<div class="ads ads-app"><div class="container">${note}
     <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), calls, experiment: experiment ? A.experimentLine(experiment) : "",
-      ...leadData(c, leads, weekly), haltLine })}</script>
+      ...leadData(c, leads, weekly), haltLine, resumed: now1.resumed })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
@@ -1205,6 +1209,7 @@ export function reviewAsk(c, link, item = null) {
 export function stoppedAsk(c, days, link, alert = null, lost = "") {
   const cause = alert && alert.type === "stopped" ? alert.cause : "";
   const how = cause === "balance" ? "비즈머니(광고 충전금)가 거의 남지 않아 멈춘 것으로 보입니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전하시면 다시 나갑니다."
+    : cause === "charged" ? "충전하신 것은 확인했습니다. 그런데도 광고가 나가지 않고 있어, 꺼 둔 캠페인이 있는지 확인이 필요합니다."
     : cause === "off" ? "켜져 있는 광고가 하나도 없는 상태입니다. 꺼 두셨거나 네이버 검수에서 막힌 것일 수 있습니다."
       : "비즈머니(광고 충전금)가 떨어졌거나, 광고가 꺼졌거나, 네이버 검수에서 막혔을 수 있습니다.";
   return `[유어팀 광고 리포트] ${callName(c.name)}, 네이버 광고가 ${days}일째 나가지 않고 있습니다.\n\n${how}${lost ? `\n\n${lost}` : ""}\n\n일부러 끄신 거라면 그대로 두셔도 됩니다. 아니라면 이 메시지에 답장 주세요, 함께 확인해 드리겠습니다.\n\n리포트 보기: ${link}\n카카오톡 채팅: ${KAKAO_CHAT}`;
@@ -1258,7 +1263,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const on = clients.filter((c) => c.enabled);
   const urgentP = A.urgentOf(db).catch(() => new Map());
   const readyP = early(A.readyOf(db, clients).catch(() => []));
-  const wins = await winsP;
+  const wins = await winsP, backOn = A.dropResumed(wins, await urgentP);      // 멈췄다가 오늘 다시 나가기 시작한 고객
   // 문의 추적, 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
   const leadCounts = new Map();
   for (const r of await trackP) {
@@ -1351,7 +1356,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   // 광고가 멈춘 고객: 다른 무엇보다 먼저. 돈이 안 나가니 다른 표에서는 '조용한 고객'으로만 보인다
   const halted = clients.filter((c) => (wins.get(c.customer_id) || {}).stopped).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0));
   const urgent = await urgentP;
-  const CAUSE = { balance: "비즈머니 부족", off: "켜진 광고 없음", unknown: "까닭 확인 필요" };
+  const CAUSE = { charged: "충전했지만 아직 안 나감", balance: "비즈머니 부족", off: "켜진 광고 없음", unknown: "까닭 확인 필요" };
   // 할 일 표를 못 만든 리포트: 고객 화면에 가장 중요한 칸이 빠진 채라 다시 분석하는 단추를 둠
   const noPlan = (await A.noPlanIds(ctx.db).catch(() => [])).slice(0, 30);
   const askedFor = runReq && Date.now() - Date.parse(runReq.at) < 6 * 3600000 ? new Set(String(runReq.only || "").split(",")) : new Set();
@@ -1370,6 +1375,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       return `<li><span class="ads-todo-k">${days}일째</span><div><b>${esc(c.name)}</b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)}${al && CAUSE[al.cause] ? ` · ${CAUSE[al.cause]}` : ""}</span></div>
       <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">안내 문구 복사</button></li>`;
     }).join("")}</ul></section>` : "";
+  const backLine = backOn.length ? `<p class="flash flash-ok" id="ads-back">오늘 광고가 다시 나가기 시작했습니다: ${backOn.map((b) => `<b>${esc((clients.find((c) => String(c.customer_id) === b.id) || {}).name || b.id)}</b> (${b.days}일 만에, ${esc(stamp(b.at))} 확인)`).join(", ")}</p>` : "";
   // 멈추기 전에: 잔액이 곧 떨어질 고객(적게 남은 순) · 심사에서 반려된 광고가 있는 고객
   const byU = (k) => clients.filter((c) => (urgent.get(c.customer_id) || {})[k]).map((c) => ({ c, u: urgent.get(c.customer_id)[k], link: `${origin}/ads/r/${c.token}` }));
   const low = byU("balance").filter((x) => !halted.includes(x.c)).sort((a, b) => Number(a.u.daysLeft) - Number(b.u.daysLeft)), rej = byU("review");
@@ -1377,7 +1383,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(text)}">안내 문구 복사</button></li>`;
   const soonPanel = low.length || rej.length ? `<section class="panel" id="ads-soon">
     <h2 class="panel-title">미리 연락할 고객 <span class="badge badge-wait">${new Set([...low, ...rej].map((x) => x.c.customer_id)).size}곳</span></h2>
-    <p class="panel-hint">마지막 리포트 기준입니다. 그 뒤에 충전했거나 고친 고객도 다음 리포트까지는 보일 수 있습니다.</p>
+    <p class="panel-hint">충전금은 1시간마다 다시 확인해, 3일치 넘게 충전한 고객은 저절로 빠집니다. 반려된 광고는 다음 아침 리포트에서 바뀝니다.</p>
     <ul class="ads-todo">${low.map((x) => soonRow(Number(x.u.stoppedDays) > 0 ? "멈춤" : chargeWords(x.u).empty ? "바닥" : Number(x.u.daysLeft) < 1 ? "오늘" : `${Math.floor(Number(x.u.daysLeft))}일 뒤`, x, `충전금 ${won(x.u.bizmoney)} 남음${Number(x.u.stoppedDays) > 0 ? ` · 광고가 ${Number(x.u.stoppedDays)}일째 안 나감` : ""} · 하루 광고비 ${won(x.u.avgCost)}`, balanceAsk(x.c, x.u, x.link))).join("")}
     ${rej.map((x) => soonRow("반려", x, String(x.u.title || "네이버 심사에서 반려된 광고가 있음"), reviewAsk(x.c, x.link, x.u))).join("")}</ul></section>` : "";
   // 바로 적용할 수 있는 것: 리포트를 하나씩 열지 않고 여기서 누름 (추천이 쌓이기만 하고 아무도 적용하지 않던 것)
@@ -1772,7 +1778,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${noPlanPanel}${haltPanel}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${noPlanPanel}${backLine}${haltPanel}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}
