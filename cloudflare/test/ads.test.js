@@ -1340,13 +1340,13 @@ test("운영사가 고객을 직접 추가: 번호만 · 키 확인 후 저장 �
 test("분석용 데이터 내려받기: 운영사만 · 고객 이름 · 아이디 · 메일 · 링크 · 키는 빠지고 별칭으로", async () => {
   await A.syncClients(env.DB, [{ id: "990011", name: "가구몰" }]);
   await D.run(env.DB, "UPDATE ads_clients SET name='비밀가구', email='boss@secret.kr', naver_creds='SEALED' WHERE customer_id='990011'");
-  await D.run(env.DB, "INSERT OR REPLACE INTO ads_reports (customer_id, json) VALUES ('990011', ?)", JSON.stringify({ client: "비밀가구", id: "990011", totals: { cost: 1234, sales: 99001100 } }));
+  await D.run(env.DB, "INSERT OR REPLACE INTO ads_reports (customer_id, json) VALUES ('990011', ?)", JSON.stringify({ client: "비밀가구", placeNames: ["몰래카페"], note: "몰래카페 강남", id: "990011", totals: { cost: 1234, sales: 99001100 } }));
   const c = await A.getClient(env.DB, "990011");
   const r = await f("/super/ads/export", { headers: { cookie: superJar } });
   assert.equal(r.status, 200);
   assert.match(r.headers.get("content-disposition") || "", /attachment/);
   const text = await r.text();
-  for (const secret of ["비밀가구", "boss@secret.kr", '"990011"', "SEALED", c.token]) assert.ok(!text.includes(secret), secret);
+  for (const secret of ["비밀가구", "몰래카페", "boss@secret.kr", '"990011"', "SEALED", c.token]) assert.ok(!text.includes(secret), secret);
   const data = JSON.parse(text);
   const row = data.clients.find((x) => x.report?.data?.totals?.cost === 1234);
   assert.ok(row);
@@ -1588,6 +1588,14 @@ test("연동 API credentials: 기본은 'AI 관리' 켠 고객 키(메일 발송
   assert.ok(!base.accounts.some((a) => a.customerId === "88001"));
   assert.ok(base.accounts.some((a) => a.customerId === "88002"));               // 메일 발송이 꺼져도 매일 아침 분석 · 관리
   // 콘솔의 'AI 관리' 단추로 켜고 끔
+  // 이름이 로그인 아이디뿐이면, 플레이스에서 읽은 가게 이름으로 바꾸는 버튼
+  await env.DB.prepare("UPDATE ads_clients SET name='abc0512' WHERE customer_id='88002'").run();
+  await env.DB.prepare("INSERT INTO ads_reports (customer_id, json, updated_at) VALUES ('88002', ?, datetime('now')) ON CONFLICT(customer_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(JSON.stringify({ placeNames: ["가나<b>카페"] })).run();
+  const askName = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(askName, /client\/88002\/name[\s\S]{0,200}가나&lt;b&gt;카페/);
+  await postForm("/super/ads/client/88002/name", superJar, { name: "가나카페" });
+  assert.equal((await A.getClient(env.DB, "88002")).name, "가나카페");
+  assert.doesNotMatch(await (await f("/super/ads", { headers: { cookie: superJar } })).text(), /client\/88002\/name/, "이름이 있으면 버튼 없음");
   await postForm("/super/ads/client/88002/managed", superJar, { on: "0" });
   assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 0);
   assert.ok(!(await (await api("GET", "/ads/api/credentials")).json()).accounts.some((a) => a.customerId === "88002"));
