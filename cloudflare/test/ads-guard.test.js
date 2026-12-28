@@ -68,6 +68,14 @@ test("적용 잠금은 분이 바뀌어도 2분 안이면 유효, 그보다 오�
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
 
+test("광고 페이지에서 읽은 상호도 업체명으로 지킨다 (등록된 이름과 다른 고객)", () => {
+  const c = { name: "내일상사", naver_name: "내일상사" }, rep = { siteName: "가나래빗" };
+  assert.equal(A.isBrandKeyword("가나래빗 제본", c), false);
+  assert.equal(A.isBrandKeyword("가나래빗 제본", A.withSite(c, rep)), true);
+  assert.equal(A.isBrandKeyword("가나래빗 제본", A.withSite({ ...c, brand_terms: "없음" }, rep)), false, "운영사가 적은 값이 먼저");
+  assert.equal(A.withSite(c, {}), c);
+});
+
 test("바로 적용할 수 있는 것: 안전한 일만 모으고, 이미 했거나 저절로 되는 고객은 뺀다", async () => {
   await A.syncClients(env.DB, [{ id: "5901", name: "가나상사" }]);
   await env.DB.prepare("UPDATE ads_clients SET managed=1, autopilot=0 WHERE customer_id='5901'").run();
