@@ -1193,7 +1193,8 @@ function renderPosts(lang) {
     : ASK[p.category] || ["내 네이버 광고, 새는 돈이 있을까요?", "키워드마다 실제로 남는 돈 기준으로 무료로 점검해 드립니다."];
   const askHref = () => "#ask";
   // 3D프린팅 글 본문의 '상담 신청' 링크는 긴 문의서 페이지 대신 같은 글 아래의 짧은 문의 칸으로 보낸다
-  const askLinks = (html, p) => !EN_ && p.category === "3D프린팅" ? html.replace(/<a href="\/contact\/">/g, '<a href="#ask" data-ask-go>') : html;
+  const askLinks = (html, p) => !EN_ && p.category === "3D프린팅" ? html.replace(/<a href="\/contact\/">/g, '<a href="#ask" data-ask-go>')
+    .replace(/<a href="\/3d-printing\/">3D프린팅 제작<\/a>/g, '<a href="/3d-printing/">3D프린터 주문 제작</a>') : html; // 무엇을 하는 페이지인지 보이는 말로
   const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "무료로 물어보기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
   // 글 끝 갈래별 안내: 마케팅 글 → 네이버 광고 무료 점검 · 대행비 0원, 3D프린팅 글 → 파일 올리면 즉시 견적 · 가격 안내 (서로 섞지 않는다)
   // 3D프린팅 글 끝 '처음 맡기신다면': 글 주제에 맞는 맡기는 법 글 하나로. 자기 자신은 건너뛴다
