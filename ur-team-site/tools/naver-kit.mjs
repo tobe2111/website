@@ -86,7 +86,7 @@ const tag = (url, campaign) => {
 };
 const abs = (src) => (/^https?:\/\//.test(src) ? src : BASE + (src.startsWith("/") ? "" : "/") + src);
 const local = (src) => (src.startsWith(BASE + "/") ? src.slice(BASE.length) : src.startsWith("/") ? src : null);
-const clean = (url) => url.replace(/^https?:\/\//, "").replace(/\?.*$/, "").replace(/#.*$/, "").replace(/\/$/, "") + "/";
+const clean = (url) => { const u = url.replace(/^https?:\/\//, "").replace(/\?.*$/, "").replace(/#.*$/, "").replace(/\/$/, ""); return /(^|\.)ur-team\.com(\/|$)/.test(u) ? u + "/" : u; }; // 남의 주소(카카오톡)에는 끝에 / 를 붙이지 않는다
 
 // 문단 안 글: [글자](주소) · **굵게** · 맨 주소 → 링크
 function inline(text, campaign, plain = false) {
