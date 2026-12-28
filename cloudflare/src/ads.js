@@ -1906,6 +1906,7 @@ export async function promoPreview(env, db, client, opts = {}) {
   out.why = [...new Set(out.why)];
   return out;
 }
+export const SAVED_CARRY_DAYS = 28;      // 아낀 광고비를 새 시험에 이어 쓸 수 있는 기간
 export async function spendGuard(db, client, report, { warm = false } = {}) {
   const days = Number(report && report.period && report.period.days) || 0;
   const base = days > 0 ? (Number(report.totals && report.totals.cost) || 0) / days : 0;
@@ -1934,36 +1935,48 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
   const trialsNow = await autoTrials(db, client.customer_id);
   const pausedOf = new Map(trialsNow.map((a) => [a.id, a.paused])), trialOf = new Map(trialsNow.map((a) => [objOf(a), a]));
   const capBase = Math.max(base, recent) * capScale;
-  let up = 0, down = 0, trialEst = 0, trialNow = 0;
   // 최근 7일 네이버에 적용한 조치, 자동 운영뿐 아니라 운영사가 버튼으로 적용한 것도 함께 셈 (겹치면 한도를 넘던 것).
   // 되돌린 조치는 '되돌린 날'에 반대로 셈, 되돌려서 늘어난 광고비가 한도 밖으로 새지 않게
-  const since7 = new Date(Date.now() - 7 * DAY).toISOString();
-  const week = await D.all(db, `SELECT id, op, item_id, before_json, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND applied=1
-      AND ((undone_at='' AND done_at > ?) OR undone_at > ?)`, client.customer_id, since7, since7);
-  const addedNow = new Set(week.filter((r) => r.op === "add_keyword").map(objOf));      // 이번 주 셈에 등록 자체가 들어 있는 시험 키워드
-  for (const r of week) {
-    let b = {}, ap = {};
-    try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
-    try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
-    // 시험 키워드 자리 낮추기: 이번 주에 등록한 것이면 그 키워드의 실제 광고비로 이미 셈, '줄인 돈'으로 두 번 세지 않음.
-    // 등록한 지 7일이 지난 것은 위 셈에 없으므로 '줄인 돈'으로 셈 (예전엔 이것도 빼서, 낮춰도 새 후보를 시험할 자리가 안 생겼음, 12-28)
-    const cutId = ap.tag === "trial" ? String(ap.objId || r.item_id || "") : "";
-    if (cutId && addedNow.has(cutId)) continue;
-    if (ap.tag === "shift") continue;          // 예산 옮기기는 같은 금액을 빼고 더함, 늘림 · 줄임 어느 쪽 한도도 쓰지 않음
-    // 갓 넣은 키워드는 기간(28일)으로 나누면 하루 광고비가 실제보다 적게 나옴, 등록한 날부터 나눔
-    const cutAdd = cutId ? trialOf.get(cutId) : null, cutItem = cutAdd ? findItem("naver", report, null, cutId) : null;
-    const perDay = cutItem ? trialDaily(0, cutItem, report, cutAdd.done_at, cutAdd.paused || 0) : b.perDay && b.perDay.cost;
-    let d = estimateSpendDelta(r.op, perDay, ap.beforeValue, ap.afterValue);
-    if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
-    // 등록할 때 어림한 값과 실제로 쓰고 있는 광고비 중 큰 쪽 (어림보다 많이 쓰는 새 키워드가 한도 밖으로 새지 않게)
-    if (r.op === "add_keyword") {
-      const it = ap.objId ? findItem("naver", report, null, String(ap.objId)) : null;
-      d = trialDaily(Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY, it, report, r.undone_at ? "" : r.done_at, pausedOf.get(r.id) || 0);
-      if (!r.undone_at) { trialEst += Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY; trialNow += d; }
+  // 장부는 둘: 이번 주(7일, 모든 한도)와 최근 4주(아낀 돈 중 아직 못 쓴 몫을 이어 쓰기 위한 것, 아래 carryOk)
+  const ago = (n) => new Date(Date.now() - n * DAY).toISOString();
+  const since7 = ago(7), since28 = ago(SAVED_CARRY_DAYS);
+  const acts = await D.all(db, `SELECT id, op, item_id, before_json, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND applied=1
+      AND ((undone_at='' AND done_at > ?) OR undone_at > ?)`, client.customer_id, since28, since28);
+  const ledger = (since) => {
+    let up = 0, down = 0, trialEst = 0, trialNow = 0;
+    const week = acts.filter((r) => (r.undone_at ? r.undone_at > since : r.done_at > since));
+    const addedNow = new Set(week.filter((r) => r.op === "add_keyword").map(objOf));      // 이번 주 셈에 등록 자체가 들어 있는 시험 키워드
+    for (const r of week) {
+      let b = {}, ap = {};
+      try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
+      try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
+      // 시험 키워드 자리 낮추기: 이번 주에 등록한 것이면 그 키워드의 실제 광고비로 이미 셈, '줄인 돈'으로 두 번 세지 않음.
+      // 등록한 지 7일이 지난 것은 위 셈에 없으므로 '줄인 돈'으로 셈 (예전엔 이것도 빼서, 낮춰도 새 후보를 시험할 자리가 안 생겼음, 12-28)
+      const cutId = ap.tag === "trial" ? String(ap.objId || r.item_id || "") : "";
+      if (cutId && addedNow.has(cutId)) continue;
+      if (ap.tag === "shift") continue;          // 예산 옮기기는 같은 금액을 빼고 더함, 늘림 · 줄임 어느 쪽 한도도 쓰지 않음
+      // 갓 넣은 키워드는 기간(28일)으로 나누면 하루 광고비가 실제보다 적게 나옴, 등록한 날부터 나눔
+      const cutAdd = cutId ? trialOf.get(cutId) : null, cutItem = cutAdd ? findItem("naver", report, null, cutId) : null;
+      const perDay = cutItem ? trialDaily(0, cutItem, report, cutAdd.done_at, cutAdd.paused || 0) : b.perDay && b.perDay.cost;
+      let d = estimateSpendDelta(r.op, perDay, ap.beforeValue, ap.afterValue);
+      if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
+      // 등록할 때 어림한 값과 실제로 쓰고 있는 광고비 중 큰 쪽 (어림보다 많이 쓰는 새 키워드가 한도 밖으로 새지 않게)
+      if (r.op === "add_keyword") {
+        const it = ap.objId ? findItem("naver", report, null, String(ap.objId)) : null;
+        d = trialDaily(Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY, it, report, r.undone_at ? "" : r.done_at, pausedOf.get(r.id) || 0);
+        if (!r.undone_at) { trialEst += Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY; trialNow += d; }
+      }
+      if (r.undone_at) { if (r.done_at > since) continue; d = -d; }   // 이번 주에 하고 이번 주에 되돌림 = 0 · 지난주 조치를 이번 주에 되돌림 = 반대로
+      if (d > 0) up += d; else down += d;
     }
-    if (r.undone_at) { if (r.done_at > since7) continue; d = -d; }   // 이번 주에 하고 이번 주에 되돌림 = 0 · 지난주 조치를 이번 주에 되돌림 = 반대로
-    if (d > 0) up += d; else down += d;
-  }
+    return { up, down, trialEst, trialNow };
+  };
+  const month = ledger(since28);
+  let { up, down, trialEst, trialNow } = ledger(since7);
+  // 이번 주 아낀 돈이 모자라도, 지난 4주에 아끼고 아직 못 쓴 몫이 있으면 이어 씀. 장부(4주 늘린 몫 ≤ 4주 줄인 몫)와
+  // 실제(최근 7일 하루 광고비 + 이번 몫 ≤ 4주 하루 평균)를 둘 다 봐서 총액은 늘지 않음. 예전엔 7일이 지나면 못 쓴 몫이 사라져
+  // 광고비만 계속 줄고 새 후보는 한 주에 하나꼴이었음 (12-28, 10주 이어 돌리기 시험에서 발견)
+  const carryOk = (d) => recent > 0 && recent + d <= base && month.up + d <= -month.down;
   const cap = capSet || capAuto;
   const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
   // 광고비를 늘리기 전에 갖춰야 할 것, 하나라도 빠지면 늘리는 조치만 보류 (줄이는 조치는 계속)
@@ -1982,9 +1995,9 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       if (op === "bid_up" && d > 0) d = Math.max(d * BID_UP_SPEND_FACTOR, NEW_KEYWORD_MIN_DAILY / 2);
       // 전환 추적이 없는 계정: 매출을 모르니 광고비 총액은 늘리지 않고, 이번 주 줄인 만큼만 클릭 효율 좋은 키워드로 옮김.
       // 시뮬레이션(추적 없는 시장 · 120개): 증액 없음 대비 8주 이익 합계 +73만 · 한도 없이 늘리면 오히려 나빠짐
-      if (d > 0 && report && report.mode === "efficiency" && up + d > -down && trialNow > 0 && trialNow + d > -down && down < 0)
+      if (d > 0 && report && report.mode === "efficiency" && up + d > -down && !carryOk(d) && trialNow > 0 && trialNow + d > -down && down < 0)
         return { ok: false, d, full: true, reason: TRIAL_FULL };
-      if (d > 0 && report && report.mode === "efficiency" && up + d > -down)
+      if (d > 0 && report && report.mode === "efficiency" && up + d > -down && !carryOk(d))
         return { ok: false, d, full: true, reason: effWhy(report) + " 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김, 더 줄인 뒤에 이어서" };
       if (d > 0 && prereq.length)
         return { ok: false, d, reason: `광고비를 늘리기 전 준비가 안 됨, ${prereq.join(" · ")}` };
@@ -2002,7 +2015,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       // 몇 주씩 붙잡아 이익을 거의 다 날림(시장 1: 744만 → 16만원). 급변은 입찰가 ±30% · 7일 잠금 · 월요일 끄기 개수 제한이 막음
       return { ok: true, d };
     },
-    commit(d) { if (d > 0) up += d; else down += d; },
+    commit(d) { if (d > 0) { up += d; month.up += d; } else { down += d; month.down += d; } },
     // 되돌리기처럼 '얼마나 늘어나는지'만 아는 경우, 상한 · 주간 증가 한도 · 전환 자료 대체 날을 똑같이 봄
     checkDelta(d) {
       if (!(d > 0)) return { ok: true, d };
@@ -2119,6 +2132,11 @@ export function holidayFreeze(today = kstToday()) {
   const t = dayNum(today);
   const h = BIG_HOLIDAYS.find(([, a, b]) => t >= dayNum(a) - 2 && t <= dayNum(b) + 4);
   return h ? h[0] : "";
+}
+// from ~ to 사이에 명절(쉬는 기간)이 며칠 끼었는가, 시험 기간을 '보통 날'로만 셀 때
+export function holidayDays(from, to = kstToday()) {
+  const a0 = dayNum(from), b0 = dayNum(to);
+  return BIG_HOLIDAYS.reduce((n, [, a, b]) => n + Math.max(0, Math.min(b0, dayNum(b) + 4) - Math.max(a0, dayNum(a) - 2) + 1), 0);
 }
 export const HOLIDAY_TAIL_DAYS = 28;      // 리포트 판단 기간과 같은 길이
 export function holidayTail(today = kstToday()) {
@@ -2766,11 +2784,15 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것, 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
     // 표에 있어도 그동안 클릭이 한 번도 없으면 같음 (노출만 되는 키워드가 끝없이 쌓이지 않게)
     const stale = (a, it) => !(it && Number(it.clk) > 0) && a.age > TRIAL_DAYS * 2;
-    for (const a of holTail ? [] : trials) {            // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가를 수 없어 시험 끄기도 쉼
+    // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가르기 어려움: 명절을 뺀 보통 날만으로 3주를 채우고도 한 번도 안 팔린 것만 끔.
+    // 예전엔 4주 내내 하나도 안 꺼서, 안 팔리는 시험이 돈을 붙잡아 새 시험이 5주 멈췄음 (12-28, 설을 낀 13주 이어 돌리기 시험에서 발견)
+    const plainFail = (a, it) => tracked && it && !it.untracked && Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0)
+      && a.age - holidayDays(kstToday(Date.parse(a.done_at)), today) > TRIAL_DAYS;
+    for (const a of trials) {
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
       const it0 = itemOf.get(String(ap.objId || ""));
-      if (!failed(it0) && !stale(a, it0)) continue;
+      if (holTail ? !(failed(it0) && plainFail(a, it0)) : !failed(it0) && !stale(a, it0)) continue;
       if (isControl(report, { id: ap.objId, experiment: (itemOf.get(String(ap.objId || "")) || {}).experiment })
           || controlUnder(report, { adgroupId: ap.adgroupId || "" })) continue;     // 실험 대조군은 손대지 않음
       const r = await undoAction(env, db, client, a.id, opts);
