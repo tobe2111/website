@@ -1,6 +1,14 @@
 {
  "targets": [
   {
+   "kw": "fdm 출력 대행",
+   "url": "/3d-printing/fdm/"
+  },
+  {
+   "kw": "pla 출력 대행",
+   "url": "/3d-printing/fdm/"
+  },
+  {
    "kw": "시제품 제작 비용",
    "url": "/3d-printing/prototype/"
   },
@@ -231,7 +239,7 @@
   },
   {
    "kw": "3d프린팅 외주",
-   "url": "/3d-printing/",
+   "url": "/3d-printing/business/",
    "vol": 210
   },
   {
