@@ -1,6 +1,16 @@
 {
  "targets": [
   {
+   "kw": "워킹목업",
+   "url": "/blog/2025-04-28-mockup-vs-functional-prototype/",
+   "vol": 320
+  },
+  {
+   "kw": "시제품 제작 지원사업",
+   "url": "/blog/2026-12-28-prototype-support-program-guide/",
+   "vol": 110
+  },
+  {
    "kw": "3d프린팅 가격",
    "url": "/3d-printing/price/",
    "vol": 3600

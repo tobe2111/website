@@ -5,6 +5,8 @@
 export const WORDS = [
   ["피규어 도색|도색을 맡기|도색 의뢰", "2026-12-23-figure-painting-guide"],
   ["로고 키캡|키캡 굿즈", "2026-12-28-logo-keycap-goods-making"],
+  ["정부 ?지원 ?사업|창업 ?지원 ?사업|지원 ?사업", "2026-12-28-prototype-support-program-guide"],
+  ["워킹 ?목업|기능 시제품|작동 시제품", "2025-04-28-mockup-vs-functional-prototype"],
   ["메달(?! ?리스트)(?= |을|이|은|과|도|,)", "2026-12-28-custom-medal-making-small-quantity"],
   ["로봇 (?:부품|팔|그리퍼)|로봇팔|그리퍼", "2026-12-28-robot-parts-3d-printing"],
   ["드론(?: 부품)?", "2026-12-27-drone-parts-3d-printing"],
