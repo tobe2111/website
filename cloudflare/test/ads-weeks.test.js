@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, onDay = null, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false, slots = 0, onAds = null, junk = 0 } = {}) {
+export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false, slots = 0, onAds = null, junk = 0 } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -119,7 +119,7 @@ export async function runWeeks({ days = 70, onDay = null, start = Date.parse("20
       let dry = 0; while (dry < 28 && !total.at(-1 - dry).conv) dry++;
       const was = total.slice(-62, total.length - dry), usual = sum(was, "conv") / sum(was, "clk") * sum(total.slice(total.length - dry), "clk");
       const dryAlert = dry >= 3 && usual >= 4.6 ? [{ level: mode === "profit" ? "높음" : "주의", title: `최근 ${dry}일 전환 0건` }] : [];
-      return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : dryAlert,
+      return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : [...dryAlert, ...extraAlerts],
         period: { since: l[0].date, until: l.at(-1).date, days: 28 }, totals: { cost: sum(l, "cost"), clk: sum(l, "clk"), conv: sum(l, "conv"), sales: sum(l, "sales"), profit: 0 },
         daily: total.slice(-62), items, adTests: slots ? ads.filter((a) => !a.userLock && day0(Date.now()) - a.at >= 21).map((a) => ({ adgroupId: "grp-1", loserAdId: a.nccAdId, loser: "진 문구", campaign: "c" })) : [],
         campaigns: camps ? [{ id: "cmp-win", name: "cmp-win", campaignId: "cmp-win", cost: 1, verdict: "유지" }, { id: "cmp-loss", name: "cmp-loss", campaignId: "cmp-loss", cost: 1, verdict: "감액" }] : [],
@@ -386,4 +386,19 @@ test("전환 0건이 끝없이 이어질 때 '실제 주문이 있었나요?' �
   assert.ok(seen.false.cut >= 3 && seen.false.cost < seen.null.cost * 0.9, JSON.stringify(seen));
   assert.equal(seen.false.add, 0);                                  // 정말 안 팔리는 동안 새 시험에 돈을 쓰지 않음
   assert.ok(seen.false.again > 0 && seen.true.again < 0, JSON.stringify(seen));
+});
+
+test("충전금이 늘 하루치 아래인 업체(조금씩 자주 충전): 광고가 나가는 동안은 자동 운영도 쉬지 않음, 바닥나 멈춘 날만 쉼", async () => {
+  const count = (l) => l.log.flatMap((d) => Object.values(d.out).flatMap((o) => o.done || [])).length, low = { type: "balance", level: "높음", title: "충전금(비즈머니)이 바닥남, 잔액 300원", daysLeft: 0.02 };
+  const plain = await runWeeks({ days: 42 }), poor = await runWeeks({ days: 42, extraAlerts: [low] }), out = await runWeeks({ days: 7, extraAlerts: [{ ...low, stoppedDays: 1 }] });
+  assert.ok(count(plain) >= 10); assert.equal(count(poor), count(plain));
+  assert.equal(count(out), 0); assert.match(String(out.log[0].out.bids.skipped), /이상 신호.*충전금/);
+});
+
+test("'이상 신호'로 쉬는 날: 하루짜리는 멈춤으로 안 세고, 사람이 답하거나 고쳐야 풀리는 신호는 사흘째부터 알림", async () => {
+  const env = makeEnv(); await ensureSchema(env.DB);
+  const go = async (id, skipped) => { let r; for (const d of ["2027-04-05", "2027-04-06", "2027-04-07", "2027-04-08"]) r = await A.noteTaskState(env.DB, id, "bids", { ok: true, skipped, done: [] }, d); return !!r.stuck; };
+  assert.equal(await go("1", "이상 신호가 있어 오늘은 바꾸지 않음 (어제 광고비가 평소의 3.1배)"), false);
+  assert.equal(await go("2", "이상 신호가 있어 오늘은 바꾸지 않음 (전환 0건이 이어짐, 운영 콘솔에서 실제 주문이 있었는지 답해 주세요)"), true);
+  assert.equal(await go("3", "이상 신호가 있어 오늘은 바꾸지 않음 (문의 추적 신호가 5일째 없음)"), true);
 });

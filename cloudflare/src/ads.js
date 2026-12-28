@@ -2627,6 +2627,9 @@ const quietOf = (task, v, today) => {
   return days >= (QUIET_DAYS[task] || Infinity) ? { days, since: from, reason: `이유가 바뀌어 가며 실제로 한 일이 없음, 최근 이유: ${v.rest || v.reason || "모름"}` } : null;
 };
 const SCHEDULED_SKIP = /월요일에만|다 쓰는 중|겨루는 중|지금은 없음|오늘 이미 했음|이번 주에 이미 바꿈|일 뒤 다시|꺼져 있음|꺼진 고객|전체 멈춤|연휴|앞뒤라|지금 돌고 있음|이상 신호|자동 브레이크/;
+// '이상 신호'로 쉬는 날은 보통 하루짜리라 멈춤으로 안 세지만, 사람이 답하거나 고쳐야 풀리는 신호는 셈 (예전엔 몇 주를 쉬어도 조용했음, 12-28)
+const HUMAN_SIGNAL = /이상 신호.*(답해 주세요|추적 신호)/;
+const scheduledSkip = (reason) => SCHEDULED_SKIP.test(reason) && !HUMAN_SIGNAL.test(reason);
 function reasonOf(r) {
   if (!r) return "응답 없음";
   if (r.error) return String(r.error);
@@ -2650,7 +2653,7 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
     cur = { day: today, done: n, streak: 0, since: "", reason: "" };
   } else if (/지금은 없음|다 쓰는 중/.test(reason)) {
     cur = { day: today, done: 0, streak: 0, since: "", reason: "", rest: reason };      // 할 일이 없음을 확인한 날: 앞서 세던 것도 처음부터
-  } else if (SCHEDULED_SKIP.test(reason)) {
+  } else if (scheduledSkip(reason)) {
     cur = { day: today, done: 0, streak: prev ? prev.streak || 0 : 0, since: prev ? prev.since || "" : "", reason: prev ? prev.reason || "" : "", rest: reason };
   } else {
     const same = prev && prev.reason === reason && !prev.done;
@@ -2664,7 +2667,7 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
   if (!cur.first) cur.last = "";
   st[task] = cur;
   await D.setSetting(db, key, JSON.stringify(st));
-  if (!n && cur.streak >= STUCK_DAYS && !SCHEDULED_SKIP.test(reason))
+  if (!n && cur.streak >= STUCK_DAYS && !scheduledSkip(reason))
     return { ...r, stuck: { task, days: cur.streak, since: cur.since, reason: cur.reason } };
   const q = n || cur.done ? null : quietOf(task, cur, today);
   if (q) return { ...r, stuck: { task, ...q } };
@@ -2756,8 +2759,9 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
   // 전환 0건 신호는 '실제로 주문이 없었음'이라는 답을 받았으면 까닭을 아는 것이라 멈추지 않음. 예전엔 0건이 이어지는 동안 자동 운영 전체가 끝없이 쉬었음 (12-28)
-  const halts = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && (a.level === "높음" || a.type === "stopped")), isDry = (a) => /^최근 \d+일 전환 0건/.test(String(a.title || ""));
-  if (halts.some((a) => !isDry(a))) return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음", done: [] };
+  const halts = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && !lowBalance(a) && (a.level === "높음" || a.type === "stopped")), isDry = (a) => /^최근 \d+일 전환 0건/.test(String(a.title || ""));
+  const why = halts.find((a) => !isDry(a));
+  if (why) return { ok: true, skipped: `이상 신호가 있어 오늘은 바꾸지 않음 (${cap(String(why.title || "까닭 모름").replace(/, 잔액.*$/, ""), 60)})`, done: [] };
   if (halts.length && !(await darkState(db, client, report, today)).dry)
     return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음 (전환 0건이 이어짐, 운영 콘솔에서 실제 주문이 있었는지 답해 주세요)", done: [] };
   // 같은 날 같은 일을 두 번 하지 않음 (예비 실행 · 다시 보내기가 자동 운영을 또 부르면 새 키워드 · 문구 · 되돌리기가 겹쳐 쌓임).
@@ -2804,6 +2808,9 @@ async function unfinishedToday(db, cid, task, today) {
   const lk = await D.first(db, "SELECT day FROM ads_limits WHERE k=?", `autorun:${cid}`);
   return !(lk && lk.day > new Date(Date.now() - 15 * 60 * 1000).toISOString());
 }
+// 충전금이 적게 남았을 뿐 광고는 나가고 있음: 입찰가 · 키워드 판단과는 상관없는 일이라 쉬지 않음 (충전 알림은 그대로).
+// 예전엔 하루치 아래로 내려가면 자동 운영 전체가 쉬어, 조금씩 자주 충전하는 업체는 거의 날마다 쉬었음 (12-28). 이미 멈춘 것(stoppedDays)은 그대로 쉼
+export const lowBalance = (a) => a.type === "balance" && !(Number(a.stoppedDays) > 0);
 async function autopilotTask(env, db, client, task, opts, today, report, holTail, warm = false) {
   opts = { ...opts, verified: opts.verified || await verifiedOf(db) };
   const guard = await spendGuard(db, client, report, { warm });
