@@ -1866,3 +1866,25 @@ test("운영 콘솔 '실제 주문이 있었나요?': 0건이 이어지는 자�
   await post("0", from); assert.equal((await A.soldAnswer(e.DB, "5304")).sold, false); assert.match(await panel(), /주문이 없었음<\/b>으로 답함/);
   await post("1", from); assert.match(await panel(), /주문이 있었음<\/b>으로 답함/);
 });
+
+test("분석에 '지금 못 넣는 광고그룹'을 알려 줌: 겨루는 중인 새 문구 · 등록이 안 된 홍보문구, 확장 운영 고객만", async () => {
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const keys = { ...e, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
+  await A.syncClients(e.DB, [{ id: "5306", name: "지어낸 가게" }]);
+  await D.run(e.DB, "UPDATE ads_clients SET autopilot=1, managed=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5306'");
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", totals: { cost: 280000, profit: 1000 }, settings: {}, alerts: [], items: [], period: { since: "2026-11-02", until: "2026-11-29", days: 28 },
+    adCopy: [{ adId: "nad-a", adgroupId: "grp-a", groupAds: 1, suggestions: [{ headline: "새 제목", description: "지어낸 설명 문구입니다" }] }],
+    extensionIdeas: ["grp-b", "grp-c"].map((adgroupId) => ({ adgroup: adgroupId, adgroupId, promo: ["지어낸 혜택"] })) };
+  await A.saveReport(e.DB, "5306", rep, JSON.stringify(rep));
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), id = url.pathname.split("/").pop(), j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (init.method === "GET" && id === "nad-a") return j(200, { nccAdId: "nad-a", nccAdgroupId: "grp-a", type: "TEXT_45", ad: { headline: "옛 제목", description: "설명", pc: { final: "https://example.com" }, mobile: { final: "https://example.com" } } });
+    if (init.method === "GET" && id === "ad-extensions") return url.search.includes("grp-b") ? j(500, {}) : j(200, []);
+    if (init.method === "GET" && id.startsWith("grp-")) return j(200, { nccAdgroupId: id, adgroupType: "WEB_SITE", pcChannelId: "bsn-1", mobileChannelId: "bsn-1" });
+    if (init.method === "POST") return j(200, { nccAdId: "nad-n1", nccAdExtensionId: "ext-n1" });
+    return j(200, []);
+  };
+  const r = await A.autopilotRun(keys, e.DB, await A.getClient(e.DB, "5306"), "copy", { fetchImpl }, "2026-12-01");
+  assert.deepEqual(r.done.map((x) => x.op).sort(), ["add_ad", "add_ext"], JSON.stringify(r));
+  assert.deepEqual(await A.restGroups(e.DB, "5306"), { copy: ["grp-a"], ext: ["grp-b"] });
+});
