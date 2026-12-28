@@ -77,6 +77,17 @@ test("광고 페이지에서 읽은 상호도 업체명으로 지킨다 (등록�
   assert.equal(A.withSite(c, {}), c);
 });
 
+test("업체명 키워드는 버튼으로 등록되고, 자동 운영의 새 키워드 후보에는 섞이지 않는다", async () => {
+  const c = await A.getClient(env.DB, "5001");
+  const rep = { ...report(), brandKeyword: { term: "가나래빗", adgroupId: "grp-y", bid: 120, clk: 0, cost: 0, source: "brand" } }, m = naverMock({ "grp-y": { nccAdgroupId: "grp-y", bidAmt: 500 } });
+  const pv = await A.applyAction(envKeys, env.DB, c, { itemId: "pos:grp-y|가나래빗", op: "add_keyword", preview: true }, rep, { fetchImpl: m.fn });
+  assert.match(pv.label, /'가나래빗'.*1위 예상 120원/);
+  const ok = await A.applyAction(envKeys, env.DB, c, { itemId: "pos:grp-y|가나래빗", op: "add_keyword", expected: "가나래빗" }, rep, { fetchImpl: m.fn });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.match((await A.applyAction(envKeys, env.DB, c, { itemId: "pos:grp-y|없는말", op: "add_keyword", preview: true }, rep, { fetchImpl: m.fn })).error, /없는 검색어/);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
 test("바로 적용할 수 있는 것: 안전한 일만 모으고, 이미 했거나 저절로 되는 고객은 뺀다", async () => {
   await A.syncClients(env.DB, [{ id: "5901", name: "가나상사" }]);
   await env.DB.prepare("UPDATE ads_clients SET managed=1, autopilot=0 WHERE customer_id='5901'").run();
@@ -379,7 +390,7 @@ test("조치 효과 · 되돌리기 · 성적표: 광고가 멈춘 날은 빼고
 
 test("비싼 자리의 시험 키워드: 3위 쪽으로 한 번에 30%까지만 낮춤 · 7일에 한 번 · 팔렸거나 어림만큼 쓰면 그대로", async () => {
   await env.DB.prepare("DELETE FROM ads_actions").run();
-  const day = 86400000, date = (n) => new Date(Date.now() - n * day).toISOString().slice(0, 10);
+  const day = 86400000, date = (n) => new Date(Date.now() + 9 * 3600000 - n * day).toISOString().slice(0, 10);
   await A.syncClients(env.DB, [{ id: "5077", name: "trial" }]);
   await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5077'");
   const c = await A.getClient(env.DB, "5077");

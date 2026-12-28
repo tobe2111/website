@@ -1142,11 +1142,12 @@ export async function superAdsExport(ctx) {
     // 고객을 알아볼 수 있는 값: 통째로 같으면 별칭으로. 숫자(고객번호 · 전화)는 통째로 같을 때만, 금액 속 숫자를 건드리지 않게.
     // 글자 이름은 4자 이상이고 숫자만이 아닐 때만 문장 속에서도 바꿈 (짧은 이름이 '원목가구' 같은 키워드를 망가뜨리지 않게)
     const rep = reports.get(c.customer_id), repData = rep ? parse(rep.json) : null;
-    const shops = [...(Array.isArray(repData && repData.placeNames) ? repData.placeNames : []), (repData && repData.siteName) || ""].map(String);     // 플레이스 · 광고 페이지에서 읽은 가게 이름도 이름
+    const brandWord = String((repData && repData.brandKeyword && repData.brandKeyword.term) || "");      // 이름의 앞부분만 딴 말이라 석 자여도 가림
+    const shops = [...(Array.isArray(repData && repData.placeNames) ? repData.placeNames : []), (repData && repData.siteName) || "", brandWord].map(String);     // 플레이스 · 광고 페이지에서 읽은 가게 이름도 이름
     const exact = new Set([...shops, c.name, c.naver_name, c.login_id, c.email, c.phone, c.token, c.customer_id, c.meta_account_id, c.google_customer_id]
       .map((v) => String(v || "").trim()).filter(Boolean));
     const inner = [...shops, c.name, c.naver_name, c.login_id, c.email]
-      .map((v) => String(v || "").trim()).filter((v) => v.length >= 4 && !/^\d+$/.test(v)).sort((x, y) => y.length - x.length);
+      .map((v) => String(v || "").trim()).filter((v) => (v.length >= 4 || (v.length === 3 && v === brandWord)) && !/^\d+$/.test(v)).sort((x, y) => y.length - x.length);
     const scrub = (v, key) => {
       if (Array.isArray(v)) return v.map((x) => scrub(x, key));
       if (v && typeof v === "object") {
@@ -1960,8 +1961,11 @@ export function trialSeats(report, trials, { blocked = false } = {}) {
   return rows.map((r) => ({ id: r.id, name: r.name, bid3: r.it && r.bid3 < Number(r.it.bid) ? r.bid3 : 0, daily: r.daily, why: whyNot(r) }));
 }
 export const costlyTrials = (report, trials, o = {}) => trialSeats(report, trials, o).filter((t) => !t.why).map(({ id, name, bid3 }) => ({ id, name, bid3 }));
+// 버튼으로 등록할 수 있는 말: 새 키워드 후보 + 업체명 키워드(brandKeyword). 업체명은 자동 운영이 스스로 넣지 않게 후보 목록과 따로 옴
+const newKeywordOf = (report, itemId) => [...(Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []), report && report.brandKeyword]
+  .find((x) => x && x.term && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
 export function newKeywordDaily(report, itemId) {
-  const pk = (Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
+  const pk = newKeywordOf(report, itemId);
   if (!pk) return NEW_KEYWORD_MIN_DAILY;
   const days = Number(pk.costDays) > 0 ? Number(pk.costDays) : Number(report.period && report.period.days) || 1;
   return Math.max(newKeywordFloor(report), Number(pk.estDaily) || 0, (Number(pk.cost) || 0) / days);
@@ -3377,11 +3381,11 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   const cid = client.customer_id;
 
   if (op === "add_keyword") {
-    const pk = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
+    const pk = newKeywordOf(report, itemId);
     if (!pk) return { error: "최신 리포트에 없는 검색어입니다." };
     if (!pk.adgroupId) return { error: "광고그룹 번호가 없어 바로 등록할 수 없습니다. 네이버 광고시스템에서 직접 등록해 주세요.", manual: [pk.term] };
     if (controlUnder(report, { adgroupId: pk.adgroupId })) return { error: CONTROL_MSG };
-    if (preview) return { preview: true, label: `'${pk.term}' 을(를) 새 키워드로 등록 (시작 입찰가는 ${Number(pk.bid) > 0 ? `3위 예상 ${Number(pk.bid).toLocaleString("ko-KR")}원과 광고그룹 기본값 중 낮은 쪽` : "광고그룹 기본값"})`, before: "", after: pk.term };
+    if (preview) return { preview: true, label: `'${pk.term}' 을(를) 새 키워드로 등록 (시작 입찰가는 ${Number(pk.bid) > 0 ? `${pk.source === "brand" ? 1 : 3}위 예상 ${Number(pk.bid).toLocaleString("ko-KR")}원과 광고그룹 기본값 중 낮은 쪽` : "광고그룹 기본값"})`, before: "", after: pk.term };
     let bid = 0;
     if (Number(pk.bid) > 0 || Number(client.max_bid) > 0) {
       const g = await getObject(env, cid, "adgroup", pk.adgroupId, opts);
