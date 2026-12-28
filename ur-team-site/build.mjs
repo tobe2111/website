@@ -1167,6 +1167,7 @@ function renderPosts(lang) {
   const P3ASK = [
     [/support-program/, "slug", "사업계획서에 넣을 견적이 필요하세요?", "만들 시제품을 적어 주시면 모델링, 출력, 후가공을 나눈 견적서를 무료로 보내 드립니다.", "예: 손에 쥐는 측정기 케이스 3개, 스케치 있음, 예비창업패키지 신청용"],
     [/mockup-vs|mockup-making/, "slug", "만들 목업이 있으세요?", "무엇을 확인할 목업인지 한 줄이면 됩니다. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 기판이 들어가는 리모컨 케이스, 뚜껑 여닫기 확인, 1개"],
+    [/model-making-company|scale-model-3d|architecture-model|terrain-model/, "slug", "만들 모형이 있으세요?", "사진과 놓을 자리의 크기만 알려 주시면 축척과 금액을 무료로 제안해 드립니다.", "예: 3m 포장 기계를 책상에 올릴 30cm 모형으로, 사진 있음, 1개"],
     [/figure-painting/, "slug", "색까지 칠한 피규어가 필요하세요?", "그림이나 사진 한 장이면 됩니다. 모델링, 출력, 도색 금액을 나눠서 무료로 견적해 드립니다.", "예: 직접 그린 캐릭터 피규어, 높이 15cm, 무광 도색, 1개"],
     [/(^|-)(stl|step|stp|obj|3mf|glb|gltf|iges|igs|x-t|viewer|converter|mesh)(-|$)/, "slug", "이 파일, 출력하면 얼마일까요?", "파일을 붙이거나 만들 물건을 적어 주시면 재료와 금액을 무료로 알려 드립니다.", "예: 가진 STL 파일을 10cm 크기로 2개, 흰색"],
     [/stringing|layer|warp|(^|-)bed(-|$)|nozzle|clog|fail|calibrat|slicer|brim|first-layer|retraction/, "slug", "직접 뽑기 어렵다면 맡겨 보세요", "안 나오는 파일이나 만들 물건을 알려 주시면 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 집 프린터로 자꾸 실패하는 부품, 손바닥 크기, 1개"],
