@@ -5778,7 +5778,7 @@ function mmGeo(o) { // o: { name, en, by, cat, licKo, sell, kind: "mall"|"mk", p
   const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: qa.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return { html, faq, def, how: how[0] };
 }
-const MM_GEO_CSS = ".mm-geo{margin:28px 0 8px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}.mm-def{font-size:16px;line-height:1.7}.mm-links{font-size:14px;color:var(--ink-2)}.mm-links a{color:inherit}.mm-faq{margin:18px 0}.mm-faq details{border-bottom:1px solid var(--line);padding:12px 0}.mm-faq summary{font-weight:700;cursor:pointer}.mm-faq p{margin:8px 0 0;color:var(--ink-2);line-height:1.7}";
+const MM_GEO_CSS = "#inq{margin:36px 0}.mm-geo{margin:28px 0 8px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}.mm-def{font-size:16px;line-height:1.7}.mm-links{font-size:14px;color:var(--ink-2)}.mm-links a{color:inherit}.mm-faq{margin:18px 0}.mm-faq details{border-bottom:1px solid var(--line);padding:12px 0}.mm-faq summary{font-weight:700;cursor:pointer}.mm-faq p{margin:8px 0 0;color:var(--ink-2);line-height:1.7}";
 // 모델 페이지 안의 짧은 문의 칸: 빌드가 몰 페이지(#mm-ask)에 만들어 둔 칸을 그대로 가져와 고른 모델 이름 · 주소를 숨은 칸으로 넣는다.
 // 예전에는 3D 첫 페이지의 긴 문의서로 넘어가야 했다(2026-12-28). 칸을 못 찾으면 빈 글 → 예전 단추 그대로
 function mmAsk(html, name, pre) {
