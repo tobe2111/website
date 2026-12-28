@@ -13,6 +13,9 @@ export const STORED_KEYS = [
   ["KAKAO_REST_KEY", "카카오 REST API 키", /^[0-9a-f]{32}$/i, "developers.kakao.com → 내 애플리케이션 → 앱 키 → REST API 키 (영문·숫자 32자)"],
   ["NAVER_SEARCH_ID", "네이버 검색 Client ID", /^[\w-]{4,128}$/, "developers.naver.com → 검색 API 애플리케이션"],
   ["NAVER_SEARCH_SECRET", "네이버 검색 Client Secret", /^[\w-]{4,128}$/, "위 애플리케이션의 Client Secret"],
+  // 검색어 트렌드(데이터랩)는 네이버 클라우드의 NAVER API HUB 로 옮겨 갔다. 개발자센터 열쇠와 서로 바꿔 쓸 수 없어 칸이 따로다.
+  ["NAVER_HUB_ID", "네이버 API HUB Client ID", /^[\w-]{4,128}$/, "console.ncloud.com → NAVER API HUB → Application (검색어 트렌드 선택) → 인증 정보. 네이버 광고 분석의 '검색 수요 예측' 에 씁니다"],
+  ["NAVER_HUB_SECRET", "네이버 API HUB Client Secret", /^[\w-]{4,128}$/, "위 Application 의 Client Secret"],
   ["NAVER_MAP_CLIENT_SECRET", "네이버 클라우드 지도 비밀키", /^[\w-]{4,128}$/, "네이버 클라우드 Maps 의 Client Secret, 지도 화면 키(NAVER_MAP_CLIENT_ID)와 짝. 주소→좌표에 쓴다"],
   // 카카오 로그인은 지도와 **같은 앱의 REST 키**를 쓴다(위 KAKAO_REST_KEY).
   // 보안 강화를 켠 앱만 아래 시크릿이 필요하다, 안 켰으면 비워 두면 된다.
