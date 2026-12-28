@@ -1315,6 +1315,15 @@ test("예산 옮기기(매일 · 총액 그대로): 손해 캠페인 예산을 �
   assert.equal(r.done.length, 2, JSON.stringify(r));
   assert.equal(store["cmp-loss"].dailyBudget, 17000);
   assert.equal(store["cmp-win"].dailyBudget, 23000);                           // 합계 40,000 그대로
+  // 예산 2만원 중 1만 8천원만 쓰던 캠페인: 안 쓰던 2천원까지 함께 줄여야 실제로 3천원을 덜 씀 (받는 쪽은 3천원만 더)
+  await A.syncClients(env.DB, [{ id: "5212", name: "남는예산" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5212'");
+  const rep2 = { ...rep, budgetShift: [{ ...rep.budgetShift[0], cut: 5000 }] };
+  await A.saveReport(env.DB, "5212", rep2, JSON.stringify(rep2));
+  const st2 = { "cmp-loss": { nccCampaignId: "cmp-loss", dailyBudget: 20000, useDailyBudget: true }, "cmp-win": { nccCampaignId: "cmp-win", dailyBudget: 20000, useDailyBudget: true } };
+  const r2 = await runAP(envKeys, env.DB, await A.getClient(env.DB, "5212"), "shift", { fetchImpl: naverMock(st2).fn });
+  assert.equal(r2.done.length, 2, JSON.stringify(r2));
+  assert.deepEqual([st2["cmp-loss"].dailyBudget, st2["cmp-win"].dailyBudget], [15000, 23000]);
 });
 
 test("바꾼 뒤 다시 읽기: 네이버가 '성공'이라 했는데 값이 그대로면 실패로 · 그 종류 자동 조치 7일 쉼 / 아침 점검: 기록과 다른 값 알림", async () => {
