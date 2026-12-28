@@ -1195,12 +1195,20 @@ function renderPosts(lang) {
   const askLinks = (html, p) => !EN_ && p.category === "3D프린팅" ? html.replace(/<a href="\/contact\/">/g, '<a href="#ask" data-ask-go>') : html;
   const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "무료로 물어보기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
   // 글 끝 갈래별 안내: 마케팅 글 → 네이버 광고 무료 점검 · 대행비 0원, 3D프린팅 글 → 파일 올리면 즉시 견적 · 가격 안내 (서로 섞지 않는다)
+  // 3D프린팅 글 끝 '처음 맡기신다면': 글 주제에 맞는 맡기는 법 글 하나로. 자기 자신은 건너뛴다
+  const FIRST = [[/모형|미니어처|디오라마/, "2026-12-28-model-making-company-guide", "모형 제작 업체 고르는 법"],
+    [/시제품|목업|양산|금형|발명|펀딩/, "2026-12-23-prototype-company-guide", "시제품 제작 업체 고르는 법"],
+    [/견적|가격|비용|단가|업체|납기|후기|플랫폼/, "2025-06-25-3d-printing-service-how-to-choose", "3D프린터 출력 대행 업체 고르는 법"],
+    [/부품|케이스|하우징|기구|조립|지그|게이지|나일론|금속/, "2026-12-07-3d-printing-outsourcing-guide", "3D프린팅 외주 맡기는 5단계"],
+    [/./, "2026-12-07-3d-printing-agency", "3D프린터 출력 대행 맡기는 순서"], [/./, "2025-06-25-3d-printing-service-how-to-choose", "3D프린터 출력 대행 업체 고르는 법"]];
+  const firstTime = (p) => { const hit = FIRST.find(([re, s]) => re.test(p.title) && s !== p.slug); return `<p class="rf-next__sub">처음 맡기신다면 <a href="/blog/${hit[1]}/">${hit[2]}</a></p>`; };
   const nextBox = (p) => {
     if (EN_) return "";
     const g = SECTION(p.category);
     if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
       `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p>` +
-      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p></aside>`;
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p>` +
+      firstTime(p) + `</aside>`;
     if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
       `<p>검색광고 대행비는 0원이고, 네이버에 내는 광고비만 쓰시면 됩니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다.</p>` +
       `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;

@@ -3661,6 +3661,7 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .rf-next > b { display: block; margin-top: 4px; font-size: 21px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
 .rf-next > p:not(.rf-next__k) { margin-top: 8px; font-size: 15.5px; color: var(--ink-2); }
 .prose .rf-next .rf-next__btns, .rf-next .rf-next__btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.rf-next > p.rf-next__sub { margin-top: 14px; font-size: 14.5px; }
 .prose .rf-next .btn { text-decoration: none; color: var(--ink); }
 .prose .rf-next .btn--blue { color: #fff; }
 .rf-ptopics + .rf-ptopics { margin-top: 8px; }
