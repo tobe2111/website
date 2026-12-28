@@ -1669,12 +1669,20 @@ export function proposeBid(live, { dir, step = 0.2, suggested = 0, maxBid = 0 })
 const APPLY_GAP_DAYS = 7;
 // 자동 운영은 되돌린 항목을 한 측정 기간(28일) 동안 건드리지 않는다, 되돌리면 바로 다시 올리는 줄다리기 방지
 const UNDO_COOLDOWN_DAYS = 28;
+// '광고가 나간 날'로 n일 전 시각. 광고가 멈춘 날은 새 결과가 없으니 세지 않음: 예전엔 멈춘 동안 7일 잠금이 풀려, 충전하고 다시 켠 첫날
+// 멈추기 전 근거 그대로 입찰가를 또 낮췄음 (12-28, 광고가 멈췄다 켜지는 12주 이어 돌리기 시험에서 발견)
+async function runningAgo(db, cid, n) {
+  const halted = [...haltedDays(await historyOf(db, cid))].sort().reverse();
+  let from = Date.now() - n * DAY;
+  for (const d of halted) { if (d < kstToday(from)) break; from -= DAY; }
+  return new Date(from).toISOString();
+}
 async function recentlyApplied(db, cid, itemId, auto = false) {
   // 네이버 검수에서 반려돼 끈 문구는 '되돌림'이 아님: 28일을 기다리지 않고 7일 뒤 다른 문구로 다시
   // '돈 새는 키워드'로 그날만 낮춘 것 · 그 되돌림은 잠금에서 뺌, 다음 날 평소 판단이 이어지게 (예전엔 28일 동안 그 키워드를 못 건드렸음)
   const notRunaway = ` AND apply_json NOT LIKE '%"tag":"runaway"%'`;
   if (await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?" + notRunaway,
-    String(cid), String(itemId), new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString())) return true;
+    String(cid), String(itemId), auto ? await runningAgo(db, cid, APPLY_GAP_DAYS) : new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString())) return true;
   return auto && !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at != '' AND undone_at > ? AND apply_json NOT LIKE '%\"rejected\":true%'" + notRunaway,
     String(cid), String(itemId), new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString()));
 }
@@ -2741,7 +2749,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 같은 광고그룹에 새 문구를 매주 쌓지 않는다: 앞서 넣은 문구가 겨루는 중(4주)이거나 문구가 이미 많으면(노출이 잘게 쪼개져
     // A/B 가 끝나지 않음) 건너뜀. 예전엔 7일 잠금만 있어, 약한 문구가 남아 있으면 그 그룹에 매주 하나씩 늘어났다.
     const recent = await D.all(db, `SELECT apply_json FROM ads_actions WHERE customer_id=? AND op='add_ad' AND applied=1 AND undone_at='' AND done_at > ?`,
-      client.customer_id, new Date(Date.now() - COPY_TEST_DAYS * DAY).toISOString());
+      client.customer_id, await runningAgo(db, client.customer_id, COPY_TEST_DAYS));
     const testing = new Set(recent.map((r) => { try { return String((JSON.parse(r.apply_json || "{}") || {}).adgroupId || ""); } catch { return ""; } }).filter(Boolean));
     const cands = lately.has("add_ad") ? [] : (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && Array.isArray(x.suggestions) && x.suggestions.length);
     for (const ac of cands) {
