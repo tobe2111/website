@@ -281,6 +281,9 @@ async function admin(req, env, url) {
   if (p === "/api/admin/p3reviews") return p3Admin(req, env, url, owner); // 3D 의뢰 후기: 보기는 문의함 권한, 공개 · 숨기기는 사장님만 [p3-review]
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
+    if (req.method === "GET" && url.searchParams.get("q")) { // 문의 하나의 견적서 상태 (문의 상세를 열 때)
+      const id = url.searchParams.get("q"), l = /^[\w-]{6,40}$/.test(id) ? await kv.get("lead:" + id, "json") : null; if (l && only3d && !is3dLead(l)) return NOPERM();
+      const q = l && l.qdoc ? await kv.get("qdoc:" + l.qdoc, "json") : null; return J({ q: q ? qInfo(q) : null }); }
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500), cfg = (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg; // 답장 초안은 볼 때마다 지금 설정으로 만든다
       const scans = (await kv.get("p3scan:all", "json").catch(() => null)) || {}, mc = await kv.get("mailead:cfg", "json").catch(() => null), board = url.searchParams.get("board") === "1" ? await p3bInfo(env, kv, rows, owner || perms.includes("quote")) : undefined; return J({ board, kv: true, sms: custSmsOn(env), gmail: mailOn(mc), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, scan: scans[r.id], draft: replyDraft(r, cfg) })) }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
@@ -1719,7 +1722,7 @@ async function p3PayRemind(env, now = Date.now()) {
     const q = await kv.get("qdoc:" + L.qdoc, "json"); if (!q || q.paidAt) continue;
     const ok = await shopSms(env, L.phone, `[유어팀] ${L.name || "고객"}님, 3D프린팅 ${L.funnel === "instant-quote" ? "견적서" : "주문서"}(${won0(L.amount)}원)가 준비돼 있어요. 확인 · 결제: https://ur-team.com/q/${L.qdoc} 궁금한 점은 카카오톡 '유어팀'으로 물어봐 주세요.`).catch(() => false);
     if (ok) sms++; else call.push(`${L.name || "이름 없음"} ${L.phone || ""} ${won0(L.amount)}원`);
-    const { id, ...v } = L; v.payAsk = now; await kv.put("lead:" + id, JSON.stringify(v), { expirationTtl: LEAD_TTL });
+    const { id, ...v } = L; v.payAsk = now; v.payAskBy = ok ? "sms" : "call"; await kv.put("lead:" + id, JSON.stringify(v), { expirationTtl: LEAD_TTL });
   }
   if (call.length) await ownerAlert(env, `주문서를 만들고 결제하지 않은 손님 ${call.length}명: ${call.slice(0, 5).join(", ")}${call.length > 5 ? " 외" : ""} — 전화 · 카톡으로 한 번 물어봐 주세요`).catch(() => {});
   return { sms, call: call.length };
@@ -4390,10 +4393,10 @@ async function p3bIntl(env, kv, leads, now) {
   await Promise.all(due.map(async ([n, c]) => { const r = await trackFetch(env, c, n); T[n] = r ? { at: now, code: r.code, name: TRK_ST[r.code] || "", ev: r.ev.slice(-12) } : { ...(T[n] || {}), at: now }; }));
   await kv.put("p3b:itrk", JSON.stringify(Object.fromEntries(Object.entries(T).sort((a, b) => b[1].at - a[1].at).slice(0, 80))));
 }
+const qInfo = (q) => { const p = q.payment || {}; return { no: q.no, item: (q.items || [])[0] ? q.items[0].name + (q.items.length > 1 ? ` 외 ${q.items.length - 1}개` : "") : "", total: qdocSum(q).total, acceptedAt: q.acceptedAt || 0, paidAt: q.paidAt || 0, viewedAt: q.viewedAt || 0, method: q.paidAt ? p.method || "카드" : "", bank: !!(q.paidAt && !p.key), receipt: p.receipt || "", end: q.at + (q.validDays || 14) * 864e5 }; }; // 관리자에 보여 줄 견적서 상태 (본 때 · 결제 · 기한)
 async function p3bInfo(env, kv, rows, money) { // 문의 줄에 견적서 결제 기록(q)을 붙이고 JLC 마지막 확인 시각을 준다
   const want = rows.filter((l) => l.qdoc && is3dLead(l) && l.status !== "lost");
-  for (let i = 0; i < want.length; i += 25) await Promise.all(want.slice(i, i + 25).map(async (l) => { const q = await kv.get("qdoc:" + l.qdoc, "json").catch(() => null); if (!q) return; const p = q.payment || {};
-    l.q = { no: q.no, item: (q.items || [])[0] ? q.items[0].name + (q.items.length > 1 ? ` 외 ${q.items.length - 1}개` : "") : "", total: qdocSum(q).total, acceptedAt: q.acceptedAt || 0, paidAt: q.paidAt || 0, viewedAt: q.viewedAt || 0, method: q.paidAt ? p.method || "카드" : "", bank: !!(q.paidAt && !p.key), receipt: p.receipt || "", end: q.at + (q.validDays || 14) * 864e5 }; }));
+  for (let i = 0; i < want.length; i += 25) await Promise.all(want.slice(i, i + 25).map(async (l) => { const q = await kv.get("qdoc:" + l.qdoc, "json").catch(() => null); if (q) l.q = qInfo(q); }));
   const s = (await kv.get("p3b:jlc", "json").catch(() => null)) || { at: 0, rows: [] }, got = (await kv.get("p3b:jgot", "json").catch(() => null)) || {};
   s.rows = s.rows.map(({ pg, dAt, usd, ...r }) => ({ ...r, ...(money ? { usd } : {}), ask: pg ? Object.keys(pg).length : 0, got: got[r.no] || 0, done: got[r.no] || (r.sent && Date.now() - (r.sentAt || r.at) > 30 * 864e5) ? 1 : 0 }));
   return { shops: (await kv.get("p3b:shops", "json").catch(() => null)) || [], at: s.at, cnt: s.cnt, jlc: s.rows, on: jlcKeys(env), trk: trkOn(env), itrk: Object.fromEntries(Object.entries((await kv.get("p3b:itrk", "json").catch(() => null)) || {}).map(([n, x]) => { const e = (x.ev || [])[(x.ev || []).length - 1] || {}; return [n, { code: x.code || "", name: x.name || "", t: e.t || "", d: e.d || "", l: e.l || "" }]; })), dt: trkDT(env), err: s.err || "" };

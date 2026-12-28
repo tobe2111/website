@@ -1778,6 +1778,7 @@ function leadSay(l) {
   if (l.funnel === "shop-notify") return ["주문이 아니라 출시 알림 신청이에요.", "판매를 켜면 알림이 저절로 가요.", ""];
   if (NO_ANS(l)) return null;
   if (s === "new") return ["아직 주문이 아니에요. 문의만 들어왔어요.", "답장하거나 견적서를 보내 주세요.", ""];
+  if (s === "quoted" && q.paidAt) return ["결제가 들어왔어요. 상태가 아직 '견적 보냄'이에요.", "상태를 '결제 완료'로 바꿔 주세요.", "warn"];
   if (s === "quoted") return l.funnel === "instant-pay" ? ["아직 주문이 아니에요. '바로 결제'를 눌렀지만 결제를 끝내지 않았어요.", see + "돈은 들어오지 않았어요.", "warn"]
     : l.funnel === "instant-quote" ? ["아직 주문이 아니에요. 손님이 가격을 보고 견적서만 받아 갔어요.", see, ""] : ["아직 주문이 아니에요. 견적서만 보낸 상태예요.", see, ""];
   if (s === "accepted") return ["주문하기로 했어요. 돈은 아직 확인 전이에요.", "통장에서 입금을 확인한 뒤 상태를 '결제 완료'로 바꿔 주세요.", "warn"];
@@ -2083,8 +2084,9 @@ function replyBox(L) {
   const d = L.draft; if (!d || (!L.phone && !L.email)) return "";
   const sent = (L.replies || []).map((r) => `<p class="muted" style="margin:6px 0 0">${new Date(r.at).toLocaleString("ko-KR")} 문자로 보냄 — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("") + (L.mails || []).map((r) => `<p class="muted" style="margin:6px 0 0">${tKST(r.at)} 메일 ${MST(r)} — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("");
   const subj = L.funnel === "mail" ? "Re: " + ((L.message || "").split("\n")[0].replace("[메일 문의] ", "") || "문의") : "유어팀입니다. 문의 주신 내용 답변드립니다";
-  return `<div class="note" style="margin-top:10px"><b>답장 초안</b> ${d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
-    <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(d.t)}</textarea>
+  const ch = chase(L);
+  return `<div class="note" style="margin-top:10px"><b>답장 초안</b> ${ch ? '<span class="muted">(견적을 받고 결제하지 않은 손님께 보낼 글이에요. 고쳐서 보내세요)</span>' : d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
+    <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(ch ? quoteDraft(L) : d.t)}</textarea>
     ${L.email && LGM ? `<label style="display:block;margin-top:6px">메일 제목${L.funnel === "mail" ? ' <span class="muted">(손님 메일에 이어서 답장하면 원래 제목으로 나갑니다)</span>' : ""}<input id="rpSubj" maxlength="150" value="${esc(subj)}" style="width:100%"></label>` : ""}
     <div class="row" style="margin-top:6px">${L.email && LGM ? '<button class="btn sm pri" type="button" id="rpMail">메일로 보내기</button> ' : ""}<button class="btn sm" type="button" id="rpCopy">복사</button>${L.phone && LSMS ? ` <button class="btn sm pri" type="button" id="rpSend">문자로 보내기</button>` : ""} <span class="muted" id="rpMsg" role="status">${L.phone && !LSMS ? "문자 열쇠(네이버 SENS 또는 알리고)를 넣으면 문자로도 보낼 수 있어요." : ""}${L.email && !LGM ? " 설정 · 백업에서 '메일 문의 자동 등록'을 연결하면 여기서 메일로 바로 보낼 수 있어요." : ""}</span></div>${sent}</div>`;
 }
@@ -2104,10 +2106,32 @@ document.addEventListener("click", async (e) => {
   if (!confirm(`${cur.name || "손님"}님(${cur.phone})께 이 글을 문자로 보낼까요?`)) return; e.target.disabled = true; $("#rpMsg").textContent = "보내는 중…";
   const j = await (await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cur.id, reply: t }) })).json().catch(() => ({}));
   if (j.ok) { Object.assign(cur, j.lead); $("#rpMsg").textContent = "보냈습니다."; } else { e.target.disabled = false; $("#rpMsg").textContent = j.error === "nosms" ? "문자 열쇠가 없습니다." : "보내지 못했습니다. 번호 · 열쇠를 확인하세요."; } });
+// 견적서를 보낸 손님: 기한이 남았는지, 저절로 나가는 안내가 이미 갔는지
+const quoteOver = (l) => !!(l.q && !l.q.paidAt && !l.q.acceptedAt && Date.now() > l.q.end);
+function quoteMore(l) {
+  const q = l.q, a = [];
+  if (q && !q.paidAt && q.end) a.push(quoteOver(l) ? `<b>견적 기한이 ${leadMD(q.end)}에 지났어요. 견적서를 새로 만들어 보내 주세요.</b>` : `견적서는 ${leadMD(q.end)}까지 쓸 수 있어요.`);
+  if (q && !q.viewedAt && !q.paidAt) a.push("손님이 견적서를 연 기록은 아직 없어요.");
+  if (l.payAsk) a.push(l.payAskBy === "sms" ? `안내 문자는 ${leadMD(l.payAsk)}에 저절로 한 번 나갔어요.` : l.payAskBy === "call" ? "안내 문자는 나가지 않았어요. 직접 연락해 주세요." : `${leadMD(l.payAsk)}에 자동 안내를 한 번 했어요.`);
+  return a.join(" ");
+}
+// 견적까지 보낸 손님에게는 첫 인사 대신 '결제 전 확인' 초안을 (사장님이 고쳐서 직접 보냄)
+function quoteDraft(l) {
+  const who = l.name ? l.name + "님, " : "", end = l.q && l.q.end, tail = "궁금하신 점은 이 메시지에 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요.";
+  if (quoteOver(l)) return `안녕하세요, 유어팀입니다. ${who}보내 드린 3D프린팅 견적서의 기한이 지나 연락드렸습니다.\n\n아직 필요하시면 답장 주세요. 지금 기준으로 새 견적서를 보내 드리겠습니다. 소재나 수량을 바꾸고 싶으시면 함께 적어 주세요.\n\n${tail}`;
+  return `안녕하세요, 유어팀입니다. ${who}${l.q && l.q.viewedAt ? "3D프린팅 견적을 확인해 주셔서 고맙습니다. 아직 결제 전이라 연락드렸습니다." : "보내 드린 3D프린팅 견적서를 잘 받으셨는지 여쭙고자 연락드렸습니다."}\n\n소재, 수량, 납기 중 궁금한 점이 있으시거나 결제가 잘 안 되셨다면 편하게 말씀해 주세요. 카드 결제가 어려우시면 계좌이체로도 도와드립니다.\n\n견적서: https://ur-team.com/q/${l.qdoc}${end ? ` (${leadMD(end)}까지)` : ""}\n\n${tail}`;
+}
+const chase = (l) => l.status === "quoted" && !!l.qdoc && leadCat(l) === "3d" && !(l.asks || []).length && !(l.q && l.q.paidAt);
+async function quoteLoad(l) { // 견적서 상태를 받아 맨 위 문장과 초안을 새로 그린다 (고치던 글은 지킨다)
+  const was = $("#rpT") ? $("#rpT").value : "", first = chase(l) ? quoteDraft(l) : "";
+  const j = await fetch("/api/admin/leads?q=" + encodeURIComponent(l.id), { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
+  if (!j.q) return; l.q = j.q; if (cur !== l) return; sayBox();
+  const t = $("#rpT"); if (t && first && t.value === first && was === first) t.value = chase(l) ? quoteDraft(l) : l.draft.t;
+}
 function sayBox() { // 문의 상세 맨 위 한 문장 (저장하면 다시 그린다)
   const l = cur, S = leadSay(l), el = $("#idSay"); if (!el) return; if (!S) { el.innerHTML = ""; return; }
-  const q = l.status === "quoted", days = Math.floor((Date.now() - (l.quotedAt || l.updatedAt || l.at)) / 864e5), old = q && stale(l);
-  const more = [esc(S[1]), q && `${days > 0 ? `견적을 보낸 지 ${days}일 됐어요` : "오늘 견적을 보냈어요"}.${l.followAt ? ` 마지막 연락 ${leadMD(l.followAt)}.` : ""}${old ? " 답이 없으니 전화나 문자로 한 번 연락해 보세요." : ""}`].filter(Boolean).join(" ");
+  const q = l.status === "quoted" && !(l.q && l.q.paidAt), days = Math.floor((Date.now() - (l.quotedAt || l.updatedAt || l.at)) / 864e5), old = q && stale(l);
+  const more = [esc(S[1]), q && `${days > 0 ? `견적을 보낸 지 ${days}일 됐어요` : "오늘 견적을 보냈어요"}.${l.followAt ? ` 마지막 연락 ${leadMD(l.followAt)}.` : ""}${old ? " 답이 없으니 전화나 문자로 한 번 연락해 보세요." : ""}`, q && quoteMore(l)].filter(Boolean).join(" ");
   el.innerHTML = `<p class="note${S[2] || old ? " warn" : ""}"><b>${esc(S[0])}</b>${more ? "<br>" + more : ""}</p>`;
 }
 const FUN = { "instant-pay": "즉시 견적에서 '바로 결제'를 누름", "instant-quote": "즉시 견적에서 견적서만 받음", "quote-gate": "견적 문의서", "shop-notify": "쇼핑몰 출시 알림", mail: "메일", "mk-print": "산 모델의 출력 견적 요청", reorder: "다시 주문", ai3d: "AI 3D 만들기 구독" };
@@ -2149,7 +2173,7 @@ function openLead(id) {
   const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xKrw").value = x.krw || ""; $("#xV").value = x.v || ""; $("#xDom").checked = !!x.dom; $("#xEv").value = x.ev || "tax_invoice"; xDomUI(); $("#xDuty").value = x.duty || ""; $("#xCvat").value = x.cvat || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; $("#xJst").textContent = x.jst ? `자동 추적: ${x.jst}${x.jstAt ? " · " + new Date(x.jstAt).toLocaleDateString("ko-KR") : ""}${x.auto ? " · 금액은 JLC 실제 값" : ""}` : (x.no ? "JLC 번호를 넣으면 몇 시간 안에 금액 · 진행 · 국제 송장이 저절로 채워져요" : ""); xCalc();
   { const q = cur.status === "quoted";
     $("#idFollow").hidden = !q; $("#idAns").hidden = !needAns(cur);
-    $("#idBody").insertAdjacentHTML("afterbegin", '<div id="idSay"></div>'); sayBox(); }
+    $("#idBody").insertAdjacentHTML("afterbegin", '<div id="idSay"></div>'); sayBox(); if (cur.qdoc) quoteLoad(cur); }
   $("#idet").scrollTop = 0;
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
