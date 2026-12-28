@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false } = {}) {
+export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -64,29 +64,39 @@ export async function runWeeks({ days = 70, start = Date.parse("2027-04-05T23:10
     // 하루치 광고: 클릭 · 광고비 · 구매 (구매는 우연 없이 클릭 40번에 하나, 시험이 늘 같은 결과를 내게)
     const total = [], day0 = (t) => Math.round((t - start) / DAY);
     const stopped = (t) => !!halt && day0(t) >= halt[0] && day0(t) < halt[1];      // 충전금이 떨어져 광고가 통째로 멈춘 날
+    const lostTrack = (t) => !!broken && day0(t) >= broken[0] && day0(t) < broken[1];      // 팔리는데 전환 추적이 끊겨 0건으로 보이는 날
     const simDay = (t) => {
       let cost = 0, sales = 0, conv = 0, clk = 0;
       for (const k of kw.values()) {
         const c = !stopped(t) && k.on && t >= k.born ? k.clk * k.bid / 1000 : 0, w = c * k.bid * 0.8;
         k.seen = (k.seen || 0) + (k.sell ? c : 0);
-        const v = Math.floor(k.seen / 40); k.seen -= v * 40;
+        const real = Math.floor(k.seen / 40), v = lostTrack(t) ? 0 : real; k.seen -= real * 40;
         k.days.push({ t, clk: c, cost: w, conv: v });
         cost += w; clk += c; conv += v; sales += v * 60000;
       }
       total.push({ date: kst(t), cost, clk, conv, sales, profit: sales * 0.5 - cost });
     };
     for (let d = -60; d < 0; d++) simDay(start + d * DAY);
+    // 실제 엔진(revate analyze.py)의 판정: 이익 기준은 매출로, 클릭 기준은 클릭 값 · 클릭률로만 봐서 안 팔려도 클릭 값이 보통이면 '유지'.
+    // 클릭 기준에서 '비싼 클릭'은 팔리지 않는 기존 키워드 둘로 둠
+    const verdictOf = (k, clk, conv, cost) => clk < 30 ? "판단 보류"
+      : mode === "profit" ? (conv ? (conv * 30000 > cost * 1.5 ? "증액" : "유지") : clk > 120 ? "중단 검토" : "감액")
+        : k.id.startsWith("nkw-b") && !k.sell ? "감액" : "유지";
     const report = () => {
       const since = Date.now() - 28 * DAY - DAY / 2, names = new Set([...kw.values()].map((k) => k.name));
       const sum = (l, f) => l.reduce((a, x) => a + x[f], 0);
       const items = [...kw.values()].filter((k) => k.on).map((k) => {
         const l = k.days.filter((x) => x.t > since), clk = Math.round(sum(l, "clk")), cost = sum(l, "cost"), conv = sum(l, "conv");
         return { id: k.id, name: k.name, campaign: "c", campaignId: "cmp-1", adgroupId: "grp-1", bidAmt: k.bid, clk, imp: clk * 30, cost, conv, sales: conv * 60000, profit: 0,
-          rank: k.bid > 900 ? 1.5 : 3, verdict: clk < 30 ? "판단 보류" : conv ? (mode === "profit" && conv * 30000 > cost * 1.5 ? "증액" : "유지") : mode === "profit" && clk > 120 ? "중단 검토" : "감액" };
+          rank: k.bid > 900 ? 1.5 : 3, verdict: verdictOf(k, clk, conv, cost) };
       });
       const l = total.slice(-28);
       let gap = 0; while (gap < total.length && !(total.at(-1 - gap).cost > 0)) gap++;
-      return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : [],
+      // 엔진(alerts.py)과 같은 '전환이 끊김' 신호: 평소대로면 4.6건 넘게 났을 동안 0건
+      let dry = 0; while (dry < 28 && !total.at(-1 - dry).conv) dry++;
+      const was = total.slice(-62, total.length - dry), usual = sum(was, "conv") / sum(was, "clk") * sum(total.slice(total.length - dry), "clk");
+      const dryAlert = dry >= 3 && usual >= 4.6 ? [{ level: mode === "profit" ? "높음" : "주의", title: `최근 ${dry}일 전환 0건` }] : [];
+      return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : dryAlert,
         period: { since: l[0].date, until: l.at(-1).date, days: 28 }, totals: { cost: sum(l, "cost"), clk: sum(l, "clk"), conv: sum(l, "conv"), sales: sum(l, "sales"), profit: 0 },
         daily: total.slice(-62), items, campaigns: [], adTests: [], negativeKeywords: [], extensionIdeas: [],
         adCopy: copy ? [{ adId: "nad-1", adgroupId: "grp-1", campaign: "c", headline: "기존 문구", groupAds: 1 + ads.length, suggestions: [0, 1, 2].map((i) => ({ headline: `새 제목 ${ads.length}-${i}`, description: `지어낸 가게의 설명 문장입니다 ${ads.length}-${i}` })) }] : [],
@@ -198,4 +208,33 @@ test("아침 실행이 며칠 빠지거나 같은 날 두 번 불려도: 겹쳐 
   assert.ok(miss.log.some((d) => d.d >= 26 && d.d <= 40 && d.out.bids && of(d, "bids", "bid_down").length), "여섯 날 빠진 뒤 다시 움직이지 않음");
   const twice = await runWeeks({ days: 42, twice: true, copy: true });
   assert.equal(twice.log.flatMap((d) => d.again).filter((o) => (o.done || []).length).length, 0, "두 번째 호출이 또 바꿈");
+});
+
+test("전환 추적이 끊겼다 돌아옴: 팔리는 키워드를 '안 팔렸다'며 줄이거나 끄지 않고, 돌아오면 안 팔리는 시험은 다시 정리", async () => {
+  const sells = new Set(["후보2", "후보3", "후보4", "후보7"]);
+  for (const [mode, broken] of [["efficiency", [10, 45]], ["profit", [20, 34]]]) {
+    const { log, kw } = await runWeeks({ days: 98, mode, sells, broken }), sold = new Set([...kw.values()].filter((k) => k.sell).map((k) => k.name));
+    let after = 0;
+    for (const day of log) for (const [task, o] of Object.entries(day.out)) {
+      assert.ok(!o.error && !o.fault, `${day.d}일째 ${task}: ${o.error}`);
+      for (const x of o.done || []) {
+        if (day.d >= broken[0] + 10) assert.ok(!(sold.has(x.name.replace(/^손해 키워드: /, "")) && ["off", "trial_off", "bid_down"].includes(x.op)), `${mode} ${day.d}일째 팔리는 ${x.name} 을 ${x.op}`);
+        if (x.op === "trial_off" && day.d > broken[1]) after++;
+        if (x.op === "add_keyword") assert.ok(day.d < broken[0] + 14 || day.d >= broken[1], `${day.d}일째 셀 수 없는데 새 시험 ${x.name}`);
+      }
+    }
+    assert.ok(after >= 1, `${mode}: 돌아온 뒤에도 안 팔리는 시험을 정리하지 않음`);
+    for (const k of kw.values()) if (k.sell) assert.equal(k.on, true, `${mode} ${k.name} 꺼짐`);
+  }
+});
+
+test("전환이 끊긴 날 찾기: 우연히 이어진 0건 · 추적을 달기 전 · 광고가 멈춘 날은 아님", () => {
+  const rows = (l) => l.map(([clk, conv], i) => ({ date: new Date(Date.parse("2027-03-01T00:00:00Z") + i * DAY).toISOString().slice(0, 10), cost: clk * 100, clk, conv, sales: 0 })).reverse();
+  const n = (l) => { const d = A.darkDays(rows(l)); return [d.days.size, d.now]; }, rep = (k, x) => Array.from({ length: k }, () => x), ok = rep(20, [50, 1]);
+  assert.deepEqual(n([...ok, ...rep(10, [50, 0])]), [8, true]);                       // 최근 이틀은 전환이 늦을 수 있어 안 셈
+  assert.deepEqual(n([...ok, ...rep(6, [50, 0])]), [0, false]);                       // 나흘 0건(기대 4건)은 우연일 수 있음
+  assert.deepEqual(n([...ok, ...rep(10, [50, 0]), ...ok]), [10, false]);              // 끊겼다 돌아온 구간
+  assert.deepEqual(n([...rep(30, [50, 0]), ...ok]), [0, false]);                      // 추적을 달기 전
+  assert.deepEqual(n([...ok, ...rep(10, [0, 0]), ...ok]), [0, false]);                // 광고가 멈춘 날
+  assert.deepEqual(n(rep(30, [50, 0])), [0, false]);                                  // 전환이 한 번도 없던 계정
 });

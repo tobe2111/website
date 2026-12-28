@@ -1496,7 +1496,34 @@ export function haltedDays(rows) {
   flush();
   return out;
 }
-const historyOf = (db, cid) => D.all(db, "SELECT date, cost, profit, conv, sales FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 120", String(cid)).catch(() => []);
+// 전환이 통째로 끊긴 날들 (추적 코드 빠짐 · 결제 오류): 클릭은 평소처럼 나는데 계정 전체 전환이 0건인 구간. 그날의 0건은 '안 팔림'이 아니라 '못 셈'.
+// 평소 비율이면 DARK_NOW 건 넘게 났을 동안 0건일 때만 (우연이면 1%, 리포트의 '전환 0건' 신호와 같은 기준). 이미 끝난 구간은 지난 기록에서
+// 여러 번 찾아보는 셈이라 더 엄격하게. 최근 이틀은 전환이 늦게 잡히므로 안 봄. rows = historyOf (최근 날부터)
+export const DARK_NOW = 4.6, DARK_PAST = 6, DARK_LAG = 2, DARK_MIN_DAYS = 3;
+export function darkDays(rows) {
+  const halted = haltedDays(rows), sold = (r) => Number(r.conv) > 0 || Number(r.sales) > 0, clk = (l) => l.reduce((a, r) => a + (Number(r.clk) || 0), 0);
+  const run = rows.slice(DARK_LAG).filter((r) => !halted.has(String(r.date))).reverse(), out = { days: new Set(), now: false };
+  const first = run.findIndex(sold);      // 전환 추적을 달기 전의 0건은 '끊김'이 아님
+  if (first < 0) return out;
+  const live = run.slice(first + 1), conv = live.reduce((a, r) => a + (Number(r.conv) || (Number(r.sales) > 0 ? 1 : 0)), 0);
+  for (let i = 0; i < live.length; i++) {
+    if (sold(live[i])) continue;
+    let j = i; while (j < live.length && !sold(live[j])) j++;
+    const gap = live.slice(i, j), rest = clk(live) - clk(gap), miss = rest > 0 ? (conv / rest) * clk(gap) : 0, now = j === live.length;
+    if (gap.length >= DARK_MIN_DAYS && miss >= (now ? DARK_NOW : DARK_PAST)) { gap.forEach((r) => out.days.add(String(r.date))); if (now) out.now = true; }
+    i = j;
+  }
+  return out;
+}
+// 지금 '팔렸나'로 판단해도 되나. hold = 안 되는 까닭 (빈 글이면 됨). 판단 기간 28일에 끊긴 날이 7일 이하로 남으면 다시 판단
+async function darkState(db, client, report, today) {
+  const none = { days: new Set(), now: false, hold: "" };
+  if (!report || report.mode === "leads" || (report.mode === "efficiency" && !effTracked(report))) return none;      // 전환으로 판단하지 않는 계정
+  const d = darkDays(await historyOf(db, client.customer_id)), from = ymdOf(dayNum(today) - 28), n = [...d.days].filter((x) => x >= from).length;
+  return { ...d, hold: d.now ? "평소라면 팔렸을 동안 전환이 0건이라 전환 추적 · 결제부터 확인이 필요함, 안 팔렸다는 이유로 줄이거나 끄지 않음"
+    : n > 7 ? `최근 4주에 전환이 끊겼던 날이 ${n}일 섞여 있음, 안 팔렸다는 판단은 그 날들이 지나간 뒤 다시` : "" };
+}
+const historyOf = (db, cid) => D.all(db, "SELECT date, cost, profit, conv, sales, clk FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 120", String(cid)).catch(() => []);
 // 최근 날부터, 멈춘 날은 빼고 n일치 (두 달보다 오래된 날과는 견주지 않음)
 async function runningDays(db, cid, n) {
   const rows = (await historyOf(db, cid)).slice(0, 60), halted = haltedDays(rows);
@@ -2657,7 +2684,10 @@ async function unfinishedToday(db, cid, task, today) {
 async function autopilotTask(env, db, client, task, opts, today, report, holTail, warm = false) {
   opts = { ...opts, verified: opts.verified || await verifiedOf(db) };
   const guard = await spendGuard(db, client, report, { warm });
-  const o = { ...opts, by: "auto", guard };
+  const dark = await darkState(db, client, report, today);
+  // 이익으로 판단하는 계정은 '감액 · 끄기 · 역효과'가 모두 매출에서 나옴. 클릭 값으로 판단하는 계정은 시험 키워드가 '팔렸나'만 해당
+  const holdSales = report.mode !== "efficiency" ? dark.hold : "";
+  const o = { ...opts, by: "auto", guard, holdDown: holdSales };
   const done = [], skipped = [];
   let authFail = false;
   const run = async (itemId, op, name) => {
@@ -2676,6 +2706,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     await settleUncertain(env, db, client, o).catch(() => {});
     for (const d of await driftCheck(env, db, client, o))
       skipped.push({ name: d.name, reason: `네이버의 지금 값(${d.live})이 자동 운영이 바꾼 값(${d.expected})과 다름, 사람이 직접 바꿨거나 적용이 안 된 것 (그대로 두고 알림)`, drift: true });
+    if (holdSales) return { ok: true, done, skipped: [...skipped, { name: "되돌리기", reason: holdSales }] };
     // 항목마다 '자동 운영이 연달아 바꾼 줄'을 하나로 본다: 매주 바꾸면 마지막 것은 영영 잴 수 없으므로,
     // 첫 조치 전과 지금을 비교해 나빠졌으면 첫 조치 전 값으로 한꺼번에 되돌린다. 사람이 바꾼 것이 섞인 항목은 건드리지 않음.
     const rows = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND applied=1 AND undone_at='' AND op != 'negative' AND done_at > ? ORDER BY id`,
@@ -2722,7 +2753,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     done.push(...r.applied); skipped.push(...(r.skipped || []));
     if (r.idle) skipped.push({ name: "입찰가", reason: r.idle });
     if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining, planned: r.planned };
-    const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : stopPlan(report, client, !!(opts.verified && opts.verified.shop), await learnedStrict(db));
+    const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : holdSales ? { plan: [], reason: holdSales } : stopPlan(report, client, !!(opts.verified && opts.verified.shop), await learnedStrict(db));
     const anyStop = [...(report.items || []), ...(report.shoppingProducts || [])].some((i) => i && i.verdict === "중단 검토");
     if (sp.reason && (anyStop || report.mode === "efficiency")) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
     for (const p of sp.plan) await run(p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`);
@@ -2823,8 +2854,10 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 클릭이 적으면 '끄기 검토'까지 갈 근거가 안 쌓여, 예전엔 안 팔리는 시험 키워드가 영영 켜져 있었다.
     // 추적 코드 없는 페이지로 가는 키워드(untracked)는 매출 0 이 '안 팔림'이 아니라 '못 셈', 시험 실패로 치지 않음
     // 전환 추적이 없는 계정은 '감액'(평균보다 비싼 클릭 · 클릭률 낮음)이면 시험 실패로 봄, 예전엔 '중단 검토'가 안 나와 영영 켜져 있었음.
+    // 클릭 값으로 판단하는 계정의 '유지 · 증액'은 팔렸다는 뜻이 아니라 클릭 값이 보통이라는 뜻 → 그 판정으로 안 팔리는 시험을 살려 두지 않음.
+    // 예전엔 3주 동안 하나도 안 팔려도 클릭 값만 보통이면 영영 켜진 채 시험할 돈을 붙잡았음 (12-28)
     const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
-      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0)) ||
+      (tracked && (report.mode === "efficiency" || !["증액", "유지"].includes(it.verdict)) && Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0)) ||
       (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
     // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것, 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
     // 표에 있어도 그동안 클릭이 한 번도 없으면 같음 (노출만 되는 키워드가 끝없이 쌓이지 않게)
@@ -2833,16 +2866,23 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 예전엔 4주 내내 하나도 안 꺼서, 안 팔리는 시험이 돈을 붙잡아 새 시험이 5주 멈췄음 (12-28, 설을 낀 13주 이어 돌리기 시험에서 발견)
     const plainFail = (a, it) => tracked && it && !it.untracked && Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0)
       && a.age - holidayDays(kstToday(Date.parse(a.done_at)), today) > TRIAL_DAYS;
+    // 전환이 끊겼던 동안은 '안 팔림'이 아니라 '못 셈': 그 날들을 빼고도 3주를 채웠고 지금 셀 수 있을 때만 끔.
+    // 예전엔 추적이 빠진 3주 동안 잘 팔리던 시험 키워드까지 모두 꺼졌음 (12-28, 추적이 끊기는 12주 이어 돌리기 시험에서 발견)
+    const unseen = (a) => { const from = kstToday(Date.parse(a.done_at)); return [...dark.days].filter((d) => d >= from).length; };
+    const cantTell = (a) => !!dark.hold || a.age - unseen(a) <= TRIAL_DAYS;
+    let waitSold = false;
     for (const a of trials) {
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
       const it0 = itemOf.get(String(ap.objId || ""));
       if (holTail ? !(failed(it0) && plainFail(a, it0)) : !failed(it0) && !stale(a, it0)) continue;
+      if (dark.days.size && cantTell(a) && !stale(a, it0)) { waitSold = true; continue; }
       if (isControl(report, { id: ap.objId, experiment: (itemOf.get(String(ap.objId || "")) || {}).experiment })
           || controlUnder(report, { adgroupId: ap.adgroupId || "" })) continue;     // 실험 대조군은 손대지 않음
-      const r = await undoAction(env, db, client, a.id, opts);
+      const r = await undoAction(env, db, client, a.id, { ...opts, trialOff: true });
       if (r && r.ok) done.push({ name: a.item_name, op: "trial_off" }); else skipped.push({ name: a.item_name, reason: (r && r.error) || "끄기 실패" });
     }
+    if (waitSold) skipped.push({ name: "시험 키워드 끄기", reason: dark.hold || "전환이 끊겼던 날을 빼면 아직 3주를 채우지 못함" });
     // 어림보다 훨씬 많이 쓰는 시험 키워드는 3위 자리 쪽으로 (한 번에 최대 30% · 7일에 한 번, 줄이기만)
     const liveTrials = (await autoTrials(db, client.customer_id)).filter((a) => a.age < TRIAL_DAYS);
     // 새 후보가 있는데 시험할 돈이 다 차서 못 넣는 중인가 (자리가 남은 업체 · 심의 업종 아님)
@@ -2864,8 +2904,9 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 2) 새 키워드 시험 등록, 동시에 시험 중인 키워드는 MAX_TRIALS 개까지 (하루 5개씩 끝없이 늘지 않게)
     const live = { n: (await autoTrials(db, client.customer_id)).filter((a) => a.age < TRIAL_DAYS).length };
     const reg = regulatedOf(client, report);
-    const room = reg ? 0 : Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
+    const room = reg || dark.now ? 0 : Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
     if (reg) skipped.push({ name: "새 키워드 시험", reason: `${reg}, 새 키워드는 사람이 확인 후 등록 (금지 표현 · 심의)` });
+    else if (dark.now) skipped.push({ name: "새 키워드 시험", reason: "전환이 끊겨 있어 지금 시험하면 팔렸는지 알 수 없음, 전환이 다시 잡히면 이어서" });
     else if (!room) skipped.push({ name: "새 키워드 시험", reason: `이미 ${MAX_TRIALS}개를 시험 중, 결과가 난 뒤 더 등록` });
     const posC = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead" && !bad.texts.has(String(x.term)));   // 반려된 말은 다시 넣지 않음 · 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
     if (room && !posC.length) skipped.push({ name: "새 키워드 시험", reason: "리포트에 새 키워드 후보가 없음 (검색어 · AI 발굴 모두 0개)" });
@@ -2984,8 +3025,10 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   report = await attachControls(db, client.customer_id, report);
-  const plan = weeklyPlan(report, { auto: opts.by === "auto", shop: !!(opts.verified && opts.verified.shop) });
+  const all = weeklyPlan(report, { auto: opts.by === "auto", shop: !!(opts.verified && opts.verified.shop) });
+  const plan = opts.holdDown ? all.filter((p) => p.op !== "bid_down") : all;
   const applied = [], skipped = [];
+  if (plan.length < all.length) skipped.push({ name: "입찰가 내리기", reason: opts.holdDown });
   let tried = 0, looked = 0;
   for (const p of plan) {
     if (await recentlyApplied(db, client.customer_id, p.itemId, opts.by === "auto")) continue;      // 이미 이번 주에 바꿈, 개수에 안 셈
@@ -3008,7 +3051,7 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   const ups = plan.filter((p) => p.op === "bid_up").length, downs = plan.length - ups;
   const idle = !plan.length ? "증액 · 감액 판정이 난 키워드가 없음 (모두 유지 · 판단 보류)"
     : !applied.length && !skipped.length && !remaining ? `판정 난 키워드(올림 ${ups} · 내림 ${downs})를 이번 주에 이미 바꿈, 7일 뒤 다시` : "";
-  return { ok: true, applied, skipped, remaining: Math.max(0, remaining - skipped.length), planned: { up: ups, down: downs }, ...(idle ? { idle } : {}) };
+  return { ok: true, applied, skipped, remaining: Math.max(0, remaining - skipped.length + (plan.length < all.length ? 1 : 0)), planned: { up: ups, down: downs }, ...(idle ? { idle } : {}) };
 }
 // 이 광고그룹 · 캠페인 아래에 실험 대조군 키워드가 있으면 손대지 않는다 (그룹 입찰가 · 예산 · 키워드 추가가 대조군에도 번짐)
 function controlUnder(report, { adgroupId = "", campaignId = "" }) {
@@ -3472,7 +3515,8 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   const a = await D.first(db, "SELECT * FROM ads_actions WHERE id=? AND customer_id=?", Number(aid) || 0, client.customer_id);
   if (!a || !a.applied) return { error: "되돌릴 적용 기록이 없습니다." };
   if (a.undone_at) return { error: "이미 되돌렸습니다." };
-  if (Date.now() - Date.parse(a.done_at) > UNDO_DAYS * DAY) return { error: `적용한 지 ${UNDO_DAYS}일이 지나 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요.` };
+  // 시험 키워드 끄기(trialOff)는 옛 값으로 돌리는 게 아니라 기한이 없음. 예전엔 광고가 멈췄거나 전환이 끊겨 판단이 60일을 넘기면 영영 못 껐음 (12-28)
+  if (!(opts.trialOff && a.op === "add_keyword") && Date.now() - Date.parse(a.done_at) > UNDO_DAYS * DAY) return { error: `적용한 지 ${UNDO_DAYS}일이 지나 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요.` };
   let ap = {};
   try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
   if (a.op === "negative") return undoNegative(env, db, client, a, ap, opts);
