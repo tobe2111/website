@@ -58,3 +58,24 @@ test("ur-team.com 이 아니라고 하거나, 다른 아이디거나, 만료 · 
     assert.equal(asked.length, 0, "모양 · 만료가 틀리면 ur-team.com 에 묻지도 않는다");
   } finally { restore(); }
 });
+
+test("이미 콘솔에 온전히 로그인해 있으면 그 로그인을 광고 전용으로 덮어쓰지 않는다", async () => {
+  const { sessionTokenForUser } = await import("../src/auth.js");
+  const { env, asked, restore } = await setup({ ok: true, id: "tobe2111" });
+  try {
+    const boss = (await D.listSuperAdmins(env.DB))[0], user = await D.getUserById(env.DB, boss.id);
+    const full = "sc_session=" + await sessionTokenForUser(user, env.SESSION_SECRET);
+    const r = await go(env, tok(), full);
+    assert.equal(r.status, 303); assert.equal(r.headers.get("location"), "/super/ads");
+    assert.equal(asked.length, 1, "입장권은 그대로 확인한다");
+    assert.doesNotMatch(cookieOf(r), /sc_session=/);
+    assert.equal((await worker.fetch(new Request(B + "/super", { headers: { cookie: full } }), env)).status, 200, "콘솔 첫 화면이 계속 열린다");
+    // 광고 전용 로그인으로 다시 넘어오면 여전히 광고 전용
+    const adsOnly = "sc_session=" + await sessionTokenForUser(user, env.SESSION_SECRET, { scope: "ads" });
+    const again = await go(env, tok().replace("ab".repeat(16), "cd".repeat(16)), adsOnly);
+    assert.match(cookieOf(again), /sc_session=/);
+    assert.notEqual((await worker.fetch(new Request(B + "/super", { headers: { cookie: cookieOf(again) } }), env)).status, 200);
+    // 거절된 입장권이면 로그인해 있어도 들여보내지 않는다
+    assert.equal((await go(env, "abc", full)).status, 403);
+  } finally { restore(); }
+});
