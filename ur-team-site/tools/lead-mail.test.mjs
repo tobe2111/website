@@ -256,3 +256,14 @@ test("연결: 30분이 지나면 요청이 사라지고 스크립트는 스스�
   assert.equal((await w2.call("/api/lead/mail", { op: "pair" }, { authorization: "Bearer short" + "z".repeat(30) })).status, 401);
 });
 test.after(() => { Date.now = realNow; });
+test("답장 초안: 쇼핑몰 배송, 반품 안내는 쇼핑몰 문의에만 들어간다", async () => {
+  const w = setup(), put = (id, L) => w.m.set("lead:" + id, JSON.stringify({ status: "new", at: T, name: "예시", phone: "01000000000", ...L }));
+  put("web-mkt001", { funnel: "mail", message: "[메일 문의] 온라인 마케팅 견적\n중간에 그만두면 환불이 되나요? 언제 시작하나요? 부품 회사입니다" });
+  put("web-3dp001", { page: "/3d-printing/", message: "STL 파일로 3개 출력하면 가격이 얼마고 언제 받을 수 있나요? 환불도 되나요?" });
+  put("web-shop01", { page: "/shop/adeuk/", message: "[쇼핑몰] 반품하고 싶어요. 배송비는 누가 내나요?" });
+  put("web-shop02", { page: "/contact/", message: "아득 키트를 샀는데 부품이 부러졌어요. 교환되나요?" });
+  const rows = (await (await own(w, "GET", "/api/admin/leads")).json()).rows, d = (id) => rows.find((l) => l.id === id).draft;
+  assert.deepEqual(d("web-mkt001").hit, []); assert.doesNotMatch(d("web-mkt001").t, /반품|배송|주문 조회/);
+  assert.deepEqual(d("web-3dp001").hit, ["ship", "price3d", "file3d"]); assert.doesNotMatch(d("web-3dp001").t, /반품|주문 조회/);
+  assert.ok(d("web-shop01").hit.includes("return") && d("web-shop01").hit.includes("fee")); assert.ok(d("web-shop02").hit.includes("return"));
+});
