@@ -898,6 +898,7 @@ const POST_MODELS = {
 const POST_TOP = {
   "2025-04-03-stl-file-viewer-online": ["/3d-viewer/stl/", "STL 파일, 지금 바로 열어 보세요", "STL 뷰어 열기"],
   "2026-12-20-how-to-open-step-file": ["/3d-viewer/step/", "STEP 파일, 지금 바로 열어 보세요", "STEP 뷰어 열기"],
+  "2026-12-29-stl-to-step-conversion": ["/3d-viewer/stl/", "STL 파일부터 열어 크기와 모양을 확인해 보세요", "STL 파일 열어 보기"],
   "2025-04-23-step-to-stl-conversion": ["/3d-converter/step-to-stl/", "STEP 파일을 STL로 바로 바꿔 보세요", "STEP STL 변환하기"],
   "2025-05-15-iges-file-open-convert": ["/3d-converter/iges-to-stl/", "IGES 파일을 열고 STL로 바로 바꿔 보세요", "IGES 파일 열기"],
   "2026-12-20-3mf-to-stl-conversion": ["/3d-converter/3mf-to-stl/", "3MF 파일을 STL로 바로 바꿔 보세요", "3MF STL 변환하기"],
@@ -1169,6 +1170,7 @@ function renderPosts(lang) {
   // 3D프린팅 글은 읽는 까닭이 셋으로 갈린다: 파일이 있는 사람 · 직접 뽑다 막힌 사람 · 재료를 고르는 사람 · 그 밖(만들 물건만 있는 사람)
   const P3ASK = [
     [/support-program/, "slug", "사업계획서에 넣을 견적이 필요하세요?", "만들 시제품을 적어 주시면 모델링, 출력, 후가공을 나눈 견적서를 무료로 보내 드립니다.", "예: 손에 쥐는 측정기 케이스 3개, 스케치 있음, 예비창업패키지 신청용"],
+    [/stl-to-step/, "slug", "STL만 남은 부품이 있으세요?", "파일을 붙이고 바꾸고 싶은 치수를 적어 주세요. 다시 모델링이 필요한지와 금액을 무료로 알려 드립니다.", "예: 모터 받침 STL, 가운데 구멍을 22mm로 키우고 2개 출력, STEP 파일도 필요"],
     [/custom-figure/, "slug", "피규어로 남기고 싶은 분이 있으세요?", "사진 몇 장과 원하는 높이만 알려 주세요. 모델링, 출력, 색을 나눠 무료로 견적해 드립니다.", "예: 아버지 퇴임 선물 골프 피규어, SD 비율, 높이 15cm, 1개, 3월 둘째 주까지"],
     [/emblem/, "slug", "만들고 싶은 엠블럼이 있으세요?", "그림 한 장과 붙일 자리만 알려 주세요. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 캠핑 모임 엠블럼, 가로 90mm, 차 뒤에 붙임, 8개"],
     [/gear-making/, "slug", "부러진 기어가 있으세요?", "자를 놓고 찍은 사진과 이 개수, 바깥지름을 적어 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 자동 급식기 기어, 이 24개, 바깥지름 26mm, 2개"],
