@@ -1438,7 +1438,7 @@ MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad ·
   bad: "비트코인|코인|가상\\s*(화폐|자산)|대출|카지노|토토|당첨|상금|비밀번호|계정[^\\n]{0,15}(정지|잠|만료|확인)|본인\\s*확인|미납|연체|압류|소환|벌금|과태료|환급|결제\\s*(실패|오류)|송금|링크를\\s*(클릭|눌러)|첨부\\s*파일을\\s*(열|실행)|성인|bitcoin|crypto|wallet|password|verify|account\\s*(suspend|lock)|lottery|inheritance|loan|wire\\s*transfer|click\\s*here|payment\\s*(overdue|failed)|remittance",
   files: "\\.(html?|shtml|svg|js|jar|exe|scr|bat|cmd|com|pif|lnk|iso|img|vhd|vbs?|wsf|hta|ps1|msi|docm|xlsm|pptm|xlam|one|rar|7z|ace|gz|apk|url)$",
 };
-const MAIL_V = 4; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
+const MAIL_V = 5; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
 const MAIL_V2 = 2;
 // 스팸함 의심 목록(4판부터) KV mailead:spam: 제목 · 보낸 사람 · 받은 때만. 문의가 아니라서 알림 · 답장 필요 수에 들어가지 않는다. Gmail 이 스팸을 30일 뒤 지우므로 목록도 30일까지만
 const SPAM_MS = 30 * 864e5, mailSpam = async (kv, now) => ((await kv.get("mailead:spam", "json").catch(() => null)) || []).filter((x) => now - x.at < SPAM_MS);
@@ -1588,6 +1588,24 @@ async function mailDone(env, kv, oid, x, ok, err, now, said = 0) { // said = Gma
   await kv.delete("mailead:o:" + oid);
   if (!ok) await ownerAlert(env, `${(L && L.name) || "손님"}님께 보내는 메일이 나가지 않았어요: ${err || "알 수 없는 오류"}`, "inbox/" + x.lead).catch(() => {});
 }
+// 5판 스크립트가 한 번 보내는 바로잡기: 다른 분께 전달만 한 메일을 답장(mail.out)으로 센 문의를 고친다. rows = [{tid, out: 손님께 마지막으로 답한 때, who: 손님 주소}]
+// 상태 · ansAt(답장했어요) · followAt(연락했어요) · 고친 때는 건드리지 않고, 알림도 보내지 않는다(다음 미답변 알림이 모아서 한 통). 관리자에서 보낸 답장으로 적힌 때는 지킨다.
+async function mailFix(kv, rows, now) {
+  const list = (Array.isArray(rows) ? rows : []).slice(0, 250).filter((r) => r && /^[\w-]{6,40}$/.test(r.tid || "")), by = new Map();
+  const ms = await Promise.all(list.map((r) => kv.get("mailead:t:" + r.tid, "json").catch(() => null)));
+  list.forEach((r, i) => { const m = ms[i]; if (m && m.id) by.set(m.id, [...(by.get(m.id) || []), { tid: r.tid, m, out: Math.min(now, Math.max(0, Math.round(+r.out || 0))), who: Array.isArray(r.who) ? r.who.map(String) : [] }]); });
+  let n = 0;
+  for (const [id, g] of by) {
+    const L = await kv.get("lead:" + id, "json"); if (!L || !L.mail) continue; // 관리자에서 지운 문의
+    const em = String(L.email || "").trim().toLowerCase();
+    for (const x of g) if (em && !x.who.includes(em)) x.out = Math.max(x.out, x.m.out || 0); // 문의함의 손님 주소가 안 보이는 대화는 누가 손님인지 모르니 그대로 둔다
+    const was = L.mail.out || 0, right = Math.max(0, ...g.map((x) => x.out), ...(L.mails || []).filter((v) => v.st === "sent").map((v) => v.sentAt || v.at || 0));
+    const out = was > Math.max(...g.map((x) => x.m.out || 0)) ? Math.max(was, right) : right;
+    if (out !== was) { L.mail = { ...L.mail, out }; await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); n++; }
+    for (const x of g) if (x.out !== (x.m.out || 0)) await kv.put("mailead:t:" + x.tid, JSON.stringify({ ...x.m, out: x.out }), { expirationTtl: LEAD_TTL });
+  }
+  return QJ({ ok: true, n });
+}
 async function leadMail(req, env, now = Date.now()) {
   const kv = store(env); if (!kv) return QJ({ error: "kv" }, 503);
   const key = (String(req.headers.get("authorization") || "").match(/^Bearer (\w{20,80})$/) || [])[1], c = key && (await kv.get("mailead:cfg", "json"));
@@ -1606,6 +1624,7 @@ async function leadMail(req, env, now = Date.now()) {
     return QJ({ ok: true, rules: MAIL_RULES, revive: v >= 2 ? [...(await mailSpam(kv, now)), ...((await kv.get("mailead:drop", "json").catch(() => null)) || [])].filter((x) => x.rv && !x.gone).map((x) => x.tid).slice(0, 20) : [] }); }
   if (b.op === "outbox" || b.op === "outdone" || b.op === "mfile") return mailOut(env, kv, b, now);
   if (b.op === "drafts" || b.op === "draftput") return mailDrafts(kv, b);
+  if (b.op === "fix") return mailFix(kv, b.rows, now);
   if (b.op !== "sync") return QJ({ error: "op" }, 400);
   const S = (v, n) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, n), T = (v) => { const t = Math.round(+v || 0); return t > 0 && t <= now + 6e5 ? Math.min(t, now) : 0; };
   const hideL = (v) => v.replace(/(?:https?:\/\/|www\.)([^\s\/<>"')]+)[^\s<>"')]*/gi, (_, h) => `[링크 숨김: ${h.replace(/\./g, "(.)")}]`);
