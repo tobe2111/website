@@ -130,9 +130,10 @@
 .nx-cols i:last-child{border-radius:4px 4px 0 0}
 .nx-s-n{background:var(--nx-n)}.nx-s-g{background:var(--nx-g)}.nx-s-m{background:var(--nx-m)}
 .nx-ax{display:flex;justify-content:space-between;margin:6px 0 0 46px;color:#667085;font-size:12px}
+.nx-ax-s{display:none}
 .nx-leg{display:flex;gap:14px;margin:8px 0 0 46px;color:var(--a-sub);font-size:13px}
 .nx-leg span{display:flex;align-items:center;gap:6px}
-.nx-leg i{width:9px;height:9px;border-radius:3px}
+.nx-leg i{flex:none;width:10px;height:10px;border-radius:3px}
 .nx[data-console] .super-todo{display:block;margin:0 -8px}
 .nx[data-console] .super-todo-item,.nx[data-console] .super-todo-item+.super-todo-item{display:flex;align-items:center;gap:11px;min-height:46px;padding:6px 8px;border:0;border-radius:12px;background:none;font-size:14.5px;font-weight:600}
 .nx[data-console] .super-todo-item:hover{background:#f3f6fb}
@@ -250,6 +251,8 @@
   .nx[data-console] .nx-main a svg{width:21px;height:21px}
   .nx[data-console] .nx-main .side-badge{position:absolute;top:6px;left:50%;min-width:18px;margin:0 0 0 8px;padding:3px 5px;border-radius:9px;background:#cf352d;color:#fff;font-size:11px;line-height:1;text-align:center}
   .nx[data-console] .console-main{padding-top:10px}
+  .nx-cols .nx-old,.nx-ax-l{display:none}
+  .nx-ax-s{display:flex}
   .nx-now{display:block;padding:20px}
   .nx-now h2{font-size:23px}
   .nx-now .nx-btn{width:100%;margin-top:14px}

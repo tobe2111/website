@@ -81,3 +81,12 @@ test("한 쪽 요약도 자세한 보고서와 같은 때에만 이익을 말한
   assert.match(brief, /R\.mode === "profit" && !!S\.marginConfirmed && n\(ST\.margin\) === n\(S\.margin\)/);
   for (const k of ["fewConv", "noBaseline", "noValue"]) { assert.ok(brief.includes(`${k}: 1`), k); assert.ok(full.includes(`${k}: "`), k); }
 });
+
+test("날마다 쓴 돈 그래프: 휴대폰에서는 최근 14일만 보이게 앞날을 표시한다", async () => {
+  const { dayChart } = await import("../src/consoleHome.js");
+  const days = Array.from({ length: 28 }, (_, i) => ({ d: `2026-12-${String(i + 1).padStart(2, "0")}`, n: 1000 + i, g: 500, m: 0 }));
+  const h = dayChart(days);
+  assert.equal(h.split('class="nx-old"').length - 1, 14);
+  assert.match(h, /nx-ax-s"><span>12월 15일<\/span>/);
+  assert.doesNotMatch(dayChart(days.slice(0, 10)), /nx-old|nx-ax-s/);
+});

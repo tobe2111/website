@@ -65,12 +65,14 @@ export function dayChart(days, H = 248) {
   const used = SERIES.filter(([k]) => list.some((d) => Number(d[k]) > 0));
   let grid = "";
   for (let v = 0; v <= max + 1; v += step) grid += `<div class="nx-gl" style="bottom:${y(v)}px"><em>${v ? short(v) : 0}</em></div>`;
-  const cols = list.map((d) => { let at = 0;
+  // 휴대폰은 폭이 좁아 막대가 실처럼 얇아진다: 최근 14일만 보이게 앞날에 표시를 붙인다(콘솔 스타일이 숨김)
+  const cut = list.length > 16 ? list.length - 14 : 0;
+  const cols = list.map((d, i) => { let at = 0;
     const tip = [md(d.d), won(sum(d)), ...(used.length > 1 ? used.map(([k, l]) => `${l} ${won(d[k])}`) : [])].join(" · ");
-    return `<div style="height:${H}px" title="${esc(tip)}">${used.map(([k]) => { const h = Number(d[k]) || 0; if (!h) return ""; const s = `<i class="nx-s-${k}" style="bottom:${y(at)}px;height:${y(h)}px"></i>`; at += h; return s; }).join("")}</div>`; }).join("");
-  const mid = list[Math.floor((list.length - 1) / 2)];
+    return `<div${i < cut ? ' class="nx-old"' : ""} style="height:${H}px" title="${esc(tip)}">${used.map(([k]) => { const h = Number(d[k]) || 0; if (!h) return ""; const s = `<i class="nx-s-${k}" style="bottom:${y(at)}px;height:${y(h)}px"></i>`; at += h; return s; }).join("")}</div>`; }).join("");
+  const axis = (l, cls) => `<div class="nx-ax${cls}"><span>${md(l[0].d)}</span><span>${md(l[Math.floor((l.length - 1) / 2)].d)}</span><span>${md(l[l.length - 1].d)}</span></div>`;
   return `<div class="nx-ch" style="height:${H}px" role="img" aria-label="${esc(`${md(list[0].d)}부터 ${md(list[list.length - 1].d)}까지 날마다 쓴 광고비. 가장 많이 쓴 날 ${won(top)}`)}">${grid}<div class="nx-cols">${cols}</div></div>
-    <div class="nx-ax"><span>${md(list[0].d)}</span><span>${md(mid.d)}</span><span>${md(list[list.length - 1].d)}</span></div>
+    ${axis(list, cut ? " nx-ax-l" : "")}${cut ? axis(list.slice(cut), " nx-ax-s") : ""}
     <p class="nx-leg">${used.map(([k, l]) => `<span><i class="nx-s-${k}"></i>${l}</span>`).join("")}</p>`;
 }
 
