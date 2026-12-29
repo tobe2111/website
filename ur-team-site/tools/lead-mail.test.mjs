@@ -36,13 +36,13 @@ function gmail(w, fresh) { // fresh = 처음 설치 (열쇠 없음). 아니면 �
     getHeader: (h) => (o.h || {})[h] || "", reply: (b, x) => { out.push({ to: o.from, body: b, reply: true, name: x.name, ...(x.attachments ? { files: x.attachments.map((f) => f.name) } : {}) }); went(t, o.from); }, getAttachments: (q) => (o.files || []).map((f) => (typeof f === "string" ? blob(f, 1000) : f)).filter((f) => q.includeInlineImages || !f.inl) });
   const draft = (id, t, o) => { const m = { from: ME, draft: true, at: T, mid: "m" + id, ...o }; t.ms.push(m); const d = { id, m, t, gone: false }; drafts.push(d); return d; };
   const drv = (d) => ({ getId: () => d.id, getMessageId: () => d.m.mid, getMessage: () => msg(d.m, d.t), deleteDraft: () => { d.gone = true; d.t.ms.splice(d.t.ms.indexOf(d.m), 1); } });
-  const mk = (id, ms, spam) => { const t = { id, ms, spam, lb: new Set(), getId: () => id, getMessages: () => t.ms.map((o) => msg(o, t)), removeLabel: (l) => t.lb.delete(l.getName()), getPermalink: () => "https://mail.google.com/mail/u/0/#inbox/" + id, getLastMessageDate: () => new Date(Math.max(...t.ms.map((x) => x.at))),
+  const mk = (id, ms, spam) => { const t = { id, ms, spam, lb: new Set(), getId: () => id, isInSpam: () => !!t.spam, getMessages: () => t.ms.map((o) => msg(o, t)), removeLabel: (l) => t.lb.delete(l.getName()), getPermalink: () => "https://mail.google.com/mail/u/0/#inbox/" + id, getLastMessageDate: () => new Date(Math.max(...t.ms.map((x) => x.at))),
       getLabels: () => [...t.lb].map((n) => ({ getName: () => n })), addLabel: (l) => t.lb.add(l.getName()), moveToInbox: () => { t.spam = false; } }; threads.push(t); return t; };
   const lab = (n) => ({ getName: () => n, getThreads: () => threads.filter((t) => t.lb.has(n)) });
   const box = { Utilities: { getUuid: () => `0000000${uuid}-aaaa-4aaa-8aaa-${String(++uuid).padStart(12, "0")}` }, Logger: { log: (s) => logs.push(s) }, Date, console,
     GmailApp: { refreshThread() {}, getDrafts: () => drafts.filter((d) => !d.gone).map(drv), getDraft: (id) => { const d = drafts.find((x) => x.id === id && !x.gone); if (!d) throw new Error("없음"); return drv(d); },
       sendEmail: (to, subject, body, x) => { if (broke) throw new Error("한도 초과"); out.push({ to, subject, body, ...(x.attachments ? { files: x.attachments.map((f) => f.name) } : {}) }); went(null, to, subject); }, getUserLabelByName: (n) => (labels.has(n) ? lab(n) : null), createLabel: (n) => { labels.set(n, 1); return lab(n); }, getThreadById: (id) => threads.find((t) => t.id === id),
-      search: (q, i) => { if (q.startsWith("in:spam")) return threads.filter((t) => t.spam && /formsubmit/.test(t.ms[0].from)); if (q.startsWith("in:sent")) { const to = q.match(/ to:(\S+)/)[1]; return threads.filter((t) => t.ms.some((x) => x.from === ME && !x.draft && (x.to || "").toLowerCase().includes(to))); } const a = +q.match(/^after:(\d+)$/)[1] * 1000; return threads.filter((t) => !t.spam && t.ms.some((x) => x.at >= a)).slice(i, i + 100); } },
+      search: (q, i) => { if (q.startsWith("in:spam")) return threads.filter((t) => t.spam && (!/formsubmit/.test(q) || /formsubmit/.test(t.ms[0].from))); if (q.startsWith("in:sent")) { const to = q.match(/ to:(\S+)/)[1]; return threads.filter((t) => t.ms.some((x) => x.from === ME && !x.draft && (x.to || "").toLowerCase().includes(to))); } const a = +q.match(/^after:(\d+)$/)[1] * 1000; return threads.filter((t) => !t.spam && t.ms.some((x) => x.at >= a)).slice(i, i + 100); } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v), getProperties: () => Object.fromEntries(props), deleteProperty: (k) => props.delete(k) }) },
     ScriptApp: { getProjectTriggers: () => trg.slice(), deleteTrigger: (t) => trg.splice(trg.indexOf(t), 1), newTrigger: (f) => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => trg.push({ getHandlerFunction: () => f }) }) }) }) },
     LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock() {} }), getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) } };
@@ -188,6 +188,23 @@ test("거르기: 계산서 · 명세서 · 영업 제안은 빼고, 애매하면
   for (const t of [t1, t2, t3]) assert.ok(t.lb.has("문의-걸러짐")); const D = async () => (await (await own(w, "GET", ML)).json()).drop; assert.deepEqual((await D()).map((x) => x.why).sort(), ["sales", "tax", "tax"]); assert.ok(!JSON.stringify(await D()).includes("무료 진단"), "내용은 받지 않는다");
   assert.ok((await (await own(w, "POST", ML, { op: "revive", tid: "thread-a3" })).json()).ok); t2.lb.add("문의"); T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 7); assert.ok(!t3.lb.has("문의-걸러짐")); assert.deepEqual((await D()).map((x) => x.tid), ["thread-a1"]);
   g.threads.find((t) => t.id === "thread-a6").ms.push(cust({ from: "c6@example.com", subject: "세금계산서", body: "발행", at: T })); T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 7);
+});
+test("스팸함: 진짜 문의로 보이는 것만 표시해서 올리고, 링크는 숨기며, 위험한 메일은 아무것도 알리지 않는다", async () => {
+  const w = setup(), g = gmail(w), sp = (n, o) => g.mk("thread-s" + n, [cust({ from: `"스팸${n}" <s${n}@example.com>`, subject: "3D프린팅 견적 문의", body: "피규어 5개 제작 견적 부탁드립니다.", ...o })], true);
+  const ok = sp(1, { body: "피규어 5개 제작 견적 부탁드립니다. 참고 https://bad.example.com/a?b=1", files: ["모델.stl"] });
+  sp(2, { files: ["견적요청.html"] }); sp(3, { body: "제작 견적 부탁드립니다. 결제 실패로 계정이 정지됩니다" }); sp(4, { from: '"유어팀" <x@example.com>' }); sp(5, { h: { "Authentication-Results": "mx; spf=fail" } });
+  sp(6, { body: "제작 견적 부탁드립니다 http://a.kr http://b.kr http://c.kr" }); sp(7, { subject: "견적 소식", body: "좋은 소식입니다" }); sp(8, { subject: "제작 문의", body: "문의 드립니다" });
+  w.m.set("lead:web-aaaaaa", JSON.stringify({ status: "new", at: T - DAY, name: "진짜", email: "s1@example.com" }));
+  await g.run("setup"); const L = w.leads().filter((l) => l.funnel === "mail"); assert.deepEqual(L.map((l) => l.name), ["스팸1"]); assert.equal(L[0].mail.spam, 1); assert.ok(!/https?:/.test(L[0].message)); assert.match(L[0].message, /링크 숨김: bad\(\.\)example\(\.\)com/); assert.match(L[0].message, /모델\.stl/);
+  assert.equal(ok.spam, true, "메일은 스팸함에 그대로"); assert.equal(w.leads().find((l) => l.id === "web-aaaaaa").mail, undefined, "다른 문의에 섞지 않는다"); assert.ok(![...w.m.values()].some((v) => /정지됩니다|s7@example/.test(String(v))));
+  const p = w.stat.puts; T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 2); assert.equal(w.stat.puts, p);
+  T += 6e5; ok.ms.push(cust({ from: "s1@example.com", at: T, body: "수량을 늘려요 www.x.com/a" })); T += 6e5; await g.run("scan"); assert.match(w.leads().find((l) => l.funnel === "mail").mail.last, /링크 숨김: x/);
+});
+test("다시 여쭙는 글: 마지막 말이 우리 답장이고 그 뒤에 쓴 초안만 표시한다", async () => {
+  const w = setup(), g = gmail(w), t = g.mk("thread-f1", [cust({ at: T - 5 * DAY }), { from: ME, to: "jung@example.com", at: T - 4 * DAY }]), t2 = g.mk("thread-f2", [cust({ from: "b@example.com" })]);
+  g.draft("r-31", t, { to: "jung@example.com", body: "견적 확인하셨나요?" }); g.draft("r-32", t2, { to: "b@example.com", body: "첫 답장입니다" }); await g.run("setup");
+  const id = (e) => w.leads().find((l) => l.email === e).id, gd = (await mine(w, id("jung@example.com"))).gd; assert.equal(gd.fu, 1); assert.equal((await mine(w, id("b@example.com"))).gd.fu, undefined);
+  const r = await admin(w, { id: id("jung@example.com"), mail: { body: "견적 확인하셨나요?", again: T - 4 * DAY, draft: { id: gd.id, mid: gd.mid } } }); assert.ok(r.ok, JSON.stringify(r)); T += 6e4; await g.run("outbox"); assert.equal(g.out.length, 1);
 });
 test("옛 스크립트가 붙어 있으면 파일 · 초안 보내기를 막고, 글만 보내기는 그대로 된다", async () => {
   const w = setup(), g = gmail(w); g.mk("thread-b1", [cust({})]); await g.run("setup"); const id = w.leads()[0].id, H = { authorization: "Bearer " + KEY }; await w.call("/api/lead/mail", { op: "hello" }, H);

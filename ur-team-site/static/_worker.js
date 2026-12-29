@@ -289,7 +289,7 @@ async function admin(req, env, url) {
       const id = url.searchParams.get("q"), l = /^[\w-]{6,40}$/.test(id) ? await kv.get("lead:" + id, "json") : null; if (l && only3d && !is3dLead(l)) return NOPERM();
       const q = l && l.qdoc ? await kv.get("qdoc:" + l.qdoc, "json") : null; return J({ q: q ? qInfo(q) : null, mail: l ? l.mail : undefined, mails: l ? l.mails : undefined, gd: l ? mailDraftOf(await kv.get("mailead:drafts", "json").catch(() => null), l, id) : undefined }); }
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500), cfg = (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg; // 답장 초안은 볼 때마다 지금 설정으로 만든다
-      const scans = (await kv.get("p3scan:all", "json").catch(() => null)) || {}, mc = await kv.get("mailead:cfg", "json").catch(() => null), gd = await kv.get("mailead:drafts", "json").catch(() => null), board = url.searchParams.get("board") === "1" ? await p3bInfo(env, kv, rows, owner || perms.includes("quote")) : undefined; return J({ board, kv: true, sms: custSmsOn(env), gmail: mailOn(mc), gmail2: mailOn(mc) && (mc.v || 1) >= MAIL_V, rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, scan: scans[r.id], draft: replyDraft(r, cfg), gd: gd ? mailDraftOf(gd, r, r.id) : undefined })) }); }
+      const scans = (await kv.get("p3scan:all", "json").catch(() => null)) || {}, mc = await kv.get("mailead:cfg", "json").catch(() => null), gd = await kv.get("mailead:drafts", "json").catch(() => null), board = url.searchParams.get("board") === "1" ? await p3bInfo(env, kv, rows, owner || perms.includes("quote")) : undefined; return J({ board, kv: true, sms: custSmsOn(env), gmail: mailOn(mc), gmail2: mailOn(mc) && (mc.v || 1) >= MAIL_V2, rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, scan: scans[r.id], draft: replyDraft(r, cfg), gd: gd ? mailDraftOf(gd, r, r.id) : undefined })) }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
     if (req.method === "POST") { // 관리자가 직접 추가하는 문의 (전화 · 카톡으로 받은 손님) — 바로 계산기 · 견적서를 쓸 수 있게
       const now = Date.now(), s = (v, n) => String(v || "").trim().slice(0, n);
@@ -1413,7 +1413,14 @@ const MAIL_RULES = {
   tax: "세금\\s*계산서|거래\\s*명세|계산서\\s*(발행|발급|도착|승인)|현금\\s*영수증|입금\\s*확인증|tax\\s*invoice",
   pitch: ["무료\\s*(진단|컨설팅|체험|상담|분석)", "(광고|마케팅|홍보|상위\\s*노출|블로그|체험단|인플루언서|SEO|보험|대출|채용|정책\\s*자금|지원금).{0,25}(제안|소개|안내|서비스|상품|대행)", "(저희|당사)[^\\n]{0,60}(전문|대행|솔루션|플랫폼|서비스)", "(소개서|제안서)[^\\n]{0,20}(첨부|송부|보내|드립)", "(매출|방문자|유입|예약)[^\\n]{0,15}(상승|증대|올려|늘려|증가)", "(프로모션|특가|할인\\s*혜택|선착순)", "(미팅|통화|화상)[^\\n]{0,20}(제안|요청|가능하신|일정)", "guest\\s*post|backlink|SEO\\s*(service|agency|package)|(increase|boost)[^\\n]{0,30}(traffic|sales|ranking)"], // 영업 제안: 두 가지 이상 겹칠 때만
 };
-const MAIL_V = 2; // inbox.txt 의 VER 와 같게. 초안 · 첨부 · 거르기는 이 판부터 된다
+MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad · files 가 없을 때만 (그 밖의 확인은 스크립트 spamOk_)
+  topic: "3D|프린팅|출력물|시제품|피규어|모형|모델링|도면|STL|STEP|키링|목업|흉상|금형|부품|prototype",
+  ask: "(견적|제작|의뢰|출력|주문|가공|모델링|문의)[^\\n]{0,30}(부탁|요청|드립|드려|가능|원합|싶|주세요|주실|주시|할까요|될까요|하나요)|(need|request|get)[^\\n]{0,30}(quote|quotation|print)",
+  bad: "비트코인|코인|가상\\s*(화폐|자산)|대출|카지노|토토|당첨|상금|비밀번호|계정[^\\n]{0,15}(정지|잠|만료|확인)|본인\\s*확인|미납|연체|압류|소환|벌금|과태료|환급|결제\\s*(실패|오류)|송금|링크를\\s*(클릭|눌러)|첨부\\s*파일을\\s*(열|실행)|성인|bitcoin|crypto|wallet|password|verify|account\\s*(suspend|lock)|lottery|inheritance|loan|wire\\s*transfer|click\\s*here|payment\\s*(overdue|failed)|remittance",
+  files: "\\.(html?|shtml|svg|js|jar|exe|scr|bat|cmd|com|pif|lnk|iso|img|vhd|vbs?|wsf|hta|ps1|msi|docm|xlsm|pptm|xlam|one|rar|7z|ace|gz|apk|url)$",
+};
+const MAIL_V = 3; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
+const MAIL_V2 = 2;
 async function mailLeadWatch(env, kv, now) { // 스크립트가 하루 넘게 조용하면 한 번 알린다 — 조용히 멈추면 문의를 놓치니까
   const c = await kv.get("mailead:cfg", "json"); if (!c || !c.hash || !c.seen || c.down || now - c.seen < 864e5) return;
   const ok = await ownerAlert(env, "메일 문의 자동 등록이 하루 넘게 멈춰 있어요. 관리자 > 설정 · 백업 '메일 문의 자동 등록'에서 다시 연결해 주세요. 그동안 메일 문의는 메일함에서 직접 봐 주세요.");
@@ -1493,7 +1500,7 @@ function mailDraftOf(all, L, id) {
   const out = leadIO(L).said, a = Object.entries(all || {}).filter(([, x]) => x.lead === id && (x.cc || typeof x.body === "string")), live = a.filter(([, x]) => x.at > out);
   if (!live.length) return a.length ? { old: Math.max(...a.map(([, x]) => x.at)) } : undefined;
   if (live.length > 1) return { many: live.length }; const [did, x] = live[0]; if (x.cc) return { cc: 1, at: x.at }; if (x.long) return { long: 1, at: x.at }; if (x.body.length < 5 && !(x.files || []).length) return undefined;
-  return { id: did, mid: x.mid, at: x.at, t: x.body, s: x.subject, files: x.files || [], inl: x.inl || 0, rich: x.rich || 0, ...(x.nw ? { nw: 1 } : {}) };
+  return { id: did, mid: x.mid, at: x.at, t: x.body, s: x.subject, files: x.files || [], inl: x.inl || 0, rich: x.rich || 0, ...(x.nw ? { nw: 1 } : {}), ...(out && out > leadIO(L).in ? { fu: 1 } : {}) }; // fu = 마지막 말이 우리 것인데 그 뒤에 쓴 초안 = 다시 여쭙는 글
 }
 // 손님의 마지막 말 뒤에 우리가 이미 답한 때 (없으면 0). 보내기 전에 한 번 더 확인하는 기준
 const mailSaid = (L) => { const t = leadIO(L), at = Math.max(t.said, L.ansAt || 0); return at > t.in ? at : 0; };
@@ -1506,7 +1513,7 @@ async function leadMailQueue(kv, id, L, m, who, now = Date.now()) {
   if ((L.mails || []).some((x) => x.st === "wait" && now - x.at < 864e5)) return J({ error: "wait" });
   const said = mailSaid(L); if (said && +m.again !== said) return J({ error: "again", at: said }); // 이미 답한 손님: 그 답을 보고 다시 눌렀을 때만(again = 그 답의 때)
   const files = [], fs = Array.isArray(m.files) ? m.files.slice(0, 10) : []; let draft = null, size = 0;
-  if ((fs.length || m.draft) && (c.v || 1) < MAIL_V) return J({ error: "oldscript" }); // 옛 스크립트는 파일을 빼고 보내므로 아예 막는다
+  if ((fs.length || m.draft) && (c.v || 1) < MAIL_V2) return J({ error: "oldscript" }); // 옛 스크립트는 파일을 빼고 보내므로 아예 막는다
   for (const f of fs) { const x = /^\w{16}$/.test(f) && (await kv.get("mailead:fm:" + f, "json")); if (!x || x.lead !== id) return J({ error: "file" }); files.push({ f, name: x.name, size: x.size }); size += x.size; }
   if (m.draft) { const all = (await kv.get("mailead:drafts", "json").catch(() => null)) || {}, x = all[m.draft.id]; if (!x || x.lead !== id || x.mid !== m.draft.mid) return J({ error: "draft" });
     draft = { id: String(m.draft.id), mid: x.mid, files: x.files || [], ...(x.nw ? { nw: 1 } : {}) }; // nw = 새 메일로 쓴 초안: 손님 메일에 이어 붙이지 않고 그 제목으로 새로 보낸다
@@ -1521,7 +1528,7 @@ async function leadMailQueue(kv, id, L, m, who, now = Date.now()) {
 async function mailOut(env, kv, b, now) {
   if (b.op === "outbox") {
     const flag = (await kv.get("mailead:oflag")) || ""; if (!flag || (flag === String(b.seen || "") && now - +flag > 5 * 6e4 && Math.floor(now / 6e4) % 30)) return QJ({ ok: true, flag, items: [] }); // 새로 보낼 게 없으면 목록을 읽지 않는다 (KV 목록 읽기 한도). 5분은 KV 가 늦게 보일 때를 위한 여유, 30분마다 한 번은 놓친 것이 없는지 다시 본다
-    const items = []; for (const { id, ...x } of await listJson(kv, "mailead:o:", 20)) { if (now - x.at > 864e5) await mailDone(env, kv, id, x, false, "하루 넘게 Gmail 연결이 멈춰 보내지 못했습니다.", now); else if (!((x.files || x.draft) && (+b.v || 1) < MAIL_V)) items.push({ id, to: x.to, subject: x.subject, body: x.body, tid: x.tid, base: x.base || 0, files: x.files || [], draft: x.draft || null }); }
+    const items = []; for (const { id, ...x } of await listJson(kv, "mailead:o:", 20)) { if (now - x.at > 864e5) await mailDone(env, kv, id, x, false, "하루 넘게 Gmail 연결이 멈춰 보내지 못했습니다.", now); else if (!((x.files || x.draft) && (+b.v || 1) < MAIL_V2)) items.push({ id, to: x.to, subject: x.subject, body: x.body, tid: x.tid, base: x.base || 0, files: x.files || [], draft: x.draft || null }); }
     return QJ({ ok: true, flag, items, own: MAIL_RULES.own });
   }
   const id = String(b.id || ""), x = /^\w{16}$/.test(id) && (await kv.get("mailead:o:" + id, "json"));
@@ -1574,13 +1581,14 @@ async function leadMail(req, env, now = Date.now()) {
   const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); Object.assign(l, L); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); };
   for (const r of (Array.isArray(b.threads) ? b.threads : []).slice(0, 20)) {
     const tid = S(r && r.tid, 60); if (!tidOk(tid)) continue;
-    const email = S(r.email, 120).toLowerCase(), text = S(r.text, 3500), subject = S(r.subject, 200), at = T(r.at) || now, last = S(r.last, 300);
+    const spam = r.spam === true, off = (v) => (spam ? v.replace(/(?:https?:\/\/|www\.)([^\s\/<>"')]+)[^\s<>"')]*/gi, (_, h) => `[링크 숨김: ${h.replace(/\./g, "(.)")}]`) : v); // 스팸함 메일의 주소는 눌러도 열리지 않게 바꾼다
+    const email = S(r.email, 120).toLowerCase(), text = off(S(r.text, 3500)), subject = off(S(r.subject, 200)), at = T(r.at) || now, last = off(S(r.last, 300));
     const x = { in: T(r.in), out: T(r.out), url: link(r.url), more: last ? { last } : {} };
     if (await known(tid, x)) continue;
-    const same1 = email && (await find([email], at)); if (same1) { await join(same1, tid, x, { last: last || S(subject + " — " + text, 300) }); continue; }
+    const same1 = email && !spam && (await find([email], at)); /* 스팸함 메일은 남의 주소를 흉내 냈을 수 있어 다른 문의에 섞지 않는다 */ if (same1) { await join(same1, tid, x, { last: last || S(subject + " — " + text, 300) }); continue; }
     const files = (Array.isArray(r.files) ? r.files : []).slice(0, 10).map((f) => S(f, 120)).filter(Boolean);
     fresh.push({ tid, x, L: { status: "new", at, notes: "", name: S(r.name, 80) || email, email, phone: ((text + "\n" + last).match(/(?<!\d)01[016-9][\s.-]?\d{3,4}[\s.-]?\d{4}(?!\d)/) || [""])[0], funnel: "mail", page: "메일로 온 문의",
-      message: `[메일 문의] ${subject}\n${text}${files.length ? "\n\n[첨부 파일: 메일에서 받기] " + files.join(", ") : ""}`, mail: { tid, url: x.url, in: x.in || at, out: x.out, ...x.more } } });
+      message: `[메일 문의] ${subject}\n${text}${files.length ? `\n\n${spam ? "[첨부 파일: 스팸함 메일이라 열기 전에 확인]" : "[첨부 파일: 메일에서 받기]"} ` + files.join(", ") : ""}`, mail: { tid, url: x.url, in: x.in || at, out: x.out, ...x.more, ...(spam ? { spam: 1 } : {}) } } });
   }
   if (fresh.length) { // 문의 번호는 한 번에 받아 둔다 (KV 는 같은 이름을 1초에 한 번만 쓸 수 있음)
     const first = await leadNo(kv, now, fresh.length), [d, n0] = first.split("-");
@@ -1589,7 +1597,7 @@ async function leadMail(req, env, now = Date.now()) {
       await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); if (open) open.push({ id, ...L }); }
     c.n = (c.n || 0) + fresh.length; c.last = now; c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)).catch(() => {});
     const tell = b.backfill ? [] : fresh.filter(({ x, L }) => !x.out && now - L.at < 6 * 3600e3);
-    if (tell.length) await ownerAlert(env, `새 메일 문의 ${tell.length > 1 ? tell.length + "건: " : ""}${tell.slice(0, 3).map(({ L }) => `${L.name} · ${L.message.split("\n")[0].replace("[메일 문의] ", "").slice(0, 50)}`).join(" / ")} · ur-team.com/admin/#inbox`).catch(() => {});
+    if (tell.length) await ownerAlert(env, `새 메일 문의 ${tell.length > 1 ? tell.length + "건: " : ""}${tell.slice(0, 3).map(({ L }) => `${L.mail.spam ? "(스팸함에서 찾음) " : ""}${L.name} · ${L.message.split("\n")[0].replace("[메일 문의] ", "").slice(0, 50)}`).join(" / ")} · ur-team.com/admin/#inbox`).catch(() => {});
   }
   for (const r of (Array.isArray(b.sent) ? b.sent : []).slice(0, 100)) { // 홈페이지 문의에 메일로 답한 것 찾기 (받는 주소가 같은 진행 중 문의)
     const tid = S(r && r.tid, 60), to = (Array.isArray(r && r.to) ? r.to : []).slice(0, 10).map((a) => S(a, 120).toLowerCase()), x = { in: T(r && r.in), out: T(r && r.out), url: link(r && r.url) };
