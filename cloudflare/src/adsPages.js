@@ -966,6 +966,13 @@ export function nextTodos(list, autopilot) {
   return `<section class="ads-print-sec"><h2 class="ads-h3">다음 달에 먼저 할 일</h2><ol class="ads-print-next">${rows.map((x) => `<li><b>${esc(x.title)}</b>
     ${x.why ? `<span class="ads-sub2">${esc(x.why)}</span>` : ""}<span class="ads-sub2">${[x.effect ? esc(x.effect) : "", x.how === "auto" && autopilot ? "자동 운영이 알아서 합니다" : "담당자와 상의해 진행합니다"].filter(Boolean).join(" · ")}</span></li>`).join("")}</ol></section>`;
 }
+// 월말 며칠의 구매는 늦게 잡힘: 언제 다시 맞추는지, 맞췄으면 언제 맞췄는지
+export function settleLine(m) {
+  const d = (v) => { const x = /^\d{4}-(\d\d)-(\d\d)$/.exec(String(v || "")); return x ? `${Number(x[1])}월 ${Number(x[2])}일` : ""; };
+  const on = d(m && m.settleOn), done = d(m && m.settledOn);
+  return done ? `<p class="ads-muted ads-small">늦게 잡힌 구매까지 넣어 ${done}에 숫자를 다시 맞췄습니다.</p>`
+    : on ? `<p class="ads-muted ads-small">월말에 광고를 누른 손님의 구매는 며칠 뒤에도 잡힙니다. ${on}에 숫자를 한 번 더 맞춥니다.</p>` : "";
+}
 export async function adsMonthly(ctx) {
   const c = await clientFromToken(ctx);
   const ym = String((ctx.params && ctx.params.ym) || "");
@@ -1067,7 +1074,7 @@ export async function adsMonthly(ctx) {
     </section>
     ${rowsOf(m.proof).length ? `<section class="ads-print-sec ads-proof"><h2 class="ads-h3">유어팀 운영 전과 비교 (하루 평균)</h2><ul>${rowsOf(m.proof).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
       <p class="ads-muted ads-small">서비스 시작 전 30일과 견준 단순 비교입니다. 계절 · 광고비 변화가 함께 섞여 있습니다.</p></section>` : ""}
-    <section class="ads-print-sec">${kpiBlock}</section>
+    <section class="ads-print-sec">${kpiBlock}${settleLine(m)}</section>
     ${m.aiComment || rowsOf(m.summary).length ? `<section class="ads-print-sec"><h2 class="ads-h3">한 달 요약</h2><div class="ads-summary">${esc(m.aiComment || rowsOf(m.summary).join("\n"))}</div></section>` : ""}
     ${nextBlock}
     ${rowsOf(m.daily).some((d) => num0(d.cost) > 0) ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${showProfit ? " · 실제 이익" : ""}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), !showProfit)}</section>` : ""}

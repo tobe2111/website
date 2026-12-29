@@ -1068,6 +1068,9 @@ export async function handleApi({ env, db, url, request }) {
     const body = await readJson(request, REPORT_MAX_BYTES);
     if (body.error) return jres({ error: body.error }, body.status);
     if (!body.value || typeof body.value !== "object" || Array.isArray(body.value)) return jres({ error: "리포트 형식이 아닙니다." }, 400);
+    // 8일에 숫자만 다시 맞춘 것: '다음 달에 먼저 할 일'은 1일에 메일로 보낸 것 그대로 둠
+    const old = body.value.settledOn ? await getMonthly(db, mm[1], mm[2]).catch(() => null) : null;
+    if (old && Array.isArray(old.next) && old.next.length) body.text = JSON.stringify({ ...body.value, next: old.next });
     await D.run(db, `INSERT INTO ads_monthly (customer_id, month, json, updated_at) VALUES (?,?,?,datetime('now'))
       ON CONFLICT(customer_id, month) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, mm[1], mm[2], body.text);
     return jres({ ok: true });
