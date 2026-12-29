@@ -104,3 +104,15 @@ test("진짜 토큰이 권한 없음으로 막히면 연습용(샌드박스) 토
   await assert.rejects(M.graph(env2, "GET", "me", {}, { fetchImpl: f190 }), (e) => e.code === 190);
   assert.equal(seen190.length, 1);
 });
+
+test("권한 없는 계정에 쓰기(100/33)도 연습용 토큰으로 한 번 다시 묻고, 다른 100 오류는 다시 묻지 않는다", async () => {
+  const env2 = { META_ACCESS_TOKEN: "real-token-0000000000000000000000000000000000", META_SANDBOX_TOKEN: "sandbox-token-000000000000000000000000000000" };
+  const mk = (sub) => async (url, init) => {
+    const tok = String(init.headers.authorization).slice(7);
+    if (tok === env2.META_ACCESS_TOKEN) return new Response(JSON.stringify({ error: { code: 100, error_subcode: sub, message: "x" } }), { status: 400 });
+    return new Response(JSON.stringify({ id: "777" }), { status: 200 });
+  };
+  const j = await M.graph(env2, "POST", "act_9/campaigns", { name: "a" }, { fetchImpl: mk(33) });
+  assert.equal(j.id, "777");
+  await assert.rejects(M.graph(env2, "POST", "act_9/campaigns", { name: "a" }, { fetchImpl: mk(1487) }), (e) => e.code === 100);
+});
