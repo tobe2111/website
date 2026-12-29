@@ -1959,3 +1959,58 @@ test("분석에 '지금 못 넣는 광고그룹'을 알려 줌: 겨루는 중인
   assert.deepEqual(r.done.map((x) => x.op).sort(), ["add_ad", "add_ext"], JSON.stringify(r));
   assert.deepEqual(await A.restGroups(e.DB, "5306"), { copy: ["grp-a"], ext: ["grp-b"] });
 });
+
+test("새로 만들기: 기록부터 남기고 등록 · 홍보문구 답이 끊겨도 다음 날 번호를 찾음 · 보내지 않은 문구는 기록하지 않음 · 지우기 확인", async () => {
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const keys = { ...e, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
+  await A.syncClients(e.DB, [{ id: "5311", name: "지어낸 가게" }]);
+  await D.run(e.DB, "UPDATE ads_clients SET autopilot=1, managed=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5311'");
+  const texts = ["제목하나", "제목둘", "제목셋"].map((text) => ({ linkType: "HEADLINE", assetData: { text } })).concat(["설명 하나입니다", "설명 둘입니다"].map((text) => ({ linkType: "DESCRIPTION", assetData: { text } })));
+  const rsa = { nccAdId: "nad-a", nccAdgroupId: "grp-a", type: "RSA_AD", ad: { pc: { final: "https://example.com" }, mobile: { final: "https://example.com" } }, assets: texts };
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", totals: { cost: 280000, profit: 1000 }, settings: {}, alerts: [], items: [], period: { since: "2026-11-02", until: "2026-11-29", days: 28 },
+    adCopy: [{ adId: "nad-a", adgroupId: "grp-a", groupAds: 1, suggestions: [{ headline: "제목하나", description: "설명 하나입니다" }] }],
+    extensionIdeas: [{ adgroup: "지어낸 그룹", adgroupId: "grp-b", promo: ["지어낸 혜택"] }] };
+  await A.saveReport(e.DB, "5311", rep, JSON.stringify(rep));
+  const exts = [], posts = []; let listOk = true, lose = true, gone = false;
+  const acts = () => D.all(e.DB, "SELECT id, op, apply_json FROM ads_actions WHERE customer_id='5311' ORDER BY id");
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), id = url.pathname.split("/").pop(), j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (init.method === "GET" && id === "nad-a") return j(200, rsa);
+    if (init.method === "GET" && id === "nad-lost") return gone ? j(404, {}) : j(200, { nccAdId: "nad-lost", userLock: true });
+    if (init.method === "GET" && id === "ad-extensions") return listOk ? j(200, exts) : j(503, {});
+    if (init.method === "GET" && id.startsWith("ext-")) return j(200, exts.find((x) => x.nccAdExtensionId === id));
+    if (init.method === "GET" && id.startsWith("grp-")) return j(200, { nccAdgroupId: id, adgroupType: "WEB_SITE", pcChannelId: "bsn-1", mobileChannelId: "bsn-1" });
+    if (init.method === "POST") {
+      posts.push({ path: url.pathname, logged: (await acts()).length });
+      exts.push({ ...JSON.parse(init.body), nccAdExtensionId: `ext-n${posts.length}`, regTm: new Date().toISOString() });
+      if (lose) throw new Error("timeout");
+      return j(200, exts.at(-1));
+    }
+    return j(200, []);
+  };
+  const c = await A.getClient(e.DB, "5311"), run = () => A.autopilotRun(keys, e.DB, c, "copy", { fetchImpl }, "2026-12-01");
+  await run();
+  assert.deepEqual(posts, [{ path: "/ncc/ad-extensions", logged: 1 }]);      // 문구는 새로울 것이 없어 보내지도 적지도 않음, 홍보문구는 보내기 전에 적음
+  assert.deepEqual((await acts()).map((a) => a.op), ["add_ext"]);
+  listOk = false; await A.settleUncertain(keys, e.DB, c, { fetchImpl });
+  assert.equal((await acts()).length, 1);                                       // 못 읽은 날은 그대로
+  listOk = true; await A.settleUncertain(keys, e.DB, c, { fetchImpl });
+  assert.equal(JSON.parse((await acts())[0].apply_json).objId, "ext-n1");
+  // 예전 방식으로 번호 없이 '됐음'으로 남은 문구 기록도 정리
+  const add = (op, ap) => D.run(e.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, op, done_at, by_who, applied, undone_at, apply_json) VALUES ('5311','naver','x','x','x',?,?,'auto',1,'',?)`, op, new Date(Date.now() - 86400000).toISOString(), JSON.stringify(ap));
+  await add("add_ad", { level: "ad", field: "userLock", objId: "", adgroupId: "grp-a", created: true, afterValue: "없는 문구", status: 0 });
+  await A.settleUncertain(keys, e.DB, c, { fetchImpl: async (u, i) => (new URL(String(u)).pathname === "/ncc/ads" ? { ok: true, status: 200, json: async () => [rsa] } : fetchImpl(u, i)) });
+  assert.deepEqual((await acts()).map((a) => a.op), ["add_ext"]);
+  // 지우기 답이 끊김: 아직 있으면 기록을 지워 다시 할 수 있게, 없어졌으면 지운 것으로
+  for (const g of [false, true]) {
+    gone = g; await add("del_ad", { level: "ad", objId: "nad-lost", adgroupId: "grp-a", status: "uncertain" });
+    await A.settleUncertain(keys, e.DB, c, { fetchImpl });
+    assert.equal((await acts()).filter((a) => a.op === "del_ad").length, g ? 1 : 0);
+  }
+  // 기록을 못 남기면 네이버에도 보내지 않음
+  lose = false; exts.length = 0; posts.length = 0;
+  await D.run(e.DB, "DELETE FROM ads_actions WHERE customer_id='5311'");
+  await D.run(e.DB, "CREATE TRIGGER stop_log BEFORE INSERT ON ads_actions BEGIN SELECT RAISE(ABORT,'full'); END");
+  await A.autopilotRun(keys, e.DB, c, "copy", { fetchImpl }, "2026-12-08").catch(() => {});
+  assert.equal(posts.length, 0);
+});

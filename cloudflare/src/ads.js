@@ -3511,16 +3511,11 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
       if (!g.ok && !(Number(g.status) > 0 && Number(g.status) < 500)) return { error: `${g.error} 시작 입찰가를 정하지 못해 다음에 등록합니다.` };
       if (g.ok && g.data) bid = newKeywordBid(pk.bid, g.data.bidAmt, client.max_bid);
     }
-    const r = await createKeyword(env, cid, pk.adgroupId, pk.term, opts, bid);
-    const created = Array.isArray(r.data) && r.data[0] ? r.data[0] : {};
-    const lost = madeUnknown(opts, r, created.nccKeywordId);
-    if (!r.ok && !lost) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [pk.term] };
-    await logApplied(db, client, { by: opts && opts.by, itemId, name: pk.term, level: "keyword", campaign: pk.campaign, op, stats: { cost: pk.cost, clk: pk.clk, sales: 0, profit: 0 }, report,
-      apply: { level: "keyword", field: "userLock", objId: String(created.nccKeywordId || ""), adgroupId: pk.adgroupId, created: true, beforeValue: "", afterValue: pk.term, status: lost ? "uncertain" : r.status,
-        ...(bid ? { startBid: bid } : {}), estDaily: Math.round(newKeywordDaily(report, itemId)) } });
-    // 광고비 한도의 '이번 주에 이미 늘린 몫'을 다음 실행도 같은 값으로 셈
-    if (lost) return { uncertain: true, error: `${r.error || NO_NUMBER} ${LOST_NOTE}` };
-    return { ok: true };
+    // estDaily: 광고비 한도의 '이번 주에 이미 늘린 몫'을 다음 실행도 같은 값으로 셈
+    return createLogged(db, client, { by: opts && opts.by, itemId, name: pk.term, level: "keyword", campaign: pk.campaign, op, stats: { cost: pk.cost, clk: pk.clk, sales: 0, profit: 0 }, report,
+      apply: { level: "keyword", field: "userLock", objId: "", adgroupId: pk.adgroupId, created: true, beforeValue: "", afterValue: pk.term,
+        ...(bid ? { startBid: bid } : {}), estDaily: Math.round(newKeywordDaily(report, itemId)) } },
+      () => createKeyword(env, cid, pk.adgroupId, pk.term, opts, bid), (x) => x.nccKeywordId, [pk.term]);
   }
   if (op === "setup_create") return applySetup(env, db, client, { itemId, preview }, report, opts);
   if (op === "add_ad") {
@@ -3536,15 +3531,12 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     if (ac.adgroupId && got.data.nccAdgroupId && got.data.nccAdgroupId !== ac.adgroupId) return { error: "광고그룹이 리포트와 다릅니다. 새 리포트 뒤 다시 해 주세요." };
     const others = ac.suggestions.filter((x) => x && x !== sg);
     const made = adLikeBody(got.data, sg.headline, sg.description, others), had = new Set((Array.isArray(got.data.assets) ? got.data.assets : []).map((x) => String((x && x.assetData && x.assetData.text) || "").trim()));
+    // 넣을 것이 없으면(이미 있는 제목 등) 여기서 끝. 예전엔 보내지도 않은 것을 '응답 끊김'으로 적어, 없는 문구가 그 그룹 자리를 4주 차지했음 (12-30)
+    if (made.error) return { error: made.error, manual: [`${sg.headline} / ${sg.description}`] };
     const fresh = ((made.body && made.body.assets) || []).filter((x) => x.linkType === "HEADLINE" && !had.has(x.assetData.text)).map((x) => x.assetData.text);
-    const r = await createAdLike(env, cid, got.data, sg.headline, sg.description, opts, others);
-    const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
-    const lost = madeUnknown(opts, r, created.nccAdId);
-    if (!r.ok && !lost) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [`${sg.headline} / ${sg.description}`] };
-    await logApplied(db, client, { by: opts && opts.by, itemId, name: sg.headline, level: "ad", campaign: ac.campaign, op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
-      apply: { level: "ad", field: "userLock", objId: String(created.nccAdId || ""), adgroupId: got.data.nccAdgroupId, created: true, beforeValue: "", afterValue: sg.headline, ...(fresh.length ? { fresh } : {}), status: lost ? "uncertain" : r.status } });      // 예전엔 뒤의 status 가 덮어써, 문구는 다음 날 확인을 한 번도 하지 않았음 (12-30)
-    if (lost) return { uncertain: true, error: `${r.error || NO_NUMBER} ${LOST_NOTE}` };
-    return { ok: true };
+    return createLogged(db, client, { by: opts && opts.by, itemId, name: sg.headline, level: "ad", campaign: ac.campaign, op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+      apply: { level: "ad", field: "userLock", objId: "", adgroupId: got.data.nccAdgroupId, created: true, beforeValue: "", afterValue: sg.headline, ...(fresh.length ? { fresh } : {}) } },
+      () => createAdLike(env, cid, got.data, sg.headline, sg.description, opts, others), (x) => x.nccAdId, [`${sg.headline} / ${sg.description}`]);
   }
   if (op === "add_ext") {
     // itemId = ext:{광고그룹 ID}|{종류}|{몇 번째}, 리포트의 'AI 확장소재 초안'을 그 광고그룹에 단다 (종류가 없으면 홍보문구 · 같은 종류가 이미 있으면 하지 않음)
@@ -3566,12 +3558,9 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     if (pb.error) return { error: pb.error, manual };
     const x = pb.body.adExtension, first = x.headline || x.description || x.basicText, second = x.additionalText || "";
     if (preview) return { preview: true, label: `'${ei.adgroup}' 에 ${spec.label} '${first}'${second ? ` · '${second}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: first };
-    const r = await createExtension(env, cid, pb.body, opts);
-    if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 확장소재에서 직접 등록해 주세요.`, manual };
-    const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
-    await logApplied(db, client, { by: opts && opts.by, itemId, name: `${spec.label}: ${first}`, level: "extension", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
-      apply: { level: "extension", field: "userLock", objId: String(created.nccAdExtensionId || ""), adgroupId: m[1], created: true, beforeValue: "", afterValue: first, status: r.status } });
-    return { ok: true };
+    return createLogged(db, client, { by: opts && opts.by, itemId, name: `${spec.label}: ${first}`, level: "extension", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+      apply: { level: "extension", field: "userLock", objId: "", adgroupId: m[1], extKind: kind, created: true, beforeValue: "", afterValue: first } },
+      () => createExtension(env, cid, pb.body, opts), (x) => x.nccAdExtensionId, manual);
   }
   if (op === "device_weight") {
     // itemId = dev:{광고그룹}|{PC|MOBILE}|{비율%}, 리포트 실행 계획표(plan)에 '적용' 대상으로 실린 것만
@@ -3610,6 +3599,13 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     if (!nk.adgroupId) return { error: "광고그룹 번호가 없어 바로 등록할 수 없습니다. 네이버 광고시스템에서 직접 등록해 주세요.", manual: [nk.term] };
     if (controlUnder(report, { adgroupId: nk.adgroupId })) return { error: CONTROL_MSG };
     if (preview) return { preview: true, label: `'${nk.term}' 을(를) 제외 키워드로 등록`, before: "", after: nk.term };
+    // 기록부터 남기고 등록 (createLogged 와 같은 이유)
+    const apply = { level: "negative", adgroupId: nk.adgroupId, field: "restricted", beforeValue: "", afterValue: nk.term, restrictedId: "" };
+    let id;
+    try {
+      id = await logApplied(db, client, { by: opts && opts.by, itemId, name: nk.term, level: "negative", campaign: nk.campaign, op, stats: { cost: nk.cost, clk: nk.clk, sales: 0, profit: -(Number(nk.cost) || 0) },
+        report, apply: { ...apply, status: "pending" } });
+    } catch { return { error: "조치 기록을 남기지 못해 네이버에 등록하지 않았습니다. 잠시 뒤 다시 해 주세요." }; }
     const r = await addRestrictedKeyword(env, cid, nk.adgroupId, nk.term, opts);
     let rid = restrictIdOf(Array.isArray(r.data) ? r.data[0] : r.data);
     // 답을 못 받았거나 번호가 없으면 목록에서 정말 들어갔는지 봄. 예전엔 들어갔는데도 실패로 적어 다음에 또 등록하고, 되돌릴 기록도 없었음 (12-30)
@@ -3620,10 +3616,11 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
       if (hit) { rid = restrictIdOf(hit); r.ok = true; r.status = r.status || 200; }
       else lost = !r.ok && !!opts && opts.by === "auto" && !(l && l.ok && Array.isArray(l.data) && l.data.length);      // 목록도 못 읽음, 다음 실행이 다시 봄
     }
-    if (!r.ok && !lost) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [nk.term] };
-    await logApplied(db, client, { by: opts && opts.by, itemId, name: nk.term, level: "negative", campaign: nk.campaign, op, stats: { cost: nk.cost, clk: nk.clk, sales: 0, profit: -(Number(nk.cost) || 0) },
-      report, apply: { level: "negative", adgroupId: nk.adgroupId, field: "restricted", beforeValue: "", afterValue: nk.term, status: lost ? "uncertain" : r.status,
-        restrictedId: rid } });
+    if (!r.ok && !lost) {
+      await D.run(db, "DELETE FROM ads_actions WHERE id=?", id).catch(() => {});
+      return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [nk.term] };
+    }
+    await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...apply, restrictedId: rid, status: lost ? "uncertain" : r.status }), id).catch(() => {});
     if (lost) return { uncertain: true, error: `${r.error} ${LOST_NOTE}` };
     return { ok: true };
   }
@@ -3751,6 +3748,21 @@ const noAnswer = (r) => !r.ok && !(Number(r.status) > 0 && Number(r.status) < 50
 // 새로 만든 것의 번호를 못 받음 (응답 끊김, 또는 '됐다'면서 빈 답). 번호가 없으면 나중에 끌 수 없으니 '모름'으로 적어 다음 실행이 네이버에서 찾음.
 // 예전엔 빈 답을 성공으로 적어, 안 팔리는 시험 키워드가 번호 없이 남아 영영 못 껐음 (12-30, 답이 비는 8주 이어 돌리기 시험에서 발견)
 const madeUnknown = (opts, r, id) => !!opts && opts.by === "auto" && (noAnswer(r) || (r.ok && !id));
+// 새로 만들기 전에 기록부터 남기고(applyLogged 와 같은 이유), 만든 뒤 번호를 채움. 예전엔 만든 다음에 적어, 그 사이 프로그램이 멈추거나
+// 기록이 실패하면 광고만 남고 아무도 몰랐고, 홍보문구는 답이 끊기면 아예 기록하지 않았음 (12-30). 남은 pending 은 다음 실행의 settleUncertain 이 확정
+async function createLogged(db, client, logArgs, doPost, idOf, manual) {
+  let id;
+  try { id = await logApplied(db, client, { ...logArgs, apply: { ...logArgs.apply, status: "pending" } }); }
+  catch { return { error: "조치 기록을 남기지 못해 네이버에 등록하지 않았습니다. 잠시 뒤 다시 해 주세요." }; }
+  const r = await doPost(), first = Array.isArray(r.data) ? r.data[0] : r.data, objId = String((r.ok && first && idOf(first)) || "");
+  const lost = madeUnknown(logArgs, r, objId);
+  if (!r.ok && !lost) {
+    await D.run(db, "DELETE FROM ads_actions WHERE id=?", id).catch(() => {});
+    return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual };
+  }
+  await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...logArgs.apply, objId, status: lost ? "uncertain" : r.status }), id).catch(() => {});
+  return lost ? { uncertain: true, error: `${r.error || NO_NUMBER} ${LOST_NOTE}` } : { ok: true };
+}
 const NO_NUMBER = "네이버가 등록 번호를 알려 주지 않았습니다.";
 const restrictIdOf = (x) => String((x && (x.nccRestrictedKeywordId || x.nccRestrictKeywordId || x.restrictKeywordId || x.id)) || "");
 const squash = (x) => String(x || "").replace(/\s+/g, "");
@@ -3760,7 +3772,8 @@ const LOST_NOTE = "(등록됐을 수 있어 다음 실행이 네이버에서 확
 // 총 광고비가 조금씩 늘었음 (12-28, 네이버가 가끔 오류 나는 12주 이어 돌리기 시험에서 발견)
 export async function settleUncertain(env, db, client, opts = {}) {
   const rows = await D.all(db, `SELECT id, item_id, op, apply_json, done_at FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at=''
-    AND (apply_json LIKE '%"status":"uncertain"%' OR (apply_json LIKE '%"status":"pending"%' AND done_at < ?)) AND done_at > ? ORDER BY id LIMIT 30`,
+    AND (apply_json LIKE '%"status":"uncertain"%' OR (apply_json LIKE '%"status":"pending"%' AND done_at < ?)
+      OR (apply_json LIKE '%"created":true%' AND apply_json LIKE '%"objId":""%' AND apply_json NOT LIKE '%"status":"pending"%')) AND done_at > ? ORDER BY id LIMIT 30`,
     client.customer_id, new Date(Date.now() - 3600000).toISOString(), new Date(Date.now() - 60 * DAY).toISOString()).catch(() => []);
   const out = { yes: 0, no: 0 };
   const settle = async (id, ap) => {      // ap 가 없으면 안 된 것
@@ -3777,6 +3790,22 @@ export async function settleUncertain(env, db, client, opts = {}) {
       const hit = l.data.find((x) => x && squash(x.keyword) === squash(ap.afterValue));
       if (hit) await settle(a.id, { ...ap, restrictedId: restrictIdOf(hit) });
       else if (l.data.some((x) => x && x.keyword) || Date.now() - Date.parse(a.done_at) > 3 * DAY) await settle(a.id, null);      // 빈 목록은 못 읽은 것일 수 있어 사흘 더 봄
+      continue;
+    }
+    if (a.op === "del_ad") {      // 지우기 응답이 끊긴 것: 남아 있으면 기록을 지워 다시 지울 수 있게 (예전엔 그 자리가 영영 안 비었음, 12-30)
+      const got = await getObject(env, client.customer_id, "ad", ap.objId, opts).catch(() => null);
+      if (got && (got.status === 404 || (got.ok && got.data.status === "DELETED"))) await settle(a.id, ap);
+      else if (got && got.ok) await settle(a.id, null);
+      continue;
+    }
+    if (a.op === "add_ext") {
+      if (ap.objId) continue;
+      const l = await listExtensions(env, client.customer_id, ap.adgroupId, opts).catch(() => null);
+      if (!l || !l.ok || !Array.isArray(l.data)) continue;
+      const rows = l.data.filter((x) => x && x.nccAdExtensionId && x.status !== "DELETED");
+      const hit = rows.find((x) => !(Date.parse(x.regTm || "") < Date.parse(a.done_at) - 10 * 60000) && Object.values(x.adExtension || {}).some((t) => typeof t === "string" && squash(t) === squash(ap.afterValue)));
+      if (hit) await settle(a.id, { ...ap, objId: String(hit.nccAdExtensionId) });
+      else if (rows.length || Date.now() - Date.parse(a.done_at) > 3 * DAY) await settle(a.id, null);      // 빈 목록은 못 읽은 것일 수 있어 사흘 더 봄
       continue;
     }
     if (ap.created) {

@@ -7,7 +7,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
-import { svgDaily, delta, REPORT_CSS } from "./adsPages.js";
+import { svgDaily, delta, profitDelta, REPORT_CSS } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
 import { prepList, prepBadge, classicSide } from "./adsNav.js";
 
@@ -185,7 +185,8 @@ export async function superMetaRun(ctx) {
   const { runMedia } = await import("./adsKick.js");
   const r = await runMedia(ctx.env, "meta", ctx.user.name);
   if (r.ok) await audit(ctx, "메타광고지금분석", "");
-  return back(HERE, r.text, !r.ok);
+  const soon = r.ok ? M.expiryWarning(await M.tokenExpiry(await envOf(ctx), { fetchImpl: ctx.fetchImpl })) : "";       // 몇 시간짜리 토큰을 넣었으면 바로 알게
+  return back(HERE, `${r.text}${soon ? ` ${soon}` : ""}`, !r.ok);
 }
 
 export async function superMeta(ctx) {
@@ -196,13 +197,14 @@ export async function superMeta(ctx) {
   const blocks = [];
   let anyReport = false;
   for (const a of accounts) {
-    const [report, actions, auto, months] = await Promise.all([M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
+    const [idle, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
-      <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}</h2></div>
+      <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
+      ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>` : ""}
       ${autoBlock(a, auto)}
-      ${reportBlock(a, report, csrf, done, actions)}
+      ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions)}
       ${historyRows(a, actions, csrf)}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/month/${esc(m)}" target="_blank" rel="noopener">${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월</a>`).join(" ")
         : `<span class="ads-muted">다음 아침 분석 때 지난달 것을 만듭니다 (지난달에 광고를 한 계정만).</span>`}</p>
@@ -221,7 +223,7 @@ export async function superMeta(ctx) {
   const foundPanel = found.length ? `<section class="panel" id="meta-found"><h2 class="panel-title">아직 추가하지 않은 광고 계정 <span class="badge badge-wait">${found.length}곳</span></h2>
     <p class="panel-hint">우리 메타 토큰으로 볼 수 있는 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
     <form method="post" action="${HERE}/found">${hidden(csrf)}
-      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b><span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}</span></span></label>
+      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b>${c.active === true ? ` <span class="badge badge-ok">광고 중</span>` : c.active === false ? ` <span class="badge badge-muted">최근 28일 광고 없음</span>` : ""}<span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}</span></span></label>
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
       <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button></div></form></section>` : "";
   const prep = [
@@ -402,7 +404,8 @@ export async function superMetaMonth(ctx) {
   return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true, head: REPORT_CSS(),
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, NOSTORE);
 }
-export function monthBody(a, m, acts, title) {
+// pub: 고객이 자기 링크로 여는 화면 {back}. 운영사 콘솔로 가는 길과 운영사용 안내를 뺀다
+export function monthBody(a, m, acts, title, pub = null) {
   const t = m.totals || {}, p = m.prevMonth || null, all = a.basis === "all", prof = m.mode === "profit";
   const known = prof && !!(m.settings && m.settings.marginConfirmed) && Number(a.margin_confirmed) === 1 && t.profit != null;
   const n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), days = Number((m.period || {}).days) || 30;
@@ -414,7 +417,7 @@ export function monthBody(a, m, acts, title) {
   const kpis = [kpi(a.vat ? "광고비 (부가세 포함)" : "광고비", M.won(t.cost), dl("cost", true)), kpi("클릭", `${n(t.clk)}번`, dl("clk"))];
   if (prof) kpis.push(kpi(all ? "광고로 생긴 매출" : "광고를 누르고 산 매출", M.won(t.sales), dl("sales"), `구매 ${n(t.conv)}건`), kpi("매출 ÷ 광고비", t.buyCost ? `${(t.sales / t.buyCost).toFixed(1)}배` : "-", p && p.realRoas ? delta(t.realRoas, p.realRoas) : ""));
   if (Number(t.leads)) kpis.push(kpi("상담 신청", `${n(t.leads)}건`, dl("leads")), kpi("신청 1건 비용", cpl ? M.won(cpl) : "-", p && p.cpl ? delta(cpl, p.cpl, "low") : ""));
-  if (known) kpis.push(kpi("원가 · 광고비 빼고 남은 돈", M.won(t.profit), dl("profit")));
+  if (known) kpis.push(kpi("원가 · 광고비 빼고 남은 돈", M.won(t.profit), p && p.cost ? profitDelta(pd(t.profit, days), pd(p.profit, Number(p.days) || days)) : ""));
   const sec = (h, b) => (b ? `<section class="ads-print-sec"><h2 class="ads-h3">${esc(h)}</h2>${b}</section>` : "");
   const adRow = (x) => `<tr><td class="ads-name">${esc(x.name)}<span class="ads-sub2">${esc(x.adgroup || "")}</span></td><td>${M.won(x.cost)}</td><td>${n(x.clk)}</td>
     <td>${x.isLead ? `신청 ${n(Math.round(x.leads))}건` : prof ? M.won(x.sales) : "-"}</td><td>${x.isLead ? (x.cpl ? `1건 ${M.won(x.cpl)}` : "-") : prof ? `${(Number(x.realRoas) || 0).toFixed(1)}배` : "-"}</td></tr>`;
@@ -425,9 +428,9 @@ export function monthBody(a, m, acts, title) {
   const next = list(m.next), daily = list(m.daily);
   const seg = segmentTable("보인 자리", m.place, m.kind, m.placeNote) + segmentTable("본 사람", m.people, m.kind, m.peopleNote);
   return `<div class="ads ads-print"><div class="container">
-    <p class="ads-noprint ads-print-bar"><a href="${HERE}#m-${esc(a.account_id)}" class="btn btn-ghost btn-sm">메타 광고로</a>
+    <p class="ads-noprint ads-print-bar"><a href="${pub ? esc(pub.back) : `${HERE}#m-${esc(a.account_id)}`}" class="btn btn-ghost btn-sm">${pub ? "← 대시보드" : "메타 광고로"}</a>
       <button type="button" class="btn btn-primary btn-sm" data-print>PDF로 저장 · 인쇄</button>
-      <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다. 이 화면은 운영사만 볼 수 있어, 광고주에게는 PDF 를 보내 주세요.</span></p>
+      <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.${pub ? "" : " 네이버 고객과 한 줄로 묶어 두면 광고주도 자기 주소로 볼 수 있고, 아니면 PDF 를 보내 주세요."}</span></p>
     <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(a.name || `act_${a.account_id}`)} 님</h1>
       <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc((m.period || {}).since || "")} ~ ${esc((m.period || {}).until || "")} · 인스타그램 · 페이스북</p></section>
     <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${Number(p.days) !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}</section>

@@ -36,6 +36,7 @@ export async function runNowRow(db, key, action, csrf) {
   const s = await mediaRunState(db, key);
   const note = s.state === "running" ? `분석하는 중입니다 (${esc(stamp(s.at))} 시작). 보통 2~3분 걸립니다. <a href="${action.replace(/\/run$/, "")}" style="text-decoration:underline">새로고침</a>`
     : s.state === "done" ? `${esc(stamp(s.at))}에 시작한 분석이 끝나 새 리포트가 올라왔습니다.`
+    : s.state === "idle" ? `${esc(stamp(s.at))}에 시작한 분석이 끝났습니다. 최근 28일 광고가 없어 새 리포트는 없습니다.`
     : s.state === "late" ? `${esc(stamp(s.at))}에 시작한 분석의 결과가 오지 않았습니다. 최근 28일 광고비가 없는 계정이면 정상이고, 아니면 연결 확인을 눌러 주세요.`
     : "매일 아침 자동으로 돌지만, 설정을 바꿨거나 바로 보고 싶을 때 누르세요.";
   return `<form method="post" action="${action}" class="ads-row"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
