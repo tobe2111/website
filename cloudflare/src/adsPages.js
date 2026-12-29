@@ -420,6 +420,9 @@ export async function adsSso(ctx) {
   const boss = (await D.listSuperAdmins(db).catch(() => []))[0];
   const user = boss && (await D.getUserById(db, boss.id));
   if (!user) return fail("콘솔 운영자 계정이 없습니다.");
+  // 이미 같은 운영자로 온전히 로그인해 있으면 그 로그인을 그대로 둔다. 광고 전용 세션으로 덮어쓰면 콘솔의 다른 화면이 모두 로그인을 다시 묻는다
+  // (ctx.user 는 온전한 로그인일 때만 있다: 광고 전용 세션은 이 주소에서 로그인 안 한 것으로 친다, index.js)
+  if (ctx.user && ctx.user.id === user.id && !ctx.user.scope) return redirect("/super/ads", 303, { "cache-control": "no-store" });
   addCookie(sessionCookie(await sessionTokenForUser(user, env.SESSION_SECRET, { scope: "ads", maxAge: 12 * 3600 }), isProd));
   return redirect("/super/ads", 303, { "cache-control": "no-store" });
 }
