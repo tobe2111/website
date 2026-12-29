@@ -300,9 +300,10 @@ export async function autoApply(env, db, account, report, opts = {}) {
   if (!level || !account.managed || !report || (report.account && report.account.demo)) return null;
   const now = Date.now(), out = { at: new Date(now).toISOString(), done: [], held: [], stop: "" };
   const finish = async () => { await D.setSetting(db, autoKey(account.account_id), JSON.stringify(out)); return out; };
-  const { AUTOPILOT_PAUSE_KEY } = await import("./ads.js");
+  const { AUTOPILOT_PAUSE_KEY, holidayRest } = await import("./ads.js");
+  const rest = holidayRest(env, opts.today);
   out.stop = (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1" ? "운영사가 자동 운영을 전체 멈춤"
-    : missingKeys(env).length ? "메타 토큰이 없음" : autoStop(account, report);
+    : missingKeys(env).length ? "메타 토큰이 없음" : autoStop(account, report) || rest.stop;
   if (out.stop) return finish();
   const iso = (days) => new Date(now - days * DAY).toISOString();
   const recent = await D.all(db, "SELECT obj_id, kind, by_name, done_at, undone_at FROM meta_actions WHERE account_id=? AND done_at > ?", digits(account.account_id), iso(UNDO_DAYS));
@@ -325,6 +326,7 @@ export async function autoApply(env, db, account, report, opts = {}) {
     if (mine.some((r) => r.done_at > iso(AUTO_GAP_DAYS))) { hold(`바꾼 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
     if (diff && noUp) { hold(noUp); continue; }
     if (diff > freed) { hold("오늘 줄인 금액보다 많이 올리게 됨"); continue; }
+    if (x.kind === "pause" && rest.tail) { hold(`${rest.tail} 뒤 4주는 끄기를 쉼 (손님이 빠진 연휴가 판단 기간에 남아 있음)`); continue; }
     if (x.kind === "pause" && pauses <= 0) { hold(`끄기는 하루 ${AUTO_MAX_PAUSE}건까지`); continue; }
     if (x.kind === "pause") {
       try { if (!(await othersOn(env, account, x, opts))) { hold("이것까지 끄면 광고가 통째로 멈춤, 사람이 확인"); continue; } }

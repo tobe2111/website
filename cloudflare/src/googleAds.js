@@ -690,6 +690,8 @@ export const AUTO_BY = "자동 적용";
 export async function autoApply(env, db, account, report, opts = {}) {
   const out = [];
   if (!account || Number(account.auto_apply) !== 1 || !report || (report.account && report.account.demo) || !googleAdsReady(env)) return out;
+  const { holidayRest } = await import("./ads.js");
+  if (holidayRest(env, opts.today).stop) return out;      // 설 · 추석 앞뒤는 쉼 (네이버 · 메타와 같음). 제안은 그대로 보여 사람이 누를 수 있음
   const since = new Date(Date.now() - DAY).toISOString();
   const done = await D.first(db, "SELECT COUNT(*) AS n FROM gads_actions WHERE customer_id=? AND by_name=? AND done_at > ?", account.customer_id, AUTO_BY, since);
   let left = AUTO_MAX_PER_DAY - Number((done && done.n) || 0);
