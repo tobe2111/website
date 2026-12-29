@@ -615,3 +615,37 @@ export async function deleteCampaign(env, db, account, id, by, opts = {}) {
   await saveCreated(db, list);
   return { ok: true, name: x.name };
 }
+
+// ---------- 상담 신청(잠재 고객) 읽기: leads_retrieval ----------
+// 토큰이 관리하는 페이지 → 그 페이지의 상담 신청서 → 최근 신청 10건을 화면에만 보여 준다.
+// 페이지 토큰과 신청자 정보는 어디에도 저장 · 기록하지 않는다 (이 요청 동안 메모리에만).
+const LEAD_MAX = 10;
+const pageList = (j) => (Array.isArray(j && j.data) ? j.data : [])
+  .map((p) => ({ id: str(p.id), name: str(p.name).slice(0, 100), token: str(p.access_token) }))
+  .filter((p) => /^\d{5,25}$/.test(p.id));
+export async function leadsView(env, { page = "", form = "" } = {}, opts = {}) {
+  if (missingKeys(env).length) return { error: "No Meta token. 메타 토큰이 없습니다." };
+  let pages;
+  try { pages = pageList(await graph(env, "GET", "me/accounts", { fields: "id,name,access_token", limit: "50" }, opts)); }
+  catch (e) { return { error: hintOf(e) }; }
+  const out = { pages: pages.map(({ id, name }) => ({ id, name })), page: "", forms: [], form: "", leads: [] };
+  const p = pages.find((x) => x.id === digits(page)) || (pages.length === 1 ? pages[0] : null);
+  if (!p) return out;
+  out.page = p.id;
+  if (!p.token) return { ...out, error: "Meta did not return a Page token. 페이지 토큰을 받지 못했습니다." };
+  try {
+    const fj = await graphWith(env, p.token, "GET", `${p.id}/leadgen_forms`, { fields: "id,name,status,leads_count,created_time", limit: "25" }, opts);
+    out.forms = (Array.isArray(fj.data) ? fj.data : []).map((x) => ({ id: str(x.id), name: str(x.name).slice(0, 200), status: str(x.status),
+      count: Number(x.leads_count) || 0, created: str(x.created_time) })).filter((x) => /^\d{5,25}$/.test(x.id));
+  } catch (e) { return { ...out, error: hintOf(e) }; }
+  const fm = out.forms.find((x) => x.id === digits(form)) || (out.forms.length === 1 ? out.forms[0] : null);
+  if (!fm) return out;
+  out.form = fm.id;
+  try {
+    const lj = await graphWith(env, p.token, "GET", `${fm.id}/leads`, { fields: "id,created_time,ad_name,field_data", limit: String(LEAD_MAX) }, opts);
+    out.leads = (Array.isArray(lj.data) ? lj.data : []).slice(0, LEAD_MAX).map((l) => ({ id: str(l.id), created: str(l.created_time), ad: str(l.ad_name).slice(0, 200),
+      fields: (Array.isArray(l.field_data) ? l.field_data : []).slice(0, 20).map((d) => ({ name: str(d.name).slice(0, 60),
+        value: (Array.isArray(d.values) ? d.values : []).map(str).join(", ").slice(0, 200) })) }));
+  } catch (e) { return { ...out, error: hintOf(e) }; }
+  return out;
+}

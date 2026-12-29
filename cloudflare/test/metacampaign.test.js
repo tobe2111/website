@@ -116,3 +116,35 @@ test("권한 없는 계정에 쓰기(100/33)도 연습용 토큰으로 한 번 �
   assert.equal(j.id, "777");
   await assert.rejects(M.graph(env2, "POST", "act_9/campaigns", { name: "a" }, { fetchImpl: mk(1487) }), (e) => e.code === 100);
 });
+
+test("상담 신청자: 페이지 → 신청서 → 최근 신청을 페이지 토큰으로 읽어 화면에만 보이고, 토큰은 화면에 없다", async () => {
+  env.META_ACCESS_TOKEN = "EAAB" + "u".repeat(60);
+  const PAGE_TOKEN = "EAAP" + "p".repeat(60);
+  const real = globalThis.fetch; const seen = [];
+  globalThis.fetch = async (u, init = {}) => {
+    const s = String(u);
+    if (!s.startsWith("https://graph.facebook.com/")) return real(u, init);
+    const path = s.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+\//, "").split("?")[0];
+    const tok = String(init.headers.authorization).slice(7);
+    seen.push({ path, tok });
+    if (path === "me/accounts") return Response.json({ data: [{ id: "555000111", name: "Test Page", access_token: PAGE_TOKEN }] });
+    if (tok !== PAGE_TOKEN) return Response.json({ error: { code: 190, message: "need page token" } }, { status: 400 });
+    if (path === "555000111/leadgen_forms") return Response.json({ data: [{ id: "777000222", name: "Consult form", status: "ACTIVE", leads_count: 1 }] });
+    if (path === "777000222/leads") return Response.json({ data: [{ id: "999000333", created_time: "2026-12-29T16:23:00+0000",
+      field_data: [{ name: "full_name", values: ["Test Person"] }, { name: "email", values: ["test@example.com"] }] }] });
+    return Response.json({ error: { code: 100, message: "no" } }, { status: 400 });
+  };
+  try {
+    const page = await (await f("/super/meta/leads", { headers: { cookie: jar } })).text();
+    assert.match(page, /Meta Ads · Leads/);
+    assert.match(page, /Consult form/);
+    assert.match(page, /full_name<\/span>: Test Person/);
+    assert.match(page, /Lead ID 999000333/);
+    assert.doesNotMatch(page, new RegExp(PAGE_TOKEN), "페이지 토큰은 화면에 나오지 않음");
+    assert.deepEqual(seen.map((x) => x.path), ["me/accounts", "555000111/leadgen_forms", "777000222/leads"]);
+    assert.equal(seen[0].tok, env.META_ACCESS_TOKEN);
+    assert.equal(seen[2].tok, PAGE_TOKEN, "신청자는 페이지 토큰으로 읽음");
+    const none = await M.leadsView({}, {});
+    assert.ok(none.error);
+  } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
+});
