@@ -6,6 +6,7 @@
 (() => {
   const d = document, root = d.querySelector("[data-p3tool]");
   if (!root) return;
+  const AMAX = 24 * 1024 * 1024; // 문의에 붙일 수 있는 파일 크기 (서버 leadPut · site.js 의 data-max-mb 와 같게)
   const $ = (q) => root.querySelector(q), EN = d.documentElement.lang === "en";
   const L = EN ? {
     drop: "Drop 3D files here or click to choose", reading: "Reading…", fail: "Could not read this file: ", unsupported: "This format can't be converted in the browser. Send it to us and we will check it.",
@@ -2518,7 +2519,7 @@
       const s3 = info ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "";
       fd.append("message", `[즉시 견적 상담 요청 · ${via === "email" ? "이메일로" : via === "kakao" ? "카카오톡으로" : "문자, 전화로"} 받기 원함] ${baseName}${s3 ? " · " + s3 : ""} · ${qty}개${v("use") ? "\n쓰임새: " + v("use") : ""}\n자동 견적 (손님에게는 범위 '${wonFmt(min.krw)} ~ ${wonFmt(max.krw)}'만 보임):\n` + ok.slice(0, 15).map((r) => `- ${r.label} (${r.how}) ${r.days} ${wonFmt(r.krw)}`).join("\n"));
       fd.append("funnel", "quote-gate"); fd.append("page", location.pathname); { const src = window.utSrc ? window.utSrc() : {}; for (const k of ["referrer", "utm_source", "utm_medium", "utm_campaign"]) if (src[k]) fd.append(k, src[k]); } fd.append("lang", "ko"); fd.append("ab", AB);
-      try { const on = chosen(); if (on.length) { const blob = await pack3mf(on); if (blob.size <= 5 * 1024 * 1024) fd.append("attachment", blob, safe(baseName) + ".3mf"); } } catch (er) {}
+      try { const on = chosen(); if (on.length) { const blob = await pack3mf(on); if (blob.size <= AMAX) fd.append("attachment", blob, safe(baseName) + ".3mf"); } } catch (er) {}
       const r = await fetch("/api/lead", { method: "POST", body: fd }).catch(() => null);
       if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "무료로 전체 견적 바로 보기"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
       box.dataset.via = via; let kept = false; try { localStorage.removeItem("ut-lastq"); sessionStorage.setItem("ut-qsent:" + baseName, via); kept = !!qSent(); } catch (er) {}
@@ -2544,11 +2545,11 @@
   }
   // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──
   const idb = () => new Promise((ok, no) => { const r = indexedDB.open("ut-p3", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  // 견적에 붙이는 3MF: 풀컬러 · 그림을 담되, 5MB 를 넘으면(그림이 큰 경우) 부품 색만 담아 꼭 붙게 한다
-  async function pack3mf(on) { let b = await W["3mf"](on, baseName); if (b.size > 5 * 1024 * 1024 && on.some(fancy)) b = await W["3mf"](on, baseName, { plain: true }); return b; }
+  // 견적에 붙이는 3MF: 풀컬러 · 그림을 담되, 붙일 수 있는 크기를 넘으면(그림이 큰 경우) 부품 색만 담아 꼭 붙게 한다
+  async function pack3mf(on, lim = AMAX) { let b = await W["3mf"](on, baseName); if (b.size > lim && on.some(fancy)) b = await W["3mf"](on, baseName, { plain: true }); return b; }
   async function handoff(shot) { // shot = 표시한 곳을 담은 그림 (있을 때만)
     const on = chosen(); if (!on.length) return;
-    const blob = await pack3mf(on), name = safe(baseName) + ".3mf", big = blob.size > 5 * 1024 * 1024;
+    const blob = await pack3mf(on), name = safe(baseName) + ".3mf", big = blob.size > AMAX;
     const db = await idb();
     await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put({ name, size: blob.size, big, blob: big ? null : blob, at: Date.now(), shot: shot || null }, "handoff"); t.oncomplete = ok; t.onerror = ok; });
     beacon("quote");
@@ -2570,7 +2571,7 @@
       fi.closest("label")?.parentNode.querySelector(".p3-attached")?.remove();
       const note = d.createElement("p"); note.className = "p3-attached"; note.textContent = EN ? `Attached the model you were viewing: ${h.name}` : `보시던 모델을 첨부했습니다: ${h.name}`; (fi.closest("label") || fi).after(note);
     } catch (e) {}
-    if (h && h.big) { const old = f.querySelector(".p3-attached"); if (old) old.remove(); const n = d.createElement("p"); n.className = "p3-attached"; n.textContent = EN ? `${h.name} is over 5 MB, so it is not attached. Send this form first, then send the file by KakaoTalk or email.` : `${h.name} 은 5MB가 넘어 붙지 않았습니다. 문의를 먼저 보내고, 파일은 카카오톡이나 이메일로 보내 주세요.`; const u = fi && fi.closest("label"); if (u) u.after(n); }
+    if (h && h.big) { const old = f.querySelector(".p3-attached"); if (old) old.remove(); const n = d.createElement("p"); n.className = "p3-attached"; n.textContent = EN ? `${h.name} is over 24 MB, so it is not attached. Send this form first, then send the file by KakaoTalk or email.` : `${h.name} 은 24MB가 넘어 붙지 않았습니다. 문의를 먼저 보내고, 파일은 카카오톡이나 이메일로 보내 주세요.`; const u = fi && fi.closest("label"); if (u) u.after(n); }
     const tgt = location.pathname === home ? d.getElementById("quote") || f : d.getElementById("inq"); tgt.scrollIntoView({ behavior: "smooth", block: "start" });
     const nm = item && /: $/.test(item) && it ? it : f.querySelector('[name="name"]'); // 소재 추천 요청이면 '쓰는 곳:' 바로 뒤에서 이어 적게
     if (nm) setTimeout(() => { nm.focus({ preventScroll: true }); if (nm === it) it.setSelectionRange(it.value.length, it.value.length); }, 500);
@@ -2583,7 +2584,7 @@
     f.addEventListener("focusin", async (e) => {
       d.querySelector(".p3-nudge")?.classList.remove("is-on"); // 떠 있던 견적 안내 카드가 문의 칸을 가리지 않게
       if (busy || off || e.target === fi || !parts.length || fi.files.length) return; busy = true;
-      try { const on = chosen(); if (!on.length) return; const blob = await pack3mf(on), name = safe(baseName) + ".3mf"; if (off || fi.files.length || blob.size > 5 * 1024 * 1024) return;
+      try { const on = chosen(); if (!on.length) return; const blob = await pack3mf(on), name = safe(baseName) + ".3mf"; if (off || fi.files.length || blob.size > AMAX) return;
         const dt = new DataTransfer(); dt.items.add(new File([blob], name, { type: "model/3mf" })); fi.files = dt.files;
         f.querySelector(".p3-attached")?.remove();
         const note = d.createElement("p"), x = d.createElement("button"); note.className = "p3-attached"; note.setAttribute("role", "status"); note.textContent = `보시던 모델을 함께 보냅니다: ${name} `;
@@ -2594,7 +2595,7 @@
     const a = e.target.closest?.('a[href^="/3d-printing/#quote"], a[href^="/en/3d-printing/#quote"]');
     if (!a || !parts.length || e.ctrlKey || e.metaKey) return;
     e.preventDefault(); const go = () => { location.href = a.href; };
-    Promise.race([handoff(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).finally(go);
+    Promise.race([handoff(), new Promise((r) => setTimeout(r, 12000))]).catch(() => {}).finally(go);
   });
 
   // ── 소재별 즉시 견적 (팝업) ───────────────────────────────────────
@@ -3094,7 +3095,7 @@
   // 바구니: 모델을 바꿔 가며 여러 개를 담고 한 주문서로 (10개까지, 이 페이지를 떠나면 비워짐). 모델 파일은 담을 때 3MF 로 만들어 둔다.
   let pdlg = null, cbar = null; const QCART = [];
   const lineOf = async (r, qty) => {
-    let file = null; try { const on = chosen(); if (on.length) file = await pack3mf(on); } catch (er) {}
+    let file = null; try { const on = chosen(); if (on.length) file = await pack3mf(on, Math.max(5 * 1048576, AMAX - QCART.reduce((a, l) => a + (l.file ? l.file.size : 0), 0))); } catch (er) {}
     const r1 = (v) => Math.round((+v || 0) * 10) / 10; // 견적서의 '출력 전 파일 점검'에 쓸 모양 정보 (이 모델을 담을 때의 값)
     const geo = info ? { s: info.size.map(r1), v: r1(info.vol / 1000), g: r1(info.est), open: Math.round(info.open || 0) } : null;
     return { r, qty, name: baseName, file, fname: safe(baseName) + ".3mf", cfid: qcache.id || "", slim: qcache.slim || 0, geo };
@@ -3143,7 +3144,7 @@
           fd.set("lines", JSON.stringify(all.map((l) => ({ item: `${l.name} · ${l.r.label} (${l.r.how})`, qty: l.qty, krw: l.r.own ? l.r.prod ?? l.r.krw : l.r.krw, kind: l.r.own ? "own" : "jlc",
             fid: l.r.own ? "" : l.r.fid || "", mat: l.r.o ? l.r.o.mat || "" : "", color: l.r.o ? l.r.o.color || "" : "", fast: !!l.r.fast, cfid: l.cfid, slim: l.slim, geo: l.geo }))));
           all.forEach((l, k) => { if (l.file) fd.set(k ? "file" + k : "file", l.file, l.fname); });
-          const j = await fetch("/api/p3/instant", { method: "POST", body: fd, signal: late(75000) }).then((r) => r.json()).catch(() => ({}));
+          const j = await fetch("/api/p3/instant", { method: "POST", body: fd, signal: late(all.some((l) => l.file && l.file.size > 5 * 1048576) ? 180000 : 75000) }).then((r) => r.json()).catch(() => ({}));
           if (j.ok && j.url) { window.gtag && gtag("event", q ? "p3_quote_doc" : "p3_pay_start", { value: cartSum(all), currency: "KRW", qab: AB }); if (!q) abHit("pay"); try { localStorage.removeItem("ut-lastq"); } catch (er) {} QCART.length = 0; location.href = j.url; return; }
           if (/(넣어 주세요|동의해 주세요)\.$/.test(j.message || "")) { msg.textContent = j.message; btn.disabled = false; return; }
           // 견적서 · 주문서를 만들지 못했을 때: 적은 내용과 모델로 일반 문의를 남긴다 (연락처까지 적은 손님을 놓치지 않게)

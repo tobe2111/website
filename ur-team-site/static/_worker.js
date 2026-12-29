@@ -1548,6 +1548,17 @@ async function leadNo(kv, now, cnt = 1) { // cnt: 한 번에 여러 개를 받�
   const n = (parseInt(await kv.get(k).catch(() => null), 10) || 0) + 1; await kv.put(k, String(n + cnt - 1), { expirationTtl: 3 * 86400 }).catch(() => {});
   return d.slice(5, 7) + d.slice(8, 10) + "-" + String(n).padStart(4, "0");
 }
+// 문의에 붙은 파일 저장. 24MB(R2 를 붙이면 95MB)까지 받는다. 저장에 실패해도 문의 자체는 남아야 하므로 오류를 던지지 않고 false 를 돌려준다.
+// KV 저장 공간을 지키려고 5MB 넘는 파일은 하루 합계 150MB 까지, 90일만 보관한다 (5MB 이하는 예전처럼 1년)
+const LEAD_BIG = 5 * 1024 * 1024, LEAD_BIG_DAY = 150 * 1024 * 1024;
+async function leadPut(env, kv, key, file, meta) {
+  if (file.size > vfMax(env)) return false;
+  const big = !env.FILES && file.size > LEAD_BIG, dk = "leadbig:" + new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  try {
+    if (big) { const sum = (parseInt(await kv.get(dk), 10) || 0) + file.size; if (sum > LEAD_BIG_DAY) return false; await kv.put(dk, String(sum), { expirationTtl: 2 * 86400 }); }
+    await vfPut(env, kv, key, await file.arrayBuffer(), meta, { expirationTtl: big ? 90 * 86400 : LEAD_TTL }); return true;
+  } catch { return false; }
+}
 async function leadIn(req, env) {
   const kv = store(env); if (!kv) return new Response(null, { status: 204 });
   const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (lhits.get(ip) || []).filter((x) => now - x < 3600e3);
@@ -1575,10 +1586,10 @@ async function leadIn(req, env) {
   lead.no = await leadNo(kv, now);
   const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
   const file = f.get("attachment");
-  if (file instanceof Blob && file.size > 0 && file.size <= (env.FILES ? vfMax(env) : 5 * 1024 * 1024)) {
-    lead.file = { name: String(file.name || "file").slice(0, 120), size: file.size, type: file.type || "" };
-    await vfPut(env, kv, "leadfile:" + id, await file.arrayBuffer(), lead.file, { expirationTtl: LEAD_TTL });
-  } else if (file instanceof Blob && file.size > 0) lead.fileDrop = { name: String(file.name || "file").slice(0, 120), size: file.size }; // 너무 커서 못 받음 → 관리자 화면 · 알림에 보인다
+  if (file instanceof Blob && file.size > 0) {
+    const meta = { name: String(file.name || "file").slice(0, 120), size: file.size, type: file.type || "" };
+    if (await leadPut(env, kv, "leadfile:" + id, file, meta)) lead.file = meta; else lead.fileDrop = { name: meta.name, size: meta.size }; // 못 받음 → 관리자 화면 · 알림에 보인다
+  }
   const shot = f.get("shot"); // 3D 뷰어에서 모델에 번호로 표시한 그림 (JPEG 만, 3MB 까지) → 두 번째 파일로 남긴다
   if (shot instanceof Blob && shot.size > 3 && shot.size <= 3 * 1024 * 1024) {
     const b = await shot.arrayBuffer(), h = new Uint8Array(b, 0, 3);
@@ -1656,8 +1667,7 @@ async function p3Instant(req, env, url) {
     const file = f.get(k ? "file" + k : "file") || (k === 0 ? f.get("file0") : null);
     if (!(file instanceof Blob) || !file.size) continue;
     const meta = { name: String(file.name || `model-${k + 1}.3mf`).slice(0, 120), size: file.size, type: file.type || "" };
-    if (file.size > (env.FILES ? vfMax(env) : 5 * 1024 * 1024)) { (lead.fileDrops = lead.fileDrops || []).push(meta); if (!k) lead.fileDrop = meta; continue; }
-    await vfPut(env, kv, "leadfile:" + id + (k ? "-" + (k + 1) : ""), await file.arrayBuffer(), meta, { expirationTtl: LEAD_TTL });
+    if (!(await leadPut(env, kv, "leadfile:" + id + (k ? "-" + (k + 1) : ""), file, meta))) { (lead.fileDrops = lead.fileDrops || []).push(meta); if (!k) lead.fileDrop = meta; continue; }
     if (!k) lead.file = meta; else lead.files.push({ n: k + 1, ...meta });
   }
   if (!lead.files.length) delete lead.files;

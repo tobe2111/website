@@ -98,7 +98,7 @@
         r.onupgradeneeded = () => r.result.createObjectStore("kv");
         r.onerror = () => ok();
         r.onsuccess = () => { try {
-          const big = file.size > 5 * 1024 * 1024, t = r.result.transaction("kv", "readwrite");
+          const big = file.size > 24 * 1024 * 1024, t = r.result.transaction("kv", "readwrite");
           t.objectStore("kv").put({ name: file.name, size: file.size, big, blob: big ? null : file, at: Date.now() }, "handoff");
           t.oncomplete = ok; t.onerror = ok;
         } catch (e) { ok(); } };

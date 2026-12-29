@@ -30,14 +30,14 @@
     menuOpen: "Open menu", menuClose: "Close menu",
     needName: "Please enter your name.", needPhone: "Please enter your phone number.", needEmail: "Please enter a valid email address.", badPhone: "Please check your phone number.",
     needAgree: "Please agree to the collection and use of personal information.",
-    off: "Online submissions are not open yet. Please reach us by KakaoTalk or phone.", sending: "Sending…",
+    off: "Online submissions are not open yet. Please reach us by KakaoTalk or phone.", sending: "Sending…", sendingBig: "Sending your file…", doneNoFile: "Thank you. We received your request, but the file did not come through. Please send it by KakaoTalk or email.",
     done: "Thank you. We received your request and will contact you within one business day.", fail: "Sending failed. Please try again, or reach us by KakaoTalk or phone.", submit: "Send",
     fileBig: "The file is larger than {n}MB. Please paste a share link instead, or send it by KakaoTalk or email.",
   } : {
     menuOpen: "메뉴 열기", menuClose: "메뉴 닫기",
     needName: "이름 또는 업체명을 적어 주세요.", needPhone: "연락처를 적어 주세요.", needEmail: "이메일 주소를 정확히 적어 주세요.", badPhone: "연락처 번호를 확인해 주세요.",
     needAgree: "개인정보 수집 · 이용에 동의해 주세요.",
-    off: "지금은 온라인 접수 준비 중입니다. 카카오톡이나 전화로 문의해 주세요.", sending: "보내는 중…",
+    off: "지금은 온라인 접수 준비 중입니다. 카카오톡이나 전화로 문의해 주세요.", sending: "보내는 중…", sendingBig: "파일을 보내는 중…", doneNoFile: "상담 신청이 접수되었습니다. 다만 파일은 도착하지 않았습니다. 카카오톡이나 이메일로 파일을 보내 주세요.",
     done: "상담 신청이 접수되었습니다. 영업일 기준 1일 안에 연락드리겠습니다.", fail: "보내지 못했습니다. 다시 한 번 눌러 주시거나 카카오톡 · 전화로 문의해 주세요.", submit: "상담 신청하기",
     fileBig: "첨부 파일이 {n}MB 를 넘습니다. 공유 링크를 붙여 주시거나 카카오톡 · 이메일로 보내 주세요.",
   };
@@ -272,7 +272,7 @@
     const showNo = () => { const el = out && out.querySelector(".kdone__no"); if (!el) return; el.hidden = !leadNo; el.querySelector("b").textContent = leadNo; };
     const say = (text, ok) => { if (!out) return; out.textContent = text; out.className = "msg " + (ok ? "ok" : "err");
       if (ok && f.classList.contains("qform")) { f.classList.add("is-done"); try { sessionStorage.removeItem("ut-ask"); } catch (e) {} } // 짧은 문의 칸: 접수되면 적는 칸을 접고 완료만 보인다
-      if (ok && text === L.done && !EN) {
+      if (ok && (text === L.done || text === L.doneNoFile) && !EN) {
         const box = d.createElement("div"); box.className = "kdone";
         box.innerHTML = `<a class="kdone__chat" href="${kakaoUrl}" target="_blank" rel="noopener">${KIC}<span>카카오톡으로 빠르게 상담</span></a>` +
           `<div class="kdone__qr"><img src="/assets/img/kakao-chat-qr.svg" alt="카카오톡 상담 채팅방 QR 코드" width="92" height="92"><p><b>휴대폰 카톡으로 이어 가기</b><br>카메라로 비추면 채팅방이 열려요. PC 카톡이 있으면 위 버튼을 눌러도 돼요.</p></div>` +
@@ -330,7 +330,7 @@
         g.onsuccess = () => {
           const h = g.result; if (!h || Date.now() - h.at > 3 * 3600e3) return;
           const note = d.createElement("p"); note.className = "p3-attached";
-          if (h.big || !h.blob) { if (more) more.open = true; note.textContent = EN ? `Your model (${h.name}, ${(h.size / 1048576).toFixed(1)} MB) is too large to attach here. Please send it by KakaoTalk or paste a share link below.` : `보시던 모델(${h.name}, ${(h.size / 1048576).toFixed(1)} MB)은 5MB 가 넘어 자동으로 붙이지 못했습니다. 카카오톡으로 보내 주시거나 아래에 공유 링크를 붙여 주세요.`; }
+          if (h.big || !h.blob) { if (more) more.open = true; note.textContent = EN ? `Your model (${h.name}, ${(h.size / 1048576).toFixed(1)} MB) is too large to attach here. Please send it by KakaoTalk or paste a share link below.` : `보시던 모델(${h.name}, ${(h.size / 1048576).toFixed(1)} MB)은 24MB 가 넘어 자동으로 붙이지 못했습니다. 카카오톡으로 보내 주시거나 아래에 공유 링크를 붙여 주세요.`; }
           else {
             const dt = new DataTransfer(); dt.items.add(new File([h.blob], h.name, { type: "model/3mf" })); fileIn.files = dt.files;
             note.textContent = EN ? `Attached the model you were viewing: ${h.name} (${(h.size / 1048576).toFixed(2)} MB). ` : `보시던 모델을 첨부했습니다: ${h.name} (${(h.size / 1048576).toFixed(2)} MB) `;
@@ -419,14 +419,17 @@
       if (msg) msg.value = [...groups].map(([k, v]) => `[${k}] ${v.join(", ")}`).join("\n").slice(0, 2000);
       // 관리자 '문의함'에도 같은 내용을 남긴다 (첨부 파일 포함). 메일 전달과 따로 가므로 한쪽이 실패해도 다른 쪽은 남는다
       let offline = false; leadNo = ""; // offline: 서버가 오류를 준 것이 아니라 아예 닿지 않았거나 멈춘 것
-      const toInbox = () => { try {
-        const fd = new FormData();
-        for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0]) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
+      const heavy = picked && picked.size > 5 * 1048576; // 메일 전달 서비스가 못 받는 크기: 파일은 관리자 문의함에만 넣는다
+      const lost = picked ? `\n[받지 못한 파일] ${picked.name} (${(picked.size / 1048576).toFixed(1)}MB)` : "";
+      const toInbox = (noFile) => { try {
+        const fd = new FormData(); offline = false;
+        for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0] && !noFile) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
+        if (noFile) fd.set("message", (fd.get("message") || "") + lost);
         if (f._shot) fd.append("shot", f._shot, "marked.jpg"); // 3D 뷰어에서 모델에 표시한 그림
         fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
         { const src = utSrc(); for (const k of ["referrer", "utm_source", "utm_medium", "utm_campaign"]) if (src[k] && !fd.get(k)) fd.append(k, src[k]); }
         try { const ab = localStorage.getItem("ut-qab"); if (ab === "open" || ab === "gate") fd.append("ab", ab); } catch (e5) {} // 3D 견적 A/B 시험: 어느 쪽 손님의 문의인지
-        return post("/api/lead", { body: fd, keepalive: !picked && !f._shot }, picked || f._shot ? 60000 : 20000).then(({ j }) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); return true; } return false; }).catch(() => { offline = true; return false; });
+        return post("/api/lead", { body: fd, keepalive: !picked && !f._shot }, heavy && !noFile ? 180000 : picked || f._shot ? 60000 : 20000).then(({ j }) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); return true; } return false; }).catch(() => { offline = true; return false; });
       } catch (e3) { return Promise.resolve(false); } };
       if (f.getAttribute("action") === "#") {
         e.preventDefault();
@@ -457,7 +460,9 @@
           f.action = f.action.replace("/ajax/", "/");
           f.enctype = "multipart/form-data";
           e.preventDefault(); // 문의함에 먼저 남긴 뒤(최대 60초) 폼을 그대로 보낸다
-          toInbox().then(() => {
+          let gone = false; if (heavy && btn) btn.textContent = L.sendingBig;
+          toInbox().then((ok) => (ok || !heavy ? ok : (gone = true, toInbox(true)))).then(() => { // 큰 파일이 가다가 끊기면 파일만 빼고 문의는 꼭 남긴다
+            if (heavy) { fileEl.disabled = true; if (msg) msg.value += gone ? lost : `\n[첨부 파일] ${picked.name} (${(picked.size / 1048576).toFixed(1)}MB): 커서 메일에는 없습니다. 관리자 문의함에서 받으세요.`; }
             const back = () => f.querySelectorAll("input:disabled, textarea:disabled").forEach((el) => { el.disabled = false; });
             if (leadNo || offline) {
               const ajax = f.action.replace("formsubmit.co/", "formsubmit.co/ajax/");
@@ -469,7 +474,7 @@
               }
               f.removeAttribute("target"); f.action = ajax; f.removeAttribute("enctype"); back();
               for (const n of ["_subject", "_template", "_captcha", "_next", "_replyto"]) f.querySelector(`input[type="hidden"][name="${n}"]`)?.remove();
-              if (leadNo) { f.reset(); utShot(f, null); say(L.done, true); } else say(L.fail, false); // 인터넷이 끊겼으면 다른 화면으로 넘기지 않고 적은 내용을 지킨다
+              if (leadNo) { f.reset(); utShot(f, null); say(gone ? L.doneNoFile : L.done, true); } else say(L.fail, false); // 인터넷이 끊겼으면 다른 화면으로 넘기지 않고 적은 내용을 지킨다
               if (btn) { btn.classList.remove("is-sending"); btn.disabled = false; btn.textContent = label || L.submit; }
               return;
             }
