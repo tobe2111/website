@@ -671,6 +671,7 @@ td a:not(.btn),.muted a:not(.btn){color:var(--accent)}
 .ir .r1 .ctag{flex:none}#irows.one .ir .ctag{display:none}.ir .r3 .tg svg{width:12px;height:12px;margin:-2px 3px 0 0;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 select.ctag{width:auto;min-height:0;max-width:none;margin:0 6px 0 0;padding:0 18px 0 7px;border:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23667085' stroke-width='1.500'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center;background-size:8px;-webkit-appearance:none;appearance:none;cursor:pointer}#idet #idSub select.ctag{width:auto;max-width:none;height:22px;min-height:0;line-height:22px;padding:0 18px 0 7px;font-size:12px}
 /* 손님이 보낸 파일 */
+#idFj{color:var(--accent)}#idFj svg{width:14px;height:14px;margin:-2px 3px 0 0;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}@keyframes fhi{from{box-shadow:0 0 0 3px var(--accent)}to{box-shadow:0 0 0 3px transparent}}.fbx.hi{animation:fhi 1.4s ease-out}
 .fbx{margin:0 0 18px;padding:12px 14px 4px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.fbx h3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:14px}.fbx ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:0 8px;list-style:none;margin:0;padding:0}.fbx .fi{flex-wrap:nowrap;background:#fff;margin:0 0 8px;padding:7px 9px}.fbx .fi>div{flex:1 1 0}.fbx .fi b{white-space:nowrap}.fbx>.muted{margin:0 0 10px}
 .fk{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--soft2);font-style:normal;font-size:12px;font-weight:700;color:var(--ink2)}.fpic{flex:none;display:block;width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--soft2)}.fpic img{display:block;width:100%;height:100%;object-fit:cover}
 @media(max-width:900px){.icat{gap:7px}.icat button{height:44px;font-size:14.5px}.ibc{margin:0 0 10px;padding:0;overflow:hidden}.ibc button{height:auto;padding:7px 2px 8px;border-radius:0;font-size:12.5px;line-height:1.35}.ibc button b{font-size:17px}.ibon{font-size:14px}.ibon select{width:120px;min-height:38px;font-size:14px}.ifw>span{font-size:14px}.ibon .lkb{min-height:38px;font-size:14px}
@@ -877,7 +878,7 @@ body.qk-open{overflow:hidden}
   <div id="idet" data-d="talk" hidden>
     <div class="hd"><button class="btn" type="button" id="idClose" aria-label="닫기">‹</button><div class="dht"><h2 id="idTitle"></h2><p id="idSub"></p></div>
       <label><span>상태</span><select id="idStatus" aria-label="상태"><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><a class="btn sm" id="idTel" hidden>전화</a><button class="btn sm" type="button" id="idNext" hidden>다음 문의</button></div>
-    <div id="idTabs" role="tablist" aria-label="문의 상세"><button type="button" role="tab" data-p="talk">대화</button><button type="button" role="tab" data-p="quote">견적서</button><button type="button" role="tab" data-p="make">제작과 배송</button><button type="button" role="tab" data-p="info">손님 정보</button></div>
+    <div id="idTabs" role="tablist" aria-label="문의 상세"><button type="button" role="tab" data-p="talk">대화</button><button type="button" id="idFj" hidden></button><button type="button" role="tab" data-p="quote">견적서</button><button type="button" role="tab" data-p="make">제작과 배송</button><button type="button" role="tab" data-p="info">손님 정보</button></div>
     <div id="idSay"></div>
     <div id="idScroll">
       <div data-pane="talk" id="idBody"></div>
@@ -2481,9 +2482,12 @@ function fileBox(l) { // 손님이 보낸 파일을 대화 맨 위에 모아 바
       ? `${MESH.test(f.name || "") ? `<a class="btn sm pri" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(u)}&name=${encodeURIComponent(f.name)}">3D로 보기</a>` : FSHOW.test(f.name) ? `<a class="btn sm pri" target="_blank" href="${u}&show=1">열기</a>` : ""}<a class="btn sm" href="${u}">받기</a>` : f.old || big || st.e[f.n] ? gm : ""}</li>`; }).join("");
   return `<section class="fbx"><h3>손님이 보낸 파일 ${F.length}개${can && l.att && !st.wait ? '<button class="btn sm" type="button" data-attget>파일 가져오기</button>' : ""}</h3><ul>${li}</ul>${st.wait && can ? '<p class="muted" role="status">Gmail 에서 옮겨 오고 있어요. 다 되면 여기에 저절로 나타나요.</p>' : ""}<div id="idScan">${scanHtml(l)}</div></section>${drop}`; }
 // 메일 파일이 다 옮겨 올 때까지 10초마다 본다 (열어 둔 문의만, 5분까지)
+// 오간 말이 길면 화면이 맨 아래에서 열리므로, 파일이 있으면 '대화' 옆에 늘 보이는 단추로 바로 간다
+function fjump(l) { const n = leadFiles(l).length, b = $("#idFj"); b.hidden = !n; b.innerHTML = n ? `${CLIP}파일 ${n}` : ""; }
+$("#idFj").addEventListener("click", () => { idPane("talk"); const f = $("#idTalk .fbx"); if (!f) return; $("#idScroll").scrollTop = 0; f.classList.remove("hi"); void f.offsetWidth; f.classList.add("hi"); });
 function attPoll(l, left = 30) { clearTimeout(attPoll.t); if (!left || !l.att || !l.att.wait) return; attPoll.t = setTimeout(async () => { if (cur !== l || $("#idet").hidden) return;
   const j = await fetch("/api/admin/leads?q=" + encodeURIComponent(l.id), { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})); if (j.att) attSet(l, j.att); attPoll(l, left - 1); }, 1e4); }
-function attSet(l, a) { const was = JSON.stringify(l.att); l.att = a; if (cur === l && was !== JSON.stringify(a) && $("#idTalk")) $("#idTalk").innerHTML = talkHtml(l); }
+function attSet(l, a) { const was = JSON.stringify(l.att); l.att = a; if (cur === l && was !== JSON.stringify(a) && $("#idTalk")) $("#idTalk").innerHTML = talkHtml(l); if (cur === l) fjump(l); }
 document.addEventListener("click", async (e) => { const b = e.target.closest("[data-attget]"); if (!b || !cur) return; const l = cur; b.disabled = true; b.textContent = "부탁하는 중…";
   const j = await fetch("/api/admin/leadmailatt", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: l.id }) }).then((r) => r.json()).catch(() => ({}));
   if (j.ok) { attSet(l, { ...(l.att || { f: {} }), e: {}, wait: true }); attPoll(l); } else { b.textContent = j.error === "oldscript" ? "Gmail 스크립트를 새 판으로 바꿔 주세요" : j.error === "nolink" ? "Gmail 연결이 멈춰 있어요" : "가져오지 못했어요"; } });
@@ -2508,7 +2512,7 @@ function openLead(id, pane) {
   const only3 = !ME.owner && !ME.perms.includes("inbox"); $("#idSub").innerHTML = `${only3 ? `<span class="ctag ctag--${k}">${LCAT_N[k]}</span>` : `<select id="idCat" class="ctag ctag--${k}" aria-label="문의 종류 바꾸기" title="종류 바꾸기">${LCAT.slice(1).map(([v, n]) => `<option value="${v}"${v === k ? " selected" : ""}>${n}</option>`).join("")}</select>`}<span>${esc(isubj(cur))}</span>`;
   $("#idTel").hidden = tel.length < 8; $("#idTel").href = "tel:" + tel; $("#idTel").title = cur.phone || "";
   $('#idTabs [data-p="make"]').hidden = !make; $("#idX").hidden = k !== "3d" && !cur.ext; $("#idMdW").hidden = $("#idX").hidden; $("#idMd").value = cur.md || "";
-  $("#idBody").innerHTML = `<div id="idTalk">${talkHtml(cur)}</div>`; $("#idComp").innerHTML = replyBox(cur); $("#idQuoted").innerHTML = quotedHtml(cur);
+  $("#idBody").innerHTML = `<div id="idTalk">${talkHtml(cur)}</div>`; $("#idComp").innerHTML = replyBox(cur); $("#idQuoted").innerHTML = quotedHtml(cur); fjump(cur);
   const kv = (rows) => `<dl class="kvs">${rows.filter(([, v]) => v).map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl>`, cp = (v) => `<button class="lkb" type="button" data-cp="${esc(v)}">복사</button>`;
   $("#idInfo").innerHTML = kv([["전화", cur.phone && `${tel.length < 8 ? esc(cur.phone) : `<a href="tel:${esc(tel)}">${esc(cur.phone)}</a>`} ${cp(cur.phone)}`], ["메일", cur.email && `${esc(cur.email)} ${cp(cur.email)}`], ["받은 때", iwhen(cur.at)], ["문의 번호", cur.no && esc(cur.no)], ["예산", cur.budget && esc(cur.budget)]])
     + `<details class="fdx" style="margin-top:14px"><summary>어디서 왔나요 <small>들어온 페이지, 광고</small></summary>${kv([["방법", esc(FUN[cur.funnel] || cur.funnel || "홈페이지 문의")], ["페이지", esc(cur.page || "")], ["광고", esc([cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / "))], ["이전 페이지", esc(cur.referrer || "")]])}</details>`;
@@ -2537,7 +2541,7 @@ function openLead(id, pane) {
   $("#idFollow").hidden = cur.status !== "quoted"; $("#idAns").hidden = !needAns(cur); $("#idEv").value = cur.q && cur.q.paidAt && !cur.q.bank ? "card" : "tax_invoice";
   $("#idSay").innerHTML = ""; sayBox(); if (cur.qdoc || (cur.email && LGM2)) quoteLoad(cur);
   idPane(pane || "talk"); idMark(); $$("#irows [data-id]").forEach((r) => r.classList.toggle("is-sel", r.dataset.id === cur.id)); idNextUI();
-  if ($("#idTalk").childElementCount > 3) $("#idScroll").scrollTop = $("#idScroll").scrollHeight; // 오간 말이 있으면 가장 최근 말부터
+  if ($("#idTalk").querySelectorAll(":scope>:not(.fbx)").length > 3) $("#idScroll").scrollTop = $("#idScroll").scrollHeight; // 오간 말이 있으면 가장 최근 말부터
 }
 document.addEventListener("click", async (e) => { const v = e.target.dataset && e.target.dataset.cp; if (!v) return; try { await navigator.clipboard.writeText(v); e.target.textContent = "복사했어요"; } catch { e.target.textContent = "복사하지 못했어요"; } });
 // 고친 칸이 있을 때만 '저장' 줄이 뜬다. 저장하지 않고 다른 문의나 메뉴로 넘어가려 하면 한 번 묻는다
