@@ -17,6 +17,7 @@ function naverMock(store) {
     if (m === "GET" && path === "/ncc/ads" && store.groupAds) return j(200, store.groupAds);
     if (m === "GET") { const o = store[path.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
     if (m === "PUT") { const b = calls.at(-1).body; for (const o of Array.isArray(b) ? b : [b]) store[o.nccKeywordId || o.nccAdId || o.nccAdgroupId || o.nccCampaignId] = o; return j(200, b); }
+    if (m === "POST" && path.endsWith("/ads")) { const id = "nad-new" + calls.length; store[id] = { ...calls.at(-1).body, nccAdId: id }; return j(200, { ...store[id] }); }
     if (m === "POST") return j(200, [{ nccKeywordId: "nkw-new" + calls.length }]);
     return j(405, {});
   };
