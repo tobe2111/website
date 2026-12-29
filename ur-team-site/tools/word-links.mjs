@@ -8,6 +8,7 @@ export const WORDS = [
   ["STL STEP 변환|STL(?: 파일)?을 STEP(?:으로)?", "2026-12-29-stl-to-step-conversion"],
   ["(?:건물|한옥|교회|우리 집|가게) (?:미니어처|축소 모형)|한옥 모형|집 모형", "2026-12-29-building-miniature-making"],
   ["(?:자동차|내 차) (?:피규어|미니어처|축소 모형)", "2026-12-29-custom-car-model-figure-making"],
+  ["인센스 홀더|향꽂이|인센스 스틱", "2026-12-29-custom-incense-holder-making"],
   ["냉장고 자석|입체 마그넷|마그넷 제작", "2026-12-29-custom-3d-magnet-making"],
   ["(?:커스텀|맞춤|웨딩|골프|가족|실사) 피규어", "2026-12-29-custom-figure-making"],
   ["엠블럼", "2026-12-29-custom-emblem-making"],
