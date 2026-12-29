@@ -467,6 +467,7 @@ export async function saveAccount(db, cid, s) {
 export async function deleteAccount(db, cid) {
   const id = digits(cid);
   await D.run(db, "DELETE FROM gads_reports WHERE customer_id=?", id);
+  await D.run(db, "DELETE FROM gads_monthly WHERE customer_id=?", id);
   await D.run(db, "DELETE FROM gads_accounts WHERE customer_id=?", id);
 }
 // 자동 실행이 분석에 쓰는 설정 (naverads Settings.from_dict 와 같은 이름)
@@ -711,16 +712,33 @@ export async function autoApply(env, db, account, report, opts = {}) {
   return out;
 }
 
+// ---------- 월간 보고서 (계정 · 달마다 한 벌, 메타와 같은 방식) ----------
+export const validMonth = (ym) => /^20\d\d-(0[1-9]|1[0-2])$/.test(str(ym));
+export async function getMonth(db, cid, ym) {
+  const r = await D.first(db, "SELECT json FROM gads_monthly WHERE customer_id=? AND month=?", digits(cid), str(ym));
+  try { return r ? JSON.parse(r.json) : null; } catch { return null; }
+}
+export const listMonths = async (db, cid) =>
+  (await D.all(db, "SELECT month FROM gads_monthly WHERE customer_id=? ORDER BY month DESC LIMIT 36", digits(cid))).map((r) => r.month);
+export const saveMonth = (db, cid, ym, m) => D.run(db, `INSERT INTO gads_monthly (customer_id, month, json, updated_at) VALUES (?,?,?,datetime('now'))
+    ON CONFLICT(customer_id, month) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, digits(cid), ym, JSON.stringify(m));
+// 그 달(한국 시각)에 바꾸고 되돌리지 않은 것
+export const monthActions = (db, cid, ym) => D.all(db, `SELECT * FROM gads_actions WHERE customer_id=? AND status='applied' AND strftime('%Y-%m', done_at, '+9 hours')=?
+    ORDER BY done_at LIMIT 100`, digits(cid), ym);
+
 export async function handleGadsApi({ env, db, path, method, request, readJson, jres }) {
   if (path === "/ads/api/gads/accounts") {
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const rows = await listAccounts(db);
     const at = new Map((await D.all(db, "SELECT customer_id, updated_at FROM gads_reports")).map((r) => [r.customer_id, r.updated_at]));   // 예비 실행이 오늘 끝난 계정을 건너뛰게
+    // 지난달 보고서가 이미 있는지. 그 뒤에 계정 설정(마진율 등)을 고쳤으면 없는 것으로 알려 새 설정으로 다시 만들게
+    const month = new Map((await D.all(db, `SELECT m.customer_id, MAX(m.month) AS m FROM gads_monthly m JOIN gads_accounts a ON a.customer_id=m.customer_id
+      WHERE m.updated_at >= a.updated_at GROUP BY m.customer_id`)).map((r) => [r.customer_id, r.m]));
     // 연결 초대를 보냈지만 광고주가 아직 수락하지 않은 계정은 분석에서 뺀다 (구글이 권한 없음으로 거절해 매일 실패로 보이지 않게)
     let links = null;
     try { const { withStoredKeys } = await import("./keys.js"); links = await clientLinks(await withStoredKeys(env, db, db)); } catch { links = null; }
     return jres({ accounts: rows.map((a) => ({ customerId: dashed(a.customer_id), name: a.name,
-      managed: !!a.managed && !linkBlocked(links, a.customer_id), link: links ? (links.get(digits(a.customer_id)) || "NONE") : "", reportAt: at.get(a.customer_id) || "", settings: settingsOut(a) })) });
+      managed: !!a.managed && !linkBlocked(links, a.customer_id), link: links ? (links.get(digits(a.customer_id)) || "NONE") : "", month: month.get(a.customer_id) || "", reportAt: at.get(a.customer_id) || "", settings: settingsOut(a) })) });
   }
   if (path === "/ads/api/gads/credentials") {
     // 운영사 콘솔 '열쇠 칸'의 구글 열쇠, GitHub 에 또 넣지 않아도 되게. 꺼낼 때마다 기록을 남김 (값은 남기지 않음)
@@ -745,6 +763,18 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
       try { target = JSON.parse(x.target || "{}"); } catch { target = {}; }
       return { id: x.id, proposalId: x.proposal_id, op: x.op, label: OPS[x.op] || x.op, name: x.name, target, before: x.before_v, after: x.after_v, doneAt: x.done_at };
     }) });
+  }
+  const mm = path.match(/^\/ads\/api\/gads\/reports\/(\d{10})\/monthly\/([^/]+)$/);
+  if (mm) {
+    if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!validMonth(mm[2])) return jres({ error: "달은 YYYY-MM 형식이어야 합니다." }, 400);
+    if (!(await getAccount(db, mm[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 구글 계정입니다." }, 404);
+    const body = await readJson(request, REPORT_MAX_BYTES);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const v = body.value;
+    if (!v || typeof v !== "object" || v.channel !== "google" || v.month !== mm[2] || !v.totals || !v.period) return jres({ error: "월간 보고서 모양이 맞지 않습니다." }, 400);
+    await saveMonth(db, mm[1], mm[2], v);
+    return jres({ ok: true });
   }
   const m = path.match(/^\/ads\/api\/gads\/reports\/(\d{10})$/);
   if (m) {

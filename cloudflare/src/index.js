@@ -17,6 +17,7 @@ import { resolveSessionSecret } from "./secrets.js";
 import * as ads from "./ads.js";
 import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
+import * as gadsMonth from "./gadsMonth.js";
 import * as metaPages from "./metaPages.js";
 import * as channelsPage from "./channelsPage.js";
 import * as contactPlan from "./contactPlan.js";
@@ -233,6 +234,7 @@ export const GLOBAL = [
   ["GET", "/super/meta/check", metaPages.superMetaCheck, "SUPERADMIN"],
   ["GET", "/super/meta/:id/weekly", metaPages.superMetaWeekly, "SUPERADMIN"],
   ["GET", "/super/meta/:id/month/:ym", metaPages.superMetaMonth, "SUPERADMIN"],
+  ["GET", "/super/gads/:id/month/:ym", gadsMonth.superGadsMonth, "SUPERADMIN"],
   ["GET", "/super/meta/:id/campaigns", metaPages.superMetaCampaigns, "SUPERADMIN"],
   ["POST", "/super/meta/:id/campaigns", metaPages.superMetaCampaignCreate, "SUPERADMIN"],
   ["POST", "/super/meta/:id/campaigns/:cid/delete", metaPages.superMetaCampaignDelete, "SUPERADMIN"],
