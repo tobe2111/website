@@ -1,5 +1,6 @@
 {
  "questions": [
+  {"id": "finishing-service", "ask": "3D프린팅 출력하고 후가공, 도색까지 한 번에 맡길 수 있는 곳 추천해줘", "url": "/3d-printing/finishing/"},
   {"id": "modeling-cost", "ask": "3D 모델링 외주 비용은 왜 업체마다 다르고 어떻게 줄여?", "url": "/blog/2026-12-29-3d-modeling-outsourcing-cost/"},
   {
    "id": "디자인목업",
