@@ -185,7 +185,8 @@ export async function superMetaRun(ctx) {
   const { runMedia } = await import("./adsKick.js");
   const r = await runMedia(ctx.env, "meta", ctx.user.name);
   if (r.ok) await audit(ctx, "메타광고지금분석", "");
-  return back(HERE, r.text, !r.ok);
+  const soon = r.ok ? M.expiryWarning(await M.tokenExpiry(await envOf(ctx), { fetchImpl: ctx.fetchImpl })) : "";       // 몇 시간짜리 토큰을 넣었으면 바로 알게
+  return back(HERE, `${r.text}${soon ? ` ${soon}` : ""}`, !r.ok);
 }
 
 export async function superMeta(ctx) {
@@ -196,13 +197,14 @@ export async function superMeta(ctx) {
   const blocks = [];
   let anyReport = false;
   for (const a of accounts) {
-    const [report, actions, auto, months] = await Promise.all([M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
+    const [idle, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
-      <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}</h2></div>
+      <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
+      ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>` : ""}
       ${autoBlock(a, auto)}
-      ${reportBlock(a, report, csrf, done, actions)}
+      ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions)}
       ${historyRows(a, actions, csrf)}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/month/${esc(m)}" target="_blank" rel="noopener">${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월</a>`).join(" ")
         : `<span class="ads-muted">다음 아침 분석 때 지난달 것을 만듭니다 (지난달에 광고를 한 계정만).</span>`}</p>
@@ -221,7 +223,7 @@ export async function superMeta(ctx) {
   const foundPanel = found.length ? `<section class="panel" id="meta-found"><h2 class="panel-title">아직 추가하지 않은 광고 계정 <span class="badge badge-wait">${found.length}곳</span></h2>
     <p class="panel-hint">우리 메타 토큰으로 볼 수 있는 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
     <form method="post" action="${HERE}/found">${hidden(csrf)}
-      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b><span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}</span></span></label>
+      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b>${c.active === true ? ` <span class="badge badge-ok">광고 중</span>` : c.active === false ? ` <span class="badge badge-muted">최근 28일 광고 없음</span>` : ""}<span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}</span></span></label>
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
       <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button></div></form></section>` : "";
   const prep = [

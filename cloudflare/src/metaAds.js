@@ -54,7 +54,15 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key=?", autoKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?)", autoKey(id), idleKey(id));
+}
+// 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
+// (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
+export const idleKey = (id) => `meta_idle:${digits(id)}`;
+export const saveIdle = (db, id, now = Date.now()) => D.setSetting(db, idleKey(id), new Date(now).toISOString().slice(0, 19).replace("T", " "));
+export async function idleAt(db, id, now = Date.now()) {
+  const v = str(await D.getSetting(db, idleKey(id))), t = Date.parse(`${v.replace(" ", "T")}Z`);
+  return Number.isFinite(t) && now - t < STALE_HOURS * 3600 * 1000 ? v : "";
 }
 // 자동 실행이 분석에 쓰는 설정 (naverads Settings.from_dict 와 같은 이름)
 export const settingsOut = (a) => ({ margin: Number(a.margin), marginConfirmed: Number(a.margin_confirmed) === 1, organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
@@ -64,7 +72,8 @@ export const settingsOut = (a) => ({ margin: Number(a.margin), marginConfirmed: 
 export const META_FOUND_KEY = "meta_found";
 export async function saveFound(db, list, now = Date.now()) {
   const accounts = (Array.isArray(list) ? list : []).slice(0, 100).map((a) => ({ id: digits(a && a.id), name: str(a && a.name).slice(0, 60),
-    status: Number(a && a.status) || 0, currency: str(a && a.currency).slice(0, 5) })).filter((a) => ACCOUNT_RE.test(a.id));
+    status: Number(a && a.status) || 0, currency: str(a && a.currency).slice(0, 5),
+    ...(a && typeof a.active === "boolean" ? { active: a.active } : {}) })).filter((a) => ACCOUNT_RE.test(a.id));
   await D.setSetting(db, META_FOUND_KEY, JSON.stringify({ at: new Date(now).toISOString(), accounts }));
   return accounts;
 }
@@ -72,7 +81,8 @@ export async function saveFound(db, list, now = Date.now()) {
 export async function foundAccounts(db, have) {
   let v = null;
   try { v = JSON.parse((await D.getSetting(db, META_FOUND_KEY)) || "null"); } catch {}
-  return ((v && Array.isArray(v.accounts) && v.accounts) || []).filter((a) => a && ACCOUNT_RE.test(str(a.id)) && a.status === 1 && !have.has(a.id));
+  return ((v && Array.isArray(v.accounts) && v.accounts) || []).filter((a) => a && ACCOUNT_RE.test(str(a.id)) && a.status === 1 && !have.has(a.id))
+    .sort((a, b) => (b.active === true) - (a.active === true));                 // 광고 중인 계정부터
 }
 
 // ---------- 월간 보고서 (계정 · 달마다 한 벌) ----------
@@ -98,6 +108,7 @@ export async function getReport(db, id) {
 export async function saveReport(db, id, report) {
   await D.run(db, `INSERT INTO meta_reports (account_id, json, updated_at) VALUES (?,?,datetime('now'))
     ON CONFLICT(account_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, digits(id), JSON.stringify(report));
+  await D.run(db, "DELETE FROM settings WHERE key=?", idleKey(id));        // 다시 광고를 시작함
 }
 const budgetOf = (v) => (v && typeof v === "object" && Number.isInteger(Number(v.daily_budget)) && Number(v.daily_budget) > 0 ? Number(v.daily_budget) : null);
 export function checkReport(v) {
@@ -166,6 +177,21 @@ async function graphWith(env, token, method, path, params = {}, opts = {}) {
   if (!r.ok || j.error) throw new MetaError((j.error && j.error.code) || r.status, (j.error && (j.error.error_user_msg || j.error.message)) || `HTTP ${r.status}`, j.error && j.error.error_subcode);
   return j;
 }
+// 토큰이 언제 끝나나 (읽기만): { never } 만료 없음 · { at } 끝나는 시각 · null 알 수 없음 (앱 담당자의 토큰이 아니면 메타가 알려 주지 않음)
+// 토큰 값이 주소에 남지 않게 본문으로 보냄 (method=get 이라 메타는 읽기로 처리)
+export const TOKEN_WARN_DAYS = 7;
+export async function tokenExpiry(env, opts = {}) {
+  try {
+    const d = (await graph(env, "POST", "debug_token", { method: "get", input_token: str(env.META_ACCESS_TOKEN) }, opts)).data;
+    if (!d || d.expires_at == null || !Number.isFinite(Number(d.expires_at))) return null;
+    return Number(d.expires_at) === 0 ? { never: true } : { at: Number(d.expires_at) * 1000 };
+  } catch { return null; }
+}
+export function expiryWarning(x, now = Date.now()) {
+  if (!x || !x.at || x.at - now > TOKEN_WARN_DAYS * DAY) return "";
+  const h = Math.floor((x.at - now) / 3600e3), when = new Date(x.at + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
+  return `메타 토큰이 ${h < 1 ? "곧" : h < 48 ? `${h}시간 뒤` : `${Math.floor(h / 24)}일 뒤`}(${when}) 끝납니다. 끝나면 매일 아침 분석이 멈춥니다. 메타의 액세스 토큰 디버거에서 '액세스 토큰 연장'을 눌러 받은 새 토큰을 설정 · 보안 → 열쇠 칸에 넣어 주세요.`;
+}
 // 토큰이 볼 수 있는 광고 계정 (읽기만, 100개까지)
 export async function discoverAccounts(env, opts = {}) {
   if (missingKeys(env).length) return { error: "메타 토큰이 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
@@ -191,6 +217,9 @@ export async function checkConnection(env, db, opts = {}, now = Date.now()) {
     const info = ` 넣은 토큰 길이 ${str(env.META_ACCESS_TOKEN).length}자, 앱 시크릿 ${str(env.META_APP_SECRET) ? "있음" : "없음"}.`;
     return fail(`토큰으로 메타에 들어가지 못했습니다: ${hintOf(e)}${info}`);
   }
+  const exp = await tokenExpiry(env, opts), soon = expiryWarning(exp, now);
+  if (soon) steps.push({ ok: false, text: soon });
+  else if (exp) steps.push({ ok: true, text: exp.never ? "토큰 만료일 없음: 다시 넣지 않아도 됩니다." : `토큰은 ${new Date(exp.at + 9 * 3600e3).toISOString().slice(0, 10)}까지 쓸 수 있습니다. 끝나기 ${TOKEN_WARN_DAYS}일 전부터 메일로 알려 드립니다.` });
   if (!str(env.META_APP_SECRET)) steps.push({ ok: true, warn: true, text: "앱 시크릿(META_APP_SECRET)이 없습니다. 없어도 되지만 넣으면 토큰이 새도 남이 쓰기 어려워집니다." });
   try {
     const j = await graph(env, "GET", "me/permissions", {}, opts);
@@ -209,7 +238,9 @@ export async function checkConnection(env, db, opts = {}, now = Date.now()) {
       const rep = await getReport(db, a.account_id);
       const gen = Date.parse((rep && rep.generatedAt) || "");
       const fresh = Number.isFinite(gen) && now - gen < STALE_HOURS * 3600 * 1000;
-      if (st && st !== 1) steps.push({ ok: false, text: `${name}: 계정 상태가 '${ACCT_STATUS[st] || st}' 입니다. 메타 광고 관리자에서 먼저 풀어 주세요.` });
+      const idle = !fresh && !(st && st !== 1) && await idleAt(db, a.account_id, now);
+      if (idle) steps.push({ ok: true, text: `${name}: 접근 가능, 최근 28일 광고가 없어 쉬는 중입니다. 광고를 시작하면 다음 아침부터 분석합니다.` });
+      else if (st && st !== 1) steps.push({ ok: false, text: `${name}: 계정 상태가 '${ACCT_STATUS[st] || st}' 입니다. 메타 광고 관리자에서 먼저 풀어 주세요.` });
       else steps.push({ ok: true, warn: !fresh, text: `${name}: 접근 가능${fresh ? ", 오늘 분석 있음" : ", 아직 오늘 분석이 안 올라옴 (내일 아침 자동 실행 뒤 확인)"}` });
     } catch (e) { steps.push({ ok: false, text: `${name}: 이 토큰으로 계정을 읽지 못했습니다. 비즈니스 설정에서 시스템 사용자에게 이 광고 계정을 배정해 주세요. (${hintOf(e)})` }); }
   }
@@ -352,10 +383,12 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const rows = await listAccounts(db);
     const at = new Map((await D.all(db, "SELECT account_id, updated_at FROM meta_reports")).map((r) => [r.account_id, r.updated_at]));     // 예비 실행이 오늘 끝난 계정을 건너뛰게
+    const idle = new Map((await D.all(db, "SELECT key, value FROM settings WHERE key LIKE 'meta_idle:%'")).map((r) => [r.key, r.value]));      // 쉬는 계정도 오늘 봤으면 다시 안 봄
     // 지난달 보고서가 이미 있는지. 그 뒤에 계정 설정(마진율 등)을 고쳤으면 없는 것으로 알려 새 설정으로 다시 만들게
     const month = new Map((await D.all(db, `SELECT m.account_id, MAX(m.month) AS m FROM meta_monthly m JOIN meta_accounts a ON a.account_id=m.account_id
       WHERE m.updated_at >= a.updated_at GROUP BY m.account_id`)).map((r) => [r.account_id, r.m]));
-    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, month: month.get(a.account_id) || "", reportAt: at.get(a.account_id) || "", settings: settingsOut(a) })) });
+    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, month: month.get(a.account_id) || "",
+      reportAt: [at.get(a.account_id) || "", idle.get(idleKey(a.account_id)) || ""].sort()[1], settings: settingsOut(a) })) });
   }
   if (path === "/ads/api/meta/found") {
     if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -394,6 +427,13 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     const v = body.value;
     if (!v || typeof v !== "object" || v.channel !== "meta" || v.month !== mm[2] || !v.totals || !v.period) return jres({ error: "월간 보고서 모양이 맞지 않습니다." }, 400);
     await saveMonth(db, mm[1], mm[2], v);
+    return jres({ ok: true });
+  }
+  const mi = path.match(/^\/ads\/api\/meta\/reports\/(\d{5,20})\/idle$/);
+  if (mi) {
+    if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getAccount(db, mi[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 메타 계정입니다." }, 404);
+    await saveIdle(db, mi[1]);
     return jres({ ok: true });
   }
   const m = path.match(/^\/ads\/api\/meta\/reports\/(\d{5,20})$/);
@@ -438,13 +478,18 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
     const env2 = await withStoredKeys(env, db, db).catch(() => env);
     if (missingKeys(env2).length) out.problems.push("메타 토큰이 없어 매일 아침 분석이 멈춰 있습니다. 설정 · 보안 → 열쇠 칸에 META_ACCESS_TOKEN 을 넣어 주세요.");
     else {
-      try { await graph(env2, "GET", "me", { fields: "id" }, opts); }
+      try {
+        await graph(env2, "GET", "me", { fields: "id" }, opts);
+        const soon = expiryWarning(await tokenExpiry(env2, opts), now);
+        if (soon) out.problems.push(soon);
+      }
       catch (e) { out.problems.push(`메타 연결이 끊겼습니다: ${hintOf(e)}`); }
     }
     const stale = [];
     for (const a of accounts) {
       const added = Date.parse(String(a.created_at || "").replace(" ", "T") + "Z");
       if (Number.isFinite(added) && now - added < STALE_HOURS * 3600 * 1000) continue;   // 어제 넣은 계정은 내일부터
+      if (await idleAt(db, a.account_id, now)) continue;                                  // 광고를 쉬는 계정은 고장이 아님
       const rep = await getReport(db, a.account_id);
       const gen = Date.parse((rep && rep.generatedAt) || "");
       if (!Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) stale.push(a.name || `act_${a.account_id}`);

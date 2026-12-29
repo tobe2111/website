@@ -348,7 +348,7 @@ test("메타 연결 확인: 토큰 · 권한 · 계정 접근을 읽기만 해�
     assert.match(h, /앱 시크릿/);
     assert.match(h, /결제 문제/);
     assert.match(h, /확인 필요/);
-    assert.ok(seen.every((x) => x[0] === "GET"), "읽기만");
+    assert.ok(seen.every((x) => x[0] === "GET" || x[1].endsWith("/debug_token")), "읽기만 (만료일 묻기는 토큰이 주소에 남지 않게 본문으로)");
     perms = [{ permission: "ads_read", status: "granted" }, { permission: "ads_management", status: "declined" }];
     const h2 = await (await f("/super/meta/check", { headers: { cookie: jar } })).text();
     assert.match(h2, /광고 읽기 권한만/);
@@ -543,4 +543,53 @@ test("전문가 진단 · 월간 보고서: 올리기 → 콘솔 → 인쇄 화�
   assert.match(msgOf(await f(`/super/meta/${ID}/month/2026-09`, { headers: { cookie: jar } })), /아직 없습니다/);
   await post(`/super/meta/account/${ID}/delete`, {});
   assert.equal(await M.getMonth(db, ID, "2026-11"), null);
+});
+
+test("광고 쉬는 계정: 고장 알림 · 다시 깨우기에서 빠지고, 화면에 쉬는 중으로 보임", async () => {
+  const { getSetting, setSetting } = await import("../src/db.js"), { kickAds, mediaRunState, mediaRunKey } = await import("../src/adsKick.js");
+  const db = env.DB, ID = "8880003", auth = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+  const idle = (id, h = auth) => f(`/ads/api/meta/reports/${id}/idle`, { method: "PUT", headers: h, body: "{}" });
+  await D.run(db, "UPDATE meta_accounts SET managed=0");
+  await D.run(db, "DELETE FROM meta_reports");                                    // 앞 시험이 방금 올린 리포트
+  await post("/super/meta/account", { account_id: ID, name: "쉬는가게", margin: "", vat: "1", managed: "1" });
+  await D.run(db, "UPDATE meta_accounts SET created_at='2026-01-01 00:00:00' WHERE account_id=?", ID);
+  assert.equal((await idle(ID, {})).status, 401);
+  assert.equal((await idle("9999999")).status, 404);
+  const env2 = { ...env, META_ACCESS_TOKEN: "EAAB" + "x".repeat(60) };
+  const fx = (exp) => async (u, init) => { const p = new URL(String(u)); assert.doesNotMatch(p.search, /EAAB/, "토큰은 주소에 넣지 않음");
+    return new Response(JSON.stringify(p.pathname.endsWith("/debug_token") ? { data: { expires_at: exp } } : { id: "1" }), { status: 200 }); };
+  const mails = [], send = async (m) => { mails.push(m); return { sent: true }; };
+  const now = Date.parse("2026-12-20T01:00:00Z");
+  const watch = async (exp, at = now) => { await setSetting(db, M.META_WATCH_KEY, ""); return (await M.watchMeta(env2, at, send, { fetchImpl: fx(exp) })).problems; };
+  assert.match((await watch(0))[0], /안 올라온 계정 1곳: 쉬는가게/);
+  await M.saveIdle(db, ID, now - 2 * 3600e3);
+  assert.deepEqual(await watch(0), [], "쉬는 계정은 고장이 아님");
+  assert.equal((await watch(0, now + 48 * 3600e3)).length, 1, "하루 넘게 소식이 없으면 다시 알림");
+  // 만료 예고: 7일 안이면 알리고, 넉넉하면 조용히
+  assert.match((await watch(now / 1000 + 3 * 86400 + 60))[0], /3일 뒤\(12-23 10:01\) 끝납니다/);
+  assert.deepEqual(await watch(now / 1000 + 50 * 86400), []);
+  assert.match(M.expiryWarning({ at: now + 90 * 60e3 }, now), /1시간 뒤/);
+  // 방금 확인됨 → 화면 · 자동 실행 목록 · 다시 깨우기
+  await setSetting(db, mediaRunKey("meta"), JSON.stringify({ at: new Date(Date.now() - 60e3).toISOString() }));
+  assert.equal((await idle(ID)).status, 200);
+  assert.equal((await mediaRunState(db, "meta")).state, "idle");
+  const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
+  const block = page.split(`id="m-${ID}"`)[1].split("</section>")[0];
+  assert.match(block, /광고 쉬는 중/); assert.match(block, /고장이 아니며/); assert.doesNotMatch(block, /아직 리포트가 없습니다/);
+  const acc = (await (await f("/ads/api/meta/accounts", { headers: auth })).json()).accounts.find((a) => a.accountId === ID);
+  assert.match(acc.reportAt, /^20\d\d-/, "예비 실행이 오늘 또 보지 않게");
+  const kicked = async (at) => { const hit = []; await setSetting(db, "ads_kick_state", "");
+    await kickAds({ ...env, GITHUB_ACTIONS_TOKEN: "t".repeat(40) }, at, async (u) => { hit.push(String(u)); return new Response(null, { status: 204 }); }); return hit.some((u) => u.includes("meta-ads.yml")); };
+  await M.saveIdle(db, ID, Date.parse("2026-12-20T22:55:00Z"));                      // 12-21 07:55 KST
+  assert.equal(await kicked(Date.parse("2026-12-20T23:30:00Z")), false, "오늘 봤으면 다시 깨우지 않음");
+  assert.equal(await kicked(Date.parse("2026-12-21T23:30:00Z")), true, "다음 날은 다시 봄");
+  // 광고를 다시 시작해 리포트가 오면 쉬는 표시는 사라짐
+  assert.equal((await put(ID, REPORT())).status, 200);
+  assert.equal(await getSetting(db, M.idleKey(ID)) || "", "");
+  // 찾은 계정: 광고 중인 곳을 먼저, 표시와 함께
+  await M.saveFound(db, [{ id: "6670001", name: "조용한가게", status: 1, active: false }, { id: "6670002", name: "바쁜가게", status: 1, active: true }, { id: "6670003", name: "모르는가게", status: 1 }]);
+  const h = (await (await f("/super/meta", { headers: { cookie: jar } })).text()).split('id="meta-found"')[1].split("</section>")[0];
+  assert.ok(h.indexOf("바쁜가게") < h.indexOf("조용한가게"));
+  assert.match(h, /바쁜가게<\/b> <span class="badge badge-ok">광고 중/); assert.match(h, /조용한가게<\/b> <span class="badge badge-muted">최근 28일 광고 없음/);
+  await M.saveFound(db, []);
 });
