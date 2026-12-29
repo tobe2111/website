@@ -18,7 +18,7 @@
     <div class="tl__order" data-order-out hidden></div>
   </div>
 </section>
-<style>.p3rvf{margin-top:28px;padding-top:22px;border-top:1px solid var(--line)}.p3rvf form{display:grid;gap:12px;max-width:560px}.p3rvf fieldset{border:1px solid var(--line-2);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px}.p3rvf legend{padding:0 4px;font-weight:600}.p3rvf fieldset span{color:#b7791f;letter-spacing:1px}.p3rvf label{display:grid;gap:6px}.p3rvf .p3rvf__ok,.p3rvf fieldset label{display:flex;gap:8px;align-items:flex-start}.p3rvf textarea{width:100%}</style>
+<style>.p3rvf{margin-top:28px;padding-top:22px;border-top:1px solid var(--line)}.p3rvf form{display:grid;gap:18px;max-width:560px}.p3rvf label{display:grid;gap:6px}.p3rvf fieldset{margin:0;padding:0;border:0;display:grid}.p3rvf legend{padding:0;margin-bottom:4px;font-size:14px;font-weight:600}.p3rvf fieldset span{color:#b7791f;letter-spacing:1px}.p3rvf fieldset label,.p3rvf .p3rvf__ok{display:flex;align-items:center;gap:10px;min-height:40px}.p3rvf .p3rvf__ok{align-items:flex-start;line-height:1.6}.p3rvf input[type=radio],.p3rvf input[type=checkbox]{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}.p3rvf .p3rvf__ok input{margin-top:2px}.p3rvf textarea{width:100%;padding:12px;border:1px solid var(--line-2);border-radius:var(--r);background:#fff;font:inherit;font-size:16px;line-height:1.6;resize:vertical}.p3rvf .btn{justify-self:start}</style>
 <script>
 (() => {
   const f = document.querySelector("[data-order]"), out = document.querySelector("[data-order-out]"), msg = document.querySelector("[data-order-msg]");
@@ -33,7 +33,7 @@
     msg.textContent = "";
     out.textContent = "";
     const h = document.createElement("h2"); h.className = "h3"; h.textContent = `${j.no} · 지금 단계: ${j.label}`; out.appendChild(h);
-    const ol = document.createElement("ol"); ol.className = "tl__steps-bar";
+    const ol = document.createElement("ol"); ol.className = "tl__steps-bar" + (j.steps.length === 6 ? " tl__steps-bar--6" : "");
     j.steps.forEach((s, i) => { const li = document.createElement("li"); li.textContent = s; if (j.step >= 0 && i <= j.step) li.className = "is-done"; if (i === j.step) li.setAttribute("aria-current", "step"); ol.appendChild(li); });
     out.appendChild(ol);
     const dl = document.createElement("dl"); dl.className = "tl__info";
@@ -43,9 +43,10 @@
     for (const [k, v] of rows) { const d = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.appendChild(d); }
     out.appendChild(dl);
     const p = document.createElement("p"); p.className = "tl__small";
-    if (j.intl && j.intl.url) { const a = document.createElement("a"); a.href = j.intl.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "국제 배송 조회하기"; a.style.marginRight = "8px"; out.appendChild(a); }
-    if (j.ship && j.ship.url) { const a = document.createElement("a"); a.href = j.ship.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "배송 조회하기"; out.appendChild(a); }
-    const a2 = document.createElement("a"); a2.href = j.quote; a2.className = "btn btn--ghost"; a2.textContent = "견적서 보기"; a2.style.marginLeft = "8px"; out.appendChild(a2);
+    const btns = document.createElement("div"); btns.className = "tl__btns";
+    if (j.intl && j.intl.url) { const a = document.createElement("a"); a.href = j.intl.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "국제 배송 조회하기"; btns.appendChild(a); }
+    if (j.ship && j.ship.url) { const a = document.createElement("a"); a.href = j.ship.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "배송 조회하기"; btns.appendChild(a); }
+    const a2 = document.createElement("a"); a2.href = j.quote; a2.className = "btn btn--ghost"; a2.textContent = "견적서 보기"; btns.appendChild(a2); out.appendChild(btns);
     p.textContent = (j.ext ? "해외 공장에서 만드는 주문은 보통 10~18일 걸립니다(국제 배송 · 통관 포함). " : "") + "궁금한 점은 카카오톡이나 전화로 견적 번호와 함께 알려 주세요."; out.appendChild(p);
     if (j.rv) review(j.rv, { no: j.no, phone: f.phone.value });
     out.hidden = false;
