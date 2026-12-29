@@ -111,7 +111,7 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
       const items = [...kw.values()].filter((k) => k.on).map((k) => {
         const old = k.days.filter((x) => x.t <= since && x.t > since - 28 * DAY);
         const l = k.days.filter((x) => x.t > since), clk = Math.round(sum(l, "clk")), cost = sum(l, "cost"), conv = sum(l, "conv");
-        return { id: k.id, name: k.name, ...(!conv && sum(old, "conv") ? { soldBefore: true } : {}), campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, clk, imp: clk * 30, cost, conv, sales: mode === "leads" ? 0 : conv * 60000, profit: 0, ...(mode === "leads" ? { leads: conv } : {}),
+        return { id: k.id, name: k.name, ...(!conv && sum(old, "conv") ? { soldBefore: true } : {}), campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, bid: k.bid, useGroupBid: k.follow, clk, imp: clk * 30, cost, conv, sales: mode === "leads" ? 0 : conv * 60000, profit: 0, ...(mode === "leads" ? { leads: conv } : {}),
           rank: k.bid > 900 ? 1.5 : 3, verdict: verdictOf(k, clk, conv, cost) };
       });
       const l = total.slice(-28);
@@ -441,4 +441,42 @@ test("여러 상황을 섞은 12주 (네이버 장애 · 충전금 · 추적 끊
       assert.ok(!k || !k.days.some((y) => y.t < at && y.t > at - 54 * DAY && y.conv), `${tag} ${d.d}일째 팔린 ${v.name} 을 끔`);
     }
   }
+});
+
+test("사람이 네이버에서 직접 고친 것은 AI 가 새로 넣은 키워드 · 한 번도 안 건드린 키워드도 4주 동안 그대로 둠", async () => {
+  const at = 30, hit = [];
+  const { log } = await runWeeks({ days: 70, copy: true, human: (d, kw) => {
+    if (d !== at) return;
+    const on = [...kw.values()].filter((x) => x.on), is = (k) => /^후보/.test(k.name);
+    for (const k of [...on.filter(is).slice(0, 3), ...on.filter((x) => !is(x)).slice(0, 3)]) { k.bid = Math.round(k.bid * 1.4 / 10) * 10; hit.push(k.name); }
+  } });
+  assert.ok(hit.some((n) => /^후보/.test(n)) && hit.some((n) => !/^후보/.test(n)), hit.join());
+  for (const d of log) if (d.d > at && d.d - at < 27) for (const x of Object.values(d.out).flatMap((v) => v.done || []))
+    assert.ok(!hit.includes(x.name), `사람이 ${at}일째 올린 ${x.name} 을 ${d.d}일째 ${x.op}`);
+  assert.ok(log.some((d) => d.d > at && Object.values(d.out).some((v) => (v.done || []).length)), "나머지 일은 계속함");
+});
+
+test("한 번 시험하고 끈 키워드를 사람이 지워도 다시 시험하지 않음", async () => {
+  const gone = [];
+  const { log } = await runWeeks({ days: 84, human: (d, kw) => {
+    if (d < 40) return;
+    for (const k of [...kw.values()]) if (/^후보/.test(k.name) && !k.on) { gone.push([d, k.name]); kw.delete(k.id); }
+  } });
+  assert.ok(gone.length, "끈 시험이 있어야 함");
+  for (const [at, name] of gone) assert.ok(!log.some((d) => d.d >= at && Object.values(d.out).flatMap((v) => v.done || []).some((x) => x.op === "add_keyword" && x.name === name)), `${name} 을 다시 등록`);
+});
+
+test("전환 추적이 오래 끊겨 쉬는 동안에도 응답이 끊긴 등록을 확인해 번호를 적음", async () => {
+  let id = 0, was = "";
+  const { env } = await runWeeks({ days: 50, mode: "profit", broken: [10, 999], onDay: async (d, db) => {
+    if (d !== 40) return;      // 추적이 끊긴 지 한 달, 판단을 모두 쉬는 중
+    const a = await D.first(db, "SELECT id, apply_json FROM ads_actions WHERE op='add_keyword' AND applied=1 AND undone_at='' ORDER BY id DESC");
+    const ap = JSON.parse(a.apply_json);
+    id = a.id; was = ap.objId;
+    await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, objId: "", status: "uncertain" }), id);
+  } });
+  const ap = JSON.parse((await D.first(env.DB, "SELECT apply_json FROM ads_actions WHERE id=?", id)).apply_json);
+  assert.ok(was);
+  assert.equal(ap.objId, was);
+  assert.equal(ap.status, "settled");
 });
