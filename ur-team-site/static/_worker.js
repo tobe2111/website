@@ -1518,17 +1518,35 @@ async function mailDrafts(kv, b) {
   if (JSON.stringify(next) !== was) await kv.put("mailead:drafts", JSON.stringify(next));
   return QJ({ ok: true, want });
 }
+// Gmail 초안의 링크는 https://www.google.com/url?q=<원래 주소>&source=gmail&… 로 감싸여 온다 → q 가 https 로 시작할 때만 원래 주소로 되돌린다. "주소 <같은 주소>"가 되면 하나만 남긴다. 나머지 글은 그대로.
+// 불러올 때(mailDraftOf)와 보낼 때(leadMailQueue) 두 번 한다. 저장된 초안(mailead:drafts)과 Gmail 의 초안은 바꾸지 않는다.
+function unGoogle(text) {
+  const one = (s) => { // 감싼 주소 하나 → 원래 주소. 뒤에 붙은 문장 부호 · 조사는 남긴다. 풀 수 없으면 null
+    const m = s.match(/[?&](?:amp;)?q=([^&#]*)/i); if (!m || !/^https?:\/\/(?:www\.)?google\.com\/url\?/i.test(s)) return null;
+    const last = m.index + m[0].length === s.length, tail = (s.match(last ? /[)\].,;!?']+$/ : /(?:[^\x00-\x7f]|[)\].,;!?'])+$/) || [""])[0];
+    let u; try { u = decodeURIComponent(last && tail ? m[1].slice(0, -tail.length) : m[1]); } catch { return null; }
+    if (!/^https:\/\/[^/\s]/i.test(u)) return null; u = u.replace(/[\s<>"]/g, encodeURIComponent); const in2 = one(u);
+    return in2 ? [in2[0] + in2[1], tail] : [u, tail]; };
+  const key = (u) => { let k = u; try { k = decodeURIComponent(u); } catch { /* 그대로 */ } return k.replace(/^https?:\/\//i, "").replace(/\/+$/, ""); };
+  let out = "", at = 0; text = String(text);
+  for (const m of text.matchAll(/(<)?(https?:\/\/(?:www\.)?google\.com\/url\?[^\s<>"]+)(>)?/gi)) {
+    const r = one(m[2]), box = m[1] && m[3]; out += text.slice(at, m.index); at = m.index + m[0].length;
+    if (!r) { out += m[0]; continue; }
+    const see = box ? out.slice(-2100).match(/(\S+)([ \t]*\n?[ \t]*)$/) : null, a = see && see[1].match(/(?:https?:\/\/|(?<![\w.-])[\w-][\w.-]*\.[a-z]{2,}).*$/i); // 바로 앞에 보이는 주소
+    if (a && key(a[0]) === key(r[0])) out = out.slice(0, -(a[0].length + see[2].length)) + r[0]; else out += (m[1] || "") + r[0] + r[1] + (m[3] || ""); }
+  return out + text.slice(at);
+}
 // 한 문의에 띄울 초안: 우리 마지막 답장보다 뒤에 쓴 것이 딱 하나일 때만 글을 준다. 여럿이면 many, 답장보다 옛 것이면 old, 참조가 있으면 cc 로 알리기만
 function mailDraftOf(all, L, id) {
   const out = leadIO(L).said, a = Object.entries(all || {}).filter(([, x]) => x.lead === id && (x.cc || typeof x.body === "string")), live = a.filter(([, x]) => x.at > out);
   if (!live.length) return a.length ? { old: Math.max(...a.map(([, x]) => x.at)) } : undefined;
   if (live.length > 1) return { many: live.length }; const [did, x] = live[0]; if (x.cc) return { cc: 1, at: x.at }; if (x.long) return { long: 1, at: x.at }; if (x.body.length < 5 && !(x.files || []).length) return undefined;
-  return { id: did, mid: x.mid, at: x.at, t: x.body, s: x.subject, files: x.files || [], inl: x.inl || 0, rich: x.rich || 0, ...(x.nw ? { nw: 1 } : {}), ...(out && out > leadIO(L).in ? { fu: 1 } : {}) }; // fu = 마지막 말이 우리 것인데 그 뒤에 쓴 초안 = 다시 여쭙는 글
+  return { id: did, mid: x.mid, at: x.at, t: unGoogle(x.body), s: x.subject, files: x.files || [], inl: x.inl || 0, rich: x.rich || 0, ...(x.nw ? { nw: 1 } : {}), ...(out && out > leadIO(L).in ? { fu: 1 } : {}) }; // fu = 마지막 말이 우리 것인데 그 뒤에 쓴 초안 = 다시 여쭙는 글
 }
 // 손님의 마지막 말 뒤에 우리가 이미 답한 때 (없으면 0). 보내기 전에 한 번 더 확인하는 기준
 const mailSaid = (L) => { const t = leadIO(L), at = Math.max(t.said, L.ansAt || 0); return at > t.in ? at : 0; };
 async function leadMailQueue(kv, id, L, m, who, now = Date.now()) {
-  const to = String(L.email || "").trim().toLowerCase(), body = String(m.body || "").replace(/\r/g, "").trim().slice(0, 8000), subject = String(m.subject || "").replace(/\s+/g, " ").trim().slice(0, 150) || "유어팀입니다. 문의 주신 내용 답변드립니다";
+  const to = String(L.email || "").trim().toLowerCase(), body = unGoogle(String(m.body || "").replace(/\r/g, "").slice(0, 40000)).trim().slice(0, 8000), subject = String(m.subject || "").replace(/\s+/g, " ").trim().slice(0, 150) || "유어팀입니다. 문의 주신 내용 답변드립니다";
   if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(to)) return J({ error: "email" });
   if (body.length < 5) return J({ error: "short" });
   if (/\[[^\]\n]*\/[^\]\n]*\]/.test(subject + "\n" + body)) return J({ error: "blank" }); // '[별도/포함]' 처럼 고르지 않은 빈칸이 남은 글
