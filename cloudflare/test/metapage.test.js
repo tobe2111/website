@@ -402,7 +402,7 @@ test("찾은 광고 계정: 자동 실행이 알려 준 목록에서 골라 추�
 });
 
 test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금액 안에서만 올리고, 안전 기준에 걸리면 남김", async () => {
-  const db = env.DB, ID = "8880001", keys = { META_ACCESS_TOKEN: "EAAB" + "x".repeat(60) };
+  const db = env.DB, ID = "8880001", keys = { META_ACCESS_TOKEN: "EAAB" + "x".repeat(60), IGNORE_HOLIDAY_TODAY: "1" };
   const { AUTOPILOT_PAUSE_KEY } = A;
   const form = { account_id: ID, name: "자동가게", margin: "40", managed: "1", vat: "1" };
   await post("/super/meta/account", form);
@@ -422,7 +422,7 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
     writes.push([last, Object.fromEntries(new URLSearchParams(init.body))]);
     return new Response(JSON.stringify({ success: true }));
   };
-  const go = async (r) => { writes = []; return M.autoApply(keys, db, await acct(), r, { fetchImpl }); };
+  const go = async (r, today) => { writes = []; return M.autoApply(today ? { ...keys, IGNORE_HOLIDAY_TODAY: "" } : keys, db, await acct(), r, { fetchImpl, today }); };
   const reset = () => db.prepare("DELETE FROM meta_actions WHERE account_id=?").bind(ID).run();
   budgets = { 70001: 10000, 70002: 20000, 70003: 30000 };
   const plan = [bud("70002", "잘됨", 20000, 24000), bud("70003", "잘됨2", 30000, 36000), off("70001", "손해")];
@@ -445,6 +445,13 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
   r = await go(rep([...plan, bud("70004", "잘됨3", 5000, 6000)]));
   assert.deepEqual(writes, [["70001", { status: "PAUSED" }], ["70002", { daily_budget: "24000" }], ["70003", { daily_budget: "36000" }]]);
   assert.match(r.held[0].why, /오늘 줄인 금액보다/);
+  // 설 앞뒤는 통째로 쉬고, 그 뒤 4주는 끄기만 쉼 (줄이기는 계속)
+  await reset();
+  r = await go(rep(plan), "2027-02-07"); assert.match(r.stop, /설날 앞뒤라/); assert.equal(writes.length, 0);
+  r = await go(rep([off("70001", "손해"), bud("70003", "덜됨", 30000, 24000)]), "2027-02-20");
+  assert.equal(r.stop, ""); assert.deepEqual(writes, [["70003", { daily_budget: "24000" }]]); assert.match(r.held[0].why, /설날 뒤 4주/);
+  await reset();
+  await go(rep(plan));
   // 같은 대상은 7일 안에 다시 안 건드림, 사람이 되돌린 것도 안 건드림
   r = await go(rep([bud("70003", "잘됨2", 30000, 24000)]));
   assert.match(r.held[0].why, /7일이 안 됨/);

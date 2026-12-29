@@ -822,7 +822,7 @@ test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주(손해 줄�
   assert.equal(A.holidayFreeze("2027-09-25"), "");
   await D.run(env.DB, "UPDATE ads_clients SET autopilot_on_at='2026-01-01' WHERE customer_id='5040'");
   c = await A.getClient(env.DB, "5040");
-  assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2027-02-07")).skipped, /설날/);
+  assert.match((await runAP({ ...envKeys, IGNORE_HOLIDAY_TODAY: "" }, env.DB, c, "bids", {}, "2027-02-07")).skipped, /설날/);
   // 업체명 키워드는 손해로 판정돼도 자동으로 끄지 않음
   assert.equal(A.isBrandKeyword("유어팀 텀블러", c), true);
   assert.equal(A.isBrandKeyword("텀블러", c), false);

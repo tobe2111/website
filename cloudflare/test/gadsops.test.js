@@ -257,6 +257,7 @@ test("자동 적용: 켠 계정에서 'auto' 표시된 제외 키워드만, 하�
   await env.DB.prepare("UPDATE gads_accounts SET auto_apply=0 WHERE customer_id=?").bind(CID).run();
   assert.deepEqual(await G.autoApply(keys, env.DB, await acct(), rep, o), []);
   await env.DB.prepare("UPDATE gads_accounts SET auto_apply=1 WHERE customer_id=?").bind(CID).run();
+  assert.deepEqual(await G.autoApply({ ...keys, IGNORE_HOLIDAY_TODAY: "" }, env.DB, await acct(), rep, { ...o, today: "2027-09-15" }), [], "추석 앞뒤는 쉼");
   const out = await G.autoApply(keys, env.DB, await acct(), rep, o);
   assert.equal(out.filter((x) => x.applied).length, 5);
   assert.deepEqual(st.negs.map((x) => x.text), ["t0", "t1", "t2", "t3", "t4"]);

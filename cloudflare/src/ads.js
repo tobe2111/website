@@ -2360,6 +2360,12 @@ export function holidayFreeze(today = kstToday()) {
   const h = BIG_HOLIDAYS.find(([, a, b]) => t >= dayNum(a) - 2 && t <= dayNum(b) + 4);
   return h ? h[0] : "";
 }
+// 자동 운영이 명절 때문에 쉴지 (네이버 · 구글 · 메타 같은 규칙). stop: 통째로 쉬는 까닭, tail: 판단 기간에 연휴가 남아 있는 명절 이름
+export function holidayRest(env, today = kstToday()) {
+  if (env && env.IGNORE_HOLIDAY_TODAY && today === kstToday()) return { stop: "", tail: "" };
+  const h = holidayFreeze(today);
+  return { stop: h ? `${h} 앞뒤라 자동 운영은 쉼 (연휴 데이터로는 좋고 나쁨을 가를 수 없음)` : "", tail: holidayTail(today) };
+}
 // from ~ to 사이에 명절(쉬는 기간)이 며칠 끼었는가, 시험 기간을 '보통 날'로만 셀 때
 export function holidayDays(from, to = kstToday()) {
   const a0 = dayNum(from), b0 = dayNum(to);
@@ -2820,12 +2826,10 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   }
   // 설날 · 추석 앞뒤엔 손님 흐름이 크게 흔들려 평소 기준 판단이 틀어짐, 광고비가 움직이는 조치는 쉼
   // 시험(IGNORE_HOLIDAY_TODAY)은 '오늘'이 명절이어도 평소처럼 돌게: 안 그러면 명절 앞뒤 한 달 동안 시험이 깨져 배포가 막힘. 날짜를 정해 부르면 그대로 봄
-  const plainDay = !!env.IGNORE_HOLIDAY_TODAY && today === kstToday();
-  const hol = plainDay ? "" : holidayFreeze(today);
-  if (hol) return { ok: true, skipped: `${hol} 앞뒤라 자동 운영은 쉼 (연휴 데이터로는 좋고 나쁨을 가를 수 없음)`, done: [] };
+  const { stop: hol, tail: holTail } = holidayRest(env, today);
+  if (hol) return { ok: true, skipped: hol, done: [] };
   // 연휴가 끝나도 판단 기간(28일)에 연휴의 출렁임이 남아 있는 동안은 '끄기'와 '역효과 되돌리기'를 하지 않음
   // (손님이 빠진 연휴 탓에 멀쩡한 키워드가 손해처럼 · 좋은 조치가 역효과처럼 보임). 입찰가는 ±30% 안이라 계속.
-  const holTail = plainDay ? "" : holidayTail(today);
   if (holTail && task === "undo") return { ok: true, skipped: `${holTail} 뒤 4주는 '역효과'를 연휴 탓과 가르기 어려워 되돌리지 않음`, done: [] };
   if (holTail && task === "abtest") return { ok: true, skipped: `${holTail} 뒤 4주는 문구 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)`, done: [] };
   opts = await withCreds(env, client, opts);

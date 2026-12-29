@@ -74,7 +74,7 @@ function settingsForm(a, csrf) {
     </div>
     <label class="check"><input type="checkbox" name="vat" value="1"${a && a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더해 계산</label>
     <input type="hidden" name="_auto_form" value="1" />
-    <label class="check"><input type="checkbox" name="auto_apply" value="1"${a && Number(a.auto_apply) === 1 ? " checked" : ""} /> 위험 낮은 제안은 자동 적용 <small>돈만 쓰고 구매 0건인 검색어 제외만, 하루 ${G.AUTO_MAX_PER_DAY}건까지. 기록에 '${G.AUTO_BY}'으로 남고 ${G.UNDO_DAYS}일 안에 되돌릴 수 있음</small></label>
+    <label class="check"><input type="checkbox" name="auto_apply" value="1"${a && Number(a.auto_apply) === 1 ? " checked" : ""} /> 위험 낮은 제안은 자동 적용 <small>돈만 쓰고 구매 0건인 검색어 제외만, 하루 ${G.AUTO_MAX_PER_DAY}건까지. 기록에 '${G.AUTO_BY}'으로 남고 ${G.UNDO_DAYS}일 안에 되돌릴 수 있음. 설 · 추석 앞뒤에는 쉼</small></label>
     <label class="check"><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 아침 분석 (끄면 자동 실행에서 빠짐)</label>
     ${setupFields(a)}
     <label>메모<input type="text" name="memo" value="${v("memo", "")}" maxlength="500" /></label>
