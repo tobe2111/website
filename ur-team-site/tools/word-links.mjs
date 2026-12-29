@@ -10,6 +10,7 @@ export const WORDS = [
   ["(?:건물|한옥|교회|우리 집|가게) (?:미니어처|축소 모형)|한옥 모형|집 모형", "2026-12-29-building-miniature-making"],
   ["(?:자동차|내 차) (?:피규어|미니어처|축소 모형)", "2026-12-29-custom-car-model-figure-making"],
   ["전시용 (?:제품 )?모형|박람회 모형|전시회 부스", "2026-12-29-trade-fair-exhibition-model-making"],
+  ["(?:금속|알루미늄|메탈) (?:케이스|하우징)", "2026-12-29-custom-metal-enclosure-making"],
   ["(?:부러진|서랍|가구|문) 손잡이|노브", "2026-12-29-custom-handle-knob-making"],
   ["인센스 홀더|향꽂이|인센스 스틱", "2026-12-29-custom-incense-holder-making"],
   ["냉장고 자석|입체 마그넷|마그넷 제작", "2026-12-29-custom-3d-magnet-making"],
