@@ -5284,7 +5284,7 @@ export async function superSetKeys(ctx) {
   let kakaoNote = "";
   for (const [name, label, re] of STORED_KEYS) {
     if (form.get(`clear_${name}`) === "1") { await clearKey(db, name); cleared.push(label); continue; }
-    const v = cap(String(form.get(name) || "").trim(), 200);
+    const v = cap(String(form.get(name) || "").trim(), 1000); // 메타 토큰은 200자를 넘는다. 길이는 열쇠마다 정규식이 막는다
     if (!v) continue;
     if (!re.test(v)) { bad.push(label); continue; }
     if (name === "KAKAO_REST_KEY") {

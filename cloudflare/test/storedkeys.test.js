@@ -128,3 +128,11 @@ test("읽은 값은 잠깐 기억하고, 저장하면 곧바로 잊는다", asyn
   forgetStoredKeys(raw);
   assert.deepEqual(await readStoredKeys(env.DB, raw), { NAVER_SEARCH_ID: "abcd1234" });
 });
+
+test("200자가 넘는 메타 토큰도 잘리지 않고 그대로 저장된다", async () => {
+  const env = makeEnv(); const s = await superJar(env);
+  const long = "EAAQ" + "x".repeat(260);   // 모양만 같은 가짜 토큰
+  const r = await s.post("/super/keys", { META_ACCESS_TOKEN: long });
+  assert.equal(r.status, 303);
+  assert.equal(await D.getSetting(env.DB, "key_META_ACCESS_TOKEN"), long);
+});
