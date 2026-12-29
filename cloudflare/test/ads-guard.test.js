@@ -1957,7 +1957,18 @@ test("분석에 '지금 못 넣는 광고그룹'을 알려 줌: 겨루는 중인
   };
   const r = await A.autopilotRun(keys, e.DB, await A.getClient(e.DB, "5306"), "copy", { fetchImpl }, "2026-12-01");
   assert.deepEqual(r.done.map((x) => x.op).sort(), ["add_ad", "add_ext"], JSON.stringify(r));
-  assert.deepEqual(await A.restGroups(e.DB, "5306"), { copy: ["grp-a"], ext: ["grp-b"] });
+  assert.deepEqual(await A.restGroups(e.DB, "5306"), { copy: ["grp-a"], ext: ["grp-b"], tried: {} });
+  // 겨뤄서 진 것 · 지운 것 · 반려된 것만 '써 본 문구'로 알려 줌, 아직 겨루는 것 · 다시 켠 것 · 남의 고객 것은 아님
+  const put = (op, item, ap, undone = "", cid = "5306") => D.run(e.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, op, done_at, by_who, applied, undone_at, apply_json)
+    VALUES (?,'naver',?,'x','x',?,?,'auto',1,?,?)`, cid, item, op, new Date().toISOString(), undone, typeof ap === "string" ? ap : JSON.stringify(ap));
+  const ad = (n, head, more = {}, undone = "", cid) => put("add_ad", `copy:nad-${n}`, { level: "ad", objId: `nad-t${n}`, adgroupId: "grp-t", afterValue: head, ...more }, undone, cid);
+  await ad(1, "진 문구", { fresh: ["진 문구", "진 문구 둘"] }); await put("off", "nad-t1", {});
+  await ad(2, "지운 문구"); await put("del_ad", "nad-t2", {});
+  await ad(3, "반려된 문구", { rejected: true }, "2026-12-01");
+  await ad(4, "겨루는 문구"); await ad(5, "다시 켠 문구"); await put("off", "nad-t5", {}, "2026-12-01");
+  await put("add_ad", "copy:nad-9", "{깨진 기록");
+  await ad(6, "남의 문구", {}, "2026-12-01", "5307");
+  assert.deepEqual((await A.restGroups(e.DB, "5306")).tried, { "grp-t": ["반려된 문구", "지운 문구", "진 문구", "진 문구 둘"] });
 });
 
 test("새로 만들기: 기록부터 남기고 등록 · 홍보문구 답이 끊겨도 다음 날 번호를 찾음 · 보내지 않은 문구는 기록하지 않음 · 지우기 확인", async () => {
