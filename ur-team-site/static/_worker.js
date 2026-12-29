@@ -194,6 +194,10 @@ async function admin(req, env, url) {
     const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
     return new Response(page.body, { status: page.status, headers: h });
   }
+  if (p === "/admin/mail/inbox.txt") { // 메일 문의 자동 등록 스크립트 글 (비밀값 없음) — '스크립트 복사' 단추가 읽는다 [mail]
+    const f = await env.ASSETS.fetch(new Request(new URL(p, url.origin)));
+    return new Response(f.body, { status: f.status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", "x-content-type-options": "nosniff" } });
+  }
   if (p === "/admin/ads-go") { // 광고 AI 콘솔로 한 번에 들어가기 — 사장님 계정만. 1분짜리 일회용 입장권을 서명해 엔진으로 보낸다(엔진이 /api/sso-check 로 되묻는다)
     if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     const exp = String(Date.now() + 60e3), nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -520,7 +524,7 @@ async function admin(req, env, url) {
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
     return ai3dAdmin(req, env);
   }
-  if (p === "/api/admin/mailleads") return mailLeadAdmin(req, env, url); // 메일 문의 자동 등록: 연결 상태 · 코드 만들기 · 끊기 (사장님 계정만) [mail]
+  if (p === "/api/admin/mailleads") return mailLeadAdmin(req, env); // 메일 문의 자동 등록: 연결 상태 · 연결 허용 · 끊기 (사장님 계정만) [mail]
   if (p === "/api/admin/leadkakao") { // 3D 문의 접수 알림톡: GET 상태 · PUT {code, on} · POST {phone} 시험 발송 (사장님 계정만)
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
     if (!kv) return J({ kv: false });
@@ -1390,8 +1394,10 @@ async function unansAlert(env, now = Date.now()) {
   return fresh.length;
 }
 // ── 메일로 온 문의 자동 등록 [mail] ──
-// Gmail 안의 구글 앱스 스크립트(static/admin/mail/inbox.txt, 사장님이 관리자 '설정 · 백업'에서 복사해 설치)가 10분마다 POST /api/lead/mail 로 부른다.
-// 열쇠는 관리자 화면에서 만들고, 서버에는 지문(SHA-256)만 KV mailead:cfg 에 남긴다. 대화 ↔ 문의 짝은 KV mailead:t:<대화 번호> (앞머리를 lead: 로 하면 문의 목록에 섞이니 바꾸지 않는다).
+// Gmail 안의 구글 앱스 스크립트(static/admin/mail/inbox.txt, 비밀값 없음)가 10분마다 POST /api/lead/mail 로 부른다.
+// 연결: 스크립트의 setup 이 열쇠를 스스로 만들어 스크립트 속성에만 두고 {op:"pair"} 로 연결을 요청한다 → KV mailead:req 에 지문과 6자리 확인 번호만 30분 남는다
+// → 로그인한 사장님이 관리자에서 같은 번호를 보고 '연결 허용'을 눌러야 지문이 mailead:cfg 로 옮겨져 켜진다. 허용 전에는 등록도 답장 꺼내기도 막는다(403 wait).
+// 열쇠 원문은 서버 · 화면 · 기록 어디에도 남기지 않는다. 요청은 누구나 보낼 수 있으니 번호가 다르면 허용하지 않는다. 대화 ↔ 문의 짝은 KV mailead:t:<대화 번호> (앞머리를 lead: 로 하면 문의 목록에 섞이니 바꾸지 않는다).
 // 무엇을 문의로 볼지(MAIL_RULES)는 서버가 정해 스크립트에 내려 준다 → 규칙을 고쳐도 스크립트를 다시 붙여넣지 않아도 된다.
 const MAIL_RULES = {
   own: "@ur-team\\.com$|^urteam\\.corp@gmail\\.com$",
@@ -1404,17 +1410,32 @@ async function mailLeadWatch(env, kv, now) { // 스크립트가 하루 넘게 �
   const ok = await ownerAlert(env, "메일 문의 자동 등록이 하루 넘게 멈춰 있어요. 관리자 > 설정 · 백업 '메일 문의 자동 등록'에서 다시 연결해 주세요. 그동안 메일 문의는 메일함에서 직접 봐 주세요.");
   if (ok.some(Boolean)) { c.down = now; await kv.put("mailead:cfg", JSON.stringify(c)); }
 }
-async function mailLeadAdmin(req, env, url) {
-  const kv = store(env); if (!kv) return J({ kv: false });
+const MAIL_PAIR_MS = 30 * 6e4, MAIL_PAIR_MAX = 5;
+const mailReqs = async (kv, now) => ((await kv.get("mailead:req", "json").catch(() => null)) || []).filter((r) => r && r.exp > now);
+async function mailPair(kv, hash, now) { // 연결 요청 받기: 지문 · 확인 번호만 남긴다. 이미 기다리는 요청을 밀어내지 않는다
+  const list = await mailReqs(kv, now); let r = list.find((x) => x.hash === hash);
+  if (!r) {
+    if (list.length >= MAIL_PAIR_MAX) return QJ({ error: "busy" }, 429);
+    let code; do code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"); while (list.some((x) => x.code === code));
+    r = { id: rid(12), hash, code, at: now, exp: now + MAIL_PAIR_MS }; list.push(r);
+    await kv.put("mailead:req", JSON.stringify(list), { expirationTtl: MAIL_PAIR_MS / 1000 });
+  }
+  return QJ({ ok: true, code: r.code, min: Math.ceil((r.exp - now) / 6e4) });
+}
+async function mailLeadAdmin(req, env) {
+  const kv = store(env), now = Date.now(); if (!kv) return J({ kv: false });
   const c = (await kv.get("mailead:cfg", "json").catch(() => null)) || {};
   if (req.method === "DELETE") { await kv.delete("mailead:cfg"); return J({ ok: true }); }
-  if (req.method === "POST") { // 새 연결 코드 → 열쇠가 든 스크립트 전문을 한 번만 돌려준다. 예전 코드는 그 자리에서 못 쓰게 된다
-    const f = await env.ASSETS.fetch(new Request(new URL("/admin/mail/inbox.txt", url.origin))), t = f.ok ? await f.text() : "";
-    if (!t.includes("__KEY__")) return J({ error: "tpl" });
-    const key = rid(40); await kv.put("mailead:cfg", JSON.stringify({ hash: await sha(enc.encode(key)), at: Date.now(), n: 0 }));
-    return J({ ok: true, script: t.replace("__KEY__", key) });
+  const reqs = await mailReqs(kv, now);
+  if (req.method === "POST") { // {op:"allow", id} = 그 요청만 연결 (예전 연결은 끊긴다) · {op:"deny"} = 기다리는 요청 모두 지우기
+    const b = (await req.json().catch(() => null)) || {};
+    if (b.op === "deny") { await kv.delete("mailead:req"); return J({ ok: true }); }
+    if (b.op !== "allow") return J({ error: "op" });
+    const r = reqs.find((x) => x.id === b.id); if (!r) return J({ error: "gone" });
+    await kv.put("mailead:cfg", JSON.stringify({ hash: r.hash, at: now, n: 0 })); await kv.delete("mailead:req");
+    return J({ ok: true });
   }
-  return J({ on: !!c.hash, at: c.at, seen: c.seen, n: c.n || 0, last: c.last });
+  return J({ on: !!c.hash, at: c.at, seen: c.seen, n: c.n || 0, last: c.last, reqs: reqs.map(({ id, code, at, exp }) => ({ id, code, at, exp })) });
 }
 // 관리자 문의함 '메일로 보내기' [mail]: 보낼 글을 KV mailead:o:<번호> 에 넣고 mailead:oflag 를 바꾸면, Gmail 스크립트(outbox)가 1분마다 가져가 보내고 결과를 알려 준다.
 // 두 번 보내지 않는 책임은 스크립트의 표시(s:<번호>)에 있다 — 여기서 같은 글을 여러 번 내줘도 한 번만 나간다. 하루 넘게 못 보낸 글은 뒤늦게 나가지 않게 실패로 바꾼다.
@@ -1451,7 +1472,14 @@ async function mailDone(env, kv, oid, x, ok, err, now) {
 async function leadMail(req, env, now = Date.now()) {
   const kv = store(env); if (!kv) return QJ({ error: "kv" }, 503);
   const key = (String(req.headers.get("authorization") || "").match(/^Bearer (\w{20,80})$/) || [])[1], c = key && (await kv.get("mailead:cfg", "json"));
-  if (!c || !c.hash || !same(await sha(enc.encode(key)), c.hash)) return QJ({ error: "key" }, 401);
+  if (!key) return QJ({ error: "key" }, 401);
+  const hash = await sha(enc.encode(key));
+  if (!c || !c.hash || !same(hash, c.hash)) { // 아직 허용되지 않은 열쇠: 연결 요청만 받고, 나머지는 모두 막는다
+    if (+(req.headers.get("content-length") || 0) > 300) return QJ({ error: "key" }, 401);
+    let q; try { q = JSON.parse((await req.text()).slice(0, 300)); } catch { q = null; }
+    if (q && q.op === "pair" && /^[0-9a-f]{64}$/.test(key)) return mailPair(kv, hash, now);
+    return (await mailReqs(kv, now)).some((r) => r.hash === hash) ? QJ({ error: "wait" }, 403) : QJ({ error: "key" }, 401);
+  }
   const raw = await req.text(); if (raw.length > 5e5) return QJ({ error: "big" }, 413);
   let b; try { b = JSON.parse(raw); } catch { return QJ({ error: "json" }, 400); }
   if (!b || typeof b !== "object") return QJ({ error: "json" }, 400);
