@@ -37,6 +37,8 @@ function settingsForm(a, csrf) {
     <label>구매 인정 <select name="basis"><option value="click"${a && a.basis === "all" ? "" : " selected"}>누르고 산 구매만 (권장)</option><option value="all"${a && a.basis === "all" ? " selected" : ""}>보기만 한 구매도 포함</option></select></label>
     <label><span><input type="checkbox" name="vat" value="1"${!a || a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더함</span>
       <span><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 분석</span></label>
+    <label>자동 운영 <select name="auto_level">${M.AUTO_LEVELS.map((t, i) => `<option value="${i}"${Number(a && a.auto_level) === i ? " selected" : ""}>${t}${i ? "" : " (사람이 승인)"}</option>`).join("")}</select>
+      <small>광고주 동의를 받은 뒤 켜 주세요. 하루 ${M.AUTO_MAX_PER_DAY}건까지, 켠 첫 주는 손해 줄이기만. '예산 옮기기까지'도 그날 줄인 금액 안에서만 올려 하루 예산 총액은 늘지 않습니다</small></label>
     <label>메모 <input name="memo" value="${v("memo", "")}" maxlength="300" /></label>
     <label>주간 요약 받을 이메일 (광고주) <input type="email" name="report_email" value="${v("report_email", "")}" maxlength="200" placeholder="owner@example.com" autocomplete="off" />
       <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 광고비 급증 · 광고 멈춤 같은 급한 신호는 그날 바로. 비우면 보내지 않음${a ? ` · <a href="${HERE}/${esc(a.account_id)}/weekly" target="_blank" rel="noopener">이번 주 요약 메일 미리보기 ↗</a>` : ""}</small></label>
@@ -141,6 +143,17 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
     <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
 }
 
+// 자동 운영: 오늘 스스로 바꾼 것 · 안 바꾼 것과 그 이유
+export function autoBlock(a, st) {
+  const lv = Number(a.auto_level) || 0;
+  if (!lv) return "";
+  const body = !st ? `<p class="ads-small">다음 아침 분석부터 스스로 바꿉니다.</p>`
+    : st.stop ? `<p class="honest-line">이번에는 쉬었습니다: ${esc(st.stop)}</p>`
+    : `${(st.done || []).length ? `<ul class="ads-small">${st.done.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="ads-small">이번에는 스스로 바꾼 것이 없습니다.</p>`}
+      ${(st.held || []).length ? `<details class="ads-diag"><summary>바꾸지 않고 남겨 둔 것 ${st.held.length}건</summary><ul class="ads-small">${st.held.map((h) => `<li>${esc(h.name)}: ${esc(h.why)}</li>`).join("")}</ul></details>` : ""}`;
+  return `<h3 class="ads-h3">자동 운영 <span class="badge badge-ok">${esc(M.AUTO_LEVELS[lv] || "")}</span>${st ? ` <span class="badge badge-muted">${esc(stamp(st.at))}</span>` : ""}</h3>${body}`;
+}
+
 export async function superMetaRun(ctx) {
   const { runMedia } = await import("./adsKick.js");
   const r = await runMedia(ctx.env, "meta", ctx.user.name);
@@ -156,11 +169,12 @@ export async function superMeta(ctx) {
   const blocks = [];
   let anyReport = false;
   for (const a of accounts) {
-    const [report, actions] = await Promise.all([M.getReport(db, a.account_id), M.listActions(db, a.account_id)]);
+    const [report, actions, auto] = await Promise.all([M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}</h2></div>
+      ${autoBlock(a, auto)}
       ${reportBlock(a, report, csrf, done, actions)}
       ${historyRows(a, actions, csrf)}
       <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/campaigns">캠페인 목록 · 꺼진 캠페인 만들기</a></p>
@@ -202,7 +216,7 @@ export async function superMeta(ctx) {
       ${keyPanel}${foundPanel}${addPanel}
       ${blocks.join("") || `<p class="empty">아직 등록한 메타 계정이 없습니다. ${found.length ? "위 목록에서 고르거나 " : "위 "}<b>메타 계정 추가</b>로 넣어 주세요.</p>`}
       <p class="honest-line">바꾸는 것은 두 가지뿐입니다: 광고세트 하루 예산(한 번에 20% 이내) · 손해 나는 광고세트 / 소재 끄기.
-        타기팅 · 소재를 고치지 않고 (새 캠페인은 사람이 '캠페인' 화면에서 누를 때만 꺼진 상태로 만듦), 캠페인 예산(CBO)을 쓰는 광고세트는 건드리지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다.</p>
+        타기팅 · 소재를 고치지 않고 (새 캠페인은 사람이 '캠페인' 화면에서 누를 때만 꺼진 상태로 만듦), 캠페인 예산(CBO)을 쓰는 광고세트는 건드리지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다. 계정 설정에서 '자동 운영'을 켠 계정만 안전 기준 안에서 스스로 바꾸고, 네이버 광고의 '자동 운영 전체 멈춤'을 누르면 메타도 함께 멈춥니다.</p>
     </div></div></div></section>`;
   return html(layout({ title: "메타 광고", console: "super", user, body, csrf, head: CSS(),
     scripts: `<script src="${assetUrl("/js/ads-console.js")}" defer></script>` }), 200, NOSTORE);
