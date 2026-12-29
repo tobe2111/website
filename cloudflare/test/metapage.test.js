@@ -625,3 +625,12 @@ test("성과 올리기: 새 소재 문구는 일주일 이어 보이고, 쉬는 
   assert.doesNotMatch(await page(), /새 소재 문구/, "지난 것이 없으면 칸도 없음");
   await M.deleteAccount(db, ID);
 });
+
+test("전문가 진단: 누른 뒤 단계 · 새 소재 성적표", async () => {
+  const { diagnosisBlock } = await import("../src/metaPages.js");
+  const h = diagnosisBlock({ diagnosis: { todo: [], funnel: [{ name: "광고 누름", n: 1000, rate: null }, { name: "페이지 도착", n: 780, rate: 0.78 }],
+    trials: [{ name: "새 영상 <b>", adset: "세트", days: 9, cost: 200000, word: "구매", results: 0, cpr: null, otherCpr: 11000, state: "wait", note: "아직 이릅니다." }, { name: "이상", state: "??" }] } });
+  assert.match(h, /누른 뒤 어디까지 갔나/); assert.match(h, /78%/); assert.match(h, /새 영상 &lt;b&gt;/); assert.match(h, /더 보기/); assert.match(h, /11,000원/);
+  assert.doesNotMatch(h, /이상|undefined|NaN/);
+  assert.equal(diagnosisBlock({ diagnosis: { todo: [], funnel: [], trials: [] } }), "");
+});
