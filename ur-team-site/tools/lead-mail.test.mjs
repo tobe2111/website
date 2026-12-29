@@ -261,7 +261,7 @@ test("Gmail 답장 글: 홈페이지 문의와 이어진 메일만, 문의함에
   T += 6e5; g.mk("thread-o2", [sentTo("web@example.com", { body: "키링은 가능합니다." })]); g.mk("thread-o3", [sentTo("friend@example.com", { body: "문의아닌비밀글" })]);
   g.mk("thread-o4", [{ from: V.name, to: ME, at: T, body: "자료 보냅니다" }, sentTo(V.to, { at: T + 1e3, body: "업체비밀단가" }), sentTo("web@example.com", { at: T + 2e3, body: "업체 답을 전해 드려요." })]); T += 6e5; await g.run("scan");
   const L = () => w.leads()[0]; assert.deepEqual(L().mail.outs.map((o) => o.t), ["키링은 가능합니다."], "업체가 시작한 대화의 글은 넣지 않는다"); assert.ok(L().mail.out > T - 6e5, "답장한 때는 그대로 센다"); assert.ok(![...w.m.values()].some((v) => /문의아닌비밀글|업체비밀단가/.test(String(v))));
-  T += 6e5; g.mk("thread-o5", [cust({ id: "m-5", from: "c5@example.com" })]); await g.run("scan"); const five = () => w.leads().find((l) => l.email === "c5@example.com"); assert.ok((await admin(w, { id: five().id, mail: { body: "문의함에서 보낸 글" } })).ok); T += 6e4; await g.run("outbox"); g.threads.find((t) => t.id === "thread-o5").ms.at(-1).body = "문의함에서 보낸 글"; T += 6e5; await g.run("scan");
+  T += 6e5; g.mk("thread-o5", [cust({ id: "m-5", from: "c5@example.com", at: T })]); await g.run("scan"); const five = () => w.leads().find((l) => l.email === "c5@example.com"); assert.ok((await admin(w, { id: five().id, mail: { body: "문의함에서 보낸 글" } })).ok); T += 6e4; await g.run("outbox"); g.threads.find((t) => t.id === "thread-o5").ms.at(-1).body = "문의함에서 보낸 글"; T += 6e5; await g.run("scan");
   assert.equal(five().mail.outs.length, 1); assert.equal(gmOuts(five()).length, 0, "문의함에서 보낸 글은 두 번 나오지 않는다"); assert.equal(gmOuts(w.leads().find((l) => l.name === "손님")).length, 1); assert.equal(g.out.length, 1);
 });
 test("다시 여쭙는 글: 마지막 말이 우리 답장이고 그 뒤에 쓴 초안만 표시한다", async () => {
