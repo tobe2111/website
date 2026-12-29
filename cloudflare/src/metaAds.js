@@ -133,7 +133,7 @@ export class MetaError extends Error {
 }
 export function hintOf(e) {
   const c = Number(e && e.code);
-  if (c === 190) return "메타 토큰이 만료됐거나 잘못됐습니다. 열쇠 칸의 메타 토큰을 새로 넣어 주세요.";
+  if (c === 190) return `메타 토큰이 만료됐거나 잘못됐습니다. 열쇠 칸의 메타 토큰을 새로 넣어 주세요.${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
   if (c === 200 || c === 10 || c === 294) return "이 토큰에 광고 관리(ads_management) 권한이 없습니다.";
   if (c === 100) return "메타에서 이 광고세트 · 소재를 찾지 못했습니다 (지워졌을 수 있음).";
   if (c === 17 || c === 4 || c === 613 || c === 80004) return "메타 요청 한도에 걸렸습니다. 잠시 뒤 다시 눌러 주세요.";
@@ -175,7 +175,11 @@ export async function checkConnection(env, db, opts = {}, now = Date.now()) {
   try {
     const me = await graph(env, "GET", "me", { fields: "id,name" }, opts);
     steps.push({ ok: true, text: `토큰 정상${me.name ? ` (${str(me.name).slice(0, 60)})` : ""}` });
-  } catch (e) { return fail(`토큰으로 메타에 들어가지 못했습니다: ${hintOf(e)}`); }
+  } catch (e) {
+    // 토큰 값은 보이지 않고, 길이와 앱 시크릿 유무만 (잘려 붙여졌는지 · 서명 문제인지 가리려고)
+    const info = ` 넣은 토큰 길이 ${str(env.META_ACCESS_TOKEN).length}자, 앱 시크릿 ${str(env.META_APP_SECRET) ? "있음" : "없음"}.`;
+    return fail(`토큰으로 메타에 들어가지 못했습니다: ${hintOf(e)}${info}`);
+  }
   if (!str(env.META_APP_SECRET)) steps.push({ ok: true, warn: true, text: "앱 시크릿(META_APP_SECRET)이 없습니다. 없어도 되지만 넣으면 토큰이 새도 남이 쓰기 어려워집니다." });
   try {
     const j = await graph(env, "GET", "me/permissions", {}, opts);
