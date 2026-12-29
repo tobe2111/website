@@ -188,12 +188,14 @@ export function dropResumed(wins, urgent) {
 // 고객 리포트를 하나씩 열지 않고 콘솔에서 바로 누를 수 있는 할 일: 줄이기 · 덜 눌리는 문구 끄기 · 손님이 실제로 검색한 말 등록.
 // 막을 검색어(사람이 읽어 봐야 함) · 키워드 끄기 · 예산은 넣지 않음. 자동 운영이 켜진 고객은 저절로 하므로 뺌.
 const READY_NEW_MAX = 5;
+export const BRAND_COMMON = 3000;      // 한 달 검색이 이 이상인 상호는 흔한 말일 수 있어 모아 적용하지 않고 리포트에서 사람이 봄 (revate plan.BRAND_COMMON 과 같게)
 export async function readyOf(db, clients, now = Date.now()) {
   const by = new Map(clients.filter((c) => isManaged(c) && !c.autopilot).map((c) => [String(c.customer_id), c]));
   if (!by.size) return [];
   const [rows, acts] = await Promise.all([
     D.all(db, `SELECT customer_id, updated_at, CASE WHEN json_valid(json) THEN json_extract(json, '$.plan') END AS plan,
-      CASE WHEN json_valid(json) THEN json_extract(json, '$.positiveKeywords') END AS pos FROM ads_reports`),
+      CASE WHEN json_valid(json) THEN json_extract(json, '$.positiveKeywords') END AS pos,
+      CASE WHEN json_valid(json) THEN json_extract(json, '$.brandKeyword') END AS brand FROM ads_reports`),
     D.all(db, "SELECT customer_id, item_id FROM ads_actions WHERE applied=1 AND done_at > ?", new Date(now - APPLY_GAP_DAYS * DAY).toISOString())]);
   const list = (s) => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v.filter(Boolean) : []; } catch { return []; } };
   const done = new Set(acts.map((a) => `${a.customer_id} ${a.item_id}`)), out = [];
@@ -208,6 +210,10 @@ export async function readyOf(db, clients, now = Date.now()) {
     // 심의 업종(법률 · 의료 등)은 새 키워드를 고객과 먼저 이야기해야 하므로 뺌
     if (!regulatedOf(c)) for (const k of list(r.pos).filter((x) => x.source !== "ai" && x.adgroupId && x.term && Number(x.clk) > 0).slice(0, READY_NEW_MAX))
       items.push({ itemId: `pos:${k.adgroupId}|${k.term}`, op: "add_keyword", title: `'${k.term}' 키워드로 등록`, why: `손님이 실제로 검색해 ${Math.round(Number(k.clk))}번 클릭한 말입니다. 다른 업체 이름이면 등록하지 마세요`, save: 0 });
+    let bk = null; try { bk = JSON.parse(r.brand || "null"); } catch {}
+    const m = Number(bk && bk.monthly) || 0;      // 검색수를 모르면 흔한 말인지도 모르므로 뺌
+    if (bk && bk.term && bk.adgroupId && m > 0 && m < BRAND_COMMON && !regulatedOf(c))
+      items.push({ itemId: `pos:${bk.adgroupId}|${bk.term}`, op: "add_keyword", title: `우리 이름 '${bk.term}' 키워드로 등록`, why: `한 달에 약 ${m.toLocaleString("ko-KR")}번 검색됩니다. 비워 두면 다른 업체 광고에 손님을 뺏길 수 있습니다`, save: 0 });
     const left = items.filter((x) => !done.has(`${r.customer_id} ${x.itemId}`));
     if (left.length) out.push({ c, items: left, save: left.reduce((a, x) => a + x.save, 0) });
   }
