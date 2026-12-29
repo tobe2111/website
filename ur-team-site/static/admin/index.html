@@ -1890,7 +1890,7 @@ async function inbox() {
   if (!j.kv) { $("#irows").innerHTML = `<div class="ibv"><b>${"kv" in j ? "서버 저장 공간이 연결되어 있지 않습니다." : "문의를 불러오지 못했습니다."}</b>${"kv" in j ? "" : "잠시 뒤 '새로 고침'을 눌러 주세요."}</div>`; return; }
   const open = cur && !$("#idet").hidden ? cur : null; // 열어 둔 문의는 같은 것을 이어 쓴다 (보내는 중이거나 고치던 칸이 있으면 화면은 그대로 둔다)
   LEADS = keepCur(j.rows || []); LSMS = !!j.sms; LGM = !!j.gmail; LGM2 = !!j.gmail2; drawInbox(); setTimeout(scanAll, 2500);
-  if (IGO) { const id = IGO; IGO = ""; openLead(id); } else if (open && LEADS.includes(open)) { if (!idIsDirty() && !($("#rpMail") && $("#rpMail").disabled) && !document.activeElement?.closest("#idComp")) openLead(open.id, $("#idet").dataset.d); } else idFirst();
+  if (GOLEAD) { goLead(); if ($("#idet").hidden) idFirst(); } else if (IGO) { const id = IGO; IGO = ""; openLead(id); } else if (open && LEADS.includes(open)) { if (!idIsDirty() && !($("#rpMail") && $("#rpMail").disabled) && !document.activeElement?.closest("#idComp")) openLead(open.id, $("#idet").dataset.d); } else idFirst();
   spamBox().catch(() => {});
 }
 const keepCur = (rows) => { const o = cur && !$("#idet").hidden ? cur : null; return rows.map((l) => (o && l.id === o.id ? Object.assign(o, l) : l)); };
@@ -2936,7 +2936,7 @@ async function shop() { if (!ME.owner) return; const pc = PC.fx ? null : pcLoad(
   $("#scMto").value = c.mtoDays || ""; $("#scGift").checked = c.gift?.on !== false; $("#scWrap").value = c.gift?.wrap || 0; $("#scRvT").value = c.rvCpn?.type || "won"; $("#scRvV").value = c.rvCpn?.v || 0; $("#scRvD").value = c.rvCpn?.days || 60;
   const IN = c.intl || {}; $("#scIntl").checked = !!IN.on; $("#scIntlCard").checked = IN.card !== false; $("#scIntlPp").checked = !!IN.paypal; $("#scIntlUsd").value = IN.usd || ""; $("#scIntlDays").value = IN.days || "";
   $("#scIntlShip").value = Object.entries(IN.ship || {}).map(([k, v]) => k + " " + v).join("\n"); $("#scIntlCc").textContent = "US CA JP CN TW HK MO SG MY TH VN PH ID IN AU NZ GB IE DE FR NL BE ES IT PT AT CH SE NO DK FI PL CZ AE SA IL TR MX BR CL AR ZA";
-  drawShop(); drawShop2(); ckDraw(); rpDraw(); stDraw(); lnDraw(); cuDraw(); }
+  drawShop(); drawShop2(); ckDraw(); rpDraw(); stDraw(); lnDraw(); cuDraw(); goOrder(); }
 // 상품 1개에 드는 부자재(핀 · 상자 · 포장재) 값: '부자재'에 적은 값 ÷ 묶음 양 × 쓰는 양 (서버 matPer 와 같은 식)
 function shMat(sku) { let w = 0; for (const m of SH.mats || []) { if (!(m.pack > 0 && m.price > 0)) continue; const P = m.per || {};
     const q = (+P.order || 0) + (+P.item || 0) + (+P[/^ADEUK/.test(sku) ? "adeuk" : /^ONDEUNG/.test(sku) ? "ondeung" : "-"] || 0) + (+(P.sku || {})[sku] || 0); w += (m.price / m.pack) * q; }
@@ -3948,8 +3948,31 @@ $("#pcRows").addEventListener("click", async (e) => { const o = e.target.closest
   if (x && confirm("이 제품 원가표를 지울까요?")) { await pcLoad("DELETE", null, "?id=" + encodeURIComponent(x.dataset.pcdel)); if (pcId === x.dataset.pcdel) pcOpen(null); } });
 
 addEventListener("pageshow", (e) => { if (e.persisted) { document.documentElement.hidden = true; location.reload(); } }); // 로그아웃 뒤 뒤로 가기로 옛 화면이 되살아나지 않게
-const H0 = location.hash.slice(1);
-boot().then(() => { if (ME.owner) lazy("set", () => users().then(drawUsers).catch(() => {})); const first = $$("[data-tab]").find((b) => !b.hidden); if (can("dash")) { tab("dash"); dash(); } else if (first) first.click(); const h = H0; const b = h && h !== "dash" && document.querySelector(`button[data-tab="${h}"]`); if (b && !b.hidden) b.click(); }); // 새로고침해도 보던 메뉴 그대로
+// ── 알림 속 주소로 들어왔을 때: #메뉴/자세히 ── 문의 번호면 그 문의를, 주문 번호면 그 주문을 펼치고, 아래 말이면 그 작은 탭을 연다.
+// 주소는 서버 _worker.js 의 ownerAlert(…, to) 가 만든다. 카드 이름(작은 탭)을 바꾸면 여기도 고친다.
+const GO_SUB = { inbox: { review: ["3D 후기"] }, quote: { log: ["견적 기록"] }, subs: { ven: ["출력소 입점"] }, tax: { doc: ["신고 자료"], recon: ["토스 대조"] },
+  shop: { goods: ["상품"], jlc: ["제작, 배송", "공장 자동 주문"], mat: ["제작, 배송", "부자재"], deco: ["색상, 할인", "아득 색상 7가지"], review: ["색상, 할인", "구매 후기"], sns: ["홍보, 손님", "SNS 올리기"], gmc: ["홍보, 손님", "구글, 네이버 노출"], partner: ["보고, 점검", "입점 브랜드"], check: ["보고, 점검", "출시 점검표"] },
+  set: { alert: ["알림 · 메일", "", "#alertCard"], mail: ["알림 · 메일", "", "#mlCard"], ai3d: ["단가 · AI 3D", "", "#aiCard"], backup: ["백업"], toss: ["토스 · JLC 연결"] } };
+let GOLEAD = "", GOORD = "", goN = 0; // 목록을 받은 뒤 펼칠 문의 · 주문
+const goMiss = (k, t) => { const p = document.createElement("p"); p.className = "note warn"; p.setAttribute("role", "status"); p.textContent = t; const P = $(`[data-panel="${k}"]`); if (P) { P.prepend(p); setTimeout(() => p.remove(), 15000); } };
+function goLead() { const id = GOLEAD; if (!id) return; GOLEAD = ""; if (LEADS.some((l) => l.id === id)) openLead(id); else goMiss("inbox", "알림에 있던 문의를 찾지 못했습니다. 지웠거나 오래된 문의일 수 있어요. 아래에서 이름으로 찾아보세요."); }
+function goOrder() { const id = GOORD; if (!id) return; GOORD = ""; $("#shBrand").value = ""; $("#shSt").value = ""; drawShop();
+  const tr = [...document.querySelectorAll("#shRows tr")].find((x) => x.dataset.shid === id); if (!tr) return goMiss("shop", "알림에 있던 주문을 찾지 못했습니다. 지웠거나 오래된 주문일 수 있어요.");
+  tr.classList.add("is-more"); const m = tr.querySelector(".m-more"); if (m) m.setAttribute("aria-expanded", "true"); tr.style.outline = "2px solid #1747e6"; setTimeout(() => tr.scrollIntoView({ block: "center" }), 60); }
+function goSub(k, [a, b, sel], n, me) { // 권한에 따라 늦게 나타나는 카드가 있어 잠깐 기다리며 맞춘다. 그 사이 사람이 누르면 멈춘다
+  if (me !== goN || $(`[data-panel="${k}"]`).hidden) return; subTabs(k, a, b || undefined);
+  const on = (c) => (document.querySelector(`#subnav .${c} [aria-pressed="true"]`) || {}).textContent, ok = on("sub1") === a && (!b || on("sub2") === b);
+  if (ok) { const c = sel && $(sel); if (c) c.scrollIntoView({ block: "start" }); return; } if (n < 25) setTimeout(() => goSub(k, [a, b, sel], n + 1, me), 200); }
+addEventListener("pointerdown", () => { goN++; }, true);
+function goTo(h) { const m = String(h || "").match(/^([a-z0-9]+)(?:\/([\w-]+))?$/), k = m && m[1], x = (m && m[2]) || "", b = k && document.querySelector(`button[data-tab="${k}"]`); if (!b || b.hidden) return;
+  const s = x && Object.hasOwn(GO_SUB, k) && Object.hasOwn(GO_SUB[k], x) ? GO_SUB[k][x] : null; GOLEAD = GOORD = "";
+  if (k === "inbox" && x && !s) { ICAT = "all"; $("#iq").value = ""; const f = ["need", "stale", "quoted"].includes(x); $("#ifl").value = f ? x : ""; if (!f) GOLEAD = x; }
+  if (k === "shop" && x && !s) GOORD = x;
+  b.click(); goN++; if (s || ((k === "inbox" || k === "shop") && x)) goSub(k, s || [k === "inbox" ? "문의" : "주문"], 0, goN); }
+addEventListener("hashchange", () => goTo(location.hash.slice(1))); // 이미 열어 둔 화면에서 다른 알림 주소를 눌렀을 때 (메뉴를 누를 때의 replaceState 는 이 일을 부르지 않는다)
+const H0 = location.hash.slice(1) || (() => { try { return sessionStorage.getItem("adm-go") || ""; } catch (e) { return ""; } })(); // 로그인을 거쳐 왔으면 로그인 화면이 적어 둔 곳
+try { sessionStorage.removeItem("adm-go"); } catch (e) {} if (location.search.includes("in=1")) try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+boot().then(() => { if (ME.owner) lazy("set", () => users().then(drawUsers).catch(() => {})); const first = $$("[data-tab]").find((b) => !b.hidden); if (can("dash")) { tab("dash"); dash(); } else if (first) first.click(); if (H0 && H0 !== "dash") goTo(H0); }); // 새로고침해도 보던 메뉴 그대로
 })();
 
 // ── 버튼 종류 저절로 맞추기: 지우기 · 환불 같은 되돌릴 수 없는 버튼은 빨강, 닫기 · 취소는 글자만 (화면에 새로 그려지는 버튼까지) ──

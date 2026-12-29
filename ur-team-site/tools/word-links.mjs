@@ -1,6 +1,7 @@
 // 3D프린팅 글 본문의 낱말을 그 낱말을 다룬 글로 이어 준다 (빌드 때 저절로).
 // 다른 글에서 들어오는 링크가 2~3개뿐인 글은 구글이 '발견됨'에서 멈추고 읽으러 오지 않는 일이 있어서 만들었다(2026-12-26).
 // 규칙: 글마다 최대 2곳 · 문단(p)과 목록(li)의 맨 처음 나온 낱말만 · 이미 이어진 글은 건너뜀 · 들어오는 링크가 적은 글부터 · 한 글이 받는 자동 링크는 최대 8개.
+// 다른 낱말의 중간(제습기의 습기, 공차 안의 차 안)에는 걸지 않는다.
 // 낱말은 뜻이 하나로 정해지는 것만 넣는다('출력' '소재'처럼 넓은 말은 넣지 않는다).
 export const WORDS = [
   ["피규어 (?:제작 )?업체|피규어 (?:제작 )?외주|피규어를 맡", "2026-12-28-figure-making-company-guide"],
@@ -8,6 +9,9 @@ export const WORDS = [
   ["STL STEP 변환|STL(?: 파일)?을 STEP(?:으로)?", "2026-12-29-stl-to-step-conversion"],
   ["(?:건물|한옥|교회|우리 집|가게) (?:미니어처|축소 모형)|한옥 모형|집 모형", "2026-12-29-building-miniature-making"],
   ["(?:자동차|내 차) (?:피규어|미니어처|축소 모형)", "2026-12-29-custom-car-model-figure-making"],
+  ["전시용 (?:제품 )?모형|박람회 모형|전시회 부스", "2026-12-29-trade-fair-exhibition-model-making"],
+  ["(?:부러진|서랍|가구|문) 손잡이|노브", "2026-12-29-custom-handle-knob-making"],
+  ["인센스 홀더|향꽂이|인센스 스틱", "2026-12-29-custom-incense-holder-making"],
   ["냉장고 자석|입체 마그넷|마그넷 제작", "2026-12-29-custom-3d-magnet-making"],
   ["(?:커스텀|맞춤|웨딩|골프|가족|실사) 피규어", "2026-12-29-custom-figure-making"],
   ["엠블럼", "2026-12-29-custom-emblem-making"],
@@ -101,7 +105,7 @@ export function wordLinks(posts, { per = 2, cap = 8 } = {}) { // posts: [{ slug,
     const todo = /request-template/.test(p.slug) ? [] : WORDS.filter(([, s]) => s !== p.slug && have.has(s) && !body.includes(`/blog/${s}/`)).sort((a, b) => (n.get(a[1]) || 0) - (n.get(b[1]) || 0));
     for (const [w, s] of todo) {
       if (k >= per) break; if ((got.get(s) || 0) >= cap) continue;
-      const b = linkOnce(body, new RegExp(w), `/blog/${s}/`); if (!b) continue;
+      const b = linkOnce(body, new RegExp(`(?<![가-힣])(?:${w})`), `/blog/${s}/`); if (!b) continue;
       body = b; k++; got.set(s, (got.get(s) || 0) + 1); n.set(s, (n.get(s) || 0) + 1);
     }
     if (k) out.set(p.slug, body);

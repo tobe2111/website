@@ -130,12 +130,18 @@ async function ssoCheck(env, url) {
 }
 const tries = new Map();
 const HTML_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-frame-options": "DENY", "referrer-policy": "same-origin" };
-const loginPage = (msg) => new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>관리자 로그인 | 유어팀</title><link rel="icon" href="/assets/img/favicon-96.png" type="image/png">
+const ADM_NEXT = /^\/admin\/(?:mk|archive|slice|naver(?:\/[\w-]+)*)\/?$/; // 로그인한 뒤 되돌아갈 수 있는 관리자 화면 (그 밖의 주소로는 보내지 않는다)
+// 로그인 화면: 주소의 # 뒤(예: #inbox/문의 번호)는 서버가 못 보니 이 탭에 잠깐 적어 두고, 로그인한 뒤 관리자 화면이 읽는다.
+// 다른 앱(텔레그램 등)에서 눌러 들어오면 로그인 쿠키(SameSite=Strict)가 처음 한 번 안 실린다 → 같은 사이트에서 다시 확인해 로그인돼 있으면 바로 연다 (?in=1 은 되풀이 막기)
+const LOGIN_JS = `(function(){try{if(location.hash)sessionStorage.setItem("adm-go",location.hash.slice(1));else if(location.pathname!=="/admin/login")sessionStorage.removeItem("adm-go")}catch(e){}
+if(location.pathname==="/admin/login"||location.search.indexOf("in=1")>=0)return;
+fetch("/api/admin/me",{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.ok)location.replace(location.pathname+"?in=1"+location.hash)}).catch(function(){})})()`;
+const loginPage = (msg, next = "") => new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>관리자 로그인 | 유어팀</title><link rel="icon" href="/assets/img/favicon-96.png" type="image/png">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f5f7;font:15px/1.5 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#0f1216}
 form{width:min(360px,calc(100% - 32px));background:#fff;border:1px solid #dfe3e8;padding:28px}h1{display:flex;align-items:center;gap:10px;font-size:14px;color:#646b75;margin:0 0 20px}label{display:grid;gap:4px;font-size:13px;font-weight:600;margin-bottom:12px;color:#353b44}
 input{min-height:44px;padding:0 12px;border:1px solid #c9ced6;border-radius:4px;font:inherit}button{width:100%;min-height:46px;border:0;border-radius:4px;background:#1747e6;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 p{color:#a32020;font-size:14px;margin:0 0 12px}</style></head><body><form method="post" action="/admin/login"><h1><img src="/assets/img/urteam_black.webp" alt="유어팀" width="137" height="26">관리자</h1>${msg ? `<p role="alert">${msg}</p>` : ""}
-<label>아이디<input name="id" autocomplete="username" required autofocus></label><label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label><button>로그인</button></form></body></html>`,
+<label>아이디<input name="id" autocomplete="username" required autofocus></label><label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label>${ADM_NEXT.test(next) ? `<input type="hidden" name="next" value="${next}">` : ""}<button>로그인</button></form><script>${LOGIN_JS}</script></body></html>`,
   { status: msg ? 401 : 200, headers: HTML_HEAD });
 async function admin(req, env, url) {
   const kv = store(env), p = url.pathname, ip = req.headers.get("cf-connecting-ip") || "0";
@@ -145,7 +151,7 @@ async function admin(req, env, url) {
     if (kv) { try { kvFails = parseInt(await kv.get("admin:fail:" + ip), 10) || 0; } catch {} }
     if (t.length >= 8 || kvFails >= 8) return loginPage("로그인 시도가 너무 많습니다. 15분 뒤 다시 시도해 주세요.");
     const f = await req.formData().catch(() => null);
-    const id = String((f && f.get("id")) || "").trim(), pw = String((f && f.get("pw")) || "");
+    const id = String((f && f.get("id")) || "").trim(), pw = String((f && f.get("pw")) || ""), next = String((f && f.get("next")) || "");
     const c = await creds(env);
     let ok = same(id, ADMIN_ID) && pw.length > 0 && pw.length < 200 && same(await sha(await derive(pw, c.salt)), c.verify), uid = "";
     if (!ok && id !== ADMIN_ID && pw.length > 0 && pw.length < 200) {
@@ -155,19 +161,19 @@ async function admin(req, env, url) {
     if (!ok) {
       t.push(now); tries.set(ip, t);
       if (kv) { try { await kv.put("admin:fail:" + ip, String(kvFails + 1), { expirationTtl: 900 }); } catch {} }
-      return loginPage("아이디 또는 비밀번호가 맞지 않습니다.");
+      return loginPage("아이디 또는 비밀번호가 맞지 않습니다.", next);
     }
     tries.delete(ip);
     const exp = String(now + 12 * 3600e3);
     const sig = await hmac(unhex(c.verify), "admin|" + exp + (uid ? "|" + uid : ""));
-    const h = new Headers({ location: "/admin/", "cache-control": "no-store" });
+    const h = new Headers({ location: ADM_NEXT.test(next) ? next : "/admin/", "cache-control": "no-store" });
     h.append("set-cookie", `ut_admin=${exp}.${uid ? uid + "." : ""}${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`);
     h.append("set-cookie", await ownerPassCookie(env, url, true, uid)); // 관리자 계정(사장님 · 추가 계정): 이 기기 3D 도구 무제한
     return new Response(null, { status: 303, headers: h });
   }
   if (p === "/admin/logout") return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": "ut_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0", "cache-control": "no-store" } });
   const who = await authed(req, env), owner = who === ADMIN_ID;
-  if (!who) return p.startsWith("/api/") ? new Response('{"error":"login"}', { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } }) : loginPage("");
+  if (!who) return p.startsWith("/api/") ? new Response('{"error":"login"}', { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } }) : loginPage("", p);
   const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
@@ -541,7 +547,7 @@ async function admin(req, env, url) {
   if (p === "/api/admin/alert") { // 휴대폰 알림 설정 상태 · 시험 발송 (사장님 계정만)
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
     const c = alertCfg(env);
-    if (req.method === "POST") { const r = await ownerAlert(env, "알림 시험 발송입니다. 이 메시지가 보이면 설정이 끝났습니다."); return J({ ...c, sent: r.length, ok: r.every(Boolean) }); }
+    if (req.method === "POST") { const r = await ownerAlert(env, "알림 시험 발송입니다. 이 메시지가 보이면 설정이 끝났습니다. 아래 주소를 누르면 관리자의 알림 설정이 열립니다.", "set/alert"); return J({ ...c, sent: r.length, ok: r.every(Boolean) }); }
     return J(c);
   }
   if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS, toolPass: await ownerPass(req, env) });
@@ -1026,7 +1032,7 @@ async function quoteProbe(env, now = Date.now()) {
   const bad = !res.ok || res.sec > 60;
   if (bad && !(await kv.get("qprobe:alert"))) {
     await kv.put("qprobe:alert", "1", { expirationTtl: 6 * 3600 });
-    await ownerAlert(env, res.ok ? `3D 즉시 견적이 느립니다: 공장 분석 ${res.sec}초 (손님 화면은 90초까지 기다림). 계속되면 손님이 가격을 못 볼 수 있어요.` : `3D 즉시 견적 점검 실패: ${res.why}. 지금 손님 화면에 가격이 안 나오고 '견적 요청'만 보일 수 있어요.`);
+    await ownerAlert(env, res.ok ? `3D 즉시 견적이 느립니다: 공장 분석 ${res.sec}초 (손님 화면은 90초까지 기다림). 계속되면 손님이 가격을 못 볼 수 있어요.` : `3D 즉시 견적 점검 실패: ${res.why}. 지금 손님 화면에 가격이 안 나오고 '견적 요청'만 보일 수 있어요.`, "quote");
   }
   return res.ok ? `ok ${res.sec}s` : { error: res.why, sec: res.sec };
 }
@@ -1064,7 +1070,7 @@ async function colorCheck(env, now = Date.now(), force = false) {
   const msg = [gone.length && `JLC 에서 지금 안 되는 색: ${gone.join(", ")} — 손님 화면에 '일시 품절'로 바꿨어요. 이 색 주문이 있으면 색 변경 또는 환불을 안내해 주세요.`,
     back.length && `다시 되는 색: ${back.join(", ")} — 손님 화면에서 다시 고를 수 있어요.`,
     moved.length && `JLC 색상별 값이 바뀌었어요(20mm 시험 조각 기준): ${moved.join(", ")} — 판매가는 그대로예요. 필요하면 관리자에서 바꿔 주세요.`].filter(Boolean);
-  if (msg.length) await ownerAlert(env, "아득 색상 확인 · " + msg.join(" / "), 900).catch(() => {});
+  if (msg.length) await ownerAlert(env, "아득 색상 확인 · " + msg.join(" / "), "shop/deco", 900).catch(() => {});
   return { ok: Object.values(c).filter((x) => x.ok).length, off: Object.values(c).filter((x) => !x.ok).length };
 }
 // JLC 선불 잔액이 기준($, 즉시 견적 설정 jlcLow · 기본 50) 아래로 내려가는 순간 한 번 알림 (매일 정기 작업)
@@ -1073,7 +1079,7 @@ async function jlcBalWatch(env) {
   const b = await jlcBalance(env); if (!b.ok) return "error";
   const low = (await quoteCfg(env)).jlcLow || 50, last = +(await kv.get("jlc:balLast")) || 0;
   await kv.put("jlc:balLast", String(b.balance));
-  if (last >= low && b.balance < low) { await ownerAlert(env, `JLC 선불 잔액이 $${b.balance.toFixed(2)} 로 기준($${low}) 아래입니다. 충전이 필요하면 JLC 에서 충전해 주세요.`).catch(() => {}); return "alert"; }
+  if (last >= low && b.balance < low) { await ownerAlert(env, `JLC 선불 잔액이 $${b.balance.toFixed(2)} 로 기준($${low}) 아래입니다. 충전이 필요하면 JLC 에서 충전해 주세요.`, "p3b").catch(() => {}); return "alert"; }
   return b.balance;
 }
 async function costAutoRow(kv, v, p, now) { // 원가표 '자동' 줄: 가장 싼 방식. 사람이 고친 판매가 · 다른 줄은 지킨다
@@ -1279,7 +1285,7 @@ ${gs.length ? `<table style="border-collapse:collapse;width:100%;font-size:13px"
   // 사용자 결정(2026-12-14 '1번'): 지금 쓰는 사장님 알림(텔레그램 · 문자)으로 보낸다. 메일 열쇠가 있으면 메일도 같이.
   const line = (g) => `${new Date(g.at + 9 * 3600e3).toISOString().slice(11, 16)} ${String(g.name || "이름 없음").slice(0, 24)}${g.size ? " " + g.size.replace(/ /g, "") : ""} ${g.qty}개 ${g.min ? won0(g.min.krw) + "원~" : "가격 없음"}${g.lead ? " [연락처 남김]" : ""}`;
   const text = `즉시 견적 ${label}: ${gs.length}건, 연락처 남김 ${nLead}건\n` + gs.slice(0, 15).map(line).join("\n") + (gs.length > 15 ? `\n외 ${gs.length - 15}건` : "") + "\n자세히: 관리자 > 즉시 견적 > 즉시 견적 기록";
-  const sent = (ac.sms || ac.tg) ? (await ownerAlert(env, text, 1500).catch(() => [])).some(Boolean) : false;
+  const sent = (ac.sms || ac.tg) ? (await ownerAlert(env, text, "quote/log", 1500).catch(() => [])).some(Boolean) : false;
   const r = env.RESEND_API_KEY ? await mailSend(env, `[유어팀] 즉시 견적 ${label} ${gs.length}건 · 연락처 ${nLead}건`, html) : { ok: false, why: "nokey" };
   return { ok: sent || r.ok, alert: sent, mail: r.ok, n: gs.length, lead: nLead, label };
 }
@@ -1315,13 +1321,25 @@ async function orderMail(env, kind, id, o, amt = 0) {
 <p style="margin:8px 0 0"><a href="https://ur-team.com/admin/#shop">관리자 쇼핑몰 탭 열기</a></p></div>`;
   return mailSend(env, subject, html, orderMailTo(env));
 }
-async function ownerAlert(env, text, max = 300) { // max: 긴 보고(주간 · 월간)는 더 길게
-  const c = alertCfg(env), msg = "[유어팀] " + String(text).replace(/[ \t]+/g, " ").replace(max > 300 ? /\n{3,}/g : /\s+/g, max > 300 ? "\n\n" : " ").slice(0, max), out = [];
+// 알림 끝에 붙는 관리자 주소. to = "화면" 또는 "화면/자세히" (예: inbox/문의 번호, shop/주문 번호, set/mail, mk = 작가 입점 화면). 자세히에 쓸 수 있는 말은 admin/index.html 의 GO_SUB.
+// 화면 이름과 번호만 넣는다: 열쇠 · 서명 · 로그인 값은 넣지 않는다 (로그인은 그 화면이 따로 확인)
+const admUrl = (to) => "https://ur-team.com/admin/" + (to === "mk" ? "mk/" : to ? "#" + String(to).replace(/[^\w/-]/g, "").replace(/\/+$/, "") : "");
+const ADM_TAIL = /[\s·—]*(?:(?:문의함|자세히|신고 자료): )?(?:https:\/\/)?ur-team\.com\/admin\/(?:#([\w/-]+))?\s*$/; // 글 끝에 이미 적힌 관리자 주소 → 떼어서 맨 아랫줄 하나로
+function cutText(s, n) { // 글만 자른다. 글 속 주소가 중간에서 잘리면 그 주소는 통째로 뺀다
+  if (s.length <= n) return s; let c = s.slice(0, n - 1); if (/\S/.test(s[n - 1])) c = c.replace(/https?:\/\/\S*$/, "");
+  return c.replace(/[\ud800-\udbff]$/, "").trimEnd() + "…"; }
+const smsFit = (s, max) => { let b = 0, i = 0; for (const ch of s) { b += ch.charCodeAt(0) > 127 ? 2 : 1; if (b > max) return cutText(s, i); i += ch.length; } return s; }; // 긴 문자(LMS)는 한글 2바이트로 쳐서 2,000바이트까지
+async function ownerAlert(env, text, to = "", max = 300) { // to: 눌렀을 때 열 관리자 화면(위 admUrl) · max: 긴 보고(주간 · 월간)는 더 길게
+  let t = String(text); const m = t.match(ADM_TAIL); if (m) { t = t.slice(0, m.index); to = to || m[1] || ""; }
+  const c = alertCfg(env), out = [], url = "\n" + admUrl(to);
+  const body = "[유어팀] " + cutText(t.replace(/[ \t]+/g, " ").replace(max > 300 ? /\n{3,}/g : /\s+/g, max > 300 ? "\n\n" : " ").trim(), max);
   const go = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(5000) }).then((r) => r.ok).catch(() => false);
-  if (c.sms) out.push(smsSend(env, String(env.ALERT_PHONE).split(","), msg, "유어팀 알림"));
-  if (c.tg) out.push(go(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: String(env.TELEGRAM_CHAT_ID).trim(), text: msg }) }));
+  if (c.sms) out.push(smsSend(env, String(env.ALERT_PHONE).split(","), smsFit(body, 1880 - url.length) + url, "유어팀 알림"));
+  if (c.tg) out.push(go(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: String(env.TELEGRAM_CHAT_ID).trim(), text: body + url, link_preview_options: { is_disabled: true } }) })); // 미리 보기를 끈다: 텔레그램이 '한 번 누르기' 주소를 먼저 열지 않게
   return Promise.all(out);
 }
+const leadsTo = (rows, list) => "inbox/" + (rows.length === 1 && rows[0].id ? rows[0].id : list); // 한 건이면 그 문의, 여럿이면 그 목록 (need · stale · quoted)
 // 견적을 보내고 3일 넘게 답이 없는 손님 → 하루 한 번 사장님 휴대폰 알림 (매일 도는 정기 작업이 부른다)
 const FOLLOW_DAYS = 3;
 // 문의의 마지막 '손님 말'(in)과 마지막 '우리 답'(out). 관리자 화면의 leadIO · needAns · stale 과 같은 기준이다 — 한쪽을 고치면 같이 고친다.
@@ -1350,7 +1368,7 @@ async function followupAlert(env, now = Date.now()) {
     lines.push(`· ${l.name || "이름 없음"}${l.no ? " (" + l.no + ")" : ""}\n  계약됨 ${won}\n  연락 중 ${talk}\n  안 함 ${lost}`);
   }
   await ownerAlert(env, `견적이나 답장을 보내고 ${FOLLOW_DAYS}일 넘게 답이 없는 손님 ${rows.length}명: ${names}.` +
-    (lines.length ? `\n\n카톡 · 메일로 이미 답이 왔다면 아래 주소를 한 번 누르면 정리됩니다.\n\n${lines.join("\n\n")}` : ` 관리자 > 문의함 '답 없는 손님'에서 연락해 보세요.`), lines.length ? 2000 : 300);
+    (lines.length ? `\n\n카톡 · 메일로 이미 답이 왔다면 아래 주소를 한 번 누르면 정리됩니다.\n\n${lines.join("\n\n")}` : ` 관리자 > 문의함 '답 없는 손님'에서 연락해 보세요.`), leadsTo(rows, "stale"), lines.length ? 3500 : 300);
   return rows.length;
 }
 // 알림 속 '한 번 누르기' 주소: 계약됨(주문 확정) · 연락 중(3일 뒤 다시 알림) · 안 함(보류 · 취소)
@@ -1372,7 +1390,7 @@ async function leadQuick(req, env, url) {
   if (a === "won") L.status = "accepted"; else if (a === "lost") L.status = "lost"; else if (a === "ans") L.ansAt = now; else L.followAt = now;
   L.notes = ((L.notes || "") + `\n${d} 알림에서 '${LQ_ACT[a]}'(으)로 정리`).trim().slice(0, 4000); L.updatedAt = now;
   await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
-  return page("정리했어요", `<p>${who} → <b>${LQ_ACT[a]}</b></p><p><a href="https://ur-team.com/admin/#inbox">관리자 문의함 열기</a></p>`);
+  return page("정리했어요", `<p>${who} → <b>${LQ_ACT[a]}</b></p><p><a href="${admUrl("inbox/" + id)}">관리자 문의함 열기</a></p>`);
 }
 // ── 24시간 넘게 답하지 않은 문의 → 사장님 휴대폰 알림 (2시간마다 도는 shop-track.yml 이 부른다) ──
 // 문의 하나에 세 번만: 24시간 · 3일 · 7일이 지났을 때(손님이 다시 말하면 처음부터). 한국 시간 8~22시, 14일 지난 것은 뺀다. 한 번에 모아 한 통.
@@ -1391,7 +1409,7 @@ async function unansAlert(env, now = Date.now()) {
     const what = String(l.message || "").replace(/\[메일 문의\]\s*/, "").replace(/\s+/g, " ").trim().slice(0, 30);
     lines.push(`· ${l.name || "이름 없음"}${l.no ? " (" + l.no + ")" : ""} ${ago(now - at)}째${what ? " · " + what : ""}${env.SESSION_SECRET ? "\n  이미 답했으면 " + (await lqLink(env, l.id, "ans", now)) : ""}`);
   }
-  const ok = await ownerAlert(env, `24시간 넘게 답하지 않은 문의 ${fresh.length}건${rows.length > fresh.length ? ` (먼저 알린 것까지 모두 ${rows.length}건)` : ""}\n\n${lines.join("\n\n")}${fresh.length > 5 ? `\n\n외 ${fresh.length - 5}건` : ""}\n\n문의함: ur-team.com/admin/#inbox`, 2000);
+  const ok = await ownerAlert(env, `24시간 넘게 답하지 않은 문의 ${fresh.length}건${rows.length > fresh.length ? ` (먼저 알린 것까지 모두 ${rows.length}건)` : ""}\n\n${lines.join("\n\n")}${fresh.length > 5 ? `\n\n외 ${fresh.length - 5}건` : ""}`, leadsTo(fresh.map((x) => x.l), "need"), 2000);
   if (ok.some(Boolean)) await kv.put("alert:unans", JSON.stringify(next)); // 못 보냈으면 다음 번에 다시
   return fresh.length;
 }
@@ -1420,14 +1438,14 @@ MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad ·
   bad: "비트코인|코인|가상\\s*(화폐|자산)|대출|카지노|토토|당첨|상금|비밀번호|계정[^\\n]{0,15}(정지|잠|만료|확인)|본인\\s*확인|미납|연체|압류|소환|벌금|과태료|환급|결제\\s*(실패|오류)|송금|링크를\\s*(클릭|눌러)|첨부\\s*파일을\\s*(열|실행)|성인|bitcoin|crypto|wallet|password|verify|account\\s*(suspend|lock)|lottery|inheritance|loan|wire\\s*transfer|click\\s*here|payment\\s*(overdue|failed)|remittance",
   files: "\\.(html?|shtml|svg|js|jar|exe|scr|bat|cmd|com|pif|lnk|iso|img|vhd|vbs?|wsf|hta|ps1|msi|docm|xlsm|pptm|xlam|one|rar|7z|ace|gz|apk|url)$",
 };
-const MAIL_V = 4; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
+const MAIL_V = 5; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
 const MAIL_V2 = 2;
 // 스팸함 의심 목록(4판부터) KV mailead:spam: 제목 · 보낸 사람 · 받은 때만. 문의가 아니라서 알림 · 답장 필요 수에 들어가지 않는다. Gmail 이 스팸을 30일 뒤 지우므로 목록도 30일까지만
 const SPAM_MS = 30 * 864e5, mailSpam = async (kv, now) => ((await kv.get("mailead:spam", "json").catch(() => null)) || []).filter((x) => now - x.at < SPAM_MS);
 const spamPut = (kv, d) => kv.put("mailead:spam", JSON.stringify(d), { expirationTtl: SPAM_MS / 1000 });
 async function mailLeadWatch(env, kv, now) { // 스크립트가 하루 넘게 조용하면 한 번 알린다 — 조용히 멈추면 문의를 놓치니까
   const c = await kv.get("mailead:cfg", "json"); if (!c || !c.hash || !c.seen || c.down || now - c.seen < 864e5) return;
-  const ok = await ownerAlert(env, "메일 문의 자동 등록이 하루 넘게 멈춰 있어요. 관리자 > 설정 '메일 문의 자동 등록'에서 다시 연결해 주세요. 그동안 메일 문의는 메일함에서 직접 봐 주세요.");
+  const ok = await ownerAlert(env, "메일 문의 자동 등록이 하루 넘게 멈춰 있어요. 관리자 > 설정 '메일 문의 자동 등록'에서 다시 연결해 주세요. 그동안 메일 문의는 메일함에서 직접 봐 주세요.", "set/mail");
   if (ok.some(Boolean)) { c.down = now; await kv.put("mailead:cfg", JSON.stringify(c)); }
 }
 const MAIL_PAIR_MS = 30 * 6e4, MAIL_PAIR_MAX = 5;
@@ -1500,17 +1518,35 @@ async function mailDrafts(kv, b) {
   if (JSON.stringify(next) !== was) await kv.put("mailead:drafts", JSON.stringify(next));
   return QJ({ ok: true, want });
 }
+// Gmail 초안의 링크는 https://www.google.com/url?q=<원래 주소>&source=gmail&… 로 감싸여 온다 → q 가 https 로 시작할 때만 원래 주소로 되돌린다. "주소 <같은 주소>"가 되면 하나만 남긴다. 나머지 글은 그대로.
+// 불러올 때(mailDraftOf)와 보낼 때(leadMailQueue) 두 번 한다. 저장된 초안(mailead:drafts)과 Gmail 의 초안은 바꾸지 않는다.
+function unGoogle(text) {
+  const one = (s) => { // 감싼 주소 하나 → 원래 주소. 뒤에 붙은 문장 부호 · 조사는 남긴다. 풀 수 없으면 null
+    const m = s.match(/[?&](?:amp;)?q=([^&#]*)/i); if (!m || !/^https?:\/\/(?:www\.)?google\.com\/url\?/i.test(s)) return null;
+    const last = m.index + m[0].length === s.length, tail = (s.match(last ? /[)\].,;!?']+$/ : /(?:[^\x00-\x7f]|[)\].,;!?'])+$/) || [""])[0];
+    let u; try { u = decodeURIComponent(last && tail ? m[1].slice(0, -tail.length) : m[1]); } catch { return null; }
+    if (!/^https:\/\/[^/\s]/i.test(u)) return null; u = u.replace(/[\s<>"]/g, encodeURIComponent); const in2 = one(u);
+    return in2 ? [in2[0] + in2[1], tail] : [u, tail]; };
+  const key = (u) => { let k = u; try { k = decodeURIComponent(u); } catch { /* 그대로 */ } return k.replace(/^https?:\/\//i, "").replace(/\/+$/, ""); };
+  let out = "", at = 0; text = String(text);
+  for (const m of text.matchAll(/(<)?(https?:\/\/(?:www\.)?google\.com\/url\?[^\s<>"]+)(>)?/gi)) {
+    const r = one(m[2]), box = m[1] && m[3]; out += text.slice(at, m.index); at = m.index + m[0].length;
+    if (!r) { out += m[0]; continue; }
+    const see = box ? out.slice(-2100).match(/(\S+)([ \t]*\n?[ \t]*)$/) : null, a = see && see[1].match(/(?:https?:\/\/|(?<![\w.-])[\w-][\w.-]*\.[a-z]{2,}).*$/i); // 바로 앞에 보이는 주소
+    if (a && key(a[0]) === key(r[0])) out = out.slice(0, -(a[0].length + see[2].length)) + r[0]; else out += (m[1] || "") + r[0] + r[1] + (m[3] || ""); }
+  return out + text.slice(at);
+}
 // 한 문의에 띄울 초안: 우리 마지막 답장보다 뒤에 쓴 것이 딱 하나일 때만 글을 준다. 여럿이면 many, 답장보다 옛 것이면 old, 참조가 있으면 cc 로 알리기만
 function mailDraftOf(all, L, id) {
   const out = leadIO(L).said, a = Object.entries(all || {}).filter(([, x]) => x.lead === id && (x.cc || typeof x.body === "string")), live = a.filter(([, x]) => x.at > out);
   if (!live.length) return a.length ? { old: Math.max(...a.map(([, x]) => x.at)) } : undefined;
   if (live.length > 1) return { many: live.length }; const [did, x] = live[0]; if (x.cc) return { cc: 1, at: x.at }; if (x.long) return { long: 1, at: x.at }; if (x.body.length < 5 && !(x.files || []).length) return undefined;
-  return { id: did, mid: x.mid, at: x.at, t: x.body, s: x.subject, files: x.files || [], inl: x.inl || 0, rich: x.rich || 0, ...(x.nw ? { nw: 1 } : {}), ...(out && out > leadIO(L).in ? { fu: 1 } : {}) }; // fu = 마지막 말이 우리 것인데 그 뒤에 쓴 초안 = 다시 여쭙는 글
+  return { id: did, mid: x.mid, at: x.at, t: unGoogle(x.body), s: x.subject, files: x.files || [], inl: x.inl || 0, rich: x.rich || 0, ...(x.nw ? { nw: 1 } : {}), ...(out && out > leadIO(L).in ? { fu: 1 } : {}) }; // fu = 마지막 말이 우리 것인데 그 뒤에 쓴 초안 = 다시 여쭙는 글
 }
 // 손님의 마지막 말 뒤에 우리가 이미 답한 때 (없으면 0). 보내기 전에 한 번 더 확인하는 기준
 const mailSaid = (L) => { const t = leadIO(L), at = Math.max(t.said, L.ansAt || 0); return at > t.in ? at : 0; };
 async function leadMailQueue(kv, id, L, m, who, now = Date.now()) {
-  const to = String(L.email || "").trim().toLowerCase(), body = String(m.body || "").replace(/\r/g, "").trim().slice(0, 8000), subject = String(m.subject || "").replace(/\s+/g, " ").trim().slice(0, 150) || "유어팀입니다. 문의 주신 내용 답변드립니다";
+  const to = String(L.email || "").trim().toLowerCase(), body = unGoogle(String(m.body || "").replace(/\r/g, "").slice(0, 40000)).trim().slice(0, 8000), subject = String(m.subject || "").replace(/\s+/g, " ").trim().slice(0, 150) || "유어팀입니다. 문의 주신 내용 답변드립니다";
   if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(to)) return J({ error: "email" });
   if (body.length < 5) return J({ error: "short" });
   if (/\[[^\]\n]*\/[^\]\n]*\]/.test(subject + "\n" + body)) return J({ error: "blank" }); // '[별도/포함]' 처럼 고르지 않은 빈칸이 남은 글
@@ -1550,7 +1586,25 @@ async function mailDone(env, kv, oid, x, ok, err, now, said = 0) { // said = Gma
     if (ok) L.mail = { ...(L.mail || {}), out: Math.max((L.mail && L.mail.out) || 0, now) }; L.updatedAt = now;
     await kv.put("lead:" + x.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); }
   await kv.delete("mailead:o:" + oid);
-  if (!ok) await ownerAlert(env, `${(L && L.name) || "손님"}님께 보내는 메일이 나가지 않았어요: ${err || "알 수 없는 오류"} · ur-team.com/admin/#inbox`).catch(() => {});
+  if (!ok) await ownerAlert(env, `${(L && L.name) || "손님"}님께 보내는 메일이 나가지 않았어요: ${err || "알 수 없는 오류"}`, "inbox/" + x.lead).catch(() => {});
+}
+// 5판 스크립트가 한 번 보내는 바로잡기: 다른 분께 전달만 한 메일을 답장(mail.out)으로 센 문의를 고친다. rows = [{tid, out: 손님께 마지막으로 답한 때, who: 손님 주소}]
+// 상태 · ansAt(답장했어요) · followAt(연락했어요) · 고친 때는 건드리지 않고, 알림도 보내지 않는다(다음 미답변 알림이 모아서 한 통). 관리자에서 보낸 답장으로 적힌 때는 지킨다.
+async function mailFix(kv, rows, now) {
+  const list = (Array.isArray(rows) ? rows : []).slice(0, 250).filter((r) => r && /^[\w-]{6,40}$/.test(r.tid || "")), by = new Map();
+  const ms = await Promise.all(list.map((r) => kv.get("mailead:t:" + r.tid, "json").catch(() => null)));
+  list.forEach((r, i) => { const m = ms[i]; if (m && m.id) by.set(m.id, [...(by.get(m.id) || []), { tid: r.tid, m, out: Math.min(now, Math.max(0, Math.round(+r.out || 0))), who: Array.isArray(r.who) ? r.who.map(String) : [] }]); });
+  let n = 0;
+  for (const [id, g] of by) {
+    const L = await kv.get("lead:" + id, "json"); if (!L || !L.mail) continue; // 관리자에서 지운 문의
+    const em = String(L.email || "").trim().toLowerCase();
+    for (const x of g) if (em && !x.who.includes(em)) x.out = Math.max(x.out, x.m.out || 0); // 문의함의 손님 주소가 안 보이는 대화는 누가 손님인지 모르니 그대로 둔다
+    const was = L.mail.out || 0, right = Math.max(0, ...g.map((x) => x.out), ...(L.mails || []).filter((v) => v.st === "sent").map((v) => v.sentAt || v.at || 0));
+    const out = was > Math.max(...g.map((x) => x.m.out || 0)) ? Math.max(was, right) : right;
+    if (out !== was) { L.mail = { ...L.mail, out }; await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); n++; }
+    for (const x of g) if (x.out !== (x.m.out || 0)) await kv.put("mailead:t:" + x.tid, JSON.stringify({ ...x.m, out: x.out }), { expirationTtl: LEAD_TTL });
+  }
+  return QJ({ ok: true, n });
 }
 async function leadMail(req, env, now = Date.now()) {
   const kv = store(env); if (!kv) return QJ({ error: "kv" }, 503);
@@ -1570,6 +1624,7 @@ async function leadMail(req, env, now = Date.now()) {
     return QJ({ ok: true, rules: MAIL_RULES, revive: v >= 2 ? [...(await mailSpam(kv, now)), ...((await kv.get("mailead:drop", "json").catch(() => null)) || [])].filter((x) => x.rv && !x.gone).map((x) => x.tid).slice(0, 20) : [] }); }
   if (b.op === "outbox" || b.op === "outdone" || b.op === "mfile") return mailOut(env, kv, b, now);
   if (b.op === "drafts" || b.op === "draftput") return mailDrafts(kv, b);
+  if (b.op === "fix") return mailFix(kv, b.rows, now);
   if (b.op !== "sync") return QJ({ error: "op" }, 400);
   const S = (v, n) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, n), T = (v) => { const t = Math.round(+v || 0); return t > 0 && t <= now + 6e5 ? Math.min(t, now) : 0; };
   const hideL = (v) => v.replace(/(?:https?:\/\/|www\.)([^\s\/<>"')]+)[^\s<>"')]*/gi, (_, h) => `[링크 숨김: ${h.replace(/\./g, "(.)")}]`);
@@ -1600,11 +1655,11 @@ async function leadMail(req, env, now = Date.now()) {
     const first = await leadNo(kv, now, fresh.length), [d, n0] = first.split("-");
     for (let i = 0; i < fresh.length; i++) { const { tid, x, L } = fresh[i]; L.no = `${d}-${String(+n0 + i).padStart(4, "0")}`;
       const id = new Date(L.at + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
-      await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); if (open) open.push({ id, ...L }); }
+      fresh[i].id = id; await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); if (open) open.push({ id, ...L }); }
     c.n = (c.n || 0) + fresh.length; c.last = now; c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)).catch(() => {});
     const rv = new Set((await mailSpam(kv, now)).filter((s) => s.rv).map((s) => s.tid)); // 스팸함 의심 목록에서 직접 되살린 것은 이미 아시니 알리지 않는다
     const tell = b.backfill ? [] : fresh.filter(({ tid, x, L }) => !rv.has(tid) && !x.out && now - L.at < 6 * 3600e3);
-    if (tell.length) await ownerAlert(env, `새 메일 문의 ${tell.length > 1 ? tell.length + "건: " : ""}${tell.slice(0, 3).map(({ L }) => `${L.mail.spam ? "(스팸함에서 찾음) " : ""}${L.name} · ${L.message.split("\n")[0].replace("[메일 문의] ", "").slice(0, 50)}`).join(" / ")} · ur-team.com/admin/#inbox`).catch(() => {});
+    if (tell.length) await ownerAlert(env, `새 메일 문의 ${tell.length > 1 ? tell.length + "건: " : ""}${tell.slice(0, 3).map(({ L }) => `${L.mail.spam ? "(스팸함에서 찾음) " : ""}${L.name} · ${L.message.split("\n")[0].replace("[메일 문의] ", "").slice(0, 50)}`).join(" / ")}`, leadsTo(tell, "need")).catch(() => {});
   }
   for (const r of (Array.isArray(b.sent) ? b.sent : []).slice(0, 100)) { // 홈페이지 문의에 메일로 답한 것 찾기 (받는 주소가 같은 진행 중 문의)
     const tid = S(r && r.tid, 60), to = (Array.isArray(r && r.to) ? r.to : []).slice(0, 10).map((a) => S(a, 120).toLowerCase()), x = { in: T(r && r.in), out: T(r && r.out), url: link(r && r.url) };
@@ -1736,7 +1791,7 @@ async function leadIn(req, env) {
       body: JSON.stringify({ name: lead.name || "", phone: lead.phone, email: lead.email || "", message: lead.message || "", page: "https://ur-team.com" + (lead.page || "/contact/"), source: "contact" }) }).catch(() => {});
   }
   const dr = replyDraft(lead, (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg);
-  await ownerAlert(env, `새 문의 ${lead.name || ""} ${lead.phone || lead.email || ""} · ${String(lead.message || "").slice(0, 60)}${dr.hit.length ? " · 답장 초안 준비됨" : ""}${lead.file ? " · 첨부 " + lead.file.name : ""}${lead.fileDrop ? ` · ⚠ 첨부 ${lead.fileDrop.name}(${Math.round(lead.fileDrop.size / 1048576)}MB) 너무 커서 못 받음 — 다시 받기` : ""} · ur-team.com/admin/#inbox`).catch(() => {});
+  await ownerAlert(env, `새 문의 ${lead.name || ""} ${lead.phone || lead.email || ""} · ${String(lead.message || "").slice(0, 60)}${dr.hit.length ? " · 답장 초안 준비됨" : ""}${lead.file ? " · 첨부 " + lead.file.name : ""}${lead.fileDrop ? ` · ⚠ 첨부 ${lead.fileDrop.name}(${Math.round(lead.fileDrop.size / 1048576)}MB) 너무 커서 못 받음 — 다시 받기` : ""}`, "inbox/" + id).catch(() => {});
   return new Response(JSON.stringify({ ok: true, no: lead.no }), { headers: { "content-type": "application/json" } });
 }
 // ── 견적 비교에서 바로 결제: 손님이 고른 선택지로 문의 + 주문서(견적서)를 만들고 /q/<id> 카드 결제로 보낸다 ──
@@ -1810,7 +1865,7 @@ async function p3Instant(req, env, url) {
   }
   await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
   await kv.put("qdoc:" + qid, JSON.stringify(q), { expirationTtl: LEAD_TTL }); await kv.put("qno:" + q.no, qid, { expirationTtl: LEAD_TTL });
-  await ownerAlert(env, `${quote ? "견적서 요청" : "바로 결제 주문서"} ${q.no} ${company ? company + " " : ""}${name} ${won0(krw)}원 · ${lines.length > 1 ? `모델 ${lines.length}개` : lines[0].item.slice(0, 50)} (결제 전)${checks.length ? ` · 파일 ${lead.checkBad ? "확인 필요" : "이상 없음"}` : ""}${ask ? ` · 질문: ${ask.slice(0, 120)}` : ""} · ur-team.com/admin/#inbox`).catch(() => {});
+  await ownerAlert(env, `${quote ? "견적서 요청" : "바로 결제 주문서"} ${q.no} ${company ? company + " " : ""}${name} ${won0(krw)}원 · ${lines.length > 1 ? `모델 ${lines.length}개` : lines[0].item.slice(0, 50)} (결제 전)${checks.length ? ` · 파일 ${lead.checkBad ? "확인 필요" : "이상 없음"}` : ""}${ask ? ` · 질문: ${ask.slice(0, 120)}` : ""}`, "inbox/" + id).catch(() => {});
   return J({ ok: true, url: "/q/" + qid, no: q.no });
 }
 // ── 3D 의뢰 → JLC 주문 자동 만들기 ───────────────────────────────────────
@@ -1823,10 +1878,10 @@ async function p3JlcOrder(env, kv, leadId, manual) {
   if (L.jlcOrd && L.jlcOrd.batch) return { error: "dup", batch: L.jlcOrd.batch };
   const cfg = { p3: false, ...((await kv.get("jlc:auto", "json")) || {}) }, ship = (await kv.get("jlc:ship", "json")) || {};
   const shipOk = ["country", "state", "city", "postcode", "street", "firstName", "lastName", "phone"].every((k) => ship[k]);
-  const tell = (m) => ownerAlert(env, m).catch(() => {});
+  const tell = (m, to = "inbox/" + leadId) => ownerAlert(env, m, to).catch(() => {});
   if (!manual && !cfg.p3) { await tell(`3D 의뢰 ${L.name || ""} 결제 완료 — 제휴 생산 ${L.jlc.length}줄. 관리자 > 문의함에서 'JLC 에 주문 넣기'를 눌러 주세요 (자동 주문은 꺼져 있음)`); return { off: true }; }
   if (!jlcKeys(env)) return { error: "JLC 열쇠가 없습니다." };
-  if (!shipOk) { await tell("JLC 배송지(받는 곳)가 비어 있어 3D 의뢰 JLC 주문을 못 만들었어요. 관리자 > 쇼핑몰 > 'JLC 자동 주문' 카드에서 넣어 주세요."); return { error: "JLC 배송지(받는 곳)가 비어 있습니다. 쇼핑몰 탭 'JLC 자동 주문' 카드에서 넣어 주세요." }; }
+  if (!shipOk) { await tell("JLC 배송지(받는 곳)가 비어 있어 3D 의뢰 JLC 주문을 못 만들었어요. 관리자 > 쇼핑몰 > 'JLC 자동 주문' 카드에서 넣어 주세요.", "shop/jlc"); return { error: "JLC 배송지(받는 곳)가 비어 있습니다. 쇼핑몰 탭 'JLC 자동 주문' 카드에서 넣어 주세요." }; }
   const shipTo = { ...ship, taxVat: ship.taxVat || jlcShipTo(env).taxVat };
   L.jlcOrd = { at: Date.now(), batch: "" }; await kv.put("lead:" + leadId, JSON.stringify(L), { expirationTtl: LEAD_TTL }); // 두 번 넣기 막기 (먼저 표시)
   let batch = "", done = 0, err = "";
@@ -1859,14 +1914,14 @@ async function p3PayRemind(env, now = Date.now()) {
   const kv = store(env); if (!kv) return "off";
   const hr = new Date(now + 9 * 3600e3).getUTCHours(); if (hr < 9 || hr >= 21) return "night";
   const rows = (await listJson(kv, "lead:", 500)).filter((l) => /^instant-/.test(l.funnel || "") && l.status === "quoted" && l.qdoc && !l.payAsk && !l.askAt && now - (l.quotedAt || l.at) > 20 * 3600e3 && now - (l.quotedAt || l.at) < 70 * 3600e3);
-  let sms = 0; const call = [];
+  let sms = 0; const call = [], who = [];
   for (const L of rows) {
     const q = await kv.get("qdoc:" + L.qdoc, "json"); if (!q || q.paidAt) continue;
     const ok = await shopSms(env, L.phone, `[유어팀] ${L.name || "고객"}님, 3D프린팅 ${L.funnel === "instant-quote" ? "견적서" : "주문서"}(${won0(L.amount)}원)가 준비돼 있어요. 확인 · 결제: https://ur-team.com/q/${L.qdoc} 궁금한 점은 카카오톡으로 물어봐 주세요: https://pf.kakao.com/_AITdn/chat`).catch(() => false);
-    if (ok) sms++; else call.push(`${L.name || "이름 없음"} ${L.phone || ""} ${won0(L.amount)}원`);
+    if (ok) sms++; else { who.push(L); call.push(`${L.name || "이름 없음"} ${L.phone || ""} ${won0(L.amount)}원`); }
     const { id, ...v } = L; v.payAsk = now; v.payAskBy = ok ? "sms" : "call"; await kv.put("lead:" + id, JSON.stringify(v), { expirationTtl: LEAD_TTL });
   }
-  if (call.length) await ownerAlert(env, `주문서를 만들고 결제하지 않은 손님 ${call.length}명: ${call.slice(0, 5).join(", ")}${call.length > 5 ? " 외" : ""} — 전화 · 카톡으로 한 번 물어봐 주세요`).catch(() => {});
+  if (call.length) await ownerAlert(env, `주문서를 만들고 결제하지 않은 손님 ${call.length}명: ${call.slice(0, 5).join(", ")}${call.length > 5 ? " 외" : ""} — 전화 · 카톡으로 한 번 물어봐 주세요`, leadsTo(who, "quoted")).catch(() => {});
   return { sms, call: call.length };
 }
 // 바로 결제 주문에 붙이는 자동 파일 검사: 견적 때 JLC 에 올린 모델의 분석 결과(크기 · 만들 수 있는 소재 수 · 고른 소재가 안 되는 이유)
@@ -2032,7 +2087,7 @@ async function qdocAgain(req, env, kv, id, q) {
   if (q.biz) lead.biz = q.biz;
   await kv.put("lead:" + nid, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
   q.againAt = now; await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
-  await ownerAlert(env, `${old ? "새 견적 요청(유효 기간 지남)" : "다시 주문 요청"} · 지난 견적 ${q.no} ${lead.name}${qty ? " · 수량 " + qty : ""}${memo ? " · " + memo : ""} — 관리자 > 문의함에서 새 견적서를 보내 주세요`).catch(() => {});
+  await ownerAlert(env, `${old ? "새 견적 요청(유효 기간 지남)" : "다시 주문 요청"} · 지난 견적 ${q.no} ${lead.name}${qty ? " · 수량 " + qty : ""}${memo ? " · " + memo : ""} — 관리자 > 문의함에서 새 견적서를 보내 주세요`, "inbox/" + nid).catch(() => {});
   return back("받았습니다. 담당자가 확인한 뒤 새 견적서를 보내 드립니다.");
 }
 async function qdocBiz(req, env, kv, id, q) {
@@ -2054,7 +2109,7 @@ async function qdocBizSave(env, kv, q, id, f) {
   await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
   const line = `[사업자 정보${b.tax ? " · 세금계산서 요청" : ""}] ${b.name} · ${bizNoFmt(b.no)}${b.ceo ? " · 대표 " + b.ceo : ""}${b.who ? " · 담당 " + b.who : ""}${b.email ? " · " + b.email : ""}`;
   if (q.lead) { const L = await kv.get("lead:" + q.lead, "json").catch(() => null); if (L) { L.biz = b; L.asks = [...(L.asks || []), { at: now, msg: line }].slice(-20); await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
-  if (first) await ownerAlert(env, `견적 ${q.no} ${line}${q.paidAt ? " (카드 결제 — 세금계산서 대신 카드 전표)" : ""} · ur-team.com/admin/#inbox`).catch(() => {});
+  if (first) await ownerAlert(env, `견적 ${q.no} ${line}${q.paidAt ? " (카드 결제 — 세금계산서 대신 카드 전표)" : ""}`, "inbox/" + (q.lead || "")).catch(() => {});
   return "";
 }
 async function qdocPublic(req, env, url) {
@@ -2081,7 +2136,7 @@ async function qdocPublic(req, env, url) {
     try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
       L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz, partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
       await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
-    await ownerAlert(env, `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`).catch(() => {});
+    await ownerAlert(env, `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`, "inbox/" + (q.lead || "")).catch(() => {});
     if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.paidAt = L.paidAt || now; L.acceptedAt = L.acceptedAt || now; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL });
       if (L.jlc && L.jlc.length) await p3JlcOrder(env, kv, q.lead, false).catch(() => {}); } } // 제휴 생산 줄: 설정이 켜져 있으면 JLC 에 주문(결제 대기)을 만든다
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
@@ -2128,7 +2183,7 @@ async function qdocAsk(req, env, kv, id, q) {
     await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL });
   } else if (hasFile) fname = String(file.name || "model").slice(0, 120) + " (파일은 문의에 붙지 않아 저장 못 함 — 손님께 다시 받기)";
   q.askAt = now; q.asks = (q.asks || 0) + 1; await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
-  await ownerAlert(env, `견적 ${q.no} 추가 문의 · ${q.customer || ""}${fname ? " · 새 파일 " + fname : ""}: ${msg.slice(0, 200) || "(글 없음)"} — 관리자 > 문의함에서 확인, 금액이 바뀌면 견적서를 새로 보내 주세요`).catch(() => {});
+  await ownerAlert(env, `견적 ${q.no} 추가 문의 · ${q.customer || ""}${fname ? " · 새 파일 " + fname : ""}: ${msg.slice(0, 200) || "(글 없음)"} — 관리자 > 문의함에서 확인, 금액이 바뀌면 견적서를 새로 보내 주세요`, "inbox/" + (q.lead || "")).catch(() => {});
   return back("?asked=1");
 }
 // ── 주문 조회 (/order/ 페이지가 부른다): 견적 번호 + 연락처 뒷자리 4자리 ───────────────
@@ -2334,8 +2389,8 @@ async function jlcAutoQuote(env, kv, orders, now = Date.now()) {
       q.done = now; const parts = q.kits.reduce((s, k) => s + k.lines.reduce((a, l) => a + l.usd, 0), 0), sh = q.opts[0];
       q.sel = sh ? sh.name : ""; q.usd = Math.round((parts + (sh ? sh.usd : 0)) * 100) / 100;
       const exp = q.bad.filter((b) => b.err === "expired").length, nl = q.kits.reduce((s, k) => s + k.lines.length, 0);
-      await ownerAlert(env, nl ? `JLC 견적 받아 뒀어요 · 주문 ${o.id} (${want.map((w) => w.kit + (w.qty > 1 ? "×" + w.qty : "")).join(", ")}) 약 $${q.usd} (부품 ${nl}줄${sh ? ` + ${sh.name} 배송` : ""})${q.bad.length ? ` · 빠진 부품 ${q.bad.length}개${exp ? "(파일 만료 → dino-kits 에서 견적 다시 만들기)" : ""}` : ""} — 관리자 > 쇼핑몰 > 그 주문 '공장 주문 준비'에서 'JLC 에 주문 넣기' 한 번만 누르세요 · ur-team.com/admin/#shop`
-        : `JLC 견적을 받지 못했어요 · 주문 ${o.id}: ${q.bad.slice(0, 3).map((b) => b.n + (b.err === "expired" ? " 파일 만료" : b.err === "nokit" ? " 부품 목록 없음" : " 실패")).join(", ")} — 관리자에서 직접 'JLC 견적 받기'를 눌러 보세요`).catch(() => {});
+      await ownerAlert(env, nl ? `JLC 견적 받아 뒀어요 · 주문 ${o.id} (${want.map((w) => w.kit + (w.qty > 1 ? "×" + w.qty : "")).join(", ")}) 약 $${q.usd} (부품 ${nl}줄${sh ? ` + ${sh.name} 배송` : ""})${q.bad.length ? ` · 빠진 부품 ${q.bad.length}개${exp ? "(파일 만료 → dino-kits 에서 견적 다시 만들기)" : ""}` : ""} — 관리자 > 쇼핑몰 > 그 주문 '공장 주문 준비'에서 'JLC 에 주문 넣기' 한 번만 누르세요`
+        : `JLC 견적을 받지 못했어요 · 주문 ${o.id}: ${q.bad.slice(0, 3).map((b) => b.n + (b.err === "expired" ? " 파일 만료" : b.err === "nokit" ? " 부품 목록 없음" : " 실패")).join(", ")} — 관리자에서 직접 'JLC 견적 받기'를 눌러 보세요`, "shop/" + o.id).catch(() => {});
     }
     await kv.put(key, JSON.stringify(q), { expirationTtl: 20 * 86400 });
     return { q: 1, id: o.id, done: !!q.done }; // 한 번에 주문 하나만 (요청 수 제한)
@@ -2530,7 +2585,7 @@ async function snsAuto(env, origin, now = Date.now()) {
   if (kst.getUTCDay() === 1 && kst.getUTCHours() >= 10 && S.wk !== wk && on.length) { S.wk = wk;
     const p = on.slice().sort((a, b) => (S.feat[a.sku] || 0) - (S.feat[b.sku] || 0) || (S.new[a.sku] || 0) - (S.new[b.sku] || 0))[0]; S.feat[p.sku] = now; await add("week", p); }
   await kv.put("sns:seen", JSON.stringify(S));
-  if (mk.length) await ownerAlert(env, `SNS 에 올릴 글 초안 ${mk.length}개: ${mk.slice(0, 4).join(", ")}${mk.length > 4 ? " 외" : ""} — 관리자 > 쇼핑몰 > 'SNS 올리기'에서 글을 보고 '올리기'를 누르면 인스타그램 · 스레드에 올라가요 · ur-team.com/admin/#shop`).catch(() => {});
+  if (mk.length) await ownerAlert(env, `SNS 에 올릴 글 초안 ${mk.length}개: ${mk.slice(0, 4).join(", ")}${mk.length > 4 ? " 외" : ""} — 관리자 > 쇼핑몰 > 'SNS 올리기'에서 글을 보고 '올리기'를 누르면 인스타그램 · 스레드에 올라가요`, "shop/sns").catch(() => {});
   let tok = "skip"; try { tok = await snsRefresh(env, kv, now); } catch { tok = "error"; }
   return { n: mk.length, first, tok };
 }
@@ -2547,7 +2602,7 @@ async function stockSuggest(env, now = Date.now()) {
     const P = (await kv.get("shop:p:" + sku, "json")) || {}, have = P.stock == null ? 0 : +P.stock || 0, want = Math.ceil(n / 2) - have; if (want <= 0) continue;
     const k = kitKey(sku), r = k && kc && kc.rows && kc.rows[k], c = r && r.cost && (r.cost["1"] || 0);
     out.push(`${P.name || names[sku] || sku} ${want}개 (30일 ${n}개 팔림 · 재고 ${P.stock == null ? "관리 안 함" : have + "개"}${c ? ` · 약 ${won0(c * want)}원` : ""})`); }
-  if (out.length) await ownerAlert(env, `재고 미리 만들기 추천 (2주치): ${out.slice(0, 6).join(", ")} — 미리 만들어 두면 손님이 기다리지 않아요. 만들면 관리자 > 쇼핑몰 > 상품에서 재고 수를 넣어 주세요 · ur-team.com/admin/#shop`).catch(() => {});
+  if (out.length) await ownerAlert(env, `재고 미리 만들기 추천 (2주치): ${out.slice(0, 6).join(", ")} — 미리 만들어 두면 손님이 기다리지 않아요. 만들면 관리자 > 쇼핑몰 > 상품에서 재고 수를 넣어 주세요`, "shop/goods").catch(() => {});
   return { n: out.length };
 }
 async function snsWait(fetchJson, url, ok, n = 10, ms = 3000) { for (let i = 0; i < n; i++) { const j = await fetchJson(url); if (ok(j)) return j; if (j && /ERROR|EXPIRED/.test(j.status_code || j.status || "")) return j; await new Promise((r) => setTimeout(r, ms)); } return null; }
@@ -2595,7 +2650,7 @@ async function kitMarginCheck(env, kv, doc) { // 판매 중 · 값이 있는 아
     if (!p.active || !(p.price > 0) || !c) continue;
     const left = kitLeft(p.price, c), rate = Math.round((left / p.price) * 1000) / 10; if (rate < KIT_MIN_MARGIN) low.push(`${p.name || p.id} ${won0(p.price)}원 (원가 ${won0(c)}원 · 부가세 · 수수료 빼고 남는 돈 ${won0(left)}원 · ${rate}%)`); }
   const sig = low.join("|"), prev = (await kv.get("shop:kitlow")) || "";
-  if (sig !== prev) { await kv.put("shop:kitlow", sig); if (low.length) await ownerAlert(env, `쇼핑몰 마진 경고 (환율 ${Math.round(doc.fx)}원 기준): ${low.join(", ")} — 관리자 > 쇼핑몰 > 상품 'JLC 제안가'에서 값을 확인하세요 · ur-team.com/admin/#shop`).catch(() => {}); }
+  if (sig !== prev) { await kv.put("shop:kitlow", sig); if (low.length) await ownerAlert(env, `쇼핑몰 마진 경고 (환율 ${Math.round(doc.fx)}원 기준): ${low.join(", ")} — 관리자 > 쇼핑몰 > 상품 'JLC 제안가'에서 값을 확인하세요`, "shop/goods").catch(() => {}); }
   return low;
 }
 async function archiveIngest(req, env) {
@@ -2678,7 +2733,7 @@ async function track(req, env, url) {
     try { const key = `t:${month()}:${e}|${path}`, n = (parseInt(await kv.get(key), 10) || 0) + 1; await kv.put(key, String(n), { metadata: { n } }); } catch {}
     if (!(await kv.get("alert:" + e).catch(() => "1"))) {
       await kv.put("alert:" + e, "1", { expirationTtl: 3 * 3600 }).catch(() => {});
-      await ownerAlert(env, (e === "qfail" ? "손님 화면에서 3D 견적 가격이 안 나왔습니다" : "손님 화면에서 사이트 오류가 났습니다") + ` (${path}) ${why}. 같은 알림은 3시간 동안 다시 보내지 않아요.`).catch(() => {});
+      await ownerAlert(env, (e === "qfail" ? "손님 화면에서 3D 견적 가격이 안 나왔습니다" : "손님 화면에서 사이트 오류가 났습니다") + ` (${path}) ${why}. 같은 알림은 3시간 동안 다시 보내지 않아요.`, e === "qfail" ? "quote" : "stats").catch(() => {});
     }
     return new Response(null, { status: 204 });
   }
@@ -2830,7 +2885,7 @@ async function tossKeyCheck(env) {
 }
 async function tossKeyDaily(env) { // 매일 정기 작업: 안 맞는 키가 있으면 사장님께
   const bad = (await tossKeyCheck(env)).filter((x) => x.st === "bad"); if (!bad.length) return "ok";
-  await ownerAlert(env, `토스 시크릿 키를 토스가 받아 주지 않아요: ${bad.map((x) => x.name).join(", ")}. 결제 · 환불이 안 될 수 있으니 관리자 설정의 '토스 키 확인'을 봐 주세요.`).catch(() => {}); return "bad";
+  await ownerAlert(env, `토스 시크릿 키를 토스가 받아 주지 않아요: ${bad.map((x) => x.name).join(", ")}. 결제 · 환불이 안 될 수 있으니 관리자 설정의 '토스 키 확인'을 봐 주세요.`, "set/toss").catch(() => {}); return "bad";
 }
 async function tgToss(env, path, body, idem) {
   const sk = String(env.TOSS_SECRET_KEY || "").trim();
@@ -3005,7 +3060,7 @@ async function toolGate(req, env, url) {
       tgLog(a.sub, { o: orderId, a: TG.PRICE, d: today, ok: true, r: r.receipt, e: "" });
       a.subError = "";
       await tgSave(env, a);
-      await ownerAlert(env, `3D 도구 자동결제 구독 시작 ${TG.PRICE.toLocaleString("ko-KR")}원 · ${a.name || a.email || ""}`).catch(() => {});
+      await ownerAlert(env, `3D 도구 자동결제 구독 시작 ${TG.PRICE.toLocaleString("ko-KR")}원 · ${a.name || a.email || ""}`, "subs").catch(() => {});
       return tgGo(page + "?msg=ok");
     }
     // ── 30일 이용권 (자동결제 아님 · 일반 결제창: 카드 · 간편결제 등 계약된 수단) ──
@@ -3038,7 +3093,7 @@ async function toolGate(req, env, url) {
       a.pass = { until: tgAddDays(from, TG.PASS_DAYS), pays: [{ o: oid, a: amt, d: today, ok: true, r: String((r.data.receipt && r.data.receipt.url) || ""), m: String(r.data.method || "") }, ...((a.pass && a.pass.pays) || [])].slice(0, 24) };
       a.subError = "";
       await tgSave(env, a); await tgKV(env).delete("tpass:" + oid).catch(() => {});
-      await ownerAlert(env, `3D 도구 30일 이용권 결제 ${amt.toLocaleString("ko-KR")}원 · ${a.name || a.email || ""}`).catch(() => {});
+      await ownerAlert(env, `3D 도구 30일 이용권 결제 ${amt.toLocaleString("ko-KR")}원 · ${a.name || a.email || ""}`, "subs").catch(() => {});
       return tgGo(page + "?msg=passok");
     }
     if (p === "/api/sub/cancel") { // 해지 = 그 즉시 이용 중지 · 빌링키 삭제 · 다음 결제 없음
@@ -3204,7 +3259,7 @@ async function venRenewOne(env, a, now) {
   tgLog(s, { o: orderId, a: VEN.PRICE, d: today, ok: r.ok, r: r.receipt || "", e: r.ok ? "" : tgWhy(r) });
   if (r.ok) { Object.assign(s, { status: "active", next: tgNextMonth(due, s.day), tries: 0, retryOn: "", lastError: "" }); await venSave(env, a); return "charged"; }
   s.tries = tries + 1; s.lastError = tgWhy(r);
-  if (s.tries >= TG.MAX_TRIES) { Object.assign(s, { status: "expired", key: "", retryOn: "", endedAt: today }); await venSave(env, a); await ownerAlert(env, `출력소 입점 이용료 3번 실패로 끝남 · ${a.ven.name}`).catch(() => {}); return "expired"; }
+  if (s.tries >= TG.MAX_TRIES) { Object.assign(s, { status: "expired", key: "", retryOn: "", endedAt: today }); await venSave(env, a); await ownerAlert(env, `출력소 입점 이용료 3번 실패로 끝남 · ${a.ven.name}`, "subs/ven").catch(() => {}); return "expired"; }
   Object.assign(s, { status: "past_due", retryOn: tgAddDays(today, TG.RETRY_DAYS) }); await venSave(env, a); return "failed";
 }
 async function venRenewAll(env, now) {
@@ -3257,7 +3312,7 @@ async function venGate(req, env, url) {
       const first = !a.ven;
       a.ven = { ...(a.ven || {}), ...v, status: (a.ven && a.ven.status) || "new", at: (a.ven && a.ven.at) || now, upd: now };
       await venSave(env, a);
-      if (first) await ownerAlert(env, `출력소 입점 신청 · ${v.name} (${v.region}) · 장비 ${v.equip.slice(0, 60)} — 결제하면 바로 견적 요청을 받기 시작해요. 관리자 > 구독 탭에서 멈출 수 있어요`).catch(() => {});
+      if (first) await ownerAlert(env, `출력소 입점 신청 · ${v.name} (${v.region}) · 장비 ${v.equip.slice(0, 60)} — 결제하면 바로 견적 요청을 받기 시작해요. 관리자 > 구독 탭에서 멈출 수 있어요`, "subs/ven").catch(() => {});
       return tgJ({ ok: true, ...venMe(a, now) });
     }
     if (p === "/api/ven/start") { // 카드 등록 (토스 빌링) 준비
@@ -3291,7 +3346,7 @@ async function venGate(req, env, url) {
       a.vsub = { price: VEN.PRICE, status: "active", key, card, day, started: today, next, tries: 0, retryOn: "", lastError: "", pays };
       tgLog(a.vsub, { o: orderId, a: VEN.PRICE, d: today, ok: true, r: r.receipt, e: "" });
       a.venError = ""; await venSave(env, a);
-      await ownerAlert(env, `출력소 입점 결제 ${won0(VEN.PRICE)}원 · ${a.ven.name} (${a.ven.region}) — 이제 견적 요청을 받아요`).catch(() => {});
+      await ownerAlert(env, `출력소 입점 결제 ${won0(VEN.PRICE)}원 · ${a.ven.name} (${a.ven.region}) — 이제 견적 요청을 받아요`, "subs/ven").catch(() => {});
       return tgGo(VEN_PAGE + "?msg=ok#app");
     }
     if (p === "/api/ven/cancel") { // 해지: 다음 결제 없음, 다음 결제일 전날까지는 계속 받는다
@@ -3299,7 +3354,7 @@ async function venGate(req, env, url) {
       const s = a.vsub;
       if (s && (s.status === "active" || s.status === "past_due")) {
         Object.assign(s, { status: "canceled", key: "", canceledAt: tgToday(now), until: s.status === "active" ? s.next : tgToday(now), retryOn: "" });
-        await venSave(env, a); await ownerAlert(env, `출력소 입점 해지 · ${a.ven && a.ven.name}`).catch(() => {});
+        await venSave(env, a); await ownerAlert(env, `출력소 입점 해지 · ${a.ven && a.ven.name}`, "subs/ven").catch(() => {});
       }
       return tgJ({ ok: true, ...venMe(a, now) });
     }
@@ -3372,7 +3427,7 @@ async function rfqPublic(req, env, url) {
     R.rv = { at: now, star, text }; await kv.put("rfq:" + R.id, JSON.stringify(R), { expirationTtl: 60 * 86400, metadata: { at: R.at } });
     const V = await tgLoad(env, R.pick);
     if (V && V.ven) { V.ven.rv = { n: ((V.ven.rv && V.ven.rv.n) || 0) + 1, sum: ((V.ven.rv && V.ven.rv.sum) || 0) + star }; V.ven.rvs = [{ at: now, star, text: text.slice(0, 200) }, ...(V.ven.rvs || [])].slice(0, 5); await venSave(env, V); }
-    await ownerAlert(env, `출력소 후기 ${"★".repeat(star)} · ${(R.bids[R.pick] || {}).name || ""}${text ? " · " + text.slice(0, 100) : ""}`).catch(() => {});
+    await ownerAlert(env, `출력소 후기 ${"★".repeat(star)} · ${(R.bids[R.pick] || {}).name || ""}${text ? " · " + text.slice(0, 100) : ""}`, "inbox/" + (R.lead || "")).catch(() => {});
     return new Response(null, { status: 303, headers: { location: base + "?rv=1#rv" } });
   }
   if (m[3]) {
@@ -3384,7 +3439,7 @@ async function rfqPublic(req, env, url) {
     await rfqLeadSync(kv, R).catch(() => {});
     const L = await kv.get("lead:" + R.lead, "json").catch(() => null), V = await tgLoad(env, vid), B = R.bids[vid];
     if (V && V.ven) await venSend(env, "pick", [{ to: V.ven.phone, v: { 업체: V.ven.name, 요약: rfqSum(R), 금액: won0(B.price), 이름: (L && L.name) || "고객", 연락처: (L && L.phone) || "" } }]).catch(() => {});
-    await ownerAlert(env, `출력소 견적 선택 · ${(L && L.name) || ""} → ${B.name} ${won0(B.price)}원 (${rfqSum(R)})`).catch(() => {});
+    await ownerAlert(env, `출력소 견적 선택 · ${(L && L.name) || ""} → ${B.name} ${won0(B.price)}원 (${rfqSum(R)})`, "inbox/" + (R.lead || "")).catch(() => {});
     return new Response(null, { status: 303, headers: { location: base + "?ok=1" } });
   }
   const bids = Object.entries(R.bids || {}).map(([vid, b]) => ({ vid, ...b })).sort((x, y) => x.price - y.price || x.days - y.days);
@@ -3429,7 +3484,7 @@ async function rfqCare(env, now) {
     const R = await kv.get(k, "json").catch(() => null); if (!R) continue; let ch = false;
     if (now >= R.due && !Object.keys(R.bids || {}).length && !R.zeroAt) {
       const L = await kv.get("lead:" + R.lead, "json").catch(() => null);
-      await ownerAlert(env, `출력소 견적 0건으로 마감 · ${(L && L.name) || ""} ${(L && L.phone) || ""} · ${rfqSum(R)} — 유어팀이 직접 연락해 주세요 (관리자 > 문의함)`).catch(() => {});
+      await ownerAlert(env, `출력소 견적 0건으로 마감 · ${(L && L.name) || ""} ${(L && L.phone) || ""} · ${rfqSum(R)} — 유어팀이 직접 연락해 주세요 (관리자 > 문의함)`, "inbox/" + (R.lead || "")).catch(() => {});
       R.zeroAt = now; ch = true; out.zero++;
     }
     if (R.pick && !R.rv && !R.rvAsk && now - R.pickAt > 5 * 86400e3 && now - R.pickAt < 30 * 86400e3) {
@@ -3728,11 +3783,11 @@ async function gmcSync(env, origin = "https://ur-team.com", opt = {}) {
   } catch (e) { return gmcFail(env, kv, st, now, e.message, done); }
   let stat = null;
   if (!opt.quick && (opt.force || ins || del || !st.chkAt || now - st.chkAt > 6 * 3600e3)) stat = await gmcStatus(env, kv, st, now).catch((e) => ({ error: e.message }));
-  if (err.length && (!st.errAlert || now - st.errAlert > 864e5)) { st.errAlert = now; await ownerAlert(env, `구글 쇼핑 자동 연동: ${err.length}개 상품을 올리지 못했어요. 관리자 쇼핑몰 탭 '구글 쇼핑'에서 이유를 보세요. (${err[0]})`).catch(() => {}); }
+  if (err.length && (!st.errAlert || now - st.errAlert > 864e5)) { st.errAlert = now; await ownerAlert(env, `구글 쇼핑 자동 연동: ${err.length}개 상품을 올리지 못했어요. 관리자 쇼핑몰 탭 '구글 쇼핑'에서 이유를 보세요. (${err[0]})`, "shop/gmc").catch(() => {}); }
   return done({ ds, n: Object.keys(want).length, last: { at: now, ins, del, err: err.slice(0, 10) }, fail: null, ...(stat && stat.error ? { statErr: stat.error } : { statErr: null }) });
 }
 async function gmcFail(env, kv, st, now, msg, done) {
-  if (!st.errAlert || now - st.errAlert > 864e5) { st.errAlert = now; await ownerAlert(env, "구글 쇼핑 자동 연동이 멈췄어요: " + msg).catch(() => {}); }
+  if (!st.errAlert || now - st.errAlert > 864e5) { st.errAlert = now; await ownerAlert(env, "구글 쇼핑 자동 연동이 멈췄어요: " + msg, "shop/gmc").catch(() => {}); }
   await done({ fail: String(msg).slice(0, 300) }); return "error";
 }
 // 구글이 본 상품 상태: 승인 · 검토 중 · 거절과 이유 (6시간마다, 새로 거절된 상품이 생기면 사장님 알림 한 번)
@@ -3752,7 +3807,7 @@ async function gmcStatus(env, kv, st, now) {
   const before = new Set(Object.entries((st.items) || {}).filter(([, v]) => v.st === "dis").map(([k]) => k));
   const newDis = Object.entries(items).filter(([k, v]) => v.st === "dis" && !before.has(k)).map(([k]) => k);
   st.items = items; st.chkAt = now;
-  if (newDis.length) await ownerAlert(env, `구글 쇼핑: ${newDis.length}개 상품이 승인되지 않았어요(${newDis.slice(0, 3).join(", ")}). 관리자 쇼핑몰 탭 '구글 쇼핑'에서 이유를 보세요.`).catch(() => {});
+  if (newDis.length) await ownerAlert(env, `구글 쇼핑: ${newDis.length}개 상품이 승인되지 않았어요(${newDis.slice(0, 3).join(", ")}). 관리자 쇼핑몰 탭 '구글 쇼핑'에서 이유를 보세요.`, "shop/gmc").catch(() => {});
   return { n: Object.keys(items).length, newDis };
 }
 async function gmcView(env, kv) { // 관리자 화면용 (열쇠 값은 보내지 않음)
@@ -4143,17 +4198,17 @@ async function shopFinalize(env, kv, id, dt, pk, oid) {
   for (const it of shopFlat(o.items)) { const k = "shop:p:" + it.sku, P = await kv.get(k, "json"); if (P && P.stock != null) { const was = P.stock; P.stock = Math.max(0, P.stock - it.qty); await kv.put(k, JSON.stringify(P)); restock = true;
     if (was > lowAt && P.stock <= lowAt) lows.push(`${P.name || it.name} ${P.stock ? P.stock + "개 남음" : "품절"}`); } }
   if (restock) await shopPub(kv);
-  if (lows.length) await ownerAlert(env, `쇼핑몰 재고 부족: ${lows.join(", ")} — 관리자 쇼핑몰 탭에서 재고를 채우면 재입고 알림 신청자에게 저절로 알려요`).catch(() => {});
+  if (lows.length) await ownerAlert(env, `쇼핑몰 재고 부족: ${lows.join(", ")} — 관리자 쇼핑몰 탭에서 재고를 채우면 재입고 알림 신청자에게 저절로 알려요`, "shop/goods").catch(() => {});
   if (o.coupon) { try { const C = (await kv.get("shop:cpn", "json")) || {}; if (C[o.coupon]) { C[o.coupon].used = (C[o.coupon].used || 0) + 1; await kv.put("shop:cpn", JSON.stringify(C)); } } catch {} }
   const mats = await matTake(kv, o, now).catch(() => []); if (o.mat) await shopSave(kv, id, o).catch(() => {}); // 부자재 저절로 빼기
-  if (mats.length) await ownerAlert(env, `부자재 주문할 때: ${mats.join(" / ")} — ur-team.com/admin/#shop`).catch(() => {});
+  if (mats.length) await ownerAlert(env, `부자재 주문할 때: ${mats.join(" / ")}`, "shop/mat").catch(() => {});
   try { const Lg = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }, supply = Math.round(o.total / 1.1); // 장부 카드 매출
     Lg.rows.push({ id: crypto.randomUUID(), date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "쇼핑몰 " + (SHOP_BRAND[o.brand] || SHOP_BRAND.etc), partner: o.buyer.name, item: "쇼핑몰 주문 " + id,
       supply, vat: o.total - supply, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid + (o.intl ? ` · 해외 주문(${o.intl.country}${o.currency === "USD" ? `, 페이팔 US$${o.usd}, 원화 입금액은 정산 때 달라질 수 있음` : ", 해외카드"}) · 수출 영세율 해당 여부 세무사 확인` : ""), at: now });
     await kv.put("admin:ledger", JSON.stringify(Lg)); } catch {}
   if (o.acct && !o.intl) { const to = o.to || o.buyer || {}; await kv.put("shop:me:" + o.acct, JSON.stringify({ name: to.name || "", phone: to.phone || "", email: (o.buyer || {}).email || "", zip: o.zip || "", addr1: o.addr1 || "", addr2: o.addr2 || "", at: now })).catch(() => {}); } // 로그인 손님의 지난 배송지 (다음 주문서 채우기)
   const make = await shopMakeNotes(kv, o).catch(() => []); // 공장 주문 준비: 모델 아카이브에서 이 상품의 업체용 파일 이름을 찾아 알림에 붙인다
-  await ownerAlert(env, `쇼핑몰 새 주문 ${id} ${won0(o.total)}원${o.intl ? ` · 해외 ${o.intl.country}${o.currency === "USD" ? ` 페이팔 US$${o.usd}` : " 해외카드"}` : ""} · ${o.items.map((i) => i.name + (optTxt(i) ? "(" + optTxt(i) + ")" : "") + "×" + i.qty).join(", ")} · ${o.buyer.name}${o.gift ? ` · 선물${o.gift.wrap ? "(포장)" : ""} → ${o.to?.name || ""}` : ""}${o.mto ? " · 주문 제작(재고 없음)" : ""}${make.length ? " · 공장 파일 " + make.join(", ") : ""} · ur-team.com/admin/#shop`).catch(() => {});
+  await ownerAlert(env, `쇼핑몰 새 주문 ${id} ${won0(o.total)}원${o.intl ? ` · 해외 ${o.intl.country}${o.currency === "USD" ? ` 페이팔 US$${o.usd}` : " 해외카드"}` : ""} · ${o.items.map((i) => i.name + (optTxt(i) ? "(" + optTxt(i) + ")" : "") + "×" + i.qty).join(", ")} · ${o.buyer.name}${o.gift ? ` · 선물${o.gift.wrap ? "(포장)" : ""} → ${o.to?.name || ""}` : ""}${o.mto ? " · 주문 제작(재고 없음)" : ""}${make.length ? " · 공장 파일 " + make.join(", ") : ""}`, "shop/" + id).catch(() => {});
   await orderMail(env, "paid", id, o).catch(() => {}); // 사장님 메일(상황판 매출) — 열쇠가 없으면 보내지 않음
   if (await shopNotify(env, kv, id, o, "paid").catch(() => "")) await shopSave(kv, id, o).catch(() => {}); // 손님 주문 완료 알림톡(→ 문자)
   if (await partnerOrderNotify(env, kv, id, o).catch(() => 0)) await shopSave(kv, id, o).catch(() => {}); // 입점 브랜드 상품이 있으면 그 브랜드에 알림 [shop-partner]
@@ -4187,7 +4242,7 @@ async function shopTossHook(req, env) {
     if (!r.ok) { if (!r.unknown) await shopFailLog(env, r.code, r.message).catch(() => {}); return ok(); }
     dt = r.data || P;
   } else if (P.status !== "DONE") return ok();
-  if (await shopFinalize(env, kv, id, dt, pk, oid)) await ownerAlert(env, `쇼핑몰 주문 ${id} 는 손님 창이 결제 뒤 닫혀서 토스 웹훅으로 확정했어요.`).catch(() => {});
+  if (await shopFinalize(env, kv, id, dt, pk, oid)) await ownerAlert(env, `쇼핑몰 주문 ${id} 는 손님 창이 결제 뒤 닫혀서 토스 웹훅으로 확정했어요.`, "shop/" + id).catch(() => {});
   return ok();
 }
 const shopCode = (sku) => { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/) || String(sku).match(/^ONDEUNG-([SH]\d+)$/); return m ? { code: m[1], big: !!m[2], brand: sku.startsWith("ADEUK") ? "adeuk" : "ondeung" } : null; };
@@ -4217,7 +4272,7 @@ async function shopCancel(req, env) { // 손님 '주문 취소' — 제작 시�
   if (!shopCanCancel(f.o)) return J({ ok: false, message: `이미 제작이나 발송이 시작돼서 여기서는 취소할 수 없어요. ${ORG.phone} 로 연락 주세요.` });
   const r = await shopRefund(env, kv, f.id, f.o, 0, "손님 직접 취소" + (b.reason ? ": " + String(b.reason).slice(0, 100) : ""), { by: "buyer", status: "canceled" });
   if (!r.ok) return J({ ok: false, message: r.error === "unknown" ? "취소 결과를 아직 확인하지 못했어요. 두 번 환불되지 않으니 잠시 뒤 다시 확인해 주세요." : `취소하지 못했어요. ${ORG.phone} 로 연락 주세요.` });
-  await ownerAlert(env, `쇼핑몰 주문 ${f.id} 손님이 직접 취소 · 환불 ${won0(r.amount)}원 (${f.o.buyer?.name || ""})`).catch(() => {});
+  await ownerAlert(env, `쇼핑몰 주문 ${f.id} 손님이 직접 취소 · 환불 ${won0(r.amount)}원 (${f.o.buyer?.name || ""})`, "shop/" + f.id).catch(() => {});
   return J({ ok: true, amount: r.amount });
 }
 // ── 부자재 (상자 · 완충재 · 핀 · 필라멘트 · LED …) ──
@@ -4302,8 +4357,8 @@ async function cronWatch(env, res, now = Date.now()) {
     if (err) { f.n++; f.at = now; f.msg = err; if (f.n === 2) bad.push(`${name}(${err})`); F[name] = f; ch = true; }
     else if (f.n) { if (f.n >= 2) back.push(name); delete F[name]; ch = true; } }
   if (ch) await kv.put("cron:fail", JSON.stringify(F));
-  if (bad.length) await ownerAlert(env, `자동 작업이 2번 연속 실패했어요: ${bad.join(", ")} — 키 · 연결 상태를 확인해 주세요. 다시 되면 알려 드려요`).catch(() => {});
-  if (back.length) await ownerAlert(env, `자동 작업 복구됐어요: ${back.join(", ")}`).catch(() => {});
+  if (bad.length) await ownerAlert(env, `자동 작업이 2번 연속 실패했어요: ${bad.join(", ")} — 키 · 연결 상태를 확인해 주세요. 다시 되면 알려 드려요`, "set/toss").catch(() => {});
+  if (back.length) await ownerAlert(env, `자동 작업 복구됐어요: ${back.join(", ")}`, "set/toss").catch(() => {});
 }
 const jlcStepT = (x) => jlcTime(pick(x, /time|date/i));
 const jlcDone = (steps) => { const a = Array.isArray(steps) ? steps : [], t = a.filter((x) => jlcStepT(x)); return t.length ? t : a; }; // 앞으로 할 단계까지 함께 오면 날짜가 적힌 지난 단계만
@@ -4406,7 +4461,7 @@ async function jlcAuto(env, now = Date.now()) {
       const stockUsd = Object.entries(left).reduce((t, [c, q]) => t + (q > 0 && sets[c] ? (fee[c] / sets[c]) * q : 0), 0), share = Math.round((stockUsd / total) * 1e4) / 1e4, shipAll = B.xs.reduce((t, x) => t + (+x.shippingCharge || 0) + (+x.tariffChargesMoney || 0), 0);
       if (share > 0) await jlcBook(env, kv, "stock:" + B.no, { v: "JLC", no: (B.no + "-STOCK").slice(0, 40), usd: Math.round(total * share * 100) / 100, ship: Math.round(shipAll * share * 100) / 100 }, { biz: "쇼핑몰 " + SHOP_BRAND.adeuk, what: "재고 생산 " + Object.entries(left).filter(([, q]) => q > 0).map(([c, q]) => c + "×" + q).join(" ") }).catch(() => null);
       out.linked = (out.linked || 0) + got.length;
-      await ownerAlert(env, `JLC ${B.no} 을(를) 쇼핑몰 주문 ${got.map(([o]) => o.id).join(", ")} 에 저절로 연결했어요${share > 0 ? ` (남는 ${Object.entries(left).filter(([, q]) => q > 0).map(([c, q]) => c + "×" + q).join(" ")} 는 장부에 '재고 생산'으로)` : ""}. 틀렸으면 관리자 > 쇼핑몰 > 주문에서 그 번호를 지우세요 · ur-team.com/admin/#shop`).catch(() => {});
+      await ownerAlert(env, `JLC ${B.no} 을(를) 쇼핑몰 주문 ${got.map(([o]) => o.id).join(", ")} 에 저절로 연결했어요${share > 0 ? ` (남는 ${Object.entries(left).filter(([, q]) => q > 0).map(([c, q]) => c + "×" + q).join(" ")} 는 장부에 '재고 생산'으로)` : ""}. 틀렸으면 관리자 > 쇼핑몰 > 주문에서 그 번호를 지우세요`, got.length === 1 ? "shop/" + got[0][0].id : "shop").catch(() => {});
     }
   }
   let calls = 0;
@@ -4428,7 +4483,7 @@ async function jlcAuto(env, now = Date.now()) {
       if (st && st !== f.st) { f.st = st; f.stAt = now; ch = true; }
       if (low >= 1 && o.status === "paid") { o.status = "making"; o.makingAt = now; ch = true; }
       if (low >= JLC_GO) { f.sent = now; ch = true; out.sent++;
-        await ownerAlert(env, `JLC ${f.jno || f.no} 출발했어요 (쇼핑몰 주문 ${o.id} · ${o.buyer?.name || ""}) — 도착하면 검수 후 손님께 발송 · ur-team.com/admin/#shop`).catch(() => {}); }
+        await ownerAlert(env, `JLC ${f.jno || f.no} 출발했어요 (쇼핑몰 주문 ${o.id} · ${o.buyer?.name || ""}) — 도착하면 검수 후 손님께 발송`, "shop/" + o.id).catch(() => {}); }
     }
     if (ch) touched.set(o.id, o);
   }
@@ -4468,11 +4523,11 @@ async function jlcLeadSync(env, kv, leads, map, now = Date.now(), calls = 0) {
         if (t.expressNo && !x.track) x.track = String(t.expressNo).replace(/[^\w-]/g, "").slice(0, 40);
         if (!x.carrier) x.carrier = INTL_OF(t.freightModeName || "");
         if (!x.eta) x.eta = kday(now + 6 * 864e5); // JLC → 한국 보통 4~7일
-        await ownerAlert(env, `JLC ${x.no} 출발했어요 (3D 의뢰 · ${L.name || ""})${x.track ? ` 국제 송장 ${x.track}` : ""} — 손님 주문 조회에 '국제 배송 중'으로 저절로 보여요`).catch(() => {});
+        await ownerAlert(env, `JLC ${x.no} 출발했어요 (3D 의뢰 · ${L.name || ""})${x.track ? ` 국제 송장 ${x.track}` : ""} — 손님 주문 조회에 '국제 배송 중'으로 저절로 보여요`, "inbox/" + L.id).catch(() => {});
       }
       const due = Math.max(...rows.map((r) => +r.deliveryTime || 0)); // JLC 가 약속한 출발 시각
       if (low < JLC_GO && due > 0 && now > due + 2 * 864e5 && !x.lateTold) { x.lateTold = now; ch = true; out.late++;
-        await ownerAlert(env, `JLC ${x.no} 이(가) 약속보다 2일 넘게 늦어요 (3D 의뢰 · ${L.name || ""}, 지금 '${name || "접수"}') — 손님께 미리 연락하면 좋아요`).catch(() => {}); }
+        await ownerAlert(env, `JLC ${x.no} 이(가) 약속보다 2일 넘게 늦어요 (3D 의뢰 · ${L.name || ""}, 지금 '${name || "접수"}') — 손님께 미리 연락하면 좋아요`, "inbox/" + L.id).catch(() => {}); }
     }
     if (x.sent && !x.sent2 && L.ship && L.ship.no) { x.sent2 = now; ch = true; } // 국내 송장까지 들어가면 추적 끝
     if (ch) { L.ext = x; L.updatedAt = now; const { id, ...v } = L, c = (await kv.get("lead:" + id, "json").catch(() => null)) || v; // 확인하는 몇 초 사이 사람이 고친 것(입금 확인 · 모델링 · 메모)은 지킨다
@@ -4693,7 +4748,7 @@ async function bkAuto(env, now = Date.now(), force = false) {
     for (const nm of names.sort().reverse()) { if (n >= BK_MAX) { partial = true; break; } const v = await kv.get(nm, "json").catch(() => null); if (v != null) { S.k[nm] = v; n++; } } }
   const body = JSON.stringify(S); if (body.length > 20e6) return { error: "big" };
   const d = kday(now); await kv.put("bk:" + d, body, { expirationTtl: 91 * 86400, metadata: { n, size: body.length, partial } }); await kv.put("bk:last", String(now));
-  if (partial) await ownerAlert(env, `주간 백업: 자료가 많아 ${n}건까지만 담았어요. 관리자 → 설정 → '자동 백업'에서 내려받아 따로 보관하세요.`).catch(() => {});
+  if (partial) await ownerAlert(env, `주간 백업: 자료가 많아 ${n}건까지만 담았어요. 관리자 → 설정 → '자동 백업'에서 내려받아 따로 보관하세요.`, "set/backup").catch(() => {});
   return { d, n, size: body.length, partial };
 }
 async function taxAuto(env, now = Date.now()) {
@@ -4703,7 +4758,7 @@ async function taxAuto(env, now = Date.now()) {
     const d = Math.round((Date.parse(due) - Date.parse(today)) / 864e5); if (![14, 3, 0].includes(d)) continue;
     const k = `tax:rem:${due}:${d}`; if (await kv.get(k)) continue; await kv.put(k, "1", { expirationTtl: 40 * 86400 });
     const est = from && L ? " · " + taxEst(L.rows, from, to, T, kind) : "";
-    await ownerAlert(env, `세금 ${d ? `마감 ${d}일 전` : "오늘 마감"} · ${name} · ${+due.slice(5, 7)}월 ${+due.slice(8)}일까지(주말 · 공휴일이면 다음 평일)${est}. 카드 · 토스 결제 매출은 홈택스에 이미 들어가 있어요. 신고 자료: ur-team.com/admin/#tax`).catch(() => {});
+    await ownerAlert(env, `세금 ${d ? `마감 ${d}일 전` : "오늘 마감"} · ${name} · ${+due.slice(5, 7)}월 ${+due.slice(8)}일까지(주말 · 공휴일이면 다음 평일)${est}. 카드 · 토스 결제 매출은 홈택스에 이미 들어가 있어요. 신고 자료는 아래 주소에 있어요.`, "tax/doc").catch(() => {});
     out.sent.push(k);
   }
   if (L && T.fee !== false && +today.slice(8) >= 2) { // 지난달 토스 수수료 → 장부 매입 1줄
@@ -4713,13 +4768,13 @@ async function taxAuto(env, now = Date.now()) {
         if (f.fee > 0) { const L2 = (await kv.get("admin:ledger", "json")) || L, supply = Math.round(f.fee / 1.1), last = new Date(Date.UTC(+pm.slice(0, 4), +pm.slice(5), 0)).toISOString().slice(0, 10);
           if (!L2.rows.some((r) => r.auto === "fee:" + pm)) { L2.rows.push({ id: crypto.randomUUID(), date: last, kind: "buy", biz: "공통", partner: "토스페이먼츠", item: `${+pm.slice(5)}월 카드 · 간편결제 수수료 (${f.n}건, 결제 ${won0(f.amt)}원)`, supply, vat: f.fee - supply, evidence: "tax_invoice", nodeduct: false, memo: "정기 작업이 토스 정산 자료로 자동 기록 — 토스가 보내는 수수료 세금계산서 금액과 같은지 확인", auto: "fee:" + pm, at: now });
             const prev = await kv.get("admin:ledger"); if (prev) await kv.put("admin:ledger:prev", prev); await kv.put("admin:ledger", JSON.stringify(L2));
-            await ownerAlert(env, `장부: ${+pm.slice(5)}월 토스 결제 수수료 ${won0(f.fee)}원(부가세 ${won0(f.fee - supply)}원 포함, ${f.n}건)을 매입으로 적었어요. 토스가 보낸 수수료 세금계산서와 금액이 같은지만 봐 주세요.`).catch(() => {}); } } } }
+            await ownerAlert(env, `장부: ${+pm.slice(5)}월 토스 결제 수수료 ${won0(f.fee)}원(부가세 ${won0(f.fee - supply)}원 포함, ${f.n}건)을 매입으로 적었어요. 토스가 보낸 수수료 세금계산서와 금액이 같은지만 봐 주세요.`, "list").catch(() => {}); } } } }
   }
   if (L && T.recon !== false && +today.slice(8) >= 3) { // 지난달 토스 ↔ 장부 대조 (한 달에 한 번)
     const pm = new Date(Date.UTC(y, +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7), k = "tax:rec:" + pm;
     if (!(await kv.get(k))) { const R = await tossRecon(env, pm, true, now).catch(() => null);
       if (R && !R.error) { await kv.put(k, JSON.stringify({ n: R.n || 0, miss: (R.missing || []).length, diff: (R.diff || []).length, fixed: R.fixed || 0 }), { expirationTtl: 400 * 86400 }); out.recon = { n: R.n, miss: (R.missing || []).length, fixed: R.fixed };
-        if ((R.missing || []).length || (R.diff || []).length) await ownerAlert(env, `장부 대조 ${+pm.slice(5)}월: 토스 결제 ${R.n}건 중 장부에 없던 ${R.missing.length}건${R.fixed ? `(${R.fixed}건은 매출로 채웠어요)` : R.many ? "(너무 많아 채우지 않았어요)" : ""}${R.diff.length ? ` · 금액이 다른 ${R.diff.length}건` : ""} — 관리자 → 세금 계산 → '토스 ↔ 장부 대조'에서 확인하세요.`).catch(() => {}); } }
+        if ((R.missing || []).length || (R.diff || []).length) await ownerAlert(env, `장부 대조 ${+pm.slice(5)}월: 토스 결제 ${R.n}건 중 장부에 없던 ${R.missing.length}건${R.fixed ? `(${R.fixed}건은 매출로 채웠어요)` : R.many ? "(너무 많아 채우지 않았어요)" : ""}${R.diff.length ? ` · 금액이 다른 ${R.diff.length}건` : ""} — 관리자 → 세금 계산 → '토스 ↔ 장부 대조'에서 확인하세요.`, "tax/recon").catch(() => {}); } }
   }
   return out;
 }
@@ -4819,7 +4874,7 @@ async function shopReturn(req, env) {
   if (k === "change" && f.o.status === "done" && now >= retEnd(f.o.doneAt, 7)) return J({ ok: false, message: "단순 변심 반품은 받은 날부터 7일 안에만 신청할 수 있어요." });
   if (why.length < 5) return J({ ok: false, message: "사유를 다섯 글자 넘게 적어 주세요." });
   const want = k === "defect" && hasAdeuk(f.o.items) && SHOP_WANT[b.want] ? b.want : ""; const part = k !== "defect" && enLock(f.o); f.o.ret = { k, why, at: now, st: "req", ...(want ? { want } : {}), ...(part ? { part: 1 } : {}) }; await shopSave(kv, f.id, f.o);
-  await ownerAlert(env, `쇼핑몰 ${SHOP_RET[k]} 신청${want ? ` (${SHOP_WANT[want]})` : ""}${part ? " (이름 새긴 키트는 빼고)" : ""} ${f.id} ${f.o.buyer?.name || ""} ${f.o.buyer?.phone || ""}: ${why.slice(0, 80)} — ur-team.com/admin/#shop`).catch(() => {});
+  await ownerAlert(env, `쇼핑몰 ${SHOP_RET[k]} 신청${want ? ` (${SHOP_WANT[want]})` : ""}${part ? " (이름 새긴 키트는 빼고)" : ""} ${f.id} ${f.o.buyer?.name || ""} ${f.o.buyer?.phone || ""}: ${why.slice(0, 80)}`, "shop/" + f.id).catch(() => {});
   return J({ ok: true });
 }
 // ── 저절로 하는 일 (2시간마다 shop-track.yml · 매일 정기 작업이 부른다) ──
@@ -4853,8 +4908,8 @@ async function shopAuto(env, now = Date.now()) {
   await shopHome(kv, orders, now).then((ch) => { if (ch) out.home = true; }).catch(() => {}); // 첫 화면 베스트 · 후기 띠
   const quiet = cfg.quiet ?? 7, lastPaid = orders.reduce((m, o) => (o.src === "shop" && o.paidAt > m ? o.paidAt : m), 0); // 며칠째 결제가 없으면 (사이트 · 결제 고장일 수 있어) 한 번 알림
   if (quiet > 0 && lastPaid && now - lastPaid > quiet * 864e5 && +((await kv.get("shop:quiet")) || 0) !== lastPaid) { await kv.put("shop:quiet", String(lastPaid)); out.quiet = true;
-    await ownerAlert(env, `쇼핑몰에 ${Math.floor((now - lastPaid) / 864e5)}일째 결제가 없어요. 사이트 · 결제가 잘 되는지 한 번 확인해 보세요 (관리자 → 쇼핑몰 → 출시 점검표).`).catch(() => {}); }
-  if (lateIds.length) await ownerAlert(env, `쇼핑몰 발송 지연 ${lateIds.length}건 (${lateIds.slice(0, 5).join(", ")}) — 약속한 기간(아득 ${lateOf(cfg, { items: [{ sku: "ADEUK-" }] })}일, 그 밖 ${lateOf(cfg, {})}일)이 지나 손님께 지연 안내를 보냈어요`).catch(() => {});
+    await ownerAlert(env, `쇼핑몰에 ${Math.floor((now - lastPaid) / 864e5)}일째 결제가 없어요. 사이트 · 결제가 잘 되는지 한 번 확인해 보세요 (관리자 → 쇼핑몰 → 출시 점검표).`, "shop/check").catch(() => {}); }
+  if (lateIds.length) await ownerAlert(env, `쇼핑몰 발송 지연 ${lateIds.length}건 (${lateIds.slice(0, 5).join(", ")}) — 약속한 기간(아득 ${lateOf(cfg, { items: [{ sku: "ADEUK-" }] })}일, 그 밖 ${lateOf(cfg, {})}일)이 지나 손님께 지연 안내를 보냈어요`, lateIds.length === 1 ? "shop/" + lateIds[0] : "shop").catch(() => {});
   const K = new Date(now + 9 * 3600e3), day = K.toISOString().slice(0, 10);
   if (cfg.report !== false && K.getUTCHours() >= 8 && (await kv.get("shop:daily")) !== day) {
     await kv.put("shop:daily", day, { expirationTtl: 3 * 86400 });
@@ -4870,10 +4925,10 @@ async function shopAuto(env, now = Date.now()) {
   }
   if (cfg.weekly !== false && K.getUTCHours() >= 8) { // 주간(월요일) · 월간(1일) 보고
     if (K.getUTCDay() === 1 && !(await kv.get("rep:wk:" + day))) { await kv.put("rep:wk:" + day, "1", { expirationTtl: 20 * 86400 });
-      const to = Date.parse(day + "T00:00:00+09:00"); await ownerAlert(env, await bizReport(kv, orders, to - 7 * 864e5, to, "지난주", to - 14 * 864e5, now), 1500).catch(() => {}); out.weekly = true; }
+      const to = Date.parse(day + "T00:00:00+09:00"); await ownerAlert(env, await bizReport(kv, orders, to - 7 * 864e5, to, "지난주", to - 14 * 864e5, now), "dash", 1500).catch(() => {}); out.weekly = true; }
     if (K.getUTCDate() === 1 && !(await kv.get("rep:mo:" + day.slice(0, 7)))) { await kv.put("rep:mo:" + day.slice(0, 7), "1", { expirationTtl: 40 * 86400 });
       const to = Date.parse(day + "T00:00:00+09:00"), pm = new Date(to + 9 * 3600e3 - 864e5).toISOString().slice(0, 7), from = Date.parse(pm + "-01T00:00:00+09:00");
-      const ppm = new Date(from + 9 * 3600e3 - 864e5).toISOString().slice(0, 7); await ownerAlert(env, await bizReport(kv, orders, from, to, pm.replace("-", "년 ") + "월", Date.parse(ppm + "-01T00:00:00+09:00"), now), 1500).catch(() => {}); out.monthly = true; }
+      const ppm = new Date(from + 9 * 3600e3 - 864e5).toISOString().slice(0, 7); await ownerAlert(env, await bizReport(kv, orders, from, to, pm.replace("-", "년 ") + "월", Date.parse(ppm + "-01T00:00:00+09:00"), now), "dash", 1500).catch(() => {}); out.monthly = true; }
   }
   return out;
 }
@@ -4895,8 +4950,7 @@ async function bizReport(kv, orders, from, to, label, prevFrom, now = Date.now()
     `매출 ${won0(sale)}원${pct == null ? "" : ` (그 전 기간보다 ${pct >= 0 ? "+" : ""}${pct}%)`}${Object.keys(biz).length > 1 ? " — " + Object.entries(biz).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${won0(v)}`).join(" · ") : ""}`,
     `남는 돈(장부 대략, 부가세 뺀 매출 − 매입) ${won0(left)}원 · 매입 ${buys.length}건`,
     `쇼핑몰 주문 ${shop.length}건${top.length ? " · 많이 팔린 것: " + top.join(", ") : ""}`,
-    `새 문의 ${nl.length}건${unans.length ? ` · 답 안 한 문의 ${unans.length}건` : ""}${wait ? ` · 발송 기다림 ${wait}건` : ""}${rets ? ` · 교환·반품 신청 ${rets}건` : ""}`,
-    "자세히: ur-team.com/admin/"].join("\n");
+    `새 문의 ${nl.length}건${unans.length ? ` · 답 안 한 문의 ${unans.length}건` : ""}${wait ? ` · 발송 기다림 ${wait}건` : ""}${rets ? ` · 교환·반품 신청 ${rets}건` : ""}`].join("\n");
 }
 // 결제 실패 · 오류: 하루 단위로 센다(KV shop:fail:<날짜>) → 그날 3번째에 사장님 알림 1번. 손님이 스스로 결제창을 닫은 것은 세지 않는다.
 async function shopFailLog(env, code, msg) {
@@ -4904,7 +4958,7 @@ async function shopFailLog(env, code, msg) {
   if (/^(PAY_PROCESS_CANCELED|USER_CANCEL|PAY_PROCESS_ABORTED_BY_USER)$/.test(c)) return;
   const k = "shop:fail:" + kday(Date.now()), F = (await kv.get(k, "json")) || { n: 0, c: {} }; F.n++; F.c[c] = (F.c[c] || 0) + 1; F.m = String(msg || "").replace(/[<>]/g, "").slice(0, 120);
   await kv.put(k, JSON.stringify(F), { expirationTtl: 8 * 86400 });
-  if (F.n === 3) await ownerAlert(env, `쇼핑몰 결제 실패가 오늘 ${F.n}번 났어요 (${Object.entries(F.c).map(([a, b]) => a + " " + b + "번").join(", ")}). 마지막 안내: ${F.m || "-"} — 토스 상점관리자와 관리자 쇼핑몰 탭 점검표를 확인하세요.`).catch(() => {});
+  if (F.n === 3) await ownerAlert(env, `쇼핑몰 결제 실패가 오늘 ${F.n}번 났어요 (${Object.entries(F.c).map(([a, b]) => a + " " + b + "번").join(", ")}). 마지막 안내: ${F.m || "-"} — 토스 상점관리자와 관리자 쇼핑몰 탭 점검표를 확인하세요.`, "shop/check").catch(() => {});
 }
 // 후기 사진: 손님 브라우저가 줄인 JPEG · WebP(한 장 약 400KB 까지, 3장) → KV shop:rp:<주문번호>-<1~3> (그림 그대로, metadata ct · rk 후기 열쇠)
 function rvPhotos(list) {
@@ -4971,7 +5025,7 @@ async function shopReview(req, env) {
   for (const sku of skus) { const it = shopFlat(f.o.items).find((i) => i.sku === sku);
     await kv.put(`shop:r:${sku}:${f.id}`, JSON.stringify({ s: st, t, n: shopMask(f.o.buyer?.name), opt: it.option || "", at: now, ...(ph.length ? { ph } : {}) })); await shopRvAgg(kv, sku); }
   f.o.review = now; const cp = await rvCpnMake(kv, f.id, now).catch(() => null); if (cp) f.o.rvCpn = cp.code; await shopSave(kv, f.id, f.o);
-  await ownerAlert(env, `쇼핑몰 새 후기 ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.o.items[0]?.name || ""}: ${t.slice(0, 60)}`).catch(() => {});
+  await ownerAlert(env, `쇼핑몰 새 후기 ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.o.items[0]?.name || ""}: ${t.slice(0, 60)}`, "shop/review").catch(() => {});
   return J({ ok: true, coupon: cp });
 }
 async function shopReviews(env, url) { // 상품 페이지가 읽는다 (5분 캐시)
@@ -5324,7 +5378,7 @@ async function partnerApply(req, env) { // 공개 입점 신청서 (JSON) — �
   if (A.summary.length < 10) return no("어떤 상품인지 10자 이상 적어 주세요.");
   const now = Date.now(), id = new Date(now + 9 * 3600e3).toISOString().slice(2, 19).replace(/[-:T]/g, "") + "-" + rid(4);
   await kv.put("shop:pa:" + id, JSON.stringify({ at: now, st: "new", memo: "", ...A }), { expirationTtl: 365 * 86400 });
-  await ownerAlert(env, `쇼핑몰 입점 신청: ${A.brand} (${A.cat || "분류 없음"}) · ${A.person} ${A.phone} · ${A.summary.slice(0, 50)} — ur-team.com/admin/#shop '입점 브랜드'`).catch(() => {});
+  await ownerAlert(env, `쇼핑몰 입점 신청: ${A.brand} (${A.cat || "분류 없음"}) · ${A.person} ${A.phone} · ${A.summary.slice(0, 50)}`, "shop/partner").catch(() => {});
   return J({ ok: true });
 }
 function partnerBrandClean(k, x, old = {}) {
@@ -5435,7 +5489,7 @@ async function p3Review(req, env) {
   await kv.put(key, JSON.stringify(R));
   if (old && old.pub) await p3Agg(kv); // 공개돼 있던 후기를 고치면 다시 숨김 → 공개 묶음에서 뺀다
   f.L.p3rv = now; await kv.put("lead:" + f.lid, JSON.stringify(f.L), { expirationTtl: LEAD_TTL });
-  await ownerAlert(env, `3D 의뢰 ${old ? "후기 수정" : "새 후기"} ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.no}${R.ok ? "" : " (공개 동의 안 함)"}: ${t.slice(0, 60)} · 공개 여부는 ur-team.com/admin/#inbox`).catch(() => {});
+  await ownerAlert(env, `3D 의뢰 ${old ? "후기 수정" : "새 후기"} ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.no}${R.ok ? "" : " (공개 동의 안 함)"}: ${t.slice(0, 60)} · 공개할지는 아래 주소에서 정해 주세요`, "inbox/review").catch(() => {});
   return J({ ok: true, review: p3Mine(R) });
 }
 async function p3ReviewAsk(env, now = Date.now()) { // 발송 · 완료 5~30일 뒤 후기 부탁 문자 (정기 작업 · 주문마다 한 번)
@@ -5559,7 +5613,7 @@ async function ai3dRenewOne(env, a, now, cfg) { // 매달 결제 한 건 (출력
   tgLog(s, { o: orderId, a: price, d: today, ok: r.ok, r: r.receipt || "", e: r.ok ? "" : tgWhy(r) });
   if (r.ok) { Object.assign(s, { status: "active", next: tgNextMonth(due, s.day), tries: 0, retryOn: "", lastError: "", from: due, used: 0, quota: s.quota || cfg.quota, price }); await ai3dSave(env, a); return "charged"; } // 가입 때 요금 · 횟수 그대로
   s.tries = tries + 1; s.lastError = tgWhy(r);
-  if (s.tries >= TG.MAX_TRIES) { Object.assign(s, { status: "expired", key: "", retryOn: "", endedAt: today }); await ai3dSave(env, a); await ownerAlert(env, `AI 3D 구독 결제 3번 실패로 끝남 · ${a.name || a.email || ""}`).catch(() => {}); return "expired"; }
+  if (s.tries >= TG.MAX_TRIES) { Object.assign(s, { status: "expired", key: "", retryOn: "", endedAt: today }); await ai3dSave(env, a); await ownerAlert(env, `AI 3D 구독 결제 3번 실패로 끝남 · ${a.name || a.email || ""}`, "set/ai3d").catch(() => {}); return "expired"; }
   Object.assign(s, { status: "past_due", retryOn: tgAddDays(today, TG.RETRY_DAYS) }); await ai3dSave(env, a); return "failed";
 }
 async function ai3dRenewAll(env, now) { // 매일 정기 작업(/api/sub/renew)이 부른다
@@ -6319,7 +6373,7 @@ async function mkPayRemind(env, now) { const kv = store(env); if (!kv) return "k
   const cfg = await mkCfg(env), due = []; for (const id of await mkOwners(kv)) { const a = await tgLoad(env, id); if (!a || !a.mk) continue;
     const s = await mkSales(kv, mo, id); if (!mkHas(s) || await kv.get(`mkp:${mo}:${id}`)) continue; const st = mkSettle(s, cfg, a.mk.biz); if (st.pay > 0) due.push([a.mk.name, st.pay]); }
   await kv.put(key, "1", { expirationTtl: 86400 * 60 }); if (!due.length) return "none";
-  await ownerAlert(env, `작가 정산 ${tag === "b" ? "(아직 안 보냄) " : ""}${mo} · ${due.length}명 · 합계 ${won0(due.reduce((t, x) => t + x[1], 0))}원 — ${due.slice(0, 5).map((x) => x[0] + " " + won0(x[1]) + "원").join(", ")}${due.length > 5 ? " 외" : ""}. 관리자 '작가 입점 · 모델 파일 판매'에서 보내고 '지급 완료'를 눌러 주세요.`).catch(() => {});
+  await ownerAlert(env, `작가 정산 ${tag === "b" ? "(아직 안 보냄) " : ""}${mo} · ${due.length}명 · 합계 ${won0(due.reduce((t, x) => t + x[1], 0))}원 — ${due.slice(0, 5).map((x) => x[0] + " " + won0(x[1]) + "원").join(", ")}${due.length > 5 ? " 외" : ""}. 관리자 '작가 입점 · 모델 파일 판매'에서 보내고 '지급 완료'를 눌러 주세요.`, "mk").catch(() => {});
   return due.length; }
 async function mkSales(kv, month, owner) { return (await kv.get(`mks:${month}:${owner}`, "json").catch(() => null)) || { gross: 0, n: 0, list: [] }; }
 // 정산: 판매액(환불 뺀 뒤) − 수수료 − 지난달 지급 뒤 환불분(adj, 작가 몫) − 원천징수. 지급 뒤 환불은 그다음 정산에서 뺀다
@@ -6373,7 +6427,7 @@ async function mkGate(req, env, url) {
     await kv.put("mko:" + oid, JSON.stringify(o)); // 결제된 주문은 지우지 않는다(정산 · 환불 근거)
     const s = await mkSales(kv, o.month, o.owner); s.gross += amt; s.n++; s.list.push({ o: oid, m: o.mid, a: amt, t: now }); await kv.put(`mks:${o.month}:${o.owner}`, JSON.stringify(s));
     const m = await mkGet(kv, o.mid); if (m) { m.sold = (m.sold || 0) + 1; await mkPutModel(kv, m); }
-    await ownerAlert(env, `작가 모델 파일 판매 ${won0(amt)}원 · ${o.item} (작가 ${m ? m.by : ""}) · 손님 ${o.name}`).catch(() => {});
+    await ownerAlert(env, `작가 모델 파일 판매 ${won0(amt)}원 · ${o.item} (작가 ${m ? m.by : ""}) · 손님 ${o.name}`, "mk").catch(() => {});
     await mkTell(env, o.owner, `'${o.item}' 파일이 ${won0(amt)}원에 팔렸어요. 수수료를 뺀 금액은 다음 달 정산 때 보내 드립니다.`);
     return back("o=" + oid + "." + o.tok);
   }
@@ -6403,7 +6457,7 @@ async function mkGate(req, env, url) {
       message: `[작가 모델 출력 의뢰] ${o.item} (파일 판매 주문 ${oid}, 파일은 관리자 '작가 모델'에서 받기)\n크기 · 소재 · 수량: ${String(b.msg || "").slice(0, 800)}` };
     lead.no = await leadNo(kv, now); const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
     await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
-    await ownerAlert(env, `작가 모델 출력 의뢰 · ${o.item} · ${o.name} ${o.phone}`).catch(() => {});
+    await ownerAlert(env, `작가 모델 출력 의뢰 · ${o.item} · ${o.name} ${o.phone}`, "inbox/" + id).catch(() => {});
     return J({ ok: true, no: lead.no });
   }
   // ── 작가 (로그인)
@@ -6431,7 +6485,7 @@ async function mkGate(req, env, url) {
     a.mk = { ...(a.mk || {}), ...v, status: (a.mk && a.mk.status) || "ok", at: (a.mk && a.mk.at) || now, upd: now };
     if (acct.length >= 8) { a.mk.acct = await tgSeal(env, acct); a.mk.acct4 = acct.slice(-4); }
     await tgSave(env, a); await kv.put("mkc:" + a.id, "", { metadata: { n: v.name } });
-    if (first) await ownerAlert(env, `3D 모델 작가 입점 · ${v.name} (${v.real}) — 모델을 올리면 관리자 '작가 모델'에서 확인 · 승인해 주세요`).catch(() => {});
+    if (first) await ownerAlert(env, `3D 모델 작가 입점 · ${v.name} (${v.real}) — 모델을 올리면 관리자 '작가 모델'에서 확인 · 승인해 주세요`, "mk").catch(() => {});
     return J({ ok: true });
   }
   if (!a.mk) return J({ error: "apply", message: "먼저 작가 정보를 적어 주세요." });
@@ -6458,7 +6512,7 @@ async function mkGate(req, env, url) {
       m.imgs = []; for (const [i, x] of imgs.slice(0, MK.IMGS).entries()) { const k = `${m.id}-${i}`; await vfPut(env, kv, "mki:" + k, await x.arrayBuffer(), { type: x.type }); m.imgs.push(k); } }
     if (!m.imgs.length) return J({ error: "img", message: "모델 사진을 한 장 이상 올려 주세요(출력물 · 렌더 사진)." });
     await mkPutModel(kv, m);
-    await ownerAlert(env, `작가 모델 ${old ? "수정" : "새로 올림"} · ${m.name} · ${won0(price)}원 · 작가 ${a.mk.name} — 관리자 '작가 모델'에서 확인 · 승인`).catch(() => {});
+    await ownerAlert(env, `작가 모델 ${old ? "수정" : "새로 올림"} · ${m.name} · ${won0(price)}원 · 작가 ${a.mk.name} — 관리자 '작가 모델'에서 확인 · 승인`, "mk").catch(() => {});
     return J({ ok: true, id: m.id });
   }
   if (p === "/api/mk/model/off") { // 작가가 판매 멈추기 · 다시 확인 받기
@@ -6551,7 +6605,7 @@ async function ai3dGate(req, env, url) {
       a.ai = { price: cfg.price, quota: cfg.quota, status: "active", key, card, day: dd, started: today, next, from: today, used: 0, extra: old.extra || 0, tries: 0, retryOn: "", lastError: "", pays: old.pays || [] };
       tgLog(a.ai, { o: orderId, a: cfg.price, d: today, ok: true, r: r.receipt, e: "" });
       a.aiError = ""; await ai3dSave(env, a);
-      await ownerAlert(env, `AI 3D 만들기 구독 시작 ${won0(cfg.price)}원 · ${a.name || a.email || ""}`).catch(() => {});
+      await ownerAlert(env, `AI 3D 만들기 구독 시작 ${won0(cfg.price)}원 · ${a.name || a.email || ""}`, "inbox").catch(() => {});
       await ai3dLead(env, a, `구독 시작 · ${won0(cfg.price)}원 결제 (한 달 ${cfg.quota}번)`, { renew: 1 }, now).catch(() => {});
       return go("ok");
     }
@@ -6560,7 +6614,7 @@ async function ai3dGate(req, env, url) {
       const s2 = a.ai;
       if (s2 && (s2.status === "active" || s2.status === "past_due")) {
         Object.assign(s2, { status: "canceled", key: "", canceledAt: tgToday(now), until: s2.status === "active" ? s2.next : tgToday(now), retryOn: "" });
-        await ai3dSave(env, a); await ownerAlert(env, `AI 3D 만들기 구독 해지 · ${a.name || a.email || ""}`).catch(() => {}); await ai3dLead(env, a, `구독 해지 (${s2.until}까지 사용)`, {}, now).catch(() => {});
+        await ai3dSave(env, a); await ownerAlert(env, `AI 3D 만들기 구독 해지 · ${a.name || a.email || ""}`, "inbox").catch(() => {}); await ai3dLead(env, a, `구독 해지 (${s2.until}까지 사용)`, {}, now).catch(() => {});
       }
       return J({ ok: true, ...ai3dMe(a, cfg, now) });
     }
@@ -6584,7 +6638,7 @@ async function ai3dGate(req, env, url) {
       a.ai.extra = (a.ai.extra || 0) + pend.n;
       tgLog(a.ai, { o: oid, a: amt, d: tgToday(now), ok: true, r: String((r.data.receipt && r.data.receipt.url) || ""), e: "", x: 1 });
       a.aiError = ""; await ai3dSave(env, a); await tgKV(env).delete("aix:" + oid).catch(() => {});
-      await ownerAlert(env, `AI 3D 추가 횟수 ${pend.n}번 결제 ${won0(amt)}원 · ${a.name || a.email || ""}`).catch(() => {});
+      await ownerAlert(env, `AI 3D 추가 횟수 ${pend.n}번 결제 ${won0(amt)}원 · ${a.name || a.email || ""}`, "inbox").catch(() => {});
       await ai3dLead(env, a, `추가 ${pend.n}번 결제 · ${won0(amt)}원`, { renew: 1 }, now).catch(() => {});
       return go("xok");
     }

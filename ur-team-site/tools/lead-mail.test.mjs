@@ -6,7 +6,7 @@ import vm from "node:vm";
 import { readFileSync, mkdtempSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, pbkdf2Sync } from "node:crypto";
 const st = new URL("../static/", import.meta.url), dir = mkdtempSync(join(tmpdir(), "w-"));
 copyFileSync(new URL("_worker.js", st), join(dir, "w.mjs"));
 const worker = (await import(join(dir, "w.mjs"))).default;
@@ -15,24 +15,24 @@ const BASE = Date.parse("2026-12-22T03:00:00Z"); // 한국 낮 12시
 let T = BASE; Date.now = () => T;
 
 function setup() {
-  T = BASE; const m = new Map(), sent = [], stat = { puts: 0 };
+  T = BASE; const m = new Map(), sent = [], tg = [], sms = [], stat = { puts: 0 };
   const kv = { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { stat.puts++; m.set(k, v instanceof ArrayBuffer ? v : String(v)); }, async delete(k) { m.delete(k); },
     async list({ prefix }) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name })), list_complete: true }; } };
   const env = { ADMIN: kv, CRON_KEY: "cron", SESSION_SECRET: "s".repeat(32), TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "1", ASSETS: { fetch: async () => new Response("") } };
-  globalThis.fetch = async (u, i) => { if (String(u).includes("api.telegram.org")) { sent.push(JSON.parse(i.body).text); return new Response("{}"); } return new Response("{}", { status: 404 }); };
+  globalThis.fetch = async (u, i) => { if (String(u).includes("api.telegram.org")) { sent.push(JSON.parse(i.body).text); tg.push(JSON.parse(i.body)); return new Response("{}"); } if (String(u).includes("apis.aligo.in/send")) sms.push(new URLSearchParams(String(i.body)).get("msg")); return new Response("{}", { status: 404 }); };
   m.set("mailead:cfg", JSON.stringify({ hash: createHash("sha256").update(KEY).digest("hex"), at: T }));
   const call = (path, body, headers = {}) => worker.fetch(new Request("https://ur-team.com" + path, { method: "POST", body: JSON.stringify(body), headers }), env, { waitUntil() {}, passThroughOnException() {} });
   const leads = () => [...m].filter(([k, v]) => k.startsWith("lead:") && JSON.parse(v).at).map(([k, v]) => ({ id: k.slice(5), ...JSON.parse(v) }));
   const cron = () => call("/api/shop/track", {}, { "x-cron-key": "cron" }).then((r) => r.json());
   const un = () => sent.filter((s) => s.includes("답하지 않은 문의"));
-  return { m, sent, env, call, leads, cron, un, stat };
+  return { m, sent, tg, sms, env, call, leads, cron, un, stat };
 }
 // 흉내 Gmail
 function gmail(w, fresh) { // fresh = 처음 설치 (열쇠 없음). 아니면 이미 허용된 연결
   const threads = [], props = new Map(fresh ? [] : [["key", KEY]]), labels = new Map(), logs = [], out = []; const trg = [], drafts = []; let broke = false, uuid = 0, hide = false; // hide = 보낸 메일이 아직 Gmail 에 안 보임
   const ME = "jiwon@ur-team.com", went = (t, to, subject) => { if (!hide) (t || mk("thread-new" + ++uuid, [])).ms.push({ from: ME, to, subject, at: T }); };
   const blob = (n, size, inl) => ({ name: n, inl, getName: () => n, getSize: () => size });
-  const msg = (o, t) => ({ getThread: () => t, getBcc: () => "", getBody: () => o.html || "", isDraft: () => !!o.draft, isInTrash: () => false, getDate: () => new Date(o.at), getFrom: () => o.from, getTo: () => o.to || "jiwon@ur-team.com", getCc: () => o.cc || "", getSubject: () => o.subject || "", getPlainBody: () => o.body || "",
+  const msg = (o, t) => ({ getReplyTo: () => o.rt || o.from, getThread: () => t, getBcc: () => "", getBody: () => o.html || "", isDraft: () => !!o.draft, isInTrash: () => false, getDate: () => new Date(o.at), getFrom: () => o.from, getTo: () => o.to || "jiwon@ur-team.com", getCc: () => o.cc || "", getSubject: () => o.subject || "", getPlainBody: () => o.body || "",
     getHeader: (h) => (o.h || {})[h] || "", reply: (b, x) => { out.push({ to: o.from, body: b, reply: true, name: x.name, ...(x.attachments ? { files: x.attachments.map((f) => f.name) } : {}) }); went(t, o.from); }, getAttachments: (q) => (o.files || []).map((f) => (typeof f === "string" ? blob(f, 1000) : f)).filter((f) => q.includeInlineImages || !f.inl) });
   const draft = (id, t, o) => { const m = { from: ME, draft: true, at: T, mid: "m" + id, ...o }; t.ms.push(m); const d = { id, m, t, gone: false }; drafts.push(d); return d; };
   const drv = (d) => ({ getId: () => d.id, getMessageId: () => d.m.mid, getMessage: () => msg(d.m, d.t), deleteDraft: () => { d.gone = true; d.t.ms.splice(d.t.ms.indexOf(d.m), 1); } });
@@ -50,7 +50,7 @@ function gmail(w, fresh) { // fresh = 처음 설치 (열쇠 없음). 아니면 �
   box.UrlFetchApp = { fetch: async (u, o) => { const r = await w.call(new URL(u).pathname, JSON.parse(o.payload), { ...o.headers, "content-length": String(o.payload.length) }), ab = await r.arrayBuffer(), t = new TextDecoder().decode(ab); return { getBlob: () => ({ getBytes: () => new Uint8Array(ab), setName(n) { this.name = n; return this; }, setContentTypeFromExtension() { return this; } }), getResponseCode: () => r.status, getContentText: () => t }; } };
   let src = readFileSync(new URL("admin/mail/inbox.txt", st), "utf8");
   new vm.Script(src); // 원본 그대로의 문법 확인
-  src = src.replace(/function (setup|scan|scan_|outbox|outbox_|call_|post_|state_|ready_|prep_|file_|drafts_)\(/g, "async function $1(").replace(/const flush = \(\) =>/, "const flush = async () =>").replace(/(?<!async )(?<!function )\b(call_|post_|state_|ready_|scan_|scan|outbox_|flush|prep_|file_|drafts_)\(/g, (m0, f, i, s) => (/(function|await) $/.test(s.slice(Math.max(0, i - 9), i)) ? m0 : "await " + m0))
+  src = src.replace(/function (setup|scan|scan_|outbox|outbox_|call_|post_|state_|ready_|prep_|file_|drafts_|fix_)\(/g, "async function $1(").replace(/const flush = \(\) =>/, "const flush = async () =>").replace(/(?<!async )(?<!function )\b(call_|post_|state_|ready_|scan_|scan|outbox_|flush|prep_|file_|drafts_|fix_)\(/g, (m0, f, i, s) => (/(function|await) $/.test(s.slice(Math.max(0, i - 9), i)) ? m0 : "await " + m0))
     .replace(/const r = UrlFetchApp/g, "const r = await UrlFetchApp").replace(/\(await call_\((.*?)\)\)/g, "(await call_($1))").replace("await call_({ op: \"drafts\", items: items }).want", '(await call_({ op: "drafts", items: items })).want');
   vm.createContext(box); vm.runInContext(src, box);
   return { mk, draft, blob, hide: (v) => (hide = v), threads, logs, out, props, fail: (v) => (broke = v), run: (f) => vm.runInContext(f + "()", box), trig: () => trg.length };
@@ -160,6 +160,15 @@ test("Gmail 초안: 새 메일 초안은 그 주소의 문의가 하나일 때�
   assert.ok(![...w.m.values()].some((v) => /둘 중 누구|참조 있음/.test(String(v))));
   assert.ok((await admin(w, { id: "web-aaaaaa", mail: { subject: "고친 제목", body: "고친 본문입니다", draft: { id: gd.id, mid: gd.mid } } })).ok); T += 6e4; await g.run("outbox"); assert.deepEqual(g.out, [{ to: "one@example.com", subject: "고친 제목", body: "고친 본문입니다" }], "Gmail 원래 글이 아니라 고친 글이 나간다");
 });
+test("Gmail 초안의 감싼 구글 주소: 불러올 때와 보낼 때 원래 주소로, 이미 저장된 초안에도, Gmail 초안은 그대로", async () => {
+  const w = setup(), g = gmail(w), t = g.mk("thread-85", [cust({})]); await g.run("setup"); const id = w.leads()[0].id;
+  const G = (u) => `https://www.google.com/url?q=${u}&source=gmail&ust=1798&usg=AOv-x&sa=E`, W = "https://ur-team.com/work/", K = "https://example.com/chat?a=1&b=2", keep = `http 주소 ${G("http://a.example/")}\n검색 https://www.google.com/search?q=https://a.example`;
+  const raw = `안녕하세요.\n작업 사례: ${W} <${G(W)}>\n상담: ${K} <${G(encodeURIComponent(K))}>\n사진 보기 <${G(W)}>\n(${G(W)})로 봐 주세요.\n${keep}`, ok = `안녕하세요.\n작업 사례: ${W}\n상담: ${K}\n사진 보기 <${W}>\n(${W})로 봐 주세요.\n${keep}`;
+  const d = g.draft("r-31", t, { to: "jung@example.com", body: raw }); T += 6e5; await g.run("scan"); const gd = (await mine(w, id)).gd;
+  assert.equal(gd.t, ok); assert.ok(w.m.get("mailead:drafts").includes("source=gmail"), "저장된 초안은 그대로 두고 보일 때 정리한다"); assert.equal(d.m.body, raw);
+  const r = await admin(w, { id, mail: { body: "제가 고친 글\n" + raw, draft: { id: gd.id, mid: gd.mid } } }); assert.ok(r.ok); assert.equal(r.lead.mails[0].t, "제가 고친 글\n" + ok);
+  T += 6e4; await g.run("outbox"); assert.equal(g.out.length, 1); assert.equal(g.out[0].body, "제가 고친 글\n" + ok, "고친 글은 지키고 감싼 주소만 정리해 나간다");
+});
 test("보낸 뒤 그 초안 하나만 지우고, 첨부가 함께 나가며, 확인되지 않거나 바뀐 초안은 남긴다", async () => {
   const w = setup(), g = gmail(w), t = g.mk("thread-91", [cust({})]), o = g.mk("thread-92", []); await g.run("setup"); const id = w.leads()[0].id;
   const d = g.draft("r-21", t, { to: "jung@example.com", body: "초안 글입니다", files: ["초안.pdf"] }), keep = g.draft("r-22", o, { to: "x@c.com", body: "남길 초안" }); T += 6e5; await g.run("scan");
@@ -211,6 +220,32 @@ test("스팸함: 진짜 문의로 보이는 것만 표시해서 올리고, 링�
   const p = w.stat.puts; T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 2); assert.equal(w.stat.puts, p);
   T += 6e5; ok.ms.push(cust({ from: "s1@example.com", at: T, body: "수량을 늘려요 www.x.com/a" })); T += 6e5; await g.run("scan"); assert.match(w.leads().find((l) => l.funnel === "mail").mail.last, /링크 숨김: x/);
 });
+const V = { name: '"업체" <shop@vendor.example>', to: "shop@vendor.example" }, sentTo = (to, o = {}) => ({ from: ME, to, at: T, ...o });
+const needs = (l) => { const m = l.mail || {}; return ["new", "quoted"].includes(l.status) && Math.max(l.at - 1, m.in || 0) >= Math.max(m.out || 0, l.ansAt || 0, l.followAt || 0); };
+test("다른 분께 전달만 한 문의는 '답장 필요'에 남고, 참조 · 숨은 참조까지 손님 주소가 있을 때만 답장으로 센다", async () => {
+  const w = setup(), g = gmail(w), t = g.mk("thread-g1", [cust({ rt: "reply@example.com", h: { "Message-ID": "<c1>" } })]); await g.run("setup"); const L = () => w.leads()[0];
+  T += 6e5; t.ms.push(sentTo(V.to, { h: { "Message-ID": "<f1>" } })); T += 6e5; await g.run("scan"); assert.equal(L().mail.out, 0, "전달은 답장이 아니다"); assert.ok(needs(L()));
+  T += 6e5; t.ms.push(cust({ from: "other@vendor.example", at: T, body: "단가 보냅니다", h: { "In-Reply-To": "<f1>" } })); T += 6e5; t.ms.push(sentTo("other@vendor.example")); T += 6e5; await g.run("scan"); assert.equal(L().mail.out, 0, "전달에 답한 다른 주소도 손님이 아니다");
+  T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(w.un().length, 1);
+  T += 6e5; t.ms.push(sentTo(V.to, { cc: "손님 <REPLY@example.com>" })); const at = T; T += 6e5; await g.run("scan"); assert.equal(L().mail.out, at, "Reply-To 주소가 참조에 있으면 답장"); assert.ok(!needs(L()));
+});
+test("손님이 다른 주소로 이어 쓰거나 글에 적은 주소로 답해도 답장으로 센다", async () => {
+  const w = setup(), g = gmail(w); await g.run("setup"); T += 6e5; const mk = (n, ...ms) => g.mk("thread-h" + n, [cust({ from: `"손님${n}" <h${n}@example.com>` }), ...ms]), out = (n) => w.leads().find((l) => l.name === "손님" + n).mail.out;
+  mk(1, cust({ from: '"손님1" <second@naver.example>', at: T }), sentTo("second@naver.example", { at: T + 1e3 }));
+  mk(2, cust({ from: '"손님2" <h2@example.com>', at: T, body: "견적은 Office.2@corp.example 로 보내 주세요." }), sentTo("office.2@corp.example", { at: T + 1e3 }));
+  mk(3, sentTo("third@corp.example", { at: T, h: { "Message-ID": "<g3>" } }), cust({ from: '"손님3" <third@corp.example>', at: T + 1e3, h: { "In-Reply-To": "<g3>" } }), sentTo("third@corp.example", { at: T + 2e3 }));
+  const at = T; T += 6e5; await g.run("scan"); assert.equal(out(1), at + 1e3); assert.equal(out(2), at + 1e3); assert.equal(out(3), at + 2e3, "우리가 먼저 다른 주소로 보냈어도 같은 이름으로 답하면 손님");
+});
+test("5판으로 바꾸면 이미 등록된 문의도 한 번 바로잡고, 직접 바꾼 것과 관리자에서 보낸 답장은 그대로, 알림은 모아서 한 통", async () => {
+  const w = setup(), g = gmail(w), n = 8, a = T - 30 * 3600e3, f = T - 28 * 3600e3, id = (i) => w.leads().find((l) => l.name === "옛손님" + i).id, get = (i) => w.leads().find((l) => l.name === "옛손님" + i), put = (i, o) => { const { id: k, ...L } = get(i); w.m.set("lead:" + k, JSON.stringify({ ...L, ...o })); };
+  for (let i = 1; i <= n; i++) g.mk("thread-k" + i, [cust({ from: `"옛손님${i}" <k${i}@example.com>`, at: a }), sentTo(i === 8 ? "k8@example.com" : V.to, { at: f })]); await g.run("setup");
+  for (let i = 1; i <= n; i++) { put(i, { mail: { ...get(i).mail, out: f } }); const k = "mailead:t:thread-k" + i; w.m.set(k, JSON.stringify({ ...JSON.parse(w.m.get(k)), out: f })); } // 4판이 전달을 답장으로 센 상태
+  put(5, { status: "lost" }); put(6, { followAt: f }); put(7, { mail: { ...get(7).mail, out: f + 5e3 }, mails: [{ id: "x", at: f, sentAt: f + 5e3, st: "sent" }] }); const up = get(1).updatedAt; g.props.delete("outFix"); w.sent.length = 0;
+  T += 6e5; await g.run("scan"); assert.equal(w.sent.length, 0, "바로잡을 때는 알리지 않는다"); for (const i of [1, 2, 3, 4]) { assert.equal(get(i).mail.out, 0); assert.ok(needs(get(i))); } assert.equal(get(1).updatedAt, up);
+  assert.equal(get(5).status, "lost"); assert.equal(get(6).followAt, f); assert.ok(!needs(get(6))); assert.equal(get(7).mail.out, f + 5e3); assert.equal(get(8).mail.out, f, "손님께 답한 것은 그대로");
+  await w.cron(); await w.cron(); assert.equal(w.un().length, 1, "한 통으로 모아서"); assert.match(w.un()[0], /문의 4건/); assert.equal(g.props.get("outFix"), "done"); const p = w.stat.puts; T += 6e5; await g.run("scan"); assert.equal(w.stat.puts, p, "한 번만 한다");
+  put(1, { email: "changed@example.com", mail: { ...get(1).mail, out: f } }); w.m.set("mailead:t:thread-k1", JSON.stringify({ id: id(1), in: a, out: f })); g.props.delete("outFix"); T += 6e5; await g.run("scan"); assert.equal(get(1).mail.out, f, "손님 주소를 모르는 대화는 그대로 둔다");
+});
 test("다시 여쭙는 글: 마지막 말이 우리 답장이고 그 뒤에 쓴 초안만 표시한다", async () => {
   const w = setup(), g = gmail(w), t = g.mk("thread-f1", [cust({ at: T - 5 * DAY }), { from: ME, to: "jung@example.com", at: T - 4 * DAY }]), t2 = g.mk("thread-f2", [cust({ from: "b@example.com" })]);
   g.draft("r-31", t, { to: "jung@example.com", body: "견적 확인하셨나요?" }); g.draft("r-32", t2, { to: "b@example.com", body: "첫 답장입니다" }); await g.run("setup");
@@ -254,6 +289,35 @@ test("연결: 30분이 지나면 요청이 사라지고 스크립트는 스스�
   T += 6e4; g2.mk("thread-61", [cust({ at: T })]); T += 6e5; await g2.run("scan"); assert.equal(w2.leads().length, 1);
   await own(w2, "POST", ML, { op: "deny" }); assert.equal((await (await own(w2, "GET", ML)).json()).reqs.length, 0);
   assert.equal((await w2.call("/api/lead/mail", { op: "pair" }, { authorization: "Bearer short" + "z".repeat(30) })).status, 401);
+});
+// ── 사장님 알림 끝의 관리자 주소 ──
+const ADM = "https://ur-team.com/admin/", end = (s) => s.split("\n").pop();
+test("알림마다 맨 아랫줄에 온전한 관리자 주소 하나: 한 건이면 그 문의, 여럿이면 목록, 시험 알림은 설정, 미리 보기는 끔", async () => {
+  const w = setup(), g = gmail(w); await g.run("setup"); T += 6e5; g.mk("thread-81", [cust({ at: T - 60e3 })]); await g.run("scan"); const id = w.leads()[0].id;
+  assert.equal(end(w.sent[0]), ADM + "#inbox/" + id); T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(end(w.un()[0]), ADM + "#inbox/" + id); assert.match(w.un()[0], /https:\/\/ur-team\.com\/api\/lq\?\S+a=ans\S*&t=[\w-]{40,}\n/, "한 번 누르기 주소는 그대로");
+  const n = w.sent.length; T += 6e5; for (const i of [1, 2, 3]) g.mk("thread-9" + i, [cust({ from: `"${"긴이름".repeat(26)}" <c${i}@example.com>`, subject: "견적 문의 " + "가나다라".repeat(12), at: T - 60e3 })]); await g.run("scan");
+  const s = w.sent[n]; assert.match(s, /…\nhttps:\/\/ur-team\.com\/admin\/#inbox\/need$/, "글만 자르고 주소는 남긴다"); assert.ok(s.length < 360);
+  assert.equal((await (await own(w, "POST", "/api/admin/alert")).json()).ok, true); assert.equal(end(w.sent.at(-1)), ADM + "#set/alert");
+  for (const x of w.tg) { assert.deepEqual(x.link_preview_options, { is_disabled: true }); assert.equal(x.text.match(/ur-team\.com\/admin/g).length, 1); }
+});
+test("답 없는 손님이 여럿이어도 한 번 누르기 주소와 관리자 주소가 잘리지 않고, 문자는 2,000바이트 안에서 주소를 지킨다", async () => {
+  const w = setup(); Object.assign(w.env, { ALIGO_API_KEY: "k", ALIGO_USER_ID: "u", ALIGO_SENDER: "0212345678", ALERT_PHONE: "0212345678" });
+  for (let i = 0; i < 5; i++) w.m.set(`lead:2026121010000${i}-aaaaa${i}`, JSON.stringify({ status: "quoted", at: T - 9 * DAY, quotedAt: T - 5 * DAY, name: "손님" + i, no: "1210-000" + i }));
+  await w.call("/api/sub/renew", {}, { "x-cron-key": "cron" }); const s = w.sent.find((x) => x.includes("답이 없는 손님")), m = w.sms.find((x) => x.includes("답이 없는 손님"));
+  assert.equal((s.match(/\/api\/lq\?i=\S+&t=[\w-]{40,}(?=\n)/g) || []).length, 15); assert.equal(end(s), ADM + "#inbox/stale"); assert.ok(s.length < 4096, "텔레그램 한도");
+  assert.equal(end(m), ADM + "#inbox/stale"); assert.ok([...m].reduce((b, c) => b + (c.charCodeAt(0) > 127 ? 2 : 1), 0) <= 2000);
+});
+test("서버가 알림에 쓰는 '자세히' 말은 모두 관리자 화면이 안다", () => {
+  const src = readFileSync(new URL("_worker.js", st), "utf8"), go = Function("return " + readFileSync(new URL("admin/index.html", st), "utf8").match(/const GO_SUB = (\{[\s\S]*?\});\n/)[1])();
+  const used = [...src.matchAll(/"(inbox|quote|subs|tax|shop|set)\/([a-z0-9]+)"/g)]; assert.ok(used.length > 25); for (const [, k, x] of used) assert.ok(go[k] && go[k][x], `${k}/${x}`);
+});
+test("로그인한 뒤에는 정해 둔 관리자 화면으로만 되돌아간다", async () => {
+  const w = setup(), salt = "ab".repeat(16), d = pbkdf2Sync("pw-test", Buffer.from(salt, "hex"), 100000, 32, "sha256"); w.m.set("admin:cred", JSON.stringify({ salt, verify: createHash("sha256").update(d).digest("hex") }));
+  const id = readFileSync(new URL("_worker.js", st), "utf8").match(/const ADMIN_ID = "(\w+)"/)[1], go = (path, form) => worker.fetch(new Request("https://ur-team.com" + path, form ? { method: "POST", body: new URLSearchParams(form), headers: { origin: "https://ur-team.com" } } : {}), w.env, { waitUntil() {}, passThroughOnException() {} });
+  const to = async (next) => (await go("/admin/login", { id, pw: "pw-test", next })).headers.get("location");
+  const mk = await (await go("/admin/mk/")).text(), home = await (await go("/admin/")).text(); assert.match(mk, /name="next" value="\/admin\/mk\/"/); assert.match(home, /adm-go/); assert.ok(!home.includes('name="next"'));
+  assert.equal(await to(""), "/admin/"); assert.equal(await to("/admin/mk/"), "/admin/mk/"); for (const bad of ["https://evil.example/", "//evil.example", "/admin/mk/../../x", "/admin/logout"]) assert.equal(await to(bad), "/admin/");
+  const no = await go("/admin/login", { id, pw: "x", next: "/admin/mk/" }); assert.equal(no.status, 401); assert.match(await no.text(), /value="\/admin\/mk\/"/);
 });
 test.after(() => { Date.now = realNow; });
 test("답장 초안: 쇼핑몰 배송, 반품 안내는 쇼핑몰 문의에만 들어간다", async () => {
