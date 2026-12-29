@@ -41,7 +41,7 @@
   .nx[data-console] .dash-shell .console-side .side-label{margin:2px 10px 4px;color:#8595b5;font-size:12px;font-weight:600;letter-spacing:0}
   .nx[data-console] .dash-shell .console-side .side-sep{margin:10px 0;background:#26365a}
   .nx[data-console] .dash-shell .console-side .side-ext{color:#8fa0c2;font-size:12.5px;margin:0}
-  .nx[data-console] .dash-shell .console-side .side-badge{min-width:20px;padding:4px 6px;border-radius:10px;background:#d9433b;color:#fff;text-align:center}
+  .nx[data-console] .dash-shell .console-side .side-badge{min-width:20px;padding:4px 6px;border-radius:10px;background:#cf352d;color:#fff;text-align:center}
   .nx[data-console] .dash-shell .console-side .nx-foot{margin-top:auto}
   .nx[data-console] .dash-shell .console-side .nx-foot a{padding:4px 10px;min-height:32px;font-size:12.5px;gap:7px}
   .nx[data-console] .dash-shell .console-side .nx-foot a:first-child{width:100%;color:#fff;font-size:13px}
@@ -101,7 +101,7 @@
 /* 오늘 */
 .nx-now{display:flex;align-items:center;gap:20px;margin:0 0 14px;padding:26px 28px 26px 30px;border-radius:20px;background:var(--a-accent);color:#fff}
 .nx-now-tx{flex:1 1 0;min-width:0}
-.nx-now small{display:block;color:#dbe7ff;font-size:13.5px;font-weight:700}
+.nx-now small{display:block;color:#f0f5ff;font-size:13.5px;font-weight:700}
 .nx-now h2{margin:2px 0 0;color:#fff;font-size:30px;font-weight:700;letter-spacing:-.035em;line-height:1.3}
 .nx-now p{margin:4px 0 0;color:#e4edff;font-size:15px;line-height:1.55}
 .nx-now.is-calm{background:var(--a-ok)}
@@ -117,12 +117,12 @@
 .nx-kpi.is-dark dd{color:#7be3b5}
 .nx-g21{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px;align-items:stretch;margin:0 0 14px}
 .nx[data-console] .nx-g21 .panel{margin:0}
-.nx-lk{margin-left:auto;color:var(--a-accent);font-size:13px;font-weight:600;text-decoration:none}
+.nx-lk{margin-left:auto;padding:4px 0;color:var(--a-accent);font-size:13px;font-weight:600;text-decoration:none}
 .nx-lk:hover{text-decoration:underline}
 .nx-cnt{color:var(--a-accent)}
 .nx-ch{position:relative;margin:8px 0 0 46px}
 .nx-gl{position:absolute;left:0;right:0;height:1px;background:#e9edf4}
-.nx-gl em{position:absolute;left:-46px;top:-9px;width:40px;text-align:right;font-style:normal;font-size:11.5px;line-height:18px;color:#667085;white-space:nowrap}
+.nx-gl em{position:absolute;left:-46px;top:-9px;width:40px;text-align:right;font-style:normal;font-size:11.5px;line-height:18px;color:#5b6579;white-space:nowrap}
 .nx-cols{position:absolute;top:0;right:0;bottom:0;left:0;display:flex}
 .nx-cols>div{position:relative;flex:1 1 0;height:100%}
 .nx-cols>div:hover{background:rgba(31,95,224,.08)}
@@ -248,7 +248,7 @@
   .nx[data-console] .nx-main a{position:relative;flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;min-height:62px;padding:0;border:0;border-radius:0;background:none;color:var(--a-sub);font-size:11.5px;font-weight:600;box-shadow:none}
   .nx[data-console] .nx-main a.on{background:none;color:var(--a-accent);box-shadow:none}
   .nx[data-console] .nx-main a svg{width:21px;height:21px}
-  .nx[data-console] .nx-main .side-badge{position:absolute;top:6px;left:50%;min-width:18px;margin:0 0 0 8px;padding:3px 5px;border-radius:9px;background:#d9433b;color:#fff;font-size:11px;line-height:1;text-align:center}
+  .nx[data-console] .nx-main .side-badge{position:absolute;top:6px;left:50%;min-width:18px;margin:0 0 0 8px;padding:3px 5px;border-radius:9px;background:#cf352d;color:#fff;font-size:11px;line-height:1;text-align:center}
   .nx[data-console] .console-main{padding-top:10px}
   .nx-now{display:block;padding:20px}
   .nx-now h2{font-size:23px}
