@@ -74,6 +74,13 @@ export async function channelRows(db, now = Date.now()) {
     return c;
   };
   const live = await getLive(db).catch(() => ({}));
+  // 네이버 리포트의 날짜별 광고비는 14일뿐이라, 매일 쌓아 둔 기록(ads_history)으로 그 앞날을 채운다 (같은 날은 리포트 값이 먼저)
+  const past = new Map();
+  for (const h of await D.all(db, "SELECT customer_id, date, cost FROM ads_history WHERE date>=? ORDER BY date", new Date(now + 9 * 3600000 - 30 * DAY).toISOString().slice(0, 10)).catch(() => [])) {
+    const id = String(h.customer_id);
+    if (!past.has(id)) past.set(id, []);
+    past.get(id).push([h.date, Number(h.cost) || 0]);
+  }
   // 고객마다 리포트를 차례로 읽으면 고객 수만큼 기다림이 쌓인다(12곳이면 12번). 모두 한꺼번에 읽고, 순서는 그대로 둔다.
   const perClient = await Promise.all(clients.slice(0, 300).map(async (c) => {
     const gid = G.digits(c.google_customer_id || ""), mid = M.digits(c.meta_account_id || "");
@@ -87,7 +94,10 @@ export async function channelRows(db, now = Date.now()) {
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     const track = A.trackState(c, now), naver = cellOf(rep && { ...rep, alerts: liveAlerts(rep.alerts, live[String(c.customer_id)], rep.generatedAt, rep.daily).alerts }, link, known, now, track.key === "platform" ? `네이버 ${track.where}라 매출 못 봄` : track.key === "lead" ? "문의로 판단" : undefined);
     if (naver && naver.why === "마진 확인 전" && c.margin_unknown) naver.why = "마진율 모름으로 표시됨";      // 이미 모른다고 한 고객에게 또 묻지 않는다
-    if (naver) { naver.track = track.key; naver.askCalls = track.key === "platform" && naver.cost > 0 && !called.has(String(c.customer_id)) && !(idleDays(rep.daily) >= A.CALL_IDLE); }
+    if (naver) {
+      const first = naver.daily.length ? naver.daily[0][0] : "9999";
+      naver.daily = [...(past.get(String(c.customer_id)) || []).filter(([d]) => d < first), ...naver.daily].slice(-28);
+      naver.track = track.key; naver.askCalls = track.key === "platform" && naver.cost > 0 && !called.has(String(c.customer_id)) && !(idleDays(rep.daily) >= A.CALL_IDLE); }
     let meta = mCell;
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     if (!naver && !google && !meta) return null;

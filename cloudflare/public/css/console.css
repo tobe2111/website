@@ -29,7 +29,7 @@
   .nx[data-console] .site-header{display:none}
   .nx[data-console] .dash.dash-shell{min-height:100dvh}
   .nx[data-console] .dash.dash-shell > .container{grid-template-columns:212px minmax(0,1fr);min-height:100dvh;background:linear-gradient(90deg,var(--nx-navy) 0,var(--nx-navy) 212px,var(--a-bg) 212px)}
-  .nx[data-console] .dash-shell .console-side{top:0;height:100dvh;max-height:none;padding:22px 12px 14px;background:var(--nx-navy);border:0;scrollbar-width:thin;scrollbar-color:#33466f transparent}
+  .nx[data-console] .dash-shell .console-side{position:fixed;left:0;top:0;width:212px;height:100dvh;max-height:none;padding:22px 12px 14px;background:var(--nx-navy);border:0;scrollbar-width:thin;scrollbar-color:#33466f transparent}
   .nx[data-console] .dash-shell .console-side nav{min-height:100%}
   .nx[data-console] .dash-shell .console-side a{min-height:33px;padding:5px 10px;border-radius:10px;color:#b4c0d8;font-size:13.5px;font-weight:500}
   .nx[data-console] .dash-shell .console-side a:hover{background:#1a2848;color:#fff}

@@ -4188,6 +4188,13 @@ export function cleanTuning(b) {
 // 아무것도 바꾸지 않는다(읽기만). 결과는 설정에 남겨 콘솔에 보여 준다. 키 값은 어디에도 적지 않는다.
 export const CONNCHECK_KEY = "ads_conncheck";
 const CONNCHECK_MAX_CLIENTS = 8;
+// '매일 자동 실행' 줄: 저장해 둔 점검 결과가 아니라 마지막 실행 시각으로 그때그때 만든다 (예전 결과가 틀린 경고로 남지 않게)
+export const DAILY_RUN_LABEL = "매일 자동 실행";
+export function dailyRunRow(last, now = Date.now()) {
+  const age = last ? (now - Date.parse(last)) / DAY : Infinity;
+  return { s: age <= 2 ? "ok" : "warn", label: DAILY_RUN_LABEL, msg: last ? (age <= 2 ? "잘 다녀가고 있음" : `마지막 실행이 ${Math.floor(age)}일 전, GitHub Actions 가 멈췄는지 확인`)
+    : "아직 한 번도 안 다녀감, GitHub 에 DASHBOARD_URL · DASHBOARD_TOKEN 을 넣었는지 확인" };
+}
 export async function connectionCheck(env, db, opts = {}) {
   const f = opts.fetchImpl || fetch;
   const rows = [];
@@ -4196,10 +4203,7 @@ export async function connectionCheck(env, db, opts = {}) {
     : st === 0 ? "네이버 서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요." : st === 429 ? "네이버 요청이 몰렸습니다. 1분 뒤 다시 눌러 주세요." : `네이버가 거절했습니다 (${st}).`);
   const hasToken = !!(await D.getSetting(db, SYNC_HASH_KEY));
   add(hasToken ? "ok" : "fail", "연동 키", hasToken ? "발급됨" : "아래 '연동 키 발급'을 눌러 GitHub 의 DASHBOARD_TOKEN 에 넣어 주세요");
-  const last = await D.getSetting(db, SYNC_LAST_KEY);
-  const age = last ? (Date.now() - Date.parse(last)) / DAY : Infinity;
-  add(age <= 2 ? "ok" : "warn", "매일 자동 실행", last ? (age <= 2 ? "잘 다녀가고 있음" : `마지막 실행이 ${Math.floor(age)}일 전, GitHub Actions 가 멈췄는지 확인`)
-    : "아직 한 번도 안 다녀감, GitHub 에 DASHBOARD_URL · DASHBOARD_TOKEN 을 넣었는지 확인");
+  rows.push(dailyRunRow(await D.getSetting(db, SYNC_LAST_KEY)));
   // 발송을 켠 고객 + 키를 넣어 둔 고객 (발송을 켜기 전에 키가 맞는지 먼저 볼 수 있게), 발송 켠 고객을 앞에
   const clients = (await D.all(db, `SELECT customer_id, name, naver_creds, enabled, managed FROM ads_clients
     WHERE enabled=1 OR naver_creds != '' ORDER BY enabled DESC, customer_id`));

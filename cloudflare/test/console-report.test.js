@@ -102,3 +102,26 @@ test("네이버 연결 표시: 대행사 키가 비어 있어도 매일 분석�
 test("눈에 보이면 안 되는 글자를 숨기는 규칙이 콘솔 스타일에 있다 (첫 화면 위에 제목이 떠 있던 일)", () => {
   assert.match(src("../public/css/console.css"), /\.nx\[data-console\] \.sr-only\{position:absolute/);
 });
+
+test("날마다 쓴 돈: 네이버 리포트에 없는 앞날은 쌓아 둔 기록으로 채우고, 끝난 매체는 날짜를 적는다", async () => {
+  const { makeEnv } = await import("./shim.js"), { ensureSchema } = await import("../src/schema.js"), D = await import("../src/db.js");
+  const { channelRows, homeSummary } = await import("../src/channelsPage.js"), { chartNote } = await import("../src/consoleHome.js");
+  const env = makeEnv(); await ensureSchema(env.DB); const db = env.DB, now = Date.parse("2026-12-29T03:00:00Z");
+  const day = (n) => `2026-12-${String(n).padStart(2, "0")}`;
+  await D.run(db, "INSERT INTO ads_clients (customer_id, name, added_at, token) VALUES ('111', '가게A', '2026-12-01', 'tokA')");
+  await D.run(db, "INSERT INTO ads_reports (customer_id, json) VALUES ('111', ?)", JSON.stringify({ generatedAt: "2026-12-29T00:00:00Z", mode: "efficiency", totals: { cost: 1000, sales: 0 },
+    daily: Array.from({ length: 14 }, (_, i) => ({ date: day(15 + i), cost: 100 })) }));
+  for (let i = 1; i <= 16; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES ('111', ?, 70, 0, 0, 0, 0)", day(i));
+  const days = homeSummary(await channelRows(db, now)).days;
+  assert.equal(days.length, 28);
+  assert.equal(days[0].n, 70); assert.equal(days[14].n, 100);      // 겹치는 15일은 리포트 값
+  assert.equal(chartNote(days), "");
+  assert.match(chartNote(days.map((d, i) => ({ ...d, g: i < 13 ? 5 : 0 }))), /구글 광고비는 12월 13일까지 나갔어요/);
+});
+
+test("연결 점검 표: '매일 자동 실행' 줄은 예전 결과가 아니라 마지막 실행 시각으로 보인다", async () => {
+  const { dailyRunRow } = await import("../src/ads.js"), now = Date.parse("2026-12-30T00:00:00Z");
+  assert.equal(dailyRunRow("2026-12-29T17:10:00Z", now).s, "ok");
+  assert.match(dailyRunRow("2026-12-20T00:00:00Z", now).msg, /10일 전/);
+  assert.match(dailyRunRow("", now).msg, /한 번도/);
+});
