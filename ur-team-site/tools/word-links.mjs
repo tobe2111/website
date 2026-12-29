@@ -5,6 +5,7 @@
 export const WORDS = [
   ["피규어 (?:제작 )?업체|피규어 (?:제작 )?외주|피규어를 맡", "2026-12-28-figure-making-company-guide"],
   ["피규어 도색|도색을 맡기|도색 의뢰", "2026-12-23-figure-painting-guide"],
+  ["모델링 (?:외주 )?(?:비용|견적|단가)", "2026-12-29-3d-modeling-outsourcing-cost"],
   ["로고 키캡|키캡 굿즈", "2026-12-28-logo-keycap-goods-making"],
   ["정부 ?지원 ?사업|창업 ?지원 ?사업|지원 ?사업", "2026-12-28-prototype-support-program-guide"],
   ["워킹 ?목업|기능 시제품|작동 시제품", "2025-04-28-mockup-vs-functional-prototype"],
@@ -64,7 +65,7 @@ export const PAGES = {
     ["전자 ?(?:기기|제품) (?:케이스|하우징)|하우징", "/3d-printing/enclosure/"], ["나눠(?:서)? (?:출력|뽑)|분할 출력", "/3d-tools/stl-split/"], ["폴리곤 수|파일 용량", "/3d-tools/stl-reduce/"], ["출력 시간", "/3d-tools/print-time/"],
     ["소량 (?:출력|제작|생산)|소량으로 (?:출력|제작|만들)", "/3d-printing/small-batch/"], ["(?:디자인|제품|외형) ?목업", "/3d-printing/mockup/"], ["시제품 (?:제작 )?비용|목업 (?:제작 )?비용", "/3d-printing/prototype/"],
     ["키링(?! ?(?:고리|줄))", "/3d-printing/keyring/"], ["트로피", "/3d-printing/trophy/"], ["케이크 ?토퍼", "/3d-printing/cake-topper/"], ["풀컬러(?: 레진| 출력)?", "/3d-printing/full-color/"], ["투명 ?레진", "/3d-printing/clear-resin/"], ["레진 (?:3D ?프린팅|3D ?프린터|출력물?)|SLA (?:레진|출력|방식)", "/3d-printing/resin/"],
-    ["(?:PLA|ABS|PETG|TPU|FDM)(?:로| 소재로| 방식으로)? 출력", "/3d-printing/fdm/"], ["3D ?프린팅 외주", "/3d-printing/business/"], ["금속 (?:3D ?프린팅|출력)|스테인리스 (?:출력|부품)|티타늄", "/3d-printing/metal/"], ["단종(?:된)? 부품|부품 (?:제작|복원)", "/3d-printing/parts/"], ["(?:대형|큰) 조형물|대형 출력물", "/3d-printing/large/"], ["졸업 ?작품", "/3d-printing/student/"]],
+    ["(?:PLA|ABS|PETG|TPU|FDM)(?:로| 소재로| 방식으로)? 출력", "/3d-printing/fdm/"], ["3D ?프린팅 외주", "/3d-printing/business/"], ["(?:3D )?모델링(?:을|부터)? ?(?:의뢰|외주|제작|맡[기겨길])", "/3d-printing/modeling/"], ["금속 (?:3D ?프린팅|출력)|스테인리스 (?:출력|부품)|티타늄", "/3d-printing/metal/"], ["단종(?:된)? 부품|부품 (?:제작|복원)", "/3d-printing/parts/"], ["(?:대형|큰) 조형물|대형 출력물", "/3d-printing/large/"], ["졸업 ?작품", "/3d-printing/student/"]],
   en: [["[Ww]all thickness|thin walls?", "/en/3d-tools/wall-thickness/"], ["[Ff]ull[- ]colou?r", "/en/3d-printing/full-color/"], ["figurines?", "/en/3d-printing/figure-goods/"],
     ["enclosures?", "/en/3d-printing/enclosure/"], ["prototypes?", "/en/3d-printing/prototype/"], ["print times?", "/en/3d-tools/print-time/"], ["large (?:parts?|models?)", "/en/3d-printing/large/"]],
 };
