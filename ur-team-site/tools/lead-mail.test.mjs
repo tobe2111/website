@@ -160,6 +160,15 @@ test("Gmail 초안: 새 메일 초안은 그 주소의 문의가 하나일 때�
   assert.ok(![...w.m.values()].some((v) => /둘 중 누구|참조 있음/.test(String(v))));
   assert.ok((await admin(w, { id: "web-aaaaaa", mail: { subject: "고친 제목", body: "고친 본문입니다", draft: { id: gd.id, mid: gd.mid } } })).ok); T += 6e4; await g.run("outbox"); assert.deepEqual(g.out, [{ to: "one@example.com", subject: "고친 제목", body: "고친 본문입니다" }], "Gmail 원래 글이 아니라 고친 글이 나간다");
 });
+test("Gmail 초안의 감싼 구글 주소: 불러올 때와 보낼 때 원래 주소로, 이미 저장된 초안에도, Gmail 초안은 그대로", async () => {
+  const w = setup(), g = gmail(w), t = g.mk("thread-85", [cust({})]); await g.run("setup"); const id = w.leads()[0].id;
+  const G = (u) => `https://www.google.com/url?q=${u}&source=gmail&ust=1798&usg=AOv-x&sa=E`, W = "https://ur-team.com/work/", K = "https://example.com/chat?a=1&b=2", keep = `http 주소 ${G("http://a.example/")}\n검색 https://www.google.com/search?q=https://a.example`;
+  const raw = `안녕하세요.\n작업 사례: ${W} <${G(W)}>\n상담: ${K} <${G(encodeURIComponent(K))}>\n사진 보기 <${G(W)}>\n(${G(W)})로 봐 주세요.\n${keep}`, ok = `안녕하세요.\n작업 사례: ${W}\n상담: ${K}\n사진 보기 <${W}>\n(${W})로 봐 주세요.\n${keep}`;
+  const d = g.draft("r-31", t, { to: "jung@example.com", body: raw }); T += 6e5; await g.run("scan"); const gd = (await mine(w, id)).gd;
+  assert.equal(gd.t, ok); assert.ok(w.m.get("mailead:drafts").includes("source=gmail"), "저장된 초안은 그대로 두고 보일 때 정리한다"); assert.equal(d.m.body, raw);
+  const r = await admin(w, { id, mail: { body: "제가 고친 글\n" + raw, draft: { id: gd.id, mid: gd.mid } } }); assert.ok(r.ok); assert.equal(r.lead.mails[0].t, "제가 고친 글\n" + ok);
+  T += 6e4; await g.run("outbox"); assert.equal(g.out.length, 1); assert.equal(g.out[0].body, "제가 고친 글\n" + ok, "고친 글은 지키고 감싼 주소만 정리해 나간다");
+});
 test("보낸 뒤 그 초안 하나만 지우고, 첨부가 함께 나가며, 확인되지 않거나 바뀐 초안은 남긴다", async () => {
   const w = setup(), g = gmail(w), t = g.mk("thread-91", [cust({})]), o = g.mk("thread-92", []); await g.run("setup"); const id = w.leads()[0].id;
   const d = g.draft("r-21", t, { to: "jung@example.com", body: "초안 글입니다", files: ["초안.pdf"] }), keep = g.draft("r-22", o, { to: "x@c.com", body: "남길 초안" }); T += 6e5; await g.run("scan");
