@@ -79,6 +79,19 @@ export function dayChart(days, H = 248) {
     <p class="nx-leg">${used.map(([k, l]) => `<span><i class="nx-s-${k}"></i>${l}</span>`).join("")}</p>`;
 }
 
+// 어느 매체가 중간에 끝나거나 늦게 시작하면 까닭을 묻게 되므로, 기록이 있는 날짜를 그대로 적는다
+export function chartNote(days) {
+  const list = (days || []).filter((d) => d && d.d), last = list.length ? list[list.length - 1].d : "", first = list.length ? list[0].d : "";
+  const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  const out = SERIES.flatMap(([k, l]) => {
+    const on = list.filter((d) => Number(d[k]) > 0).map((d) => d.d);
+    if (!on.length) return [];
+    const end = on[on.length - 1], start = on[0];
+    return [...(gap(first, start) > 2 ? [`${l} 기록은 ${md(start)}부터 있어요.`] : []), ...(gap(end, last) > 2 ? [`${l} 광고비는 ${md(end)}까지 나갔어요.`] : [])];
+  });
+  return out.length ? `<p class="nx-note">${out.join(" ")}</p>` : "";
+}
+
 const STATE = { bad: "고쳐야 해요", warn: "봐 주세요", ok: "잘 돌아요" };
 export function customerRows(list) {
   return `<div class="table-scroll"><table class="nx-tb"><thead><tr><th scope="col">광고주</th><th scope="col" class="l">상태</th><th scope="col" class="l nx-wide">지금 상황</th><th scope="col" class="nx-wide">쓴 돈</th><th scope="col">남은 돈</th></tr></thead><tbody>${list.map((r) => `<tr>
@@ -103,7 +116,7 @@ export function todayTab({ todo = [], ads = null, chatOpen = 0, conn = [], auto 
   return `${nowBlock(first)}
     ${kpis}
     <div class="nx-g21">
-      <section class="panel"><h2 class="panel-title">날마다 쓴 돈</h2>${chart ? `${chart}<p class="nx-note">매체마다 기록이 남아 있는 날만 그렸어요.</p>` : `<p class="nx-sub">날짜별 기록이 이틀 넘게 쌓이면 여기에 그래프가 생겨요.</p>`}</section>
+      <section class="panel"><h2 class="panel-title">날마다 쓴 돈</h2>${chart ? `${chart}${chartNote(days)}` : `<p class="nx-sub">날짜별 기록이 이틀 넘게 쌓이면 여기에 그래프가 생겨요.</p>`}</section>
       <section class="panel"><h2 class="panel-title">다음 할 일${rest.length ? ` <span class="nx-cnt">${rest.length}</span>` : ""}</h2>${list}${stamps}</section>
     </div>
     <div class="nx-g21">

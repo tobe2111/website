@@ -1569,8 +1569,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <form method="post" action="/super/ads/connection-check" class="inline-form">
       <button class="btn btn-ghost btn-sm">연결 점검</button>
       <span class="ads-small ads-muted">키와 자동 실행이 되는지 읽기만 해서 확인</span></form>
-    ${conn && Array.isArray(conn.rows) ? `<div class="table-scroll"><table class="ads-table ads-connrows"><caption class="ads-small ads-muted">마지막 점검 ${esc(stamp(conn.at))}</caption>
-      <tbody>${conn.rows.map((r) => `<tr><td>${r.s === "ok" ? "✅" : r.s === "warn" ? "⚠️" : "❌"}</td><td>${esc(r.label)}</td><td class="ads-l">${esc(r.msg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${conn && Array.isArray(conn.rows) ? `<div class="table-scroll"><table class="ads-table ads-connrows"><caption class="ads-small ads-muted">마지막 점검 ${esc(stamp(conn.at))}${Date.now() - Date.parse(conn.at) > 7 * 86400000 ? ", 오래된 결과라 지금과 다를 수 있어요. '연결 점검'을 누르면 새로 봐요" : ""}</caption>
+      <tbody>${conn.rows.map((r) => (r && r.label === A.DAILY_RUN_LABEL ? A.dailyRunRow(lastRun) : r)).map((r) => `<tr><td>${r.s === "ok" ? "✅" : r.s === "warn" ? "⚠️" : "❌"}</td><td>${esc(r.label)}</td><td class="ads-l">${esc(r.msg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
   </section>`;
 
   const row = (c) => {
