@@ -880,7 +880,7 @@ const TOOL_TOPIC = [
 ];
 const TOOL_SVC = {
   ko: [["/3d-printing/", "3D프린팅 출력 대행 · 무료 즉시 견적"], ["/3d-printing/models/", "3D 모델 출력 몰"], ["/3d-printing/cases/", "3D프린팅 작업 사례"],
-    ["/3d-printing/prototype/", "시제품 제작"], ["/3d-printing/small-batch/", "소량 생산"], ["/3d-printing/figure-goods/", "피규어 · 굿즈 제작"], ["/3d-printing/fdm/", "FDM 출력 대행"], ["/3d-printing/resin/", "레진 출력 대행"]],
+    ["/3d-printing/prototype/", "시제품 제작"], ["/3d-printing/mockup/", "목업 제작"], ["/3d-printing/small-batch/", "소량 생산"], ["/3d-printing/figure-goods/", "피규어 · 굿즈 제작"], ["/3d-printing/fdm/", "FDM 출력 대행"], ["/3d-printing/resin/", "레진 출력 대행"]],
   en: [["/en/3d-printing/", "3D printing service"], ["/en/3d-printing/price/", "3D printing price · instant quote"], ["/en/3d-printing/nylon/", "Nylon SLS · MJF"], ["/en/3d-printing/metal/", "Metal 3D printing"], ["/en/3d-printing/clear-resin/", "Clear resin"]],
 };
 // 3D프린팅 글 아래 도구 · 서비스 바로가기 (글 → 도구 · 모델 몰 · 작업 사례로 이어지게)
@@ -942,7 +942,7 @@ const POST_SVC = {
     [/풀컬러|컬러 3D|다색/, "full-color", "풀컬러 3D프린팅"], [/금속|티타늄|스테인리스/, "metal", "금속 3D프린팅"], [/투명|고정밀/, "clear-resin", "투명 레진 3D프린팅"],
     [/흉상|피규어|굿즈|기념품|장난감|공룡|미니어처|코스프레|캐릭터|반려동물/, "figure-goods", "피규어 · 굿즈 제작"], [/나일론|SLS|MJF/, "nylon", "나일론 3D프린팅"],
     [/케이스|하우징|아두이노/, "enclosure", "케이스 · 하우징 제작"], [/도색|연마|퍼티|서페이서|후가공|후처리|층 결|착색|표면|서포트|아이언싱|실 거미줄/, "finishing", "3D프린팅 후가공"],
-    [/대형|분할|나눠|큰 모델|간판|진열|무대|지형 모형/, "large", "대형 · 분할 출력"], [/소량 생산|대량 단가|플라스틱 주문/, "small-batch", "3D프린팅 소량 생산"], [/시제품|목업|금형|크라우드펀딩|프로토타입/, "prototype", "시제품 제작"],
+    [/대형|분할|나눠|큰 모델|간판|진열|무대|지형 모형/, "large", "대형 · 분할 출력"], [/소량 생산|대량 단가|플라스틱 주문/, "small-batch", "3D프린팅 소량 생산"], [/목업/, "mockup", "목업 제작"], [/시제품|금형|크라우드펀딩|프로토타입/, "prototype", "시제품 제작"],
     [/^(?!.*(레진|SLA)).*(필라멘트|PLA|PETG|FDM|인필|외벽|야외용)/, "fdm", "FDM 출력 대행"], [/부품|기어|지그|고정구|브래킷|역설계|단종|공차|나사|강도|끼움|조립|CNC|레이저|TPU|탄소|ABS|ASA|내열|열에|PETG|야외용|스냅핏|게이지|인필|외벽/, "parts", "플라스틱 부품 제작"],
     [/모델링|스케치|도면|스캔|로고|저작권|AI|STL|STEP|IGES|3MF|OBJ|메시|메쉬|폴리곤|렌더|점검표|단위와/, "modeling", "3D 모델링 의뢰"],
     [/레진|SLA/, "resin", "레진 출력 대행"],

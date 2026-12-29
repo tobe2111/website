@@ -221,7 +221,6 @@
     "/3d-printing/mass-production": "/3d-printing/small-batch/",
     "/3d-printing/batch": "/3d-printing/small-batch/",
     "/3d-printing/bulk": "/3d-printing/small-batch/",
-    "/3d-printing/mockup": "/3d-printing/prototype/",
     "/3d-printing/prototyping": "/3d-printing/prototype/",
     "/3d-printing/prototypes": "/3d-printing/prototype/",
     "/prototype": "/3d-printing/prototype/",

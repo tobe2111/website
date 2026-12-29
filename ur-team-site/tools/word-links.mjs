@@ -62,7 +62,7 @@ export const PAGES = {
   ko: [["흉상", "/3d-printing/bust/"], ["키캡", "/3d-printing/keycap/"], ["PCB(?! ?(?:검사|지그))|인쇄 회로 ?기판|회로 기판", "/3d-printing/pcb/"], ["입체 로고|로고 조형물|입체 간판", "/3d-printing/logo/"],
     ["반려동물 피규어|강아지 피규어", "/3d-printing/pet-figure/"], ["축소 모형|미니어처", "/3d-printing/scale-model/"], ["건축 ?모형", "/3d-printing/architecture/"],
     ["전자 ?(?:기기|제품) (?:케이스|하우징)|하우징", "/3d-printing/enclosure/"], ["나눠(?:서)? (?:출력|뽑)|분할 출력", "/3d-tools/stl-split/"], ["폴리곤 수|파일 용량", "/3d-tools/stl-reduce/"], ["출력 시간", "/3d-tools/print-time/"],
-    ["소량 (?:출력|제작|생산)|소량으로 (?:출력|제작|만들)", "/3d-printing/small-batch/"], ["시제품 (?:제작 )?비용|목업 (?:제작 )?비용", "/3d-printing/prototype/"],
+    ["소량 (?:출력|제작|생산)|소량으로 (?:출력|제작|만들)", "/3d-printing/small-batch/"], ["(?:디자인|제품|외형) ?목업", "/3d-printing/mockup/"], ["시제품 (?:제작 )?비용|목업 (?:제작 )?비용", "/3d-printing/prototype/"],
     ["키링(?! ?(?:고리|줄))", "/3d-printing/keyring/"], ["트로피", "/3d-printing/trophy/"], ["케이크 ?토퍼", "/3d-printing/cake-topper/"], ["풀컬러(?: 레진| 출력)?", "/3d-printing/full-color/"], ["투명 ?레진", "/3d-printing/clear-resin/"], ["레진 (?:3D ?프린팅|3D ?프린터|출력물?)|SLA (?:레진|출력|방식)", "/3d-printing/resin/"],
     ["(?:PLA|ABS|PETG|TPU|FDM)(?:로| 소재로| 방식으로)? 출력", "/3d-printing/fdm/"], ["3D ?프린팅 외주", "/3d-printing/business/"], ["금속 (?:3D ?프린팅|출력)|스테인리스 (?:출력|부품)|티타늄", "/3d-printing/metal/"], ["단종(?:된)? 부품|부품 (?:제작|복원)", "/3d-printing/parts/"], ["(?:대형|큰) 조형물|대형 출력물", "/3d-printing/large/"], ["졸업 ?작품", "/3d-printing/student/"]],
   en: [["[Ww]all thickness|thin walls?", "/en/3d-tools/wall-thickness/"], ["[Ff]ull[- ]colou?r", "/en/3d-printing/full-color/"], ["figurines?", "/en/3d-printing/figure-goods/"],

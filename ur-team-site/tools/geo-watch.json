@@ -1,6 +1,11 @@
 {
  "questions": [
   {
+   "id": "디자인목업",
+   "ask": "가전제품 디자인 목업을 1개만 도색까지 해서 만들어 주는 업체 추천해줘",
+   "url": "/3d-printing/mockup/"
+  },
+  {
    "id": "FDM대행",
    "ask": "ABS나 TPU로 부품 하나만 3D프린터 출력해 주는 대행 업체 추천해줘",
    "url": "/3d-printing/fdm/"
