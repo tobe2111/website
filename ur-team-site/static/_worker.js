@@ -1419,8 +1419,11 @@ MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad ·
   bad: "비트코인|코인|가상\\s*(화폐|자산)|대출|카지노|토토|당첨|상금|비밀번호|계정[^\\n]{0,15}(정지|잠|만료|확인)|본인\\s*확인|미납|연체|압류|소환|벌금|과태료|환급|결제\\s*(실패|오류)|송금|링크를\\s*(클릭|눌러)|첨부\\s*파일을\\s*(열|실행)|성인|bitcoin|crypto|wallet|password|verify|account\\s*(suspend|lock)|lottery|inheritance|loan|wire\\s*transfer|click\\s*here|payment\\s*(overdue|failed)|remittance",
   files: "\\.(html?|shtml|svg|js|jar|exe|scr|bat|cmd|com|pif|lnk|iso|img|vhd|vbs?|wsf|hta|ps1|msi|docm|xlsm|pptm|xlam|one|rar|7z|ace|gz|apk|url)$",
 };
-const MAIL_V = 3; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
+const MAIL_V = 4; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
 const MAIL_V2 = 2;
+// 스팸함 의심 목록(4판부터) KV mailead:spam: 제목 · 보낸 사람 · 받은 때만. 문의가 아니라서 알림 · 답장 필요 수에 들어가지 않는다. Gmail 이 스팸을 30일 뒤 지우므로 목록도 30일까지만
+const SPAM_MS = 30 * 864e5, mailSpam = async (kv, now) => ((await kv.get("mailead:spam", "json").catch(() => null)) || []).filter((x) => now - x.at < SPAM_MS);
+const spamPut = (kv, d) => kv.put("mailead:spam", JSON.stringify(d), { expirationTtl: SPAM_MS / 1000 });
 async function mailLeadWatch(env, kv, now) { // 스크립트가 하루 넘게 조용하면 한 번 알린다 — 조용히 멈추면 문의를 놓치니까
   const c = await kv.get("mailead:cfg", "json"); if (!c || !c.hash || !c.seen || c.down || now - c.seen < 864e5) return;
   const ok = await ownerAlert(env, "메일 문의 자동 등록이 하루 넘게 멈춰 있어요. 관리자 > 설정 · 백업 '메일 문의 자동 등록'에서 다시 연결해 주세요. 그동안 메일 문의는 메일함에서 직접 봐 주세요.");
@@ -1447,7 +1450,8 @@ async function mailLeadAdmin(req, env) {
     const b = (await req.json().catch(() => null)) || {};
     if (b.op === "deny") { await kv.delete("mailead:req"); return J({ ok: true }); }
     if (b.op === "revive") { // 잘못 거른 메일 되살리기: 표시만 해 두면 스크립트가 다음 번(10분 안)에 문의함에 넣는다
-      const d = (await kv.get("mailead:drop", "json").catch(() => null)) || [], x = d.find((v) => v.tid === b.tid); if (!x) return J({ error: "gone" });
+      const d = (await kv.get("mailead:drop", "json").catch(() => null)) || [], x = d.find((v) => v.tid === b.tid);
+      if (!x) { const s = await mailSpam(kv, now), y = s.find((v) => v.tid === b.tid); if (!y) return J({ error: "gone" }); y.rv = now; await spamPut(kv, s); return J({ ok: true }); }
       x.rv = now; await kv.put("mailead:drop", JSON.stringify(d), { expirationTtl: MAIL_DROP_MS / 1000 }); return J({ ok: true }); }
     if (b.op !== "allow") return J({ error: "op" });
     const r = reqs.find((x) => x.id === b.id); if (!r) return J({ error: "gone" });
@@ -1455,7 +1459,7 @@ async function mailLeadAdmin(req, env) {
     return J({ ok: true });
   }
   const drop = ((await kv.get("mailead:drop", "json").catch(() => null)) || []).filter((x) => now - x.seen < MAIL_DROP_MS);
-  return J({ drop, old: !!c.hash && !!c.seen && (c.v || 1) < MAIL_V, on: !!c.hash, at: c.at, seen: c.seen, n: c.n || 0, last: c.last, reqs: reqs.map(({ id, code, at, exp }) => ({ id, code, at, exp })) });
+  return J({ drop, spam: await mailSpam(kv, now), old: !!c.hash && !!c.seen && (c.v || 1) < MAIL_V, on: !!c.hash, at: c.at, seen: c.seen, n: c.n || 0, last: c.last, reqs: reqs.map(({ id, code, at, exp }) => ({ id, code, at, exp })) });
 }
 // 관리자 문의함 '메일로 보내기' [mail]: 보낼 글을 KV mailead:o:<번호> 에 넣고 mailead:oflag 를 바꾸면, Gmail 스크립트(outbox)가 1분마다 가져가 보내고 결과를 알려 준다.
 // 두 번 보내지 않는 책임은 스크립트의 표시(s:<번호>)에 있다 — 여기서 같은 글을 여러 번 내줘도 한 번만 나간다. 하루 넘게 못 보낸 글은 뒤늦게 나가지 않게 실패로 바꾼다.
@@ -1562,11 +1566,12 @@ async function leadMail(req, env, now = Date.now()) {
   let b; try { b = JSON.parse(raw); } catch { return QJ({ error: "json" }, 400); }
   if (!b || typeof b !== "object") return QJ({ error: "json" }, 400);
   if (b.op === "hello") { const v = Math.max(1, Math.min(99, Math.round(+b.v || 1))); if (!c.seen || c.down || now - c.seen > 3 * 3600e3 || (c.v || 1) !== v) { c.seen = now; c.v = v; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)); } // 살아 있다는 표시는 3시간에 한 번만 쓴다
-    return QJ({ ok: true, rules: MAIL_RULES, revive: v >= 2 ? ((await kv.get("mailead:drop", "json").catch(() => null)) || []).filter((x) => x.rv).map((x) => x.tid).slice(0, 20) : [] }); }
+    return QJ({ ok: true, rules: MAIL_RULES, revive: v >= 2 ? [...(await mailSpam(kv, now)), ...((await kv.get("mailead:drop", "json").catch(() => null)) || [])].filter((x) => x.rv && !x.gone).map((x) => x.tid).slice(0, 20) : [] }); }
   if (b.op === "outbox" || b.op === "outdone" || b.op === "mfile") return mailOut(env, kv, b, now);
   if (b.op === "drafts" || b.op === "draftput") return mailDrafts(kv, b);
   if (b.op !== "sync") return QJ({ error: "op" }, 400);
   const S = (v, n) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, n), T = (v) => { const t = Math.round(+v || 0); return t > 0 && t <= now + 6e5 ? Math.min(t, now) : 0; };
+  const hideL = (v) => v.replace(/(?:https?:\/\/|www\.)([^\s\/<>"')]+)[^\s<>"')]*/gi, (_, h) => `[링크 숨김: ${h.replace(/\./g, "(.)")}]`);
   const tidOk = (t) => /^[\w-]{6,40}$/.test(t), link = (u) => (/^https:\/\/mail\.google\.com\//.test(u || "") ? S(u, 300) : ""), save = (id, L) => kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
   const mapPut = (tid, m) => kv.put("mailead:t:" + tid, JSON.stringify(m), { expirationTtl: LEAD_TTL });
   let open; // 같은 이메일의 진행 중 문의 (홈페이지로 먼저 문의한 손님) — 필요할 때 한 번만 읽는다
@@ -1581,7 +1586,7 @@ async function leadMail(req, env, now = Date.now()) {
   const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); Object.assign(l, L); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); };
   for (const r of (Array.isArray(b.threads) ? b.threads : []).slice(0, 20)) {
     const tid = S(r && r.tid, 60); if (!tidOk(tid)) continue;
-    const spam = r.spam === true, off = (v) => (spam ? v.replace(/(?:https?:\/\/|www\.)([^\s\/<>"')]+)[^\s<>"')]*/gi, (_, h) => `[링크 숨김: ${h.replace(/\./g, "(.)")}]`) : v); // 스팸함 메일의 주소는 눌러도 열리지 않게 바꾼다
+    const spam = r.spam === true, off = (v) => (spam ? hideL(v) : v); // 스팸함 메일의 주소는 눌러도 열리지 않게 바꾼다
     const email = S(r.email, 120).toLowerCase(), text = off(S(r.text, 3500)), subject = off(S(r.subject, 200)), at = T(r.at) || now, last = off(S(r.last, 300));
     const x = { in: T(r.in), out: T(r.out), url: link(r.url), more: last ? { last } : {} };
     if (await known(tid, x)) continue;
@@ -1596,7 +1601,8 @@ async function leadMail(req, env, now = Date.now()) {
       const id = new Date(L.at + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
       await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); if (open) open.push({ id, ...L }); }
     c.n = (c.n || 0) + fresh.length; c.last = now; c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)).catch(() => {});
-    const tell = b.backfill ? [] : fresh.filter(({ x, L }) => !x.out && now - L.at < 6 * 3600e3);
+    const rv = new Set((await mailSpam(kv, now)).filter((s) => s.rv).map((s) => s.tid)); // 스팸함 의심 목록에서 직접 되살린 것은 이미 아시니 알리지 않는다
+    const tell = b.backfill ? [] : fresh.filter(({ tid, x, L }) => !rv.has(tid) && !x.out && now - L.at < 6 * 3600e3);
     if (tell.length) await ownerAlert(env, `새 메일 문의 ${tell.length > 1 ? tell.length + "건: " : ""}${tell.slice(0, 3).map(({ L }) => `${L.mail.spam ? "(스팸함에서 찾음) " : ""}${L.name} · ${L.message.split("\n")[0].replace("[메일 문의] ", "").slice(0, 50)}`).join(" / ")} · ur-team.com/admin/#inbox`).catch(() => {});
   }
   for (const r of (Array.isArray(b.sent) ? b.sent : []).slice(0, 100)) { // 홈페이지 문의에 메일로 답한 것 찾기 (받는 주소가 같은 진행 중 문의)
@@ -1608,6 +1614,11 @@ async function leadMail(req, env, now = Date.now()) {
   if (cut.length || ids.length) { const old = (await kv.get("mailead:drop", "json").catch(() => null)) || []; let d = old.filter((x) => !ids.includes(x.tid) && now - x.seen < MAIL_DROP_MS);
     for (const r of cut) { const tid = S(r && r.tid, 60); if (tidOk(tid) && !d.some((x) => x.tid === tid)) d.unshift({ tid, url: link(r.url), from: S(r.from, 80), subject: S(r.subject, 120), why: r.why === "tax" ? "tax" : "sales", at: T(r.at) || now, seen: now }); }
     d = d.slice(0, 100); if (JSON.stringify(d) !== JSON.stringify(old)) await kv.put("mailead:drop", JSON.stringify(d), { expirationTtl: MAIL_DROP_MS / 1000 }); }
+  const susp = (Array.isArray(b.susp) ? b.susp : []).slice(0, 60), gone = (Array.isArray(b.gone) ? b.gone : []).slice(0, 20).map((t) => S(t, 60)); // gone = 되살리려는데 Gmail 에서 이미 지워진 것
+  if (susp.length || gone.length || ids.length) { const old = await mailSpam(kv, now); let d = old.filter((x) => !ids.includes(x.tid)).map((x) => (gone.includes(x.tid) ? { ...x, gone: 1 } : x));
+    for (const r of susp) { const tid = S(r && r.tid, 60), at = T(r && r.at) || now; if (!tidOk(tid) || now - at >= SPAM_MS || d.some((x) => x.tid === tid)) continue;
+      const nm = S(r.name, 80), em = S(r.email, 120).toLowerCase(); d.push({ tid, from: hideL(nm && nm.toLowerCase() !== em ? `${nm} (${em})` : em), subject: hideL(S(r.subject, 120)), at }); }
+    d = d.sort((a, z) => z.at - a.at).slice(0, 200); if (JSON.stringify(d) !== JSON.stringify(old)) await spamPut(kv, d); }
   return QJ({ ok: true, ids, made: fresh.length });
 }
 // ── 문의 답장 초안: 자주 묻는 질문을 찾아 사장님이 확인 · 고쳐서 보낼 글을 만든다 (저절로 보내지 않음) ──

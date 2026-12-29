@@ -36,7 +36,7 @@ function gmail(w, fresh) { // fresh = 처음 설치 (열쇠 없음). 아니면 �
     getHeader: (h) => (o.h || {})[h] || "", reply: (b, x) => { out.push({ to: o.from, body: b, reply: true, name: x.name, ...(x.attachments ? { files: x.attachments.map((f) => f.name) } : {}) }); went(t, o.from); }, getAttachments: (q) => (o.files || []).map((f) => (typeof f === "string" ? blob(f, 1000) : f)).filter((f) => q.includeInlineImages || !f.inl) });
   const draft = (id, t, o) => { const m = { from: ME, draft: true, at: T, mid: "m" + id, ...o }; t.ms.push(m); const d = { id, m, t, gone: false }; drafts.push(d); return d; };
   const drv = (d) => ({ getId: () => d.id, getMessageId: () => d.m.mid, getMessage: () => msg(d.m, d.t), deleteDraft: () => { d.gone = true; d.t.ms.splice(d.t.ms.indexOf(d.m), 1); } });
-  const mk = (id, ms, spam) => { const t = { id, ms, spam, lb: new Set(), getId: () => id, isInSpam: () => !!t.spam, getMessages: () => t.ms.map((o) => msg(o, t)), removeLabel: (l) => t.lb.delete(l.getName()), getPermalink: () => "https://mail.google.com/mail/u/0/#inbox/" + id, getLastMessageDate: () => new Date(Math.max(...t.ms.map((x) => x.at))),
+  const mk = (id, ms, spam) => { const t = { id, ms, spam, lb: new Set(), getId: () => id, isInSpam: () => !!t.spam, isInTrash: () => !!t.trash, getMessages: () => t.ms.map((o) => msg(o, t)), removeLabel: (l) => t.lb.delete(l.getName()), getPermalink: () => "https://mail.google.com/mail/u/0/#inbox/" + id, getLastMessageDate: () => new Date(Math.max(...t.ms.map((x) => x.at))),
       getLabels: () => [...t.lb].map((n) => ({ getName: () => n })), addLabel: (l) => t.lb.add(l.getName()), moveToInbox: () => { t.spam = false; } }; threads.push(t); return t; };
   const lab = (n) => ({ getName: () => n, getThreads: () => threads.filter((t) => t.lb.has(n)) });
   const box = { Utilities: { getUuid: () => `0000000${uuid}-aaaa-4aaa-8aaa-${String(++uuid).padStart(12, "0")}` }, Logger: { log: (s) => logs.push(s) }, Date, console,
@@ -189,14 +189,25 @@ test("거르기: 계산서 · 명세서 · 영업 제안은 빼고, 애매하면
   assert.ok((await (await own(w, "POST", ML, { op: "revive", tid: "thread-a3" })).json()).ok); t2.lb.add("문의"); T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 7); assert.ok(!t3.lb.has("문의-걸러짐")); assert.deepEqual((await D()).map((x) => x.tid), ["thread-a1"]);
   g.threads.find((t) => t.id === "thread-a6").ms.push(cust({ from: "c6@example.com", subject: "세금계산서", body: "발행", at: T })); T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 7);
 });
-test("스팸함: 진짜 문의로 보이는 것만 표시해서 올리고, 링크는 숨기며, 위험한 메일은 아무것도 알리지 않는다", async () => {
+test("스팸함 의심 목록: 제목 · 보낸 사람 · 때만 보이고, 30일치를 처음 한 번 보며, 알림 · 답장 수는 그대로, 되살리면 문의함으로", async () => {
+  const w = setup(), g = gmail(w); await g.run("setup"); g.props.set("spamAt", String(T)); g.props.delete("spamListAt"); // 3판을 쓰다가 바꾼 때
+  const sp = (n, o) => g.mk("thread-q" + n, [cust({ from: `"의심${n}" <q${n}@example.com>`, subject: "안녕하세요", body: "비밀본문 https://evil.example.com/x", files: ["비밀첨부.pdf"], ...o })], true), D = async () => (await (await own(w, "GET", ML)).json()).spam;
+  const a = sp(1, { at: T - 25 * DAY }), b = sp(2, { subject: "모형 www.evil.example.com/z 문의" }); sp(3, { at: T - 40 * DAY }); const c = sp(4, { subject: "제작" }); T += 6e5; await g.run("scan");
+  assert.deepEqual((await D()).map((x) => x.tid), ["thread-q2", "thread-q4", "thread-q1"]); const all = [...w.m.values()].join(""); assert.ok(!/비밀본문|비밀첨부|https:\/\/evil|www\.evil/.test(all)); assert.deepEqual(Object.keys((await D())[2]).sort(), ["at", "from", "subject", "tid"]); assert.equal((await D())[2].from, "의심1 (q1@example.com)");
+  assert.equal(w.leads().length, 0); T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(w.sent.length, 0, "알림 없음"); assert.ok(a.spam && b.spam && c.spam && !a.lb.size && !b.lb.size, "Gmail 은 건드리지 않는다");
+  const p = w.stat.puts; T += 6e5; await g.run("scan"); assert.equal(w.stat.puts, p, "달라진 게 없으면 저장하지 않는다");
+  for (const t of ["thread-q2", "thread-q4"]) assert.ok((await (await own(w, "POST", ML, { op: "revive", tid: t })).json()).ok); g.threads.splice(g.threads.indexOf(c), 1); T += 6e5; await g.run("scan");
+  assert.deepEqual(w.leads().map((l) => l.name), ["의심2"]); assert.equal(w.leads()[0].mail.spam, 1); assert.ok(!/https?:|www\./.test(w.leads()[0].message)); assert.equal(b.spam, true); assert.equal(w.sent.length, 0);
+  assert.deepEqual((await D()).map((x) => [x.tid, x.gone]), [["thread-q4", 1], ["thread-q1", undefined]]); T += 6 * DAY; assert.deepEqual((await D()).map((x) => x.tid), ["thread-q4"], "30일이 지나면 목록에서 빠진다");
+});
+test("스팸함: 진짜 문의로 보이는 것만 표시해서 올리고, 링크는 숨기며, 위험한 메일의 내용은 알리지 않는다", async () => {
   const w = setup(), g = gmail(w), sp = (n, o) => g.mk("thread-s" + n, [cust({ from: `"스팸${n}" <s${n}@example.com>`, subject: "3D프린팅 견적 문의", body: "피규어 5개 제작 견적 부탁드립니다.", ...o })], true);
   const ok = sp(1, { body: "피규어 5개 제작 견적 부탁드립니다. 참고 https://bad.example.com/a?b=1", files: ["모델.stl"] });
   sp(2, { files: ["견적요청.html"] }); sp(3, { body: "제작 견적 부탁드립니다. 결제 실패로 계정이 정지됩니다" }); sp(4, { from: '"유어팀" <x@example.com>' }); sp(5, { h: { "Authentication-Results": "mx; spf=fail" } });
   sp(6, { body: "제작 견적 부탁드립니다 http://a.kr http://b.kr http://c.kr" }); sp(7, { subject: "견적 소식", body: "좋은 소식입니다" }); sp(8, { subject: "제작 문의", body: "문의 드립니다" });
   w.m.set("lead:web-aaaaaa", JSON.stringify({ status: "new", at: T - DAY, name: "진짜", email: "s1@example.com" }));
   await g.run("setup"); const L = w.leads().filter((l) => l.funnel === "mail"); assert.deepEqual(L.map((l) => l.name), ["스팸1"]); assert.equal(L[0].mail.spam, 1); assert.ok(!/https?:/.test(L[0].message)); assert.match(L[0].message, /링크 숨김: bad\(\.\)example\(\.\)com/); assert.match(L[0].message, /모델\.stl/);
-  assert.equal(ok.spam, true, "메일은 스팸함에 그대로"); assert.equal(w.leads().find((l) => l.id === "web-aaaaaa").mail, undefined, "다른 문의에 섞지 않는다"); assert.ok(![...w.m.values()].some((v) => /정지됩니다|s7@example/.test(String(v))));
+  assert.equal(ok.spam, true, "메일은 스팸함에 그대로"); assert.equal(w.leads().find((l) => l.id === "web-aaaaaa").mail, undefined, "다른 문의에 섞지 않는다"); assert.ok(![...w.m.values()].some((v) => /정지됩니다|견적요청\.html|좋은 소식/.test(String(v))));
   const p = w.stat.puts; T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 2); assert.equal(w.stat.puts, p);
   T += 6e5; ok.ms.push(cust({ from: "s1@example.com", at: T, body: "수량을 늘려요 www.x.com/a" })); T += 6e5; await g.run("scan"); assert.match(w.leads().find((l) => l.funnel === "mail").mail.last, /링크 숨김: x/);
 });

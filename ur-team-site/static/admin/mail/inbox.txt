@@ -4,7 +4,8 @@
 //   1) 새 메일 중 '문의'로 보이는 것만 ur-team.com 관리자 문의함에 넣고, 메일에 '문의-등록됨' 라벨을 붙입니다.
 //   2) 내가 메일로 답장했거나 손님이 다시 답하면 문의함에도 반영합니다 (24시간 미답변 알림이 정확해집니다).
 //   3) 스팸함에 들어간 홈페이지 상담 신청 메일(formsubmit.co)을 받은편지함으로 꺼냅니다. 그 밖의 스팸함 메일은 더 엄격한 기준으로
-//      진짜 문의로 보이는 것만 문의함에 '스팸함에서 찾음'으로 올립니다. 메일은 스팸함에 그대로 두고, 첨부는 열지도 옮기지도 않습니다.
+//      진짜 문의로 보이는 것만 문의함에 '스팸함에서 찾음'으로 올립니다. 나머지 스팸은 제목 · 보낸 사람 · 받은 때만 관리자 '스팸함 의심' 목록에 보입니다.
+//      메일은 스팸함에 그대로 두고, 첨부는 열지도 옮기지도 않습니다.
 // 자동으로 못 알아본 문의는 메일에 '문의' 라벨을 붙이면 10분 안에 등록됩니다.
 //   4) 관리자 문의함에서 '메일로 보내기'를 누른 답장을 1분 안에 이 계정으로 보냅니다. 그 밖의 메일은 보내지 않습니다.
 //   5) 문의한 손님께 쓰던 Gmail 초안을 문의함의 '답장 초안' 칸에 보여 줍니다. 문의와 짝이 맞지 않는 초안은 받는 주소만 견주고 글은 보내지 않습니다.
@@ -16,9 +17,9 @@
 // 이 글에는 비밀값이 없습니다. 연결 열쇠는 setup 이 만들어 이 프로젝트의 스크립트 속성에만 저장하고, 실행 기록에는 남기지 않습니다.
 
 const SITE = "https://ur-team.com/api/lead/mail";
-const VER = 3; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
+const VER = 4; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
 const LABEL_ASK = "문의", LABEL_DONE = "문의-등록됨", LABEL_CUT = "문의-걸러짐";
-const FIRST_DAYS = 14;
+const FIRST_DAYS = 14, SPAM_DAYS = 30;
 
 function setup() {
   stop();
@@ -197,10 +198,16 @@ function scan_() {
   const seen = {}, threads = [];
   const add = (t, forced, spam) => { const id = t.getId(); if (!seen[id]) { seen[id] = 1; threads.push({ t: t, forced: forced, spam: spam }); } };
   ask.getThreads(0, 50).forEach((t) => { if (!has_(t, LABEL_DONE)) add(t, true); });
-  (hi.revive || []).forEach((id) => { let t = null; try { t = GmailApp.getThreadById(id); } catch (e) { t = null; } if (t && !has_(t, LABEL_DONE)) add(t, true); }); // 관리자에서 '되살리기'를 누른 메일
-  const spamAt = Number(props.getProperty("spamAt")) || started - FIRST_DAYS * 864e5; // 스팸함은 따로 어디까지 봤는지 적는다
-  try { GmailApp.search("in:spam newer_than:" + FIRST_DAYS + "d", 0, 100).forEach((t) => { if (t.getLastMessageDate().getTime() > spamAt - 15 * 60e3) add(t, false, true); }); }
-  catch (e) { Logger.log("스팸함 보기 실패(다음에 다시): " + e); }
+  let gone = [], spamFail = false; // gone = 되살리려는데 Gmail 에서 이미 지워진 메일
+  (hi.revive || []).forEach((id) => { let t = null; try { t = GmailApp.getThreadById(id); } catch (e) { t = null; } if (!t || t.isInTrash()) gone.push(id); else if (!has_(t, LABEL_DONE)) add(t, true); }); // 관리자에서 '되살리기'를 누른 메일
+  const spamAt = Number(props.getProperty("spamListAt")) || started - SPAM_DAYS * 864e5; // 스팸함은 따로 어디까지 봤는지 적는다. 처음 한 번은 남아 있는 30일치를 모두 본다
+  try {
+    for (let i = 0; i < 300; i += 100) {
+      const pg = GmailApp.search("in:spam newer_than:" + SPAM_DAYS + "d", i, 100);
+      pg.forEach((t) => { if (t.getLastMessageDate().getTime() > spamAt - 15 * 60e3) add(t, false, true); });
+      if (pg.length < 100) break;
+    }
+  } catch (e) { spamFail = true; Logger.log("스팸함 보기 실패(다음에 다시): " + e); }
   for (let i = 0; i < 1000; i += 100) {
     const pg = GmailApp.search("after:" + Math.floor((cursor - 15 * 60e3) / 1000), i, 100);
     pg.forEach((t) => add(t, false));
@@ -209,13 +216,13 @@ function scan_() {
   const when = (x) => x.t.getLastMessageDate().getTime();
   threads.sort((a, b) => (b.forced - a.forced) || (b.spam ? 1 : 0) - (a.spam ? 1 : 0) || when(a) - when(b)); // 오래된 것부터: 시간이 모자라면 다음 번에 이어서
 
-  let batch = [], sent = [], drop = [], total = 0, reached = 0;
+  let batch = [], sent = [], drop = [], susp = [], total = 0, reached = 0;
   const flush = () => {
-    if (!batch.length && !sent.length && !drop.length) return;
-    const j = call_({ op: "sync", backfill: backfill, threads: batch, sent: sent, drop: drop });
+    if (!batch.length && !sent.length && !drop.length && !susp.length && !gone.length) return;
+    const j = call_({ op: "sync", backfill: backfill, threads: batch, sent: sent, drop: drop, susp: susp, gone: gone });
     (j.ids || []).forEach((id) => { const t = GmailApp.getThreadById(id); if (t && !has_(t, LABEL_DONE)) t.addLabel(done); if (t && has_(t, LABEL_CUT)) t.removeLabel(cutLabel); });
     drop.forEach((x) => { const t = GmailApp.getThreadById(x.tid); if (t) t.addLabel(cutLabel); });
-    total += (j.ids || []).length; batch = []; sent = []; drop = [];
+    total += (j.ids || []).length; batch = []; sent = []; drop = []; susp = []; gone = [];
   };
   let cut = false;
   for (const x of threads) {
@@ -224,13 +231,14 @@ function scan_() {
     if (v && v.lead) batch.push(v.lead);
     if (v && v.sent) sent.push(v.sent);
     if (v && v.drop) drop.push(v.drop);
-    if (batch.length >= 15 || drop.length >= 30 || sent.length >= 60) flush();
+    if (v && v.susp) susp.push(v.susp);
+    if (batch.length >= 15 || susp.length >= 50 || drop.length >= 30 || sent.length >= 60) flush();
     if (!x.forced && !x.spam) reached = when(x);
   }
   flush(); // 여기까지 오류가 없을 때만 '어디까지 봤는지'를 옮긴다 → 실패하면 다음 번에 같은 곳부터 다시
   try { drafts_(R.own, total > 0); } // 문의를 먼저 등록한 뒤에 초안을 맞춘다
   catch (e) { Logger.log("초안 맞추기 실패(다음에 다시): " + e); }
-  if (!cut) props.setProperty("spamAt", String(started));
+  if (!cut && !spamFail) props.setProperty("spamListAt", String(started));
   if (!cut) props.setProperty("cursor", String(started));
   else if (reached) props.setProperty("cursor", String(Math.max(cursor, reached)));
   return total;
@@ -245,7 +253,7 @@ function read_(t, forced, R, spam) {
   const known = has_(t, LABEL_DONE), first = ins[0];
   const start = !mine(ms[0]); // 손님이 먼저 보낸 대화 (우리가 먼저 보낸 영업 메일의 답장은 라벨을 붙여야 등록)
   const want = !known && !forced && start && first && (spam ? spamOk_(first, R) : wanted_(first, R));
-  if (spam && !known && !forced && !want) return null; // 스팸함에서는 문의로 보이는 것 말고는 아무것도 알리지 않는다
+  if (spam && !known && !forced && !want) return first ? { susp: { tid: t.getId(), name: name_(first.getFrom()), email: addr_(first.getFrom()), subject: first.getSubject(), at: lastIn } } : null; // 기준에 못 든 스팸: 제목 · 보낸 사람 · 받은 때만 알린다 (본문 · 링크 · 첨부는 보내지 않는다)
   if (want && !outs.length) { // 우리가 답한 적 있는 대화는 거르지 않는다. 손님 메일이 여럿이면 모두 걸릴 때만 거른다
     const why = ins.map((m) => cut_(m, R));
     if (why.every((x) => x)) return has_(t, LABEL_CUT) ? null : { drop: { tid: t.getId(), url: t.getPermalink(), from: name_(first.getFrom()), subject: first.getSubject(), why: why[0], at: lastIn } };
