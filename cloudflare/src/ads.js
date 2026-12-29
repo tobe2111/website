@@ -253,7 +253,24 @@ export async function restGroups(db, cid) {
   const fails = (await tryFails(db, cid)).ids(), gid = (x) => (/(?:^|[:|])(grp-[A-Za-z0-9-]+)/.exec(x) || [])[1];
   const copy = await testingGroups(db, cid), ext = new Set(fails.filter((x) => x.startsWith("ext:")).map(gid).filter(Boolean));
   for (const x of fails) if (x.startsWith("copyg:")) copy.add(gid(x));
-  return { copy: [...copy].slice(0, 200), ext: [...ext].slice(0, 200) };
+  return { copy: [...copy].slice(0, 200), ext: [...ext].slice(0, 200), tried: await triedCopies(db, cid).catch(() => ({})) };
+}
+// 광고그룹마다 AI 가 넣어 봤지만 지금은 안 쓰는 새 문구 제목 (겨뤄서 진 것 · 반려 · 되돌림 · 지움, 최근 1년). 분석이 새 문구를 쓸 때 피하게 함.
+// 예전엔 무엇이 졌는지 AI 에게 알려 주지 않아 같은 문구로 4주를 다시 겨룰 수 있었음 (12-30)
+async function triedCopies(db, cid) {
+  const rows = await D.all(db, `SELECT a.undone_at, a.apply_json, (SELECT b.op FROM ads_actions b WHERE b.customer_id=a.customer_id AND json_valid(a.apply_json) AND b.item_id=json_extract(a.apply_json,'$.objId')
+      AND b.op IN ('off','del_ad') AND b.applied=1 AND b.undone_at='' ORDER BY b.id DESC LIMIT 1) AS ended
+    FROM ads_actions a WHERE a.customer_id=? AND a.by_who='auto' AND a.op='add_ad' AND a.applied=1 AND a.done_at > ? ORDER BY a.id DESC LIMIT 300`,
+    cid, new Date(Date.now() - 365 * DAY).toISOString());
+  const out = {};
+  for (const r of rows) {
+    let ap = {};
+    try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch { continue; }
+    if (!ap.adgroupId || !(r.undone_at || ap.rejected || r.ended)) continue;
+    const list = (out[ap.adgroupId] = out[ap.adgroupId] || []);
+    for (const t of [ap.afterValue, ...(Array.isArray(ap.fresh) ? ap.fresh : [])]) if (t && list.length < 30 && !list.includes(String(t))) list.push(String(t));
+  }
+  return out;
 }
 // 새 문구가 겨루는 중(4주)인 광고그룹
 async function testingGroups(db, cid) {
