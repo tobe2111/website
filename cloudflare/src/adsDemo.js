@@ -863,12 +863,19 @@ export function demoDaily(t, until) {
   const N = 56, end = Date.parse(until + "T00:00:00Z"), day = (i) => new Date(end - (N - 1 - i) * 86400000).toISOString().slice(0, 10);
   const wave = Array.from({ length: N }, (_, i) => 1 + 0.16 * Math.sin(i * 2 * Math.PI / 7) + 0.07 * Math.sin(i * 1.9)), sell = Array.from({ length: N }, (_, i) => 1 + 0.3 * Math.sin(i * 2 * Math.PI / 7 + 0.8) + 0.16 * Math.sin(i * 2.6));
   const sum = (a, from) => a.slice(from, from + 28).reduce((s, v) => s + v, 0);
-  return wave.map((w, i) => {
+  const out = wave.map((w, i) => {
     const from = i < 28 ? 0 : 28, g = i < 28 ? { cost: 1.07, sales: 0.78, clk: 0.94, conv: 0.77 } : { cost: 1, sales: 1, clk: 1, conv: 1 };
     const a = w / sum(wave, from), b = sell[i] / sum(sell, from), cost = Math.round(t.cost * g.cost * a), sales = Math.round(t.sales * g.sales * b);
     return { date: day(i), cost, sales, clk: Math.round(t.clk * g.clk * a), conv: +(t.conv * g.conv * b).toFixed(2), profit: Math.round(sales * 0.3 - cost) };
   });
+  // 반올림으로 생긴 몇 원 · 몇 번 차이는 마지막 날에 얹어 28일 합계와 꼭 맞춘다
+  const last = out[N - 1];
+  for (const k of ["cost", "sales", "clk", "conv", "profit"]) last[k] = +(last[k] + t[k] - out.slice(28).reduce((s, x) => s + x[k], 0)).toFixed(2);
+  return out;
 }
+const scaleRow = (r, f) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, ["cost", "sales", "real", "profit", "clk", "imp", "conv"].includes(k) && typeof v === "number" ? Math.round(v * f) : v]));
 // 요일 표도 날마다 조금씩 다르게(비율은 그대로)
-export const demoWeek = (rows) => rows.map((r, i) => { const f = [1.12, 1.18, 1.06, 0.98, 1.02, 0.84, 0.8][i % 7];
-  return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, ["cost", "sales", "real", "profit", "clk", "imp", "conv"].includes(k) && typeof v === "number" ? Math.round(v * f) : v])); });
+export const demoWeek = (rows) => rows.map((r, i) => scaleRow(r, [1.12, 1.18, 1.06, 0.98, 1.02, 0.84, 0.8][i % 7]));
+// 기기 표의 광고비 합이 보고서의 광고비와 맞게
+export const demoDevice = (rows, cost) => { const sum = rows.reduce((s, r) => s + r.cost, 0) || 1; const out = rows.map((r) => scaleRow(r, cost / sum));
+  if (out.length) out[0].cost += cost - out.reduce((s, r) => s + r.cost, 0); return out; };

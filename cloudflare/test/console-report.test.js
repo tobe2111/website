@@ -59,10 +59,21 @@ test("고객 보고서와 예시에는 종이 모양과 한 쪽 요약이 실리
 });
 
 test("예시 보고서의 날짜별 숫자는 28일 합계와 맞는다", async () => {
-  const { DEMO_REPORT, demoDaily } = await import("../src/adsDemo.js");
+  const { DEMO_REPORT, demoDaily, demoDevice } = await import("../src/adsDemo.js");
   const d = demoDaily(DEMO_REPORT.totals, DEMO_REPORT.period.until);
   assert.equal(d.length, 56); assert.equal(d[55].date, DEMO_REPORT.period.until); assert.equal(d[28].date, DEMO_REPORT.period.since);
-  for (const k of ["cost", "sales", "clk", "conv"]) assert.ok(Math.abs(d.slice(28).reduce((s, x) => s + x[k], 0) - DEMO_REPORT.totals[k]) < 30, k);
+  for (const k of ["cost", "sales", "clk", "conv", "profit"]) assert.equal(+d.slice(28).reduce((s, x) => s + x[k], 0).toFixed(2), DEMO_REPORT.totals[k], k);
+  assert.equal(demoDevice(DEMO_REPORT.breakdown.device, DEMO_REPORT.totals.cost).reduce((s, r) => s + r.cost, 0), DEMO_REPORT.totals.cost);
+});
+
+test("지난달과 견준 표시: 비용은 내려가면 초록, 광고비는 중립, 손해가 끼면 % 대신 금액", async () => {
+  const { delta } = await import("../src/adsPages.js");
+  assert.match(delta(310, 362, "low"), /ads-delta-up">▼ 14%/);
+  assert.match(delta(362, 310, "low"), /ads-delta-down">▲ 17%/);
+  assert.match(delta(120, 100, true), /ads-delta-flat">▲ 20%/);
+  assert.match(delta(11088, -2700, false, "하루 "), /ads-delta-up">▲ 하루 \+13,788원/);
+  assert.match(delta(-500, 1000), /ads-delta-down">▼ -1,500원/);
+  assert.match(delta(120, 100), /ads-delta-up">▲ 20%/);
 });
 
 test("한 쪽 요약도 자세한 보고서와 같은 때에만 이익을 말한다", () => {

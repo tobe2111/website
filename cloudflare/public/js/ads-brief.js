@@ -44,10 +44,14 @@
   var state = { m: MET.length ? (PROFIT && MET.some(function (m) { return m[0] === "profit"; }) ? "profit" : MET[0][0]) : "", span: SPANS.length ? SPANS[SPANS.length - 1] : FULL.length };
   // 실제로 바꾼 것(적용한 조치)이 있는 날: 그래프에 번호로 표시
   var ACTS = arr(data.actions).filter(function (a) { return a && a.applied && !a.undoneAt && a.doneAt; });
-  function sum(list, k) { return list.reduce(function (s, d) { return s + n(d[k]); }, 0); }
-  function delta(now, was, key, fmt) {
+  function sum(list, k) {
+    // 보고서 기간과 똑같은 날짜들이면 위 요약의 합계를 그대로 쓴다 (날마다 반올림한 값을 더하면 1원씩 어긋난다)
+    if (list.length && n(P.days) === list.length && list[0].date === P.since && list[list.length - 1].date === P.until && t[k] != null) return n(t[k]);
+    return list.reduce(function (s, d) { return s + n(d[k]); }, 0);
+  }
+  function delta(now, was, key) {
     if (!was) return "";
-    if (now < 0 !== was < 0 || was < 0) return '<span class="rp-dl' + (now > was ? " is-ok" : " is-bad") + '">' + (now > was ? "▲" : "▼") + " " + fmt(was) + "에서</span>";
+    if (now < 0 !== was < 0 || was < 0) return '<span class="rp-dl' + (now > was ? " is-ok" : " is-bad") + '">' + (now > was ? "▲ " : "▼ ") + pm(now - was) + "</span>";
     var d = (now - was) / Math.abs(was) * 100;
     if (Math.abs(d) < 1) return '<span class="rp-dl">비슷함</span>';
     // 광고비는 늘고 줄어드는 것이 좋고 나쁨이 아니라 색을 넣지 않는다
@@ -58,7 +62,7 @@
     var k = state.span, cur = FULL.slice(-k), prev = FULL.length >= k * 2 ? FULL.slice(-k * 2, -k) : null;
     var tabs = MET.map(function (m) {
       var v = sum(cur, m[0]);
-      return '<button type="button" class="rp-m' + (m[0] === state.m ? " is-on" : "") + '" data-rm="' + m[0] + '" aria-pressed="' + (m[0] === state.m) + '"><span>' + esc(m[1]) + "</span><b>" + m[2](v) + "</b>" + (prev ? delta(v, sum(prev, m[0]), m[0], m[2]) : "") + "</button>";
+      return '<button type="button" class="rp-m' + (m[0] === state.m ? " is-on" : "") + '" data-rm="' + m[0] + '" aria-pressed="' + (m[0] === state.m) + '"><span>' + esc(m[1]) + "</span><b>" + m[2](v) + "</b>" + (prev ? delta(v, sum(prev, m[0]), m[0]) : "") + "</button>";
     }).join("");
     var M = MET.filter(function (m) { return m[0] === state.m; })[0] || MET[0], key = M[0];
     var A = cur.map(function (d) { return n(d[key]); }), B = prev ? prev.map(function (d) { return n(d[key]); }) : [];
@@ -82,7 +86,7 @@
     cur.forEach(function (d, i) { if (byDay[d.date] && marks.length < 5) { marks.push([d.date, byDay[d.date]]); out.push('<line stroke="#7f8ca6" stroke-dasharray="3 3" x1="' + X(i).toFixed(1) + '" x2="' + X(i).toFixed(1) + '" y1="' + T + '" y2="' + (T + h) + '"/><circle fill="#1d3461" cx="' + X(i).toFixed(1) + '" cy="' + (T - 8) + '" r="8"/><text class="rp-evt" fill="#fff" font-weight="700" font-size="10.5" x="' + X(i).toFixed(1) + '" y="' + (T - 4) + '" text-anchor="middle">' + marks.length + "</text>"); } });
     var bw = w / Math.max(1, N - 1);
     cur.forEach(function (d, i) { out.push('<rect class="rp-hit" fill="#1f5fe0" fill-opacity="0" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + T + '" width="' + bw.toFixed(1) + '" height="' + h + '" data-tip="' + esc(md(d.date) + " " + M[1] + " " + M[2](A[i]) + (prev ? " · 앞 기간 같은 날 " + M[2](B[i]) : "")) + '"><title>' + esc(md(d.date) + " " + M[2](A[i])) + "</title></rect>"); });
-    return '<div class="rp-ga"><div class="rp-ms">' + tabs + '</div><div class="rp-gb"><div class="rp-gh"><b>' + esc(M[1]) + '</b><span class="rp-lg"><i></i>최근 ' + k + "일</span>" + (prev ? '<span class="rp-lg is-prev"><i></i>그 앞 ' + k + "일</span>" : "") +
+    return '<div class="rp-ga"><div class="rp-ms">' + tabs + '</div><div class="rp-gb"><div class="rp-gh"><b>' + esc(M[1]) + '</b><span class="rp-lg"><i></i>최근 ' + k + "일 (" + md(cur[0].date) + "~" + md(cur[k - 1].date) + ")</span>" + (prev ? '<span class="rp-lg is-prev"><i></i>그 앞 ' + k + "일</span>" : "") +
       (SPANS.length > 1 ? '<span class="rp-seg" role="group" aria-label="기간">' + SPANS.map(function (x) { return '<button type="button" data-rs="' + x + '" aria-pressed="' + (x === k) + '">' + x + "일</button>"; }).join("") + "</span>" : "") + "</div>" +
       '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("최근 " + k + "일 날마다의 " + M[1] + ". 합계 " + M[2](sum(cur, key))) + '">' + out.join("") + "</svg>" +
       '<p class="rp-read" aria-live="off">' + (marks.length ? marks.map(function (m, i) { return '<span><i class="rp-n">' + (i + 1) + "</i>" + md(m[0]) + " " + esc(m[1][0].itemName) + " " + esc(m[1][0].action) + (m[1].length > 1 ? " 외 " + (m[1].length - 1) + "건" : "") + "</span>"; }).join("") : "그래프에서 날짜를 짚으면 그날의 숫자가 보입니다.") + "</p></div></div>";

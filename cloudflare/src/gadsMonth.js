@@ -43,7 +43,7 @@ export function monthBody(a, m, acts, title) {
   const kpis = [kpi(m.settings && m.settings.vat ? "광고비 (부가세 포함)" : "광고비", won(t.cost), dl("cost", true)), kpi("클릭", `${n(t.clk)}번`, dl("clk"))];
   if (num(t.conv)) {
     kpis.push(kpi(word, `${cnt(t.conv)}건`, dl("conv")));
-    if (num(t.cpa)) kpis.push(kpi("1건에 든 광고비", won(t.cpa), p && p.cpa ? delta(t.cpa, p.cpa, true) : ""));
+    if (num(t.cpa)) kpis.push(kpi("1건에 든 광고비", won(t.cpa), p && p.cpa ? delta(t.cpa, p.cpa, "low") : ""));
     if (num(t.sales)) kpis.push(kpi(buy ? "광고로 생긴 매출" : "구글이 센 금액", won(t.sales), dl("sales"), t.cost ? `광고비의 ${(num(t.sales) / t.cost).toFixed(1)}배` : ""));
   }
   if (known) kpis.push(kpi("원가 · 광고비 빼고 남은 돈", won(t.profit), num(p && p.profit) > 0 && num(t.profit) > 0 ? dl("profit") : ""));      // 손해가 낀 달은 몇 % 가 뜻이 없음

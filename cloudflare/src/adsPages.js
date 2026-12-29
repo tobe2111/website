@@ -426,7 +426,7 @@ export async function adsSso(ctx) {
 
 export async function adsDemo(ctx) {
   if (offSite(ctx)) return notFoundResponse(ctx);
-  const { DEMO_REPORT, demoDaily, demoWeek } = await import("./adsDemo.js");
+  const { DEMO_REPORT, demoDaily, demoWeek, demoDevice } = await import("./adsDemo.js");
   const today = new Date(Date.now() + 9 * 3600000);
   const ago = (d, h) => new Date(today.getTime() - d * 86400000 - h * 3600000 - 9 * 3600000).toISOString();
   const leadList = [
@@ -440,7 +440,7 @@ export async function adsDemo(ctx) {
     .map(([k, cost, adLeads, won = 0, wonValue = 0]) => ({ week: mon(k), cost, costDays: 7, adLeads, leads: adLeads + 1, won, wonValue, applied: k === 3 ? 4 : k === 1 ? 2 : 0,
       cpl: Math.round(cost / adLeads), partial: k === 0 }));
   const data = { name: DEMO_REPORT.client.name, report: { ...DEMO_REPORT, tracking: null, daily: demoDaily(DEMO_REPORT.totals, DEMO_REPORT.period.until),
-    breakdown: { ...DEMO_REPORT.breakdown, weekday: demoWeek(DEMO_REPORT.breakdown.weekday) } }, coupang: null, actions: [], saved: 0, appliedSaved: 0, months: [], actionKinds: [],
+    breakdown: { ...DEMO_REPORT.breakdown, weekday: demoWeek(DEMO_REPORT.breakdown.weekday), device: demoDevice(DEMO_REPORT.breakdown.device, DEMO_REPORT.totals.cost) } }, coupang: null, actions: [], saved: 0, appliedSaved: 0, months: [], actionKinds: [],
     csrf: "", operator: false, base: "", canAsk: false, apply: "", settings: { margin: 30, marginConfirmed: true }, demo: true, leadTracking: true, leadList, weekly };
   const body = `<div class="ads ads-app"><div class="container">
     <script type="application/json" id="adsData">${safeJson(data)}</script>
@@ -954,12 +954,19 @@ export function svgDaily(rows, eff) {
 }
 const num0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 // neutral: 광고비처럼 늘고 줄어드는 게 좋고 나쁨이 아닌 숫자는 색 없이 (광고비 ▼ 가 빨간 '나쁨'으로 보이지 않게)
-export function delta(cur, prev, neutral = false) {
+// neutral "low": 클릭 1번 비용처럼 내려가면 좋은 숫자는 ▼ 를 초록으로. per: 하루 평균끼리 견줄 때 '하루 '
+export function delta(cur, prev, neutral = false, per = "") {
   if (!prev) return "";
   const d = (cur - prev) / Math.abs(prev);
   if (!Number.isFinite(d)) return "";
+  const tone = (up) => (neutral === true ? "ads-delta-flat" : up === (neutral !== "low") ? "ads-delta-up" : "ads-delta-down");
+  // 손해가 낀 달(마이너스)은 몇 % 가 뜻이 없어 금액으로
+  if (cur < 0 || prev < 0) {
+    const w = Math.round(cur - prev);
+    return w === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${tone(w > 0)}">${w > 0 ? "▲" : "▼"} ${per}${w > 0 ? "+" : "-"}${Math.abs(w).toLocaleString("ko-KR")}원</span>`;
+  }
   const p = Math.round(d * 100);
-  return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${neutral ? "ads-delta-flat" : p > 0 ? "ads-delta-up" : "ads-delta-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
+  return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${tone(p > 0)}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
 }
 export const lastMonthKst = (now = Date.now()) => { const d = new Date(now + 9 * 3600e3); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7); };
 // 월간 보고서의 '다음 달에 먼저 할 일' (앞의 4가지)
@@ -1013,7 +1020,7 @@ export async function adsMonthly(ctx) {
   // 두 달 일수가 다르면(2월 28일 vs 1월 31일) 합계가 아니라 하루 평균으로 견줌, 같은 하루 광고비가 '▼10%'로 보이지 않게
   const dThis = Number((m.period || {}).days) || 0, dPrev = Number(pv.days) || 0;
   const pd = (v, n) => (dThis && dPrev && dThis !== dPrev ? num0(v) / n : num0(v));
-  const dl = (k) => delta(pd(t[k], dThis), pd(pv[k], dPrev), k === "cost");
+  const dl = (k) => delta(pd(t[k], dThis), pd(pv[k], dPrev), k === "cost", dThis && dPrev && dThis !== dPrev ? "하루 " : "");
   const leadsMode = m.mode === "leads";
   const kpis = `<div class="ads-kpis">
     ${kpi("광고비", won(t.cost), dl("cost"))}
@@ -1022,7 +1029,7 @@ export async function adsMonthly(ctx) {
       : A.effTracked(m) ? kpi("전환매출", won(t.sales), dl("sales"), `${A.effWhy(m)} 클릭 효율로 판단`)
       : eff ? kpi("문의 · 매출", A.clientPlatform(c) ? "셀 수 없음" : "세지 않음", "", A.clientPlatform(c) ? "플레이스 · 블로그 광고라 전화 · 예약은 잡히지 않음" : "홈페이지에 전환 추적이 없음")
       : kpi("전환매출", won(t.sales), dl("sales"), noMargin ? "" : `ROAS ${pct(t.roas)}`)}
-    ${eff && !leadsMode && !A.effTracked(m) ? kpi("클릭 1번 비용", num0(t.clk) ? won(num0(t.cost) / num0(t.clk)) : "-", num0(t.clk) && num0(pv.clk) ? delta(num0(t.cost) / num0(t.clk), num0(pv.cost) / num0(pv.clk), true) : "")
+    ${eff && !leadsMode && !A.effTracked(m) ? kpi("클릭 1번 비용", num0(t.clk) ? won(num0(t.cost) / num0(t.clk)) : "-", num0(t.clk) && num0(pv.clk) ? delta(num0(t.cost) / num0(t.clk), num0(pv.cost) / num0(pv.clk), "low") : "")
       : eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
       : noMargin ? kpi("매출 ÷ 광고비", times(t.sales, t.cost), "", "마진율을 주시면 남은 돈까지 계산")
       : kpi("광고로 실제 남은 돈", won(t.profit), dl("profit"))}
@@ -1055,7 +1062,7 @@ export async function adsMonthly(ctx) {
     const now = { cost: num0(t.cost) / md, sales: num0(t.sales) / md, clk: num0(t.clk) / md, profit: num0(t.profit) / md };
     now.cpc = now.clk ? now.cost / now.clk : 0;
     base.perDay.cpc = num0(base.perDay.clk) ? num0(base.perDay.cost) / num0(base.perDay.clk) : 0;
-    const row = (k, lbl, fmt) => `<tr><td>${esc(lbl)}</td><td>${fmt(base.perDay[k])}</td><td>${fmt(now[k])}</td><td class="ads-l">${delta(now[k], num0(base.perDay[k])) || "-"}</td></tr>`;
+    const row = (k, lbl, fmt) => `<tr><td>${esc(lbl)}</td><td>${fmt(base.perDay[k])}</td><td>${fmt(now[k])}</td><td class="ads-l">${(delta(now[k], num0(base.perDay[k]), k === "cost" ? true : k === "cpc" ? "low" : false, "하루 ") || "-").replace("지난달과 같음", "비슷함")}</td></tr>`;
     const w = (v) => won(v), c1 = (v) => `${Math.round(num0(v)).toLocaleString("ko-KR")}회`;
     return `<section class="ads-print-sec"><h2 class="ads-h3">서비스 전 vs 이번 달 (하루 평균)</h2>
       <table class="ads-table"><thead><tr><th>항목</th><th>서비스 전${base.since ? ` (${esc(base.since)} ~ ${esc(base.until)})` : ""}</th><th>이번 달</th><th class="ads-l">변화</th></tr></thead><tbody>
