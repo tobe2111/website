@@ -799,7 +799,8 @@ export async function createLeadForm(env, d, opts = {}) {
   try {
     j = await graphWith(env, p.token, "POST", `${p.id}/leadgen_forms`, { name: d.name,
       questions: JSON.stringify([{ type: "FULL_NAME" }, { type: "EMAIL" }, { type: "PHONE" }]),
-      privacy_policy: JSON.stringify({ url: d.privacy, link_text: "Privacy Policy" }) }, opts);
+      privacy_policy: JSON.stringify({ url: d.privacy, link_text: "Privacy Policy" }),
+      follow_up_action_url: new URL(d.privacy).origin }, opts);
   } catch (e) { return { error: hintOf(e) }; }
   const id = str(j.id);
   if (!/^\d{5,25}$/.test(id)) return { error: "Meta did not return a form ID. 메타가 신청서 번호를 주지 않았습니다." };

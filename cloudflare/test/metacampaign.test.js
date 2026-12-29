@@ -218,6 +218,7 @@ test("상담 신청서 만들기: 우리 토큰이 관리하는 페이지에만,
     assert.match(loc(r), /new=777000999/);
     assert.equal(writes[0].tok, PAGE_TOKEN);
     assert.deepEqual(JSON.parse(writes[0].body.questions).map((q) => q.type), ["FULL_NAME", "EMAIL", "PHONE"]);
+    assert.equal(writes[0].body.follow_up_action_url, "https://ur-team.com", "끝 화면 버튼은 고객사 사이트로");
     const page = await (await f("/super/meta/leads?page=555000111&form=0&new=777000999", { headers: { cookie: jar } })).text();
     assert.match(page, /Winter consult<\/b> <span class="badge badge-ok">New/);
     assert.match(page, /Create a lead form for this Page/);
