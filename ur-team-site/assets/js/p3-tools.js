@@ -2142,6 +2142,10 @@
         nudgeEl.querySelector(".p3-nudge__k").textContent = EN ? "Challenging the lowest print price in Korea" : "국내 최저가 출력 비용에 도전합니다";
         nudgeEl.querySelector(".p3-nudge__s").textContent = EN ? "Confident in our prices. See prices by material right away — free, no sign-up. Got a cheaper quote elsewhere? Show us and we will review ours." : "출력 비용, 자신 있습니다. 소재별 예상 금액을 바로 보여 드려요(무료 · 가입 없이). 다른 곳 견적서가 있으면 보여 주세요. 다시 검토해 드립니다.";
         const [yes, no] = nudgeEl.querySelectorAll(".p3-nudge__b button"); yes.textContent = EN ? "See estimate" : "예상 견적 받아보기"; no.textContent = EN ? "Ask about this model" : "이 모델로 문의하기"; // 닫기는 오른쪽 위 ×
+        if (parts.some((p) => p.on && (p.cc || (p.tex && p.cuv))) || new Set(parts.filter((p) => p.on && p.fileCol).map((p) => String(p.fileCol.c))).size > 2) { // 색이 든 파일이면 풀컬러 출력이 된다는 것부터 알린다
+          const t = EN ? ["Your file has colors", "Want this model printed in full color?", "Full-color resin prints the shape and colors together, no painting. See the estimate by material right away, free, no sign-up."] : ["색이 들어 있는 파일이에요", "색까지 넣어서 뽑아 드릴까요?", "풀컬러 레진은 칠하지 않아도 색까지 한 번에 나옵니다. 화면 색과는 조금 다를 수 있어요. 소재별 예상 금액을 바로 보여 드려요(무료 · 가입 없이)."];
+          [".p3-nudge__k", ".p3-nudge__h", ".p3-nudge__s"].forEach((q, i) => { nudgeEl.querySelector(q).textContent = t[i]; }); window.gtag && gtag("event", "p3_nudge_color", { lead_page: location.pathname });
+        }
         const fix = dm.fix; // 얇은 벽이 나온 모델이면 견적보다 고치는 이야기를 먼저
         if (fix) { const t = EN ? ["Wall thickness result", "This model has thin walls. Shall we fix and print it?", "Send it with one click. We tell you which spots need to be thicker before printing.", "Ask to fix and print"] : ["벽 두께 검사 결과", "얇은 벽이 있습니다. 고쳐서 출력해 드릴까요?", "보시던 모델과 검사 결과를 그대로 담아 문의합니다. 어디를 두껍게 해야 하는지 출력 전에 알려 드려요.", "고쳐서 출력 문의"]; [".p3-nudge__k", ".p3-nudge__h", ".p3-nudge__s"].forEach((q, i) => { nudgeEl.querySelector(q).textContent = t[i]; }); yes.textContent = t[3]; }
         const pk = vm.pk && vm.pk[vm.how].fix.length ? vm.pk[vm.how] : null; // 파일을 고쳐야 하는 하자가 나왔으면 그 이야기를 먼저 하고 바로 문의로 잇는다
