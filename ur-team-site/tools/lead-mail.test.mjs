@@ -6,7 +6,7 @@ import vm from "node:vm";
 import { readFileSync, mkdtempSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, pbkdf2Sync } from "node:crypto";
 const st = new URL("../static/", import.meta.url), dir = mkdtempSync(join(tmpdir(), "w-"));
 copyFileSync(new URL("_worker.js", st), join(dir, "w.mjs"));
 const worker = (await import(join(dir, "w.mjs"))).default;
@@ -15,17 +15,17 @@ const BASE = Date.parse("2026-12-22T03:00:00Z"); // 한국 낮 12시
 let T = BASE; Date.now = () => T;
 
 function setup() {
-  T = BASE; const m = new Map(), sent = [], stat = { puts: 0 };
+  T = BASE; const m = new Map(), sent = [], tg = [], sms = [], stat = { puts: 0 };
   const kv = { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { stat.puts++; m.set(k, v instanceof ArrayBuffer ? v : String(v)); }, async delete(k) { m.delete(k); },
     async list({ prefix }) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name })), list_complete: true }; } };
   const env = { ADMIN: kv, CRON_KEY: "cron", SESSION_SECRET: "s".repeat(32), TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "1", ASSETS: { fetch: async () => new Response("") } };
-  globalThis.fetch = async (u, i) => { if (String(u).includes("api.telegram.org")) { sent.push(JSON.parse(i.body).text); return new Response("{}"); } return new Response("{}", { status: 404 }); };
+  globalThis.fetch = async (u, i) => { if (String(u).includes("api.telegram.org")) { sent.push(JSON.parse(i.body).text); tg.push(JSON.parse(i.body)); return new Response("{}"); } if (String(u).includes("apis.aligo.in/send")) sms.push(new URLSearchParams(String(i.body)).get("msg")); return new Response("{}", { status: 404 }); };
   m.set("mailead:cfg", JSON.stringify({ hash: createHash("sha256").update(KEY).digest("hex"), at: T }));
   const call = (path, body, headers = {}) => worker.fetch(new Request("https://ur-team.com" + path, { method: "POST", body: JSON.stringify(body), headers }), env, { waitUntil() {}, passThroughOnException() {} });
   const leads = () => [...m].filter(([k, v]) => k.startsWith("lead:") && JSON.parse(v).at).map(([k, v]) => ({ id: k.slice(5), ...JSON.parse(v) }));
   const cron = () => call("/api/shop/track", {}, { "x-cron-key": "cron" }).then((r) => r.json());
   const un = () => sent.filter((s) => s.includes("답하지 않은 문의"));
-  return { m, sent, env, call, leads, cron, un, stat };
+  return { m, sent, tg, sms, env, call, leads, cron, un, stat };
 }
 // 흉내 Gmail
 function gmail(w, fresh) { // fresh = 처음 설치 (열쇠 없음). 아니면 이미 허용된 연결
@@ -254,5 +254,34 @@ test("연결: 30분이 지나면 요청이 사라지고 스크립트는 스스�
   T += 6e4; g2.mk("thread-61", [cust({ at: T })]); T += 6e5; await g2.run("scan"); assert.equal(w2.leads().length, 1);
   await own(w2, "POST", ML, { op: "deny" }); assert.equal((await (await own(w2, "GET", ML)).json()).reqs.length, 0);
   assert.equal((await w2.call("/api/lead/mail", { op: "pair" }, { authorization: "Bearer short" + "z".repeat(30) })).status, 401);
+});
+// ── 사장님 알림 끝의 관리자 주소 ──
+const ADM = "https://ur-team.com/admin/", end = (s) => s.split("\n").pop();
+test("알림마다 맨 아랫줄에 온전한 관리자 주소 하나: 한 건이면 그 문의, 여럿이면 목록, 시험 알림은 설정, 미리 보기는 끔", async () => {
+  const w = setup(), g = gmail(w); await g.run("setup"); T += 6e5; g.mk("thread-81", [cust({ at: T - 60e3 })]); await g.run("scan"); const id = w.leads()[0].id;
+  assert.equal(end(w.sent[0]), ADM + "#inbox/" + id); T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(end(w.un()[0]), ADM + "#inbox/" + id); assert.match(w.un()[0], /https:\/\/ur-team\.com\/api\/lq\?\S+a=ans\S*&t=[\w-]{40,}\n/, "한 번 누르기 주소는 그대로");
+  const n = w.sent.length; T += 6e5; for (const i of [1, 2, 3]) g.mk("thread-9" + i, [cust({ from: `"${"긴이름".repeat(26)}" <c${i}@example.com>`, subject: "견적 문의 " + "가나다라".repeat(12), at: T - 60e3 })]); await g.run("scan");
+  const s = w.sent[n]; assert.match(s, /…\nhttps:\/\/ur-team\.com\/admin\/#inbox\/need$/, "글만 자르고 주소는 남긴다"); assert.ok(s.length < 360);
+  assert.equal((await (await own(w, "POST", "/api/admin/alert")).json()).ok, true); assert.equal(end(w.sent.at(-1)), ADM + "#set/alert");
+  for (const x of w.tg) { assert.deepEqual(x.link_preview_options, { is_disabled: true }); assert.equal(x.text.match(/ur-team\.com\/admin/g).length, 1); }
+});
+test("답 없는 손님이 여럿이어도 한 번 누르기 주소와 관리자 주소가 잘리지 않고, 문자는 2,000바이트 안에서 주소를 지킨다", async () => {
+  const w = setup(); Object.assign(w.env, { ALIGO_API_KEY: "k", ALIGO_USER_ID: "u", ALIGO_SENDER: "0212345678", ALERT_PHONE: "0212345678" });
+  for (let i = 0; i < 5; i++) w.m.set(`lead:2026121010000${i}-aaaaa${i}`, JSON.stringify({ status: "quoted", at: T - 9 * DAY, quotedAt: T - 5 * DAY, name: "손님" + i, no: "1210-000" + i }));
+  await w.call("/api/sub/renew", {}, { "x-cron-key": "cron" }); const s = w.sent.find((x) => x.includes("답이 없는 손님")), m = w.sms.find((x) => x.includes("답이 없는 손님"));
+  assert.equal((s.match(/\/api\/lq\?i=\S+&t=[\w-]{40,}(?=\n)/g) || []).length, 15); assert.equal(end(s), ADM + "#inbox/stale"); assert.ok(s.length < 4096, "텔레그램 한도");
+  assert.equal(end(m), ADM + "#inbox/stale"); assert.ok([...m].reduce((b, c) => b + (c.charCodeAt(0) > 127 ? 2 : 1), 0) <= 2000);
+});
+test("서버가 알림에 쓰는 '자세히' 말은 모두 관리자 화면이 안다", () => {
+  const src = readFileSync(new URL("_worker.js", st), "utf8"), go = Function("return " + readFileSync(new URL("admin/index.html", st), "utf8").match(/const GO_SUB = (\{[\s\S]*?\});\n/)[1])();
+  const used = [...src.matchAll(/"(inbox|quote|subs|tax|shop|set)\/([a-z0-9]+)"/g)]; assert.ok(used.length > 25); for (const [, k, x] of used) assert.ok(go[k] && go[k][x], `${k}/${x}`);
+});
+test("로그인한 뒤에는 정해 둔 관리자 화면으로만 되돌아간다", async () => {
+  const w = setup(), salt = "ab".repeat(16), d = pbkdf2Sync("pw-test", Buffer.from(salt, "hex"), 100000, 32, "sha256"); w.m.set("admin:cred", JSON.stringify({ salt, verify: createHash("sha256").update(d).digest("hex") }));
+  const id = readFileSync(new URL("_worker.js", st), "utf8").match(/const ADMIN_ID = "(\w+)"/)[1], go = (path, form) => worker.fetch(new Request("https://ur-team.com" + path, form ? { method: "POST", body: new URLSearchParams(form), headers: { origin: "https://ur-team.com" } } : {}), w.env, { waitUntil() {}, passThroughOnException() {} });
+  const to = async (next) => (await go("/admin/login", { id, pw: "pw-test", next })).headers.get("location");
+  const mk = await (await go("/admin/mk/")).text(), home = await (await go("/admin/")).text(); assert.match(mk, /name="next" value="\/admin\/mk\/"/); assert.match(home, /adm-go/); assert.ok(!home.includes('name="next"'));
+  assert.equal(await to(""), "/admin/"); assert.equal(await to("/admin/mk/"), "/admin/mk/"); for (const bad of ["https://evil.example/", "//evil.example", "/admin/mk/../../x", "/admin/logout"]) assert.equal(await to(bad), "/admin/");
+  const no = await go("/admin/login", { id, pw: "x", next: "/admin/mk/" }); assert.equal(no.status, 401); assert.match(await no.text(), /value="\/admin\/mk\/"/);
 });
 test.after(() => { Date.now = realNow; });
