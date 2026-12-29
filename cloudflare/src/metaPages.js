@@ -136,6 +136,31 @@ export function diagnosisBlock(report) {
       : `<p class="ads-small">지금 급하게 고칠 것은 보이지 않습니다.</p>`}
     ${seg ? `<details class="ads-diag"><summary>어디서 누구에게 팔렸나</summary><div class="table-scroll">${seg}</div><p class="ads-small ads-muted">${SEG_NOTE}</p></details>` : ""}`;
 }
+// 새 소재 문구: 잘된 소재의 사실만 써서 자동 실행이 일주일에 한 번 쓴 것. 사람이 보고 골라 씀 (자동으로 광고가 되지 않음)
+export function ideasBlock(a, v) {
+  const rows = list(v && v.ideas).filter((x) => x.headline && x.body);
+  if (!rows.length) return "";
+  const from = (Array.isArray(v.from) ? v.from : []).filter((x) => typeof x === "string").slice(0, 3);
+  return `<h3 class="ads-h3">새 소재 문구 <span class="badge badge-muted">${rows.length}개</span></h3>
+    <p class="ads-small">${esc(v.why || "")}${from.length ? ` 바탕이 된 소재: ${from.map(esc).join(", ")}.` : ""} 사실이 맞는지 보고 골라 쓰세요.</p>
+    <ol class="ads-print-next">${rows.map((x) => `<li><b>${esc(x.headline)}</b>${x.angle ? ` <span class="badge badge-muted">${esc(x.angle)}</span>` : ""}
+      <span class="ads-sub2" style="white-space:pre-line">${esc(x.body)}</span>${x.scene ? `<span class="ads-sub2">찍을 것: ${esc(x.scene)}</span>` : ""}
+      <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(`${x.headline}\n\n${x.body}`)}">문구 복사</button>
+      <a class="btn btn-ghost btn-xs" href="${HERE}/${esc(a.account_id)}/campaigns?${esc(new URLSearchParams({ headline: x.headline, message: x.body }).toString())}#new-ad">꺼진 광고로 만들기</a></li>`).join("")}</ol>`;
+}
+// 다시 시작 계획: 쉬는 계정에서 켜기 전에 고칠 것 → 무엇부터 → 얼마로
+export function startBlock(a, s) {
+  if (!s) return "";
+  const word = s.kind === "lead" ? "신청" : "구매", best = list(s.best), b = s.budget;
+  return `<h3 class="ads-h3">다시 시작 계획</h3>
+    <ul class="ads-small">${list(s.checks).map((c) => `<li>${c.ok ? "✅" : "⚠️"} <b>${esc(c.title)}</b>${c.how ? ` ${esc(c.how)}` : ""}</li>`).join("")}</ul>
+    ${best.length ? `<p class="ads-small"><b>이것부터 켜세요.</b> 지난 1년 동안 ${word} 1건 비용이 가장 낮았던 소재입니다.</p>
+      <div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">소재</th><th>광고비</th><th>${word}</th><th>1건 비용</th></tr></thead><tbody>${best.map((x) => `<tr><td class="ads-l">${esc(x.name)}<span class="ads-sub2">${esc(x.adset || "")}</span></td>
+        <td data-l="광고비">${M.won(x.cost)}</td><td data-l="${word}">${esc(x.results)}건</td><td data-l="1건 비용">${M.won(x.cpr)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="ads-small">지난 1년 동안 성과를 말할 만큼 결과가 쌓인 소재가 없습니다. 캠페인 하나, 광고세트 하나에 서로 다른 소재 3개로 작게 시작해 비교하는 것을 권합니다.</p>`}
+    ${b && b.perDay ? `<p class="ads-small" style="margin-top:12px"><b>하루 예산 기준: 약 ${M.won(b.perDay)}.</b> 지난번처럼 1건에 ${M.won(b.cpr)}이 든다면, 메타가 안정되는 데 필요한 일주일 약 50건을 채우는 금액입니다. 부담되면 더 적게 시작해도 되지만 자리 잡는 데 오래 걸립니다. 광고세트는 하나로 모으세요. 지난 숫자로 한 셈이라 같은 결과를 약속하지는 않습니다.</p>` : ""}
+    ${ideasBlock(a, s.ideas)}`;
+}
 const SEG_NOTE = "평균 비용이 비싸다고 그 자리나 나이를 빼는 것은 권하지 않습니다. 메타는 다음 1건이 싸게 나올 곳에 돈을 쓰기 때문에, 평균만 보고 빼면 전체 비용이 오히려 오를 수 있습니다.";
 
 export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
@@ -161,6 +186,7 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
     ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
     ${insightsBlock(report.insights)}
     ${diagnosisBlock(report)}
+    ${ideasBlock(a, report.ideas)}
     <h3 class="ads-h3">적용하면 바뀔 것 <span class="badge badge-muted">${M.planItems(report).length}건</span></h3>
     ${planRows(a, report, csrf, done)}
     ${effectsBlock(a, report, actions, csrf)}
@@ -197,12 +223,12 @@ export async function superMeta(ctx) {
   const blocks = [];
   let anyReport = false;
   for (const a of accounts) {
-    const [idle, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
+    const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
-      ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>` : ""}
+      ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
       ${autoBlock(a, auto)}
       ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions)}
       ${historyRows(a, actions, csrf)}
@@ -492,12 +518,12 @@ export async function superMetaCampaigns(ctx) {
           : `<p class="empty">No campaigns yet. 아직 캠페인이 없습니다.</p>`}
         <p class="ads-small ads-muted">Read live from the Meta Marketing API just now. Delete is shown only for paused campaigns created in this console.</p>
       </section>
-      ${adPanels(a, setup, freshAd, base, ctx.csrf)}
+      ${adPanels(a, setup, freshAd, base, ctx.csrf, { headline: String(ctx.query.get("headline") || "").slice(0, 100), message: String(ctx.query.get("message") || "").slice(0, 500) })}
       <a class="btn btn-ghost btn-sm" href="${HERE}#m-${esc(a.account_id)}">Back · 돌아가기</a>
     </div></div></div></section>`;
   return html(layout({ title: "Meta Ads · Campaigns", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS(), classic: true }), 200, NOSTORE);
 }
-function adPanels(a, setup, fresh, base, csrf) {
+function adPanels(a, setup, fresh, base, csrf, fill = {}) {
   if (setup.error) return `<section class="panel"><h2 class="panel-title">Ads</h2><p class="empty">${esc(setup.error)}</p></section>`;
   const sets = setup.adsets.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.status || "-")})</option>`).join("");
   const pages = setup.pages.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.id)})</option>`).join("");
@@ -512,14 +538,14 @@ function adPanels(a, setup, fresh, base, csrf) {
           <label>Ad set <select name="adset">${sets}</select></label>
           <label>Facebook Page <select name="page">${pages}</select></label>
           <label>Ad name <input name="name" maxlength="100" required placeholder="e.g. Winter sale - ad 1" /></label>
-          <label>Headline <input name="headline" maxlength="100" required /></label>
-          <label>Primary text <textarea name="message" maxlength="500" rows="3" required></textarea></label>
+          <label>Headline <input name="headline" maxlength="100" required value="${esc(fill.headline || "")}" /></label>
+          <label>Primary text <textarea name="message" maxlength="500" rows="3" required>${esc(fill.message || "")}</textarea></label>
           <label>Landing URL <input name="link" type="url" required placeholder="https://" /></label>
           <label>Image URL <input name="image" type="url" required placeholder="https://" /></label>
           <label>Button <select name="cta">${ctas}</select></label>
           <div class="ads-row"><button class="btn btn-primary btn-sm">Create paused ad</button></div></form>`
     : `<p class="empty">${sets ? "No Page this ad account can promote. 광고할 수 있는 페이지가 없습니다." : "No ad sets in this ad account yet. 광고세트가 없습니다."}</p>`;
-  return `<section class="panel"><h2 class="panel-title">Create a paused ad for a Page</h2>
+  return `<section class="panel" id="new-ad"><h2 class="panel-title">Create a paused ad for a Page</h2>
         <p class="panel-hint">Creates a Page ad creative (an ad post that runs under the Page name; nothing is posted on the Page timeline) and a new ad in the <b>PAUSED</b> state inside an existing ad set. A person reviews it and turns it on in Ads Manager. 꺼진 상태로 만들어 돈이 나가지 않습니다.</p>
         ${form}</section>
       <section class="panel"><h2 class="panel-title">Ads in this ad account <span class="badge badge-muted">${setup.ads.length}</span></h2>

@@ -52,7 +52,7 @@ test("메타 화면: 로그인 · 계정 추가 · 리포트 검사 · 자동 �
   assert.match(msgOf(await post("/super/meta/account", { account_id: "abc" })), /err=1/);
   assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_1234567", name: "가게", margin: "40", managed: "1", vat: "1" })), /err=1/);
   const api = await (await f("/ads/api/meta/accounts", { headers: { authorization: `Bearer ${token}` } })).json();
-  assert.deepEqual(api.accounts, [{ accountId: "1234567", name: "가게", managed: true, month: "", monthNext: [], reportAt: "", settings: { margin: 40, marginConfirmed: true, organic: 0, minClicks: 30, vat: true, leadValue: 0, basis: "click" } }]);
+  assert.deepEqual(api.accounts, [{ accountId: "1234567", name: "가게", managed: true, month: "", monthNext: [], ideasAt: "", startAt: "", reportAt: "", settings: { margin: 40, marginConfirmed: true, organic: 0, minClicks: 30, vat: true, leadValue: 0, basis: "click" } }]);
   assert.equal((await f("/ads/api/meta/accounts")).status, 401);
   assert.equal((await put("9999999", REPORT())).status, 404);
   assert.equal((await put("1234567", { ...REPORT(), channel: "google" })).status, 400);
@@ -594,4 +594,34 @@ test("광고 쉬는 계정: 고장 알림 · 다시 깨우기에서 빠지고, �
   assert.ok(h.indexOf("바쁜가게") < h.indexOf("조용한가게"));
   assert.match(h, /바쁜가게<\/b> <span class="badge badge-ok">광고 중/); assert.match(h, /조용한가게<\/b> <span class="badge badge-muted">최근 28일 광고 없음/);
   await M.saveFound(db, []);
+});
+
+test("성과 올리기: 새 소재 문구는 일주일 이어 보이고, 쉬는 계정에는 다시 시작 계획", async () => {
+  const db = env.DB, ID = "8880004", auth = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+  await post("/super/meta/account", { account_id: ID, name: "다시가게", margin: "", vat: "1", managed: "1" });
+  const page = async () => (await (await f("/super/meta", { headers: { cookie: jar } })).text()).split(`id="m-${ID}"`)[1].split("</section>")[0];
+  const acc = async () => (await (await f("/ads/api/meta/accounts", { headers: auth })).json()).accounts.find((a) => a.accountId === ID);
+  const ideas = { at: "2026-12-28T00:00:00Z", why: "예비 소재입니다.", from: ["영상 가"], ideas: [{ angle: "장면", headline: "편한 셔츠 <i>", body: "첫 줄\n둘째 줄", scene: "셔츠를 턴다" }] };
+  // 쉬는 계정: 계획을 받아 보여 주고, 다음 날 계획 없이 와도 이어 보임
+  const idle = (body) => f(`/ads/api/meta/reports/${ID}/idle`, { method: "PUT", headers: auth, body: JSON.stringify(body) });
+  const start = { at: "2026-12-28T00:00:00Z", kind: "sale", checks: [{ ok: false, title: "픽셀이 없습니다", how: "먼저 다세요." }], best: [{ name: "후기 <b>", adset: "세트", cost: 500000, results: 25, cpr: 20000 }], budget: { cpr: 20000, perDay: 143000 }, ideas };
+  assert.equal((await idle({ start })).status, 200);
+  assert.equal((await idle({})).status, 200);
+  assert.equal((await acc()).startAt, start.at);
+  let h = await page();
+  assert.match(h, /다시 시작 계획/); assert.match(h, /픽셀이 없습니다/); assert.match(h, /143,000원/); assert.match(h, /약속하지는 않습니다/);
+  assert.match(h, /후기 &lt;b&gt;/); assert.match(h, /편한 셔츠 &lt;i&gt;/);
+  assert.match(h, new RegExp(`/super/meta/${ID}/campaigns\\?headline=`));
+  // 광고를 시작하면 리포트로 바뀌고, keep 이면 지난 문구를 이어 보관
+  assert.equal((await put(ID, { ...REPORT(), ideas })).status, 200);
+  assert.equal((await put(ID, { ...REPORT(), ideas: { keep: true } })).status, 200);
+  assert.equal((await acc()).ideasAt, ideas.at);
+  h = await page();
+  assert.match(h, /새 소재 문구/); assert.doesNotMatch(h, /다시 시작 계획/);
+  await post(`/super/meta/account/${ID}/delete`, {});
+  assert.equal(await M.getStart(db, ID), null);
+  await post("/super/meta/account", { account_id: ID, name: "새가게", margin: "", vat: "1", managed: "1" });
+  await put(ID, { ...REPORT(), ideas: { keep: true } });
+  assert.doesNotMatch(await page(), /새 소재 문구/, "지난 것이 없으면 칸도 없음");
+  await M.deleteAccount(db, ID);
 });

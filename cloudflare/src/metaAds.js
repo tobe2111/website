@@ -54,12 +54,17 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key IN (?,?)", autoKey(id), idleKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?)", autoKey(id), idleKey(id), startKey(id));
 }
 // 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
 // (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
 export const idleKey = (id) => `meta_idle:${digits(id)}`;
 export const saveIdle = (db, id, now = Date.now()) => D.setSetting(db, idleKey(id), new Date(now).toISOString().slice(0, 19).replace("T", " "));
+// 쉬는 계정의 '다시 시작 계획' (자동 실행이 일주일에 한 번 새로 만듦)
+export const startKey = (id) => `meta_start:${digits(id)}`;
+export async function getStart(db, id) {
+  try { const v = JSON.parse((await D.getSetting(db, startKey(id))) || "null"); return v && typeof v === "object" ? v : null; } catch { return null; }
+}
 export async function idleAt(db, id, now = Date.now()) {
   const v = str(await D.getSetting(db, idleKey(id))), t = Date.parse(`${v.replace(" ", "T")}Z`);
   return Number.isFinite(t) && now - t < STALE_HOURS * 3600 * 1000 ? v : "";
@@ -106,6 +111,11 @@ export async function getReport(db, id) {
   try { return JSON.parse(r.json); } catch { return null; }
 }
 export async function saveReport(db, id, report) {
+  // 새 소재 문구는 일주일에 한 번만 새로 옴. 그 사이에는 지난 것을 이어서 보관
+  if (report && report.ideas && report.ideas.keep) {
+    const old = await getReport(db, id), was = old && old.ideas;
+    if (was && Array.isArray(was.ideas)) report.ideas = was; else delete report.ideas;
+  }
   await D.run(db, `INSERT INTO meta_reports (account_id, json, updated_at) VALUES (?,?,datetime('now'))
     ON CONFLICT(account_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, digits(id), JSON.stringify(report));
   await D.run(db, "DELETE FROM settings WHERE key=?", idleKey(id));        // 다시 광고를 시작함
@@ -391,13 +401,16 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     const rows = await listAccounts(db);
     const at = new Map((await D.all(db, "SELECT account_id, updated_at FROM meta_reports")).map((r) => [r.account_id, r.updated_at]));     // 예비 실행이 오늘 끝난 계정을 건너뛰게
     const idle = new Map((await D.all(db, "SELECT key, value FROM settings WHERE key LIKE 'meta_idle:%'")).map((r) => [r.key, r.value]));      // 쉬는 계정도 오늘 봤으면 다시 안 봄
+    // 새 소재 문구 · 다시 시작 계획을 언제 만들었는지 (일주일에 한 번만 새로 만들게)
+    const ideas = new Map((await D.all(db, "SELECT account_id, json_extract(json,'$.ideas.at') AS t FROM meta_reports")).map((r) => [r.account_id, r.t]));
+    const start = new Map((await D.all(db, "SELECT key, json_extract(value,'$.at') AS t FROM settings WHERE key LIKE 'meta_start:%'")).map((r) => [r.key, r.t]));
     // 지난달 보고서가 이미 있는지. 그 뒤에 계정 설정(마진율 등)을 고쳤으면 없는 것으로 알려 새 설정으로 다시 만들게
     const made = await D.all(db, `SELECT m.account_id, MAX(m.month) AS m, m.json FROM meta_monthly m JOIN meta_accounts a ON a.account_id=m.account_id
       WHERE m.updated_at >= a.updated_at GROUP BY m.account_id`);
     const month = new Map(made.map((r) => [r.account_id, r.m]));
     // 8일에 숫자를 다시 맞출 때 이미 드린 '다음 달 할 일'을 그대로 두게 함께 알림 (MAX 와 같은 줄의 json)
     const next = new Map(made.map((r) => { try { return [r.account_id, JSON.parse(r.json).next]; } catch { return [r.account_id, []]; } }));
-    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, month: month.get(a.account_id) || "", monthNext: next.get(a.account_id) || [],
+    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, month: month.get(a.account_id) || "", monthNext: next.get(a.account_id) || [], ideasAt: ideas.get(a.account_id) || "", startAt: start.get(startKey(a.account_id)) || "",
       reportAt: [at.get(a.account_id) || "", idle.get(idleKey(a.account_id)) || ""].sort()[1], settings: settingsOut(a) })) });
   }
   if (path === "/ads/api/meta/found") {
@@ -443,6 +456,10 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
   if (mi) {
     if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     if (!(await getAccount(db, mi[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 메타 계정입니다." }, 404);
+    const body = await readJson(request, 65536);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const st = body.value && body.value.start;
+    if (st && typeof st === "object" && Array.isArray(st.checks)) await D.setSetting(db, startKey(mi[1]), JSON.stringify(st));
     await saveIdle(db, mi[1]);
     return jres({ ok: true });
   }

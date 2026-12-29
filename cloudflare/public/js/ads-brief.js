@@ -169,7 +169,7 @@
 
   var brief = document.createElement("article");
   brief.className = "rp-paper"; brief.id = "rpBrief";
-  brief.innerHTML = '<div class="rp-dh"><div class="rp-top"><span class="rp-logo">UrTeam’</span><span>광고 성과 보고서</span></div><p class="rp-name" role="heading" aria-level="1">' + esc(data.name) + "</p><dl>" + dl.map(function (x) { return "<div><dt>" + x[0] + "</dt><dd>" + esc(x[1]) + "</dd></div>"; }).join("") + "</dl></div>" + al +
+  brief.innerHTML = '<div class="rp-dh"><div class="rp-top"><img class="rp-logo" src="/img/urteam-logo.png" width="91" height="22" alt="유어팀" /><span>광고 성과 보고서</span></div><p class="rp-name" role="heading" aria-level="1">' + esc(data.name) + "</p><dl>" + dl.map(function (x) { return "<div><dt>" + x[0] + "</dt><dd>" + esc(x[1]) + "</dd></div>"; }).join("") + "</dl></div>" + al +
     '<section class="rp-sec rp-first"><h2><i>' + (++no) + '</i>요약</h2><p class="rp-concl">' + esc(line) + "</p>" + kp.outerHTML + "</section>" +
     sec("성과 흐름", '<div data-flow></div>') +
     (function () { var a = funnel(), b = flowMoney(); return a || b ? sec(b ? "손님과 돈의 흐름" : "손님의 흐름", '<div class="rp-c2">' + (a ? '<figure class="rp-fg"><figcaption>광고를 본 사람이 손님이 되기까지</figcaption>' + a + "</figure>" : "") + (b ? '<figure class="rp-fg"><figcaption>매출에서 남은 돈까지</figcaption>' + b + "</figure>" : "") + "</div>") : ""; })() +
