@@ -36,7 +36,7 @@ const MEDIA = [
   { key: "google", file: "google-ads.yml", from: 7 * 60 + 40, reports: "gads_reports",
     sql: "SELECT COUNT(*) AS n FROM gads_accounts a LEFT JOIN gads_reports r ON r.customer_id=a.customer_id WHERE a.managed=1 AND (r.updated_at IS NULL OR r.updated_at < ?)" },
   { key: "meta", file: "meta-ads.yml", from: 7 * 60 + 50, reports: "meta_reports",
-    sql: "SELECT COUNT(*) AS n FROM meta_accounts a LEFT JOIN meta_reports r ON r.account_id=a.account_id WHERE a.managed=1 AND (r.updated_at IS NULL OR r.updated_at < ?)" },
+    sql: "SELECT COUNT(*) AS n FROM meta_accounts a LEFT JOIN meta_reports r ON r.account_id=a.account_id WHERE a.managed=1 AND (r.updated_at IS NULL OR r.updated_at < ?1) AND NOT EXISTS (SELECT 1 FROM settings s WHERE s.key='meta_idle:' || a.account_id AND s.value >= ?1)" },      // 오늘 '쉬는 중'으로 확인한 계정은 뺌
 ];
 
 // ---------- 구글 · 메타 화면의 [지금 분석] ----------
@@ -71,7 +71,8 @@ export async function mediaRunState(db, key, now = Date.now()) {
   const at = Date.parse(st.at || "");
   if (!m || !Number.isFinite(at) || now - at > 86400e3) return { state: "", wait: false };
   const got = await D.first(db, `SELECT COUNT(*) AS n FROM ${m.reports} WHERE updated_at > ?`, new Date(at).toISOString().slice(0, 19).replace("T", " ")).catch(() => null);
-  return { state: got && Number(got.n) ? "done" : now - at > MEDIA_LATE_MS ? "late" : "running", at: st.at, wait: now - at < MEDIA_GAP_MS };
+  const idle = key === "meta" && !(got && Number(got.n)) && await D.first(db, "SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'meta_idle:%' AND value >= ?", new Date(at).toISOString().slice(0, 19).replace("T", " ")).catch(() => null);
+  return { state: got && Number(got.n) ? "done" : idle && Number(idle.n) ? "idle" : now - at > MEDIA_LATE_MS ? "late" : "running", at: st.at, wait: now - at < MEDIA_GAP_MS };
 }
 
 const kst = (ms) => new Date(ms + KST);
