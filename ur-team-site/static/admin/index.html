@@ -1245,6 +1245,11 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
 <section data-panel="adsai" hidden><div id="adsaiBox"></div></section>
 
 <section data-panel="set" hidden>
+  <div class="card" id="tkCard" hidden><h2>토스 키 확인</h2>
+    <p class="muted">서버에 들어 있는 토스 시크릿 키를 토스가 받아 주는지 물어봅니다. 조회만 해서 돈이 나가거나 기록이 남지 않습니다. 새 키로 바꾼 뒤 뒤 4글자가 토스 상점관리자의 새 키와 같은지 보세요.</p>
+    <div class="row"><button class="btn" type="button" id="tkGo">확인하기</button><span class="muted" id="tkMsg" role="status"></span></div>
+    <div id="tkOut" style="margin-top:8px"></div>
+  </div>
   <div class="card" id="jlcCard"><h2>JLC (JLCPCB) 연결 확인</h2>
     <p class="muted" id="jlcState">확인 중…</p>
     <p class="muted">JLC 설명서에 나온 API 주소(예: /overseas/openapi/…)와 보낼 내용(JSON)을 넣고 보내면, 서명을 붙여 JLC 에 보내고 받은 답을 그대로 보여 줍니다. 주문을 만드는 주소는 실제 주문이 생기니 넣지 마세요.</p>
@@ -1512,7 +1517,7 @@ async function users(method, body, q) {
 let ALLP = {};
 const permBoxes = (on, uid) => Object.entries(ALLP).map(([k, t]) => `<label class="pchk"><input type="checkbox" value="${k}"${on.includes(k) ? " checked" : ""}${uid ? ` data-uperm="${esc(uid)}"` : ""}>${esc(t)}</label>`).join("");
 function drawUsers(j) {
-  if (!j) return; $("#usersCard").hidden = false; ALLP = j.all || ALLP;
+  if (!j) return; $("#usersCard").hidden = false; $("#tkCard").hidden = false; ALLP = j.all || ALLP;
   $("#urows").innerHTML = `<tr><td><b>${esc(j.owner || "")}</b></td><td>사장님 (기본 계정)</td><td>-</td><td>전체 (모델 보관함 포함)</td><td></td></tr>` + (j.list || []).map((u) => `<tr><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.at)}</td><td>${permBoxes(u.perms || [], u.id)}</td><td><button class="btn sm" data-udel="${esc(u.id)}">지우기</button></td></tr>`).join("");
   if (!$("#uaddP").dataset.done) { $("#uaddP").innerHTML = "쓸 수 있는 메뉴: " + permBoxes(["dash", "inbox", "stats"]); $("#uaddP").dataset.done = 1; }
 }
@@ -2528,6 +2533,14 @@ $("#ptF").addEventListener("submit", async (e) => { e.preventDefault(); const f 
   $("#ptRes").innerHTML = j.ok ? partsTable(j) + rawBox(j.raw) : ""; });
 $("#stBtn").addEventListener("click", async () => { $("#stMsg").textContent = "불러오는 중…"; const j = await jlcFetch("/api/admin/pcb", { op: "stencil" });
   $("#stMsg").textContent = j.ok ? "" : jWhy(j); $("#stOut").hidden = false; $("#stOut").textContent = JSON.stringify(j.raw ?? j, null, 2); });
+// ── 토스 키 확인 (조회만) ──
+$("#tkGo").addEventListener("click", async (e) => { const b = e.target; b.disabled = true; $("#tkMsg").textContent = "토스에 물어보는 중…";
+  const j = await fetch("/api/admin/tosskey", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})); b.disabled = false;
+  if (!j.keys) { $("#tkMsg").textContent = "확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요."; return; }
+  const S = { ok: ["정상", "sale"], bad: ["토스가 거절함", "cost"], unknown: ["확인 못 함", ""], none: ["없음", ""] }, bad = j.keys.some((k) => k.st === "bad"), un = j.keys.some((k) => k.st === "unknown");
+  $("#tkMsg").textContent = "";
+  $("#tkOut").innerHTML = j.keys.filter((k) => k.st !== "none" || k.name !== "SHOP_TOSS_SECRET_KEY").map((k) => `<p style="margin:0 0 8px"><span class="tag ${S[k.st][1]}"${k.st === "bad" ? ' style="background:#fdecec;color:#b42318"' : ""}>${S[k.st][0]}</span> <b>${esc(k.use)}</b>${k.test ? " (시험용 키)" : ""}<br><span class="muted" style="overflow-wrap:anywhere">${esc(k.name)}${k.tail ? `, 끝 4글자 <b>${esc(k.tail)}</b>` : ""}${k.code ? `, 토스 답 ${esc(k.code)}` : ""}</span></p>`).join("") +
+    `<p class="note${bad ? " warn" : ""}">${bad ? "거절된 키는 결제와 환불이 안 됩니다. Cloudflare 의 urteam-homepage 에 토스의 지금 키를 넣고 다시 배포한 뒤 또 확인해 주세요." : un ? "토스 답을 알아보지 못한 키가 있습니다. 잠시 뒤 다시 눌러 주세요." : "토스가 키를 받아 줍니다. 새로 발급받았다면 끝 4글자가 새 키와 같은지 확인해 주세요. 옛 키가 아직 살아 있어도 정상으로 나옵니다."}</p><p class="muted">홈페이지 이용료를 받는 website 쪽 키는 따로 있어 여기서 확인되지 않습니다.</p>`; });
 // ── JLC 연결 확인 ──────────────────────────────────────────
 $("#jf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; let body;
   try { body = JSON.parse(f.body.value || "{}"); } catch (x) { $("#jfMsg").textContent = "보낼 내용이 JSON 형식이 아닙니다."; return; }
@@ -3723,7 +3736,7 @@ const SUBS = {
   tax: [["예상 세금", [":first"]], ["신고 자료", ["신고할 때"]], ["토스 대조", ["토스"]]],
   shop: [["주문", [":first", "#tdCard", "#mkCard"]], ["상품", ["#spCard"]], ["제작, 배송", ["details[data-shg=make] .card"], [["택배 보내기", ["#epCard", "송장 한꺼번에"]], ["공장 자동 주문", ["#jkCard"]], ["부자재", ["#mtCard", "#byCard"]], ["원가 기록", ["#kpCard", "#kaCard"]]]], ["색상, 할인", ["details[data-shg=deco] .card"], []], ["홍보, 손님", ["details[data-shg=promo] .card"], [["구글, 네이버 노출", ["#gmcCard", "구글 쇼핑 (", "네이버 쇼핑"]], ["손님 명단", ["#nlCard", "#cuCard"]]]], ["보고, 점검", ["details[data-shg=report] .card"], []]],
   vault: [["원가표", ["#pcCard"]], ["모델 파일", ["모델 보관함", "보관된 파일"]], ["아카이브 · 작가", ["모델 아카이브", "작가 입점"]]],
-  set: [["계정", ["#pwCard", "#usersCard", "#passCard"]], ["알림 · 메일", ["#alertCard", "#lkCard", "#mlCard"]], ["단가 · AI 3D", ["#priceCard", "#aiCard"]], ["백업", ["#bkCard", "#abCard"]], ["JLC 연결", ["#jlcCard"]]],
+  set: [["계정", ["#pwCard", "#usersCard", "#passCard"]], ["알림 · 메일", ["#alertCard", "#lkCard", "#mlCard"]], ["단가 · AI 3D", ["#priceCard", "#aiCard"]], ["백업", ["#bkCard", "#abCard"]], ["토스 · JLC 연결", ["#tkCard", "#jlcCard"]]],
 };
 const h2Of = (c) => { const h = c.querySelector("h2"); if (!h) return ""; const k = h.cloneNode(true); k.querySelectorAll("button, .sp-cnt").forEach((x) => x.remove()); return k.textContent.trim(); };
 const subMem = (k, v) => { try { if (v == null) return localStorage.getItem("sub-" + k) || ""; localStorage.setItem("sub-" + k, v); } catch (e) {} return ""; };
