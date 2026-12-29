@@ -1256,6 +1256,13 @@ CREATE TABLE IF NOT EXISTS meta_reports (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 -- 메타 월간 보고서 (계정 · 달마다 한 벌, v67)
+CREATE TABLE IF NOT EXISTS gads_monthly (
+  customer_id TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (customer_id, month)
+);
 CREATE TABLE IF NOT EXISTS meta_monthly (
   account_id TEXT NOT NULL,
   month      TEXT NOT NULL,
@@ -1369,7 +1376,7 @@ CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_chec
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대, migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "67";
+export const SCHEMA_VERSION = "68";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -2247,6 +2254,13 @@ async function migrateColumns(db) {
   account_id TEXT PRIMARY KEY,
   json       TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS gads_monthly (
+  customer_id TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (customer_id, month)
 )`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS meta_monthly (
   account_id TEXT NOT NULL,

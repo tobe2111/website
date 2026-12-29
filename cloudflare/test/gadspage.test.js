@@ -322,3 +322,41 @@ test("지금 할 일: 순서대로 보이고, 할 일에 나온 진단은 아래
   const m = await (await import("../src/googleAds.js")).weeklyMail(env.DB, { customer_id: "1234567890", name: "가상몰" }, { ...demoReport, plan });
   assert.match(m.html, /먼저 하시면 좋은 일[\s\S]*구글 태그 달기/);
 });
+
+test("구글 월간 보고서: 올리기 → 콘솔 단추 → 인쇄 화면, 마진율을 모르면 이익은 없음", async () => {
+  const ID = "5550001111", db = env.DB, G = await import("../src/googleAds.js");
+  await post("/super/gads/account", { customer_id: ID, name: "보고서가게", margin: "40", managed: "1" });
+  const m = { channel: "google", month: "2026-11", mode: "profit", basis: "purchase", period: { since: "2026-11-01", until: "2026-11-30", days: 30 }, settings: { marginConfirmed: true, vat: true },
+    totals: { cost: 300000, clk: 900, conv: 24.4, sales: 1200000, roas: 4, cpa: 12295, other: 7, profit: 180000 },
+    prevMonth: { month: "2026-10", days: 31, basis: "purchase", cost: 310000, clk: 930, conv: 20, sales: 1000000, cpa: 15500, profit: -5000 },
+    daily: [{ date: "2026-11-01", cost: 10000 }], good: [{ name: "<b>텀블러</b>", adgroup: "그룹", cost: 100000, clk: 300, conv: 12, sales: 700000 }],
+    weak: [{ name: "아쉬운말", adgroup: "그룹", cost: 90000, clk: 200, conv: 0.5, sales: 0 }], words: [{ term: "보온 텀블러", clk: 20, conv: 3 }],
+    next: [{ title: "태그 달기", why: "까닭", how: "방법" }], summary: ["한 달 동안 잘 됐습니다."] };
+  const putM = (id, ym, v, t = token) => f(`/ads/api/gads/reports/${id}/monthly/${ym}`, { method: "PUT", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify(v) });
+  assert.equal((await putM(ID, "2026-13", m)).status, 400);
+  assert.equal((await putM(ID, "2026-10", m)).status, 400, "달이 서로 다르면 받지 않음");
+  assert.equal((await putM(ID, "2026-11", { ...m, channel: "meta" })).status, 400);
+  assert.equal((await putM("9999999999", "2026-11", m)).status, 404);
+  assert.equal((await putM(ID, "2026-11", m, "틀림".length + "x")).status, 401);
+  const have = async () => (await (await f("/ads/api/gads/accounts", { headers: { authorization: `Bearer ${token}` } })).json()).accounts.find((a) => a.customerId === "555-000-1111").month;
+  assert.equal(await have(), "");
+  assert.equal((await putM(ID, "2026-11", m)).status, 200);
+  assert.equal(await have(), "2026-11");
+  assert.match(await (await f("/super/gads", { headers: { cookie: jar } })).text(), new RegExp(`/super/gads/${ID}/month/2026-11`));
+  const act = (name, at, status = "applied") => D.run(db, "INSERT INTO gads_actions (customer_id, proposal_id, op, name, before_v, after_v, by_name, status, done_at) VALUES (?,?,?,?,?,?,?,?,?)", ID, name, "budget_up", name, "10000", "12000", "운영", status, at);
+  await act("11월캠페인", "2026-11-10T01:00:00.000Z"); await act("12월캠페인", "2026-11-30T16:00:00.000Z"); await act("되돌린것", "2026-11-11T01:00:00.000Z", "undone");
+  await D.run(db, "INSERT INTO gads_actions (customer_id, proposal_id, op, name, before_v, after_v, by_name, status, done_at) VALUES (?,?,?,?,?,?,?,?,?)", ID, "n", "negative", "중고", "", "[중고 텀블러]", "운영", "applied", "2026-11-12T01:00:00.000Z");
+  const get = async () => (await f(`/super/gads/${ID}/month/2026-11`, { headers: { cookie: jar } })).text();
+  let page = await get();
+  for (const re of [/2026년 11월 구글 광고 결산/, /부가세 포함/, /180,000원/, /24건/, /다른 전환이 7건/, /&lt;b&gt;텀블러/, /아쉬운말/, /보온 텀블러/, /11월캠페인/, /중고 텀블러(&#39;|') 검색에는/, /태그 달기/]) assert.match(page, re);
+  assert.doesNotMatch(page, /12월캠페인|되돌린것|<b>텀블러/, "다음 달에 바꾼 것 · 되돌린 것은 빠짐");
+  assert.doesNotMatch(page, /마진율?\s*40|40%|\u2014/);
+  assert.match(page, /지난달과 같음/, "하루 평균이 같으면 일수가 달라도 같음");
+  assert.notEqual((await f(`/super/gads/${ID}/month/2026-11`)).status, 200, "로그인 없이는 못 봄");
+  await D.run(db, "UPDATE gads_accounts SET margin_confirmed=0 WHERE customer_id=?", ID);
+  page = await get();
+  assert.doesNotMatch(page, /남은 돈|180,000원|아쉬운말/, "마진율을 모르면 이익을 말하지 않음");
+  assert.match(decodeURIComponent((await f(`/super/gads/${ID}/month/2026-09`, { headers: { cookie: jar } })).headers.get("location")), /아직 없습니다|아직\+없습니다/);
+  await post(`/super/gads/account/${ID}/delete`, {});
+  assert.equal(await G.getMonth(db, ID, "2026-11"), null);
+});
