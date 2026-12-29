@@ -1293,6 +1293,7 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
     <p id="mlState" class="muted">불러오는 중…</p>
     <div id="mlReq" role="status"></div>
     <details id="mlDrop" hidden style="margin-bottom:8px"><summary></summary><p class="muted">세금계산서, 거래명세서, 영업 제안으로 보고 문의함에 넣지 않은 메일입니다. Gmail 에는 '문의-걸러짐' 라벨로 그대로 있습니다. 문의라면 '되살리기'를 눌러 주세요(10분 안에 들어옵니다).</p><ul id="mlDropL" style="padding-left:18px"></ul></details>
+    <details id="mlSpam" hidden style="margin-bottom:8px"><summary></summary><p class="muted">Gmail 스팸함에 있는 메일 중 문의인지 확실하지 않은 것입니다. 안전하게 제목, 보낸 사람, 받은 때만 보여 드립니다. 진짜 문의 같으면 '되살리기'를 눌러 주세요(10분 안에 문의함에 들어옵니다). 메일은 스팸함에 그대로 있고, Gmail 이 30일 뒤에 지웁니다.</p><ul id="mlSpamL" style="padding-left:18px"></ul></details>
     <div class="row"><button class="btn" type="button" id="mlCopy">스크립트 복사</button><button class="btn" type="button" id="mlOff" hidden>연결 끊기</button><span class="muted" id="mlMsg" role="status"></span></div>
     <textarea id="mlCode" rows="5" readonly hidden aria-label="구글 앱스 스크립트 글" style="width:100%;margin-top:8px;font-family:monospace;font-size:12px"></textarea>
     <details style="margin-top:8px"><summary class="muted">연결하는 방법 (처음 한 번, 약 3분)</summary><ol style="line-height:1.8;padding-left:20px">
@@ -1563,6 +1564,8 @@ async function mlLoad() { // 메일 문의 자동 등록 (사장님만)
     : Date.now() - j.seen > 864e5 ? `멈춤 — 마지막 신호 ${tKST(j.seen)}. 다시 연결해 주세요.` : `켜짐 — 등록한 메일 문의 ${j.n}건${j.last ? ` · 마지막 등록 ${tKST(j.last)}` : ""}${j.old ? " · 새 스크립트가 있습니다. '스크립트 복사'를 눌러 구글 앱스 스크립트의 글을 모두 바꾸고 저장해 주세요 (setup 은 다시 실행하지 않아도 됩니다)." : ""}`;
   { const d = j.drop || []; $("#mlDrop").hidden = !d.length; $("#mlDrop summary").textContent = `거른 메일 ${d.length}건 보기`;
     $("#mlDropL").innerHTML = d.map((x) => `<li style="margin:6px 0">${tKST(x.at)} <b>${esc(x.from)}</b> ${esc(x.subject)} <span class="muted">(${x.why === "tax" ? "계산서, 명세서" : "영업 제안"})</span> ${x.url ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(x.url)}">Gmail 에서 보기</a> ` : ""}${x.rv ? '<span class="muted">되살리는 중 (10분 안)</span>' : `<button class="btn sm" type="button" data-mlrv="${esc(x.tid)}">되살리기</button>`}</li>`).join(""); }
+  { const d = j.spam || []; $("#mlSpam").hidden = !d.length; $("#mlSpam summary").textContent = `스팸함 의심 ${d.length}건 보기`;
+    $("#mlSpamL").innerHTML = d.map((x) => `<li style="margin:6px 0;overflow-wrap:anywhere">${tKST(x.at)} <b>${esc(x.from)}</b> ${esc(x.subject || "(제목 없음)")} ${x.gone ? '<span class="muted">Gmail 에서 이미 지워져 되살리지 못했습니다</span>' : x.rv ? '<span class="muted">되살리는 중 (10분 안)</span>' : `<button class="btn sm" type="button" data-mlrv="${esc(x.tid)}">되살리기</button>`}</li>`).join(""); }
   const box = $("#mlReq"); box.textContent = "";
   if (q.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = (q.length > 1 ? "요청이 여러 개입니다. " : "") + "구글 앱스 스크립트 실행 기록에 나온 확인 번호와 같을 때만 허용해 주세요. 다르면 거절해 주세요." + (j.on ? " 허용하면 지금 연결은 끊기고 새 연결로 바뀝니다." : ""); box.append(p); }
   q.forEach((x) => { const d = document.createElement("div"); d.className = "row"; d.style.marginBottom = "8px"; const b = document.createElement("b"); b.style.cssText = "font-size:22px;letter-spacing:.06em"; b.textContent = x.code.slice(0, 3) + " " + x.code.slice(3);
@@ -1577,7 +1580,7 @@ $("#mlCopy").addEventListener("click", async () => { const r = await fetch("/adm
   if (!t.startsWith("//")) { $("#mlMsg").textContent = "불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요."; return; }
   $("#mlCode").hidden = false; $("#mlCode").value = t; let ok = true; try { await navigator.clipboard.writeText(t); } catch { ok = false; $("#mlCode").select(); }
   $("#mlMsg").textContent = ok ? "복사했습니다. 구글 앱스 스크립트에 붙여넣어 주세요." : "아래 글을 모두 복사해 주세요."; });
-$("#mlDropL").addEventListener("click", (e) => { const t = e.target.dataset.mlrv; if (t) mlAct({ op: "revive", tid: t }, "10분 안에 문의함에 들어옵니다."); });
+["#mlDropL", "#mlSpamL"].forEach((s) => $(s).addEventListener("click", (e) => { const t = e.target.dataset.mlrv; if (t) mlAct({ op: "revive", tid: t }, "10분 안에 문의함에 들어옵니다."); }));
 $("#mlOff").addEventListener("click", async () => { if (!confirm("메일 문의 자동 등록을 끊을까요? 이미 들어온 문의는 그대로 남습니다.")) return;
   await fetch("/api/admin/mailleads", { method: "DELETE", credentials: "same-origin" }); $("#mlMsg").textContent = "끊었습니다."; mlLoad(); });
 async function lkLoad() { // 3D 문의 접수 알림톡 (사장님만)
