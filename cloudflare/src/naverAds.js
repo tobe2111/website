@@ -103,8 +103,17 @@ const PATHS = { keyword: "/ncc/keywords", adgroup: "/ncc/adgroups", ad: "/ncc/ad
 // 네이버 주소에 들어가는 번호는 정해진 모양만 (리포트에서 온 값이라도 이상한 글자가 주소를 바꾸지 못하게)
 const NAVER_ID = /^(nkw|grp|nad|cmp|ext)-[A-Za-z0-9-]{1,60}$/;
 const badId = () => ({ ok: false, status: 400, error: "네이버 번호 형식이 아닙니다." });
-export const getObject = (env, cid, level, id, opts) => (!NAVER_ID.test(String(id || "")) ? Promise.resolve(badId(id))
-  : naverCall(env, cid, "GET", `${PATHS[level]}/${id}`, opts));
+// 답이 비었거나 다른 것의 답이면 '못 읽음'으로. 예전엔 빈 답을 읽은 것으로 보고 '이미 되돌려져 있음' · '사람이 바꿨음'이라고 적어,
+// 낮춘 입찰가나 끈 키워드를 영영 되돌리지 않을 수 있었음 (12-30, 깨진 답을 섞은 시험에서 발견)
+const ID_KEY = { keyword: "nccKeywordId", adgroup: "nccAdgroupId", ad: "nccAdId", campaign: "nccCampaignId", extension: "nccAdExtensionId" };
+export async function getObject(env, cid, level, id, opts) {
+  if (!NAVER_ID.test(String(id || ""))) return badId(id);
+  const r = await naverCall(env, cid, "GET", `${PATHS[level]}/${id}`, opts);
+  const d = r && r.data, got = d && d[ID_KEY[level]];
+  if (r && r.ok && (!d || typeof d !== "object" || Array.isArray(d) || !Object.keys(d).length || (got && String(got) !== String(id))))
+    return { ok: false, status: 502, error: "네이버가 알아볼 수 없는 답을 보냈습니다. 잠시 뒤 다시 해 주세요." };
+  return r;
+}
 
 // 고친 객체를 보낸다. 키워드는 배열로 모아 /ncc/keywords, 그 밖은 /…/{id} 에 객체 그대로.
 export function putObject(env, cid, level, obj, field, opts = {}) {

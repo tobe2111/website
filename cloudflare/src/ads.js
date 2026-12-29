@@ -3715,8 +3715,9 @@ export let READBACK_RETRY_MS = 1500;
 export function setReadbackRetryMs(ms) { READBACK_RETRY_MS = ms; }   // 시험용
 export function fieldValue(obj, field, weightKey) {
   if (!obj) return undefined;
-  return field === "budget" ? Number(obj.dailyBudget) : field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
-    : field === "networkBidWeight" ? Number(obj[weightKey]) : field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
+  if (field === "userLock") return obj.userLock === true || obj.userLock === 1 ? 1 : 0;
+  const v = field === "budget" ? obj.dailyBudget : field === "networkBidWeight" ? obj[weightKey] : field === "adAttr" ? obj.adAttr && obj.adAttr.bidAmt : obj.bidAmt;
+  return v == null || !Number.isFinite(Number(v)) ? undefined : Number(v);      // 값이 빠진 답은 '못 읽음' (예전엔 NaN 이라 '다른 곳에서 바꿈'으로 보였음)
 }
 // 응답을 못 받았거나(0) 네이버 서버 오류(5xx): 실제로는 됐을 수도, 안 됐을 수도 있음
 const noAnswer = (r) => !r.ok && !(Number(r.status) > 0 && Number(r.status) < 500);
@@ -3790,6 +3791,7 @@ export async function driftCheck(env, db, client, opts = {}) {
     const got = await getObject(env, client.customer_id, ap.level, ap.field === "networkBidWeight" ? ap.objId : a.item_id, opts).catch(() => null);
     if (!got || !got.ok || !got.data) continue;
     const live = fieldValue(got.data, ap.field, ap.weightKey);
+    if (live === undefined) continue;
     if (String(live) === String(ap.afterValue)) continue;
     await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, drift: live, driftAt: new Date().toISOString() }), a.id).catch(() => {});
     out.push({ name: a.item_name, live, expected: ap.afterValue });
@@ -3833,6 +3835,21 @@ async function applyLogged(db, client, logArgs, doPut, verify = null) {
   }
   return r;
 }
+// 되돌린 뒤에도 다시 읽음. 예전엔 네이버가 '됐다'고만 하고 저장하지 않으면 되돌린 것으로 적혀, 낮춘 입찰가 · 꺼야 할 시험 키워드가
+// 아무도 모르게 그대로 남았음 (12-30, 거짓 성공을 섞은 시험에서 발견). 바꿨던 값이 그대로 보일 때만 true (못 읽으면 예전처럼 성공으로)
+const UNDO_IGNORED = "네이버가 '되돌렸다'고 답했지만 다시 읽어 보니 값이 그대로입니다. 되돌린 것으로 적지 않았습니다. 잠시 뒤 다시 해 주세요.";
+async function undoIgnored(env, cid, ap, objId, target, groupBid, opts) {
+  const same = async () => {
+    const g = await getObject(env, cid, ap.level, objId, opts).catch(() => null);
+    if (!g || !g.ok || !g.data) return null;      // 못 읽음
+    if (ap.created) return g.data.userLock === false || g.data.userLock === 0;
+    if (groupBid) { const f = ap.field === "adAttr" ? g.data.adAttr && g.data.adAttr.useGroupBidAmt : g.data.useGroupBidAmt; return f === false || f === 0; }
+    return String(ap.afterValue) !== String(target) && String(fieldValue(g.data, ap.field, ap.weightKey)) === String(ap.afterValue);
+  };
+  if ((await same()) === false) return false;
+  await new Promise((res) => setTimeout(res, READBACK_RETRY_MS));      // 네이버 반영이 늦을 수 있어 잠깐 뒤 (못 읽었어도) 한 번 더
+  return (await same()) === true;
+}
 // 같은 항목에 연달아 적용한 조치들을 첫 조치 전 값으로 한 번에 되돌린다 (지금 값이 마지막 조치의 결과일 때만)
 async function undoChain(env, db, client, chain, opts = {}) {
   if (chain.length === 1) return undoAction(env, db, client, chain[0].id, opts);
@@ -3843,8 +3860,8 @@ async function undoChain(env, db, client, chain, opts = {}) {
   const got = await getObject(env, client.customer_id, last.level, last.field === "networkBidWeight" ? last.objId : chain[0].item_id, opts);
   if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
   const obj = got.data;
-  const live = last.field === "budget" ? Number(obj.dailyBudget) : last.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
-    : last.field === "networkBidWeight" ? Number(obj[last.weightKey]) : last.field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
+  const live = fieldValue(obj, last.field, last.weightKey);
+  if (live === undefined) return { error: "네이버에서 지금 값을 읽지 못했습니다." };
   if (String(live) !== String(last.afterValue)) return { error: `네이버의 지금 값(${live})이 마지막으로 적용한 값(${last.afterValue})과 달라 되돌리지 않습니다.` };
   const modified = last.field === "budget" ? { ...obj, dailyBudget: first.beforeValue } : last.field === "userLock" ? { ...obj, userLock: Number(first.beforeValue) ? 1 : 0 }
     : last.field === "networkBidWeight" ? { ...obj, [last.weightKey]: first.beforeValue }
@@ -3853,7 +3870,8 @@ async function undoChain(env, db, client, chain, opts = {}) {
   const at = new Date().toISOString();
   for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);   // 표시 먼저 (위와 같은 이유)
   const r = await putObject(env, client.customer_id, last.level, modified, last.field, opts);
-  if (!r.ok) { for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
+  const ignored = r.ok && await undoIgnored(env, client.customer_id, last, last.field === "networkBidWeight" ? last.objId : chain[0].item_id, first.beforeValue, !!first.groupBid, opts);
+  if (!r.ok || ignored) { for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: ignored ? UNDO_IGNORED : r.error }; }
   return { ok: true };
 }
 
@@ -3893,8 +3911,8 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   const obj = got.data;
   // 지금 값이 우리가 바꾼 값 그대로일 때만 되돌림 (그 사이 사람이 광고시스템에서 바꿨으면 덮어쓰지 않음)
   if (!ap.created) {
-    const live = ap.field === "budget" ? Number(obj.dailyBudget) : ap.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
-      : ap.field === "networkBidWeight" ? Number(obj[ap.weightKey]) : ap.field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
+    const live = fieldValue(obj, ap.field, ap.weightKey);
+    if (live === undefined) return { error: "네이버에서 지금 값을 읽지 못했습니다." };
     // 이미 원래 값: 앞서 되돌릴 때 네이버는 바뀌었는데 응답만 끊긴 것(또는 사람이 먼저 되돌림). 되돌린 것으로 적음.
     // 예전엔 '다른 곳에서 바꿈'으로 보고 기록이 실제와 어긋난 채 남아, 그 키워드를 28일 동안 손대지 않았음 (12-29, 섞어 돌리기 시험에서 발견)
     const follows = ap.field === "adAttr" ? !!(obj.adAttr && obj.adAttr.useGroupBidAmt) : ap.level === "keyword" && ap.field === "bidAmt" && !!obj.useGroupBidAmt;
@@ -3914,6 +3932,10 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
   const r = await putObject(env, client.customer_id, ap.level, modified, ap.field, opts);
   if (!r.ok) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
+  if (await undoIgnored(env, client.customer_id, ap, objId, ap.beforeValue, !!ap.groupBid, opts)) {
+    await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {});
+    return { error: UNDO_IGNORED, mismatch: true };
+  }
   await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, undoStatus: r.status, ...(opts.undoBy ? { undoBy: opts.undoBy } : {}) }), a.id).catch(() => {});
   return { ok: true };
 }

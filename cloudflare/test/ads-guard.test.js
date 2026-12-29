@@ -1377,6 +1377,48 @@ test("예산 옮기기(매일 · 총액 그대로): 손해 캠페인 예산을 �
   }
 });
 
+test("되돌리기도 다시 읽기: 거짓 성공 · 깨진 답이면 되돌린 것으로 적지 않고 다음에 이어서 · 늦은 반영은 성공", async () => {
+  A.setReadbackRetryMs(0);
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], settings: { step: 0.2, marginConfirmed: true }, period: { days: 28 }, totals: { cost: 100000 },
+    items: [{ id: "nkw-u1", name: "가짜 키워드", verdict: "감액", cost: 28000, clk: 50, profit: -10, bid: 1000 }] };
+  let n = 5220;
+  const start = async () => {
+    const id = String(n++);
+    await A.syncClients(env.DB, [{ id, name: "되돌림" + id }]);
+    await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id=?", id);
+    await A.saveReport(env.DB, id, rep, JSON.stringify(rep));
+    const store = { "nkw-u1": { nccKeywordId: "nkw-u1", bidAmt: 1000, useGroupBidAmt: false } }, m = naverMock(store), c = await A.getClient(env.DB, id);
+    const r = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-u1", op: "bid_down", expected: "800" }, rep, { fetchImpl: m.fn, by: "auto", tag: "runaway" });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id=?", new Date(Date.now() - 86400000).toISOString(), id);
+    return { store, m, c, day: (fn) => A.runawayRestore(envKeys, env.DB, c, { fetchImpl: fn, by: "auto" }, new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) };
+  };
+  // 1) '됐다'고만 하고 저장하지 않음 → 실패로 남기고 다음 날 되돌림
+  let t = await start();
+  const lie = await t.day(async (u, i) => (i && i.method === "PUT" ? new Response(i.body, { status: 200 }) : t.m.fn(u, i)));
+  assert.match(lie[0].reason, /값이 그대로/);
+  assert.equal((await t.day(t.m.fn))[0].ok, true);
+  assert.equal(t.store["nkw-u1"].bidAmt, 1000);
+  // 2) 빈 답 · 값이 빠진 답 → '사람이 바꿈'으로 보고 포기하지 않음
+  for (const body of ["{}", "[]", '{"nccKeywordId":"nkw-u1","bidAmt":null}', '{"nccKeywordId":"nkw-other","bidAmt":1000}']) {
+    t = await start();
+    const odd = await t.day(async (u, i) => (i && i.method === "PUT" ? t.m.fn(u, i) : new Response(body, { status: 200 })));
+    assert.equal(odd[0].ok, false, body);
+    assert.equal(t.store["nkw-u1"].bidAmt, 800);
+    assert.equal((await t.day(t.m.fn))[0].ok, true, body);
+    assert.equal(t.store["nkw-u1"].bidAmt, 1000);
+  }
+  // 3) 반영이 조금 늦음 → 성공
+  t = await start();
+  let puts = 0, reads = 0;
+  const late = await t.day(async (u, i) => {
+    if (i && i.method === "PUT") puts++;
+    else if (puts && !reads++) return new Response(JSON.stringify({ nccKeywordId: "nkw-u1", bidAmt: 800, useGroupBidAmt: false }), { status: 200 });
+    return t.m.fn(u, i);
+  });
+  assert.equal(late[0].ok, true, JSON.stringify(late));
+});
+
 test("바꾼 뒤 다시 읽기: 네이버가 '성공'이라 했는데 값이 그대로면 실패로 · 그 종류 자동 조치 7일 쉼 / 아침 점검: 기록과 다른 값 알림", async () => {
   await A.syncClients(env.DB, [{ id: "5203", name: "다시읽기" }]);
   await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5203'");
