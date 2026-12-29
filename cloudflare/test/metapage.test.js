@@ -52,7 +52,7 @@ test("메타 화면: 로그인 · 계정 추가 · 리포트 검사 · 자동 �
   assert.match(msgOf(await post("/super/meta/account", { account_id: "abc" })), /err=1/);
   assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_1234567", name: "가게", margin: "40", managed: "1", vat: "1" })), /err=1/);
   const api = await (await f("/ads/api/meta/accounts", { headers: { authorization: `Bearer ${token}` } })).json();
-  assert.deepEqual(api.accounts, [{ accountId: "1234567", name: "가게", managed: true, reportAt: "", settings: { margin: 40, marginConfirmed: true, organic: 0, minClicks: 30, vat: true, leadValue: 0, basis: "click" } }]);
+  assert.deepEqual(api.accounts, [{ accountId: "1234567", name: "가게", managed: true, month: "", reportAt: "", settings: { margin: 40, marginConfirmed: true, organic: 0, minClicks: 30, vat: true, leadValue: 0, basis: "click" } }]);
   assert.equal((await f("/ads/api/meta/accounts")).status, 401);
   assert.equal((await put("9999999", REPORT())).status, 404);
   assert.equal((await put("1234567", { ...REPORT(), channel: "google" })).status, 400);
@@ -495,4 +495,45 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
   assert.match((await M.weeklyMail(db, await acct(), REPORT())).html, /안전 기준 안에서 자동으로/);
   await post(`/super/meta/account/${ID}/delete`, {});
   assert.equal(await M.autoState(db, ID), null);
+});
+
+test("전문가 진단 · 월간 보고서: 올리기 → 콘솔 → 인쇄 화면, 마진율을 모르면 이익은 없음", async () => {
+  const ID = "8880002", { db } = { db: env.DB };
+  const form = { account_id: ID, name: "보고서가게", margin: "40", min_clicks: "30", vat: "1", managed: "1", basis: "click", organic: "0", lead_value: "0", memo: "" };
+  await post("/super/meta/account", form);
+  const todo = { type: "quality", title: "경쟁 광고보다 약한 소재: <b>소재A</b>", why: "등급이 낮습니다", how: "첫 장면을 바꿔 보세요" };
+  const place = [{ name: "인스타그램 릴스", cost: 300000, share: 0.6, clk: 500, results: 20, cpr: 15000 }];
+  assert.equal((await put(ID, { ...REPORT(), diagnosis: { kind: "sale", todo: [todo], place, people: [], placeNote: "인스타그램 릴스에서 60%가 나왔습니다." } })).status, 200);
+  const month = { channel: "meta", month: "2026-11", mode: "profit", kind: "sale", period: { since: "2026-11-01", until: "2026-11-30", days: 30 }, settings: { marginConfirmed: true },
+    totals: { cost: 300000, clk: 900, sales: 1200000, buyCost: 300000, conv: 24, realRoas: 4, profit: 180000, leads: 0 }, prevMonth: { month: "2026-10", days: 31, cost: 310000, clk: 930, sales: 1240000, realRoas: 4, profit: 100000 },
+    daily: [{ date: "2026-11-01", cost: 10000, sales: 40000, profit: 6000 }], good: [{ name: "후기 영상", adgroup: "세트", cost: 200000, clk: 600, sales: 1000000, realRoas: 5 }], weak: [],
+    place, people: [], summary: ["한 달 동안 잘 됐습니다."], next: [todo], generatedAt: new Date().toISOString() };
+  const putM = (id, ym, v) => f(`/ads/api/meta/reports/${id}/monthly/${ym}`, { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(v) });
+  assert.equal((await putM(ID, "2026-13", month)).status, 400);
+  assert.equal((await putM(ID, "2026-10", month)).status, 400, "달이 서로 다르면 받지 않음");
+  assert.equal((await putM("9999999", "2026-11", month)).status, 404);
+  assert.equal((await f(`/ads/api/meta/reports/${ID}/monthly/2026-11`, { method: "PUT", body: "{}" })).status, 401);
+  assert.equal((await putM(ID, "2026-11", month)).status, 200);
+  const have = async () => (await (await f("/ads/api/meta/accounts", { headers: { authorization: `Bearer ${token}` } })).json()).accounts.find((a) => a.accountId === ID).month;
+  assert.equal(await have(), "2026-11");
+  const con = await (await f("/super/meta", { headers: { cookie: jar } })).text();
+  assert.match(con, /전문가 진단/); assert.match(con, /인스타그램 릴스에서 60%/); assert.match(con, new RegExp(`/super/meta/${ID}/month/2026-11`));
+  assert.doesNotMatch(con, /<b>소재A<\/b>/, "소재 이름의 태그는 그대로 나가지 않음");
+  await D.run(db, "INSERT INTO meta_actions (account_id, kind, level, name, before_v, after_v, done_at) VALUES (?,?,?,?,?,?,?)", ID, "budget", "adset", "11월세트", "10000", "12000", "2026-11-10T01:00:00.000Z");
+  await D.run(db, "INSERT INTO meta_actions (account_id, kind, level, name, before_v, after_v, done_at) VALUES (?,?,?,?,?,?,?)", ID, "budget", "adset", "12월세트", "10000", "12000", "2026-11-30T16:00:00.000Z");
+  const get = () => f(`/super/meta/${ID}/month/2026-11`, { headers: { cookie: jar } });
+  let page = await (await get()).text();
+  assert.match(page, /2026년 11월 메타 광고 결산/); assert.match(page, /남은 돈/); assert.match(page, /180,000원/); assert.match(page, /후기 영상/);
+  assert.match(page, /11월세트/); assert.doesNotMatch(page, /12월세트/, "한국 시각으로 다음 달에 바꾼 것은 빠짐");
+  assert.doesNotMatch(page, /마진율?\s*40|40%/);
+  assert.match(page, /지난달과 같음/, "하루 평균 광고비가 같으면 일수가 달라도 같음");
+  assert.notEqual((await f(`/super/meta/${ID}/month/2026-11`)).status, 200, "로그인 없이는 못 봄");
+  await D.run(db, "UPDATE meta_monthly SET updated_at='2026-12-01 00:00:00' WHERE account_id=?", ID);
+  await post("/super/meta/account", { ...form, margin: "" });
+  assert.equal(await have(), "", "설정을 고치면 다음 아침 다시 만들게");
+  page = await (await get()).text();
+  assert.doesNotMatch(page, /남은 돈|180,000원/, "마진율을 모르면 이익을 말하지 않음");
+  assert.match(msgOf(await f(`/super/meta/${ID}/month/2026-09`, { headers: { cookie: jar } })), /아직 없습니다/);
+  await post(`/super/meta/account/${ID}/delete`, {});
+  assert.equal(await M.getMonth(db, ID, "2026-11"), null);
 });
