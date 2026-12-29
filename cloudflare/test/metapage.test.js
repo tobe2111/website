@@ -362,15 +362,17 @@ test("메타 연결 확인: 토큰 · 권한 · 계정 접근을 읽기만 해�
 test("운영사 첫 화면 할 일에 광고 승인 대기가 함께 뜬다", async () => {
   await M.saveReport(env.DB, "5550001", { ...REPORT(), generatedAt: new Date().toISOString() });
   const h = await (await f("/super", { headers: { cookie: jar } })).text();
-  assert.match(h, /<a href="\/super\/channels" class="super-todo-item"><b>\d+<\/b><span>광고 승인 대기 제안<\/span>/);
+  // 가장 급한 일이면 큰 칸('승인을 기다리는 제안이 N건'), 아니면 '다음 할 일' 줄에 뜬다
+  const pend = (html) => (/<b>(\d+)<\/b><span>광고 승인 대기 제안<\/span>/.exec(html) || /승인을 기다리는 제안이 (\d+)건/.exec(html) || [])[1];
+  assert.ok(Number(pend(h)) > 0, "첫 화면에 승인 대기가 보여야");
   // 10분 동안은 센 값을 다시 쓰고, '모든 매체 한눈에' 를 열면 새로 센다
   const { setSetting } = await import("../src/db.js");
   await setSetting(env.DB, "ads_todo_cache", JSON.stringify({ at: Date.now(), counts: [0, 0, 77, 0] }));
-  assert.match(await (await f("/super", { headers: { cookie: jar } })).text(), /<b>77<\/b><span>광고 승인 대기 제안/);
+  assert.equal(pend(await (await f("/super", { headers: { cookie: jar } })).text()), "77");
   await f("/super/channels", { headers: { cookie: jar } });
-  assert.doesNotMatch(await (await f("/super", { headers: { cookie: jar } })).text(), /<b>77<\/b>/);
+  assert.notEqual(pend(await (await f("/super", { headers: { cookie: jar } })).text()), "77");
   await setSetting(env.DB, "ads_todo_cache", JSON.stringify({ at: Date.now() - 11 * 60000, counts: [0, 0, 77, 0] }));
-  assert.doesNotMatch(await (await f("/super", { headers: { cookie: jar } })).text(), /<b>77<\/b>/, "10분 지나면 새로 셈");
+  assert.notEqual(pend(await (await f("/super", { headers: { cookie: jar } })).text()), "77", "10분 지나면 새로 셈");
 });
 
 test("찾은 광고 계정: 자동 실행이 알려 준 목록에서 골라 추가 · 마진 빈칸은 '모름'이라 이익을 말하지 않음", async () => {

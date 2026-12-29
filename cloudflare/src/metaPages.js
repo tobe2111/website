@@ -7,9 +7,9 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
-import { svgDaily, delta, profitDelta } from "./adsPages.js";
+import { svgDaily, delta, profitDelta, REPORT_CSS } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
-import { prepList, prepBadge } from "./adsNav.js";
+import { prepList, prepBadge, classicSide } from "./adsNav.js";
 
 const HERE = "/super/meta";
 const NOSTORE = { "cache-control": "no-store" };
@@ -227,7 +227,7 @@ export async function superMeta(ctx) {
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
       <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button></div></form></section>` : "";
   const prep = [
-    [!missing.length, "메타 토큰 넣기", `<a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣습니다. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`],
+    [!missing.length, "메타 토큰 넣기", `<a href="/super#s-keys">키와 연결</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣습니다. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`],
     [accounts.length > 0, "광고 계정 추가", found.length ? "아래 '아직 추가하지 않은 광고 계정'에서 고릅니다. 마진율은 나중에 넣어도 됩니다." : missing.length ? "토큰을 넣으면 볼 수 있는 계정을 불러와 골라서 추가합니다." : `<a href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a>에서 골라서 추가합니다.`],
     [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동으로 돌고, 바로 보려면 아래 <b>지금 분석</b>을 누릅니다."],
   ];
@@ -401,7 +401,7 @@ export async function superMetaMonth(ctx) {
   if (!m) return back(`${HERE}#m-${a.account_id}`, "그 달 보고서가 아직 없습니다.", true);
   const acts = await M.monthActions(ctx.db, a.account_id, ym);
   const name = a.name || `act_${a.account_id}`, title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 메타 광고 결산`;
-  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true, head: CSS(),
+  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true, head: REPORT_CSS(),
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, NOSTORE);
 }
 // pub: 고객이 자기 링크로 여는 화면 {back}. 운영사 콘솔로 가는 길과 운영사용 안내를 뺀다
@@ -411,12 +411,12 @@ export function monthBody(a, m, acts, title, pub = null) {
   const n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), days = Number((m.period || {}).days) || 30;
   // 두 달 일수가 다르면 하루 평균으로 견준다 (같은 하루 광고비가 '줄었다'로 보이지 않게)
   const pd = (v, d) => (Number(v) || 0) / (d || 1);
-  const dl = (k, neutral) => (p && p.cost ? delta(pd(t[k], days), pd(p[k], Number(p.days) || days), neutral) : "");
+  const dl = (k, neutral) => (p && p.cost ? delta(pd(t[k], days), pd(p[k], Number(p.days) || days), neutral, Number(p.days) && Number(p.days) !== days ? "하루 " : "") : "");
   const kpi = (k, v, d = "", s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${d}${s ? ` ${esc(s)}` : ""}</span></div>`;
   const cpl = Number(t.cpl) || 0;
   const kpis = [kpi(a.vat ? "광고비 (부가세 포함)" : "광고비", M.won(t.cost), dl("cost", true)), kpi("클릭", `${n(t.clk)}번`, dl("clk"))];
   if (prof) kpis.push(kpi(all ? "광고로 생긴 매출" : "광고를 누르고 산 매출", M.won(t.sales), dl("sales"), `구매 ${n(t.conv)}건`), kpi("매출 ÷ 광고비", t.buyCost ? `${(t.sales / t.buyCost).toFixed(1)}배` : "-", p && p.realRoas ? delta(t.realRoas, p.realRoas) : ""));
-  if (Number(t.leads)) kpis.push(kpi("상담 신청", `${n(t.leads)}건`, dl("leads")), kpi("신청 1건 비용", cpl ? M.won(cpl) : "-", p && p.cpl ? delta(cpl, p.cpl, true) : ""));
+  if (Number(t.leads)) kpis.push(kpi("상담 신청", `${n(t.leads)}건`, dl("leads")), kpi("신청 1건 비용", cpl ? M.won(cpl) : "-", p && p.cpl ? delta(cpl, p.cpl, "low") : ""));
   if (known) kpis.push(kpi("원가 · 광고비 빼고 남은 돈", M.won(t.profit), p && p.cost ? profitDelta(pd(t.profit, days), pd(p.profit, Number(p.days) || days)) : ""));
   const sec = (h, b) => (b ? `<section class="ads-print-sec"><h2 class="ads-h3">${esc(h)}</h2>${b}</section>` : "");
   const adRow = (x) => `<tr><td class="ads-name">${esc(x.name)}<span class="ads-sub2">${esc(x.adgroup || "")}</span></td><td>${M.won(x.cost)}</td><td>${n(x.clk)}</td>
@@ -480,7 +480,7 @@ export async function superMetaCampaigns(ctx) {
     <div class="dash-head"><div><h1 class="dash-title">Meta Ads · Campaigns</h1>
       <p class="dash-sub">${esc(a.name || "Ad account")} · act_${esc(a.account_id)} · 캠페인 목록과 꺼진 캠페인 만들기</p></div></div>
     ${flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok")}
-    <div class="console-grid">${side("meta")}<div class="console-main">
+    <div class="console-grid">${classicSide("meta")}<div class="console-main">
       <section class="panel"><h2 class="panel-title">Create a paused campaign</h2>
         <p class="panel-hint">The new campaign is always created in the <b>PAUSED</b> state, with no budget, ad sets or ads, so it cannot spend money. A person reviews it and turns it on in Ads Manager. 언제나 꺼진 상태로 만들어 돈이 나가지 않습니다.</p>
         <form method="post" action="${base}" class="ads-form">${hidden(ctx.csrf)}
@@ -495,7 +495,7 @@ export async function superMetaCampaigns(ctx) {
       ${adPanels(a, setup, freshAd, base, ctx.csrf)}
       <a class="btn btn-ghost btn-sm" href="${HERE}#m-${esc(a.account_id)}">Back · 돌아가기</a>
     </div></div></div></section>`;
-  return html(layout({ title: "Meta Ads · Campaigns", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
+  return html(layout({ title: "Meta Ads · Campaigns", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS(), classic: true }), 200, NOSTORE);
 }
 function adPanels(a, setup, fresh, base, csrf) {
   if (setup.error) return `<section class="panel"><h2 class="panel-title">Ads</h2><p class="empty">${esc(setup.error)}</p></section>`;
@@ -574,7 +574,7 @@ export async function superMetaLeads(ctx) {
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">Meta Ads · Leads</h1>
       <p class="dash-sub">Lead form submissions from Facebook Pages · 상담 신청자 확인</p></div></div>
-    <div class="console-grid">${side("meta")}<div class="console-main">
+    <div class="console-grid">${classicSide("meta")}<div class="console-main">
       <section class="panel"><h2 class="panel-title">Page</h2>
         <p class="panel-hint">Pages that our access token manages. Lead details are shown here only for the client's staff to call back. They are not stored or logged by this console. 화면에만 보이고 저장하지 않습니다.</p>
         ${r.pages && r.pages.length ? `<form method="get" action="${HERE}/leads" class="ads-form"><label>Facebook Page <select name="page">${pageOpts}</select></label>
@@ -587,5 +587,5 @@ export async function superMetaLeads(ctx) {
       ${r.error ? `<p class="empty">${esc(r.error)}</p>` : ""}
       <a class="btn btn-ghost btn-sm" href="${HERE}">Back · 돌아가기</a>
     </div></div></div></section>`;
-  return html(layout({ title: "Meta Ads · Leads", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
+  return html(layout({ title: "Meta Ads · Leads", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS(), classic: true }), 200, NOSTORE);
 }

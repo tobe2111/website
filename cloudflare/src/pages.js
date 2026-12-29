@@ -1,5 +1,6 @@
 // 공개/인증 페이지 핸들러 (async). ctx = { env, db, assoc, base, user, url, query, csrf, params }
-import { toolLinks } from "./adsNav.js";
+import { consoleSide as superMenu } from "./adsNav.js";
+import { connections, todayTab, keysTab } from "./consoleHome.js";
 import * as D from "./db.js";
 import { esc, cap, clip, openBadge, openNow, hoursLine, shortAddr, fmtBytes, kstStamp, kstDate, prettyPath, prettyDomain, safeNext, parseCookies, decomposeHours, orgShortName } from "./util.js";
 import { parseMemberRoster, markExisting, guessPrefix, describeColumns, IMPORT_MAX, mapCategory } from "./roster.js";
@@ -6466,17 +6467,6 @@ export async function verifyPage(ctx) {
 // 조직 하나에 대한 일이 여섯 탭에 흩어져 있었다, 주소는 조직 탭, 크레딧은 정산 탭,
 // 사용량은 또 다른 탭. 고객사 한 곳을 손보려면 화면을 세 번 갈아타야 했다.
 // 여기서는 그 조직에 대한 모든 것을 한 화면에 모은다. 고쳐도 이 화면에 남는다.
-// 운영사 콘솔 왼쪽 차림표. 고객사 목록과 고객사 상세가 같은 것을 써야 한다,
-// 상세로 들어갔을 때만 차림표가 사라지면 거기서 다른 메뉴로 갈 길이 없다.
-// 광고 관리(네이버 · 구글 · 메타)도 어드민 첫 화면 차림표에서 바로 가게. 광고 화면들의 차림표(adsNav.js)와 같은 순서.
-const ADS_LINKS = [["/super/channels", "모든 매체 한눈에"], ["/super/ads", "네이버 광고"], ["/super/gads", "구글 광고"], ["/super/meta", "메타 광고"], ["/super/track", "구매 추적 점검"]]
-  .map(([h, l]) => `<a href="${h}">${l}</a>`).join("");
-function superSide(tabs, { linkBase = "" } = {}) {
-  return `<aside class="console-side"><nav id="superNav">${tabs.map(([id, label, badge]) =>
-    `<a href="${linkBase}#s-${id}"${linkBase ? "" : ` data-tab="${id}"`}>${esc(label)}${badge ? `<span class="side-badge">${badge}</span>` : ""}</a>`).join("")}
-    <span class="side-sep" aria-hidden="true"></span><span class="side-label">광고</span>${ADS_LINKS}${toolLinks()}</nav></aside>`;
-}
-
 // 개설·복제 양쪽에서 쓰는 연락처 칸. 셋 다 선택 입력이지만 **개설 화면에서 받아 두는 것**이 중요하다,
 // 시작 공지의 "사무실(02-...)로 연락 주세요" 문장이 이 번호를 그대로 인용하고, 바닥글·지도·동의서
 // 안내문도 여기서 값을 가져간다. 나중에 설정 화면에서 채우면 이미 게시된 공지에는 번호가 없는 채로 남는다.
@@ -6530,8 +6520,8 @@ export async function superOrg(ctx) {
         <a href="/t/${esc(a.slug)}/admin" class="btn btn-primary btn-sm">관리 화면 열기</a>
         <a href="/t/${esc(a.slug)}" target="_blank" class="btn btn-ghost btn-sm">고객이 보는 화면</a></div></div>
     ${flashOf(query)}
-    <div class="console-grid">${superSide([["home", "고객사"], ["sales", "영업"], ["money", "알림톡·정산"], ["settings", "설정·보안"]], { linkBase: "/super" })}
-    <div class="console-main">
+    <div class="console-grid">${superMenu("home")}
+    <div class="console-main nx-org">
     <div class="stat-cards">
       ${stat(use.members, "회원", "명")}
       ${stat(use.media_count, "사진", `${fmtBytes(use.storage)}`)}
@@ -6629,6 +6619,19 @@ export async function superOrg(ctx) {
   return html(layout({ title: `${a.name} · 고객사`, console: "super", user, body, csrf }));
 }
 
+// 빠른 찾기(console.js)가 여는 이름 목록: 고객사와 광고주의 이름과 그 화면 주소만. 운영사 로그인이 있어야 열린다.
+export async function superFind(ctx) {
+  const { db } = ctx;
+  const [orgs, ads, gads, meta] = await Promise.all([D.listAllAssociations(db).catch(() => []),
+    import("./ads.js").then((A) => A.listClients(db)).catch(() => []), import("./googleAds.js").then((G) => G.listAccounts(db)).catch(() => []),
+    import("./metaAds.js").then((M) => M.listAccounts(db)).catch(() => [])]);
+  const items = [...orgs.map((a) => ({ t: a.name, h: `/super/org/${a.id}`, k: "고객사" })),
+    ...ads.map((c) => ({ t: c.name || c.naver_name, h: `/super/ads#c-${c.customer_id}`, k: "네이버 광고" })),
+    ...gads.map((a) => ({ t: a.name, h: `/super/gads#g-${String(a.customer_id).replace(/\D/g, "")}`, k: "구글 광고" })),
+    ...meta.map((a) => ({ t: a.name, h: `/super/meta#m-${a.account_id}`, k: "메타 광고" }))].filter((x) => x.t).slice(0, 1000);
+  return new Response(JSON.stringify({ items }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+}
+
 export async function superConsole(ctx) {
   const { db, env, user, query, csrf } = ctx;
   // 서로 상관없는 조회는 한꺼번에 띄워 두고, 쓰는 자리에서 받는다(차례로 기다리면 조회 수만큼 느려짐).
@@ -6684,23 +6687,9 @@ export async function superConsole(ctx) {
         <p>${esc(u.name || "")} · 생성 ${esc(kstDate(u.created_at))}</p></div></li>`).join("")}</ul>
     ${supers.some((u) => !u.totp_enabled) ? `<p class="panel-hint">이 계정 하나가 뚫리면 <b>모든 고객사</b>의 데이터가 열립니다. <a href="/account">계정 설정</a>에서 2단계 인증을 켜 두시길 권합니다.</p>` : ""}</section>`;
   const keyRows = await Promise.all(STORED_KEYS.map(async (k) => [...k, await storedKeyHint(db, k[0]).catch(() => "")]));
-  const wiredPanel = `<details class="panel panel-fold" id="keys"><summary class="panel-title">있으면 좋은 것 <span class="badge ${wired.every((w) => w[1]) ? "badge-ok" : "badge-muted"}">${wired.filter((w) => w[1]).length}/${wired.length} 켜짐</span></summary>
-    <p class="panel-hint">모두 선택 사항입니다. 꺼져 있어도 사이트는 정상 동작합니다. <b>지도·카카오 로그인·토스 결제 열쇠는 아래 칸에 붙여넣으면 바로 켜집니다.</b>
+  const wiredPanel = `<details class="panel panel-fold"><summary class="panel-title">있으면 좋은 것 <span class="badge ${wired.every((w) => w[1]) ? "badge-ok" : "badge-muted"}">${wired.filter((w) => w[1]).length}/${wired.length} 켜짐</span></summary>
+    <p class="panel-hint">모두 선택 사항입니다. 꺼져 있어도 사이트는 정상 동작합니다. <b>열쇠는 <a href="#s-keys" data-goto="keys">키와 연결</a> 에서 붙여넣습니다.</b>
       그 밖의 값은 <b>Workers &amp; Pages → 이 워커 → Settings → Variables</b> 에서 넣습니다.</p>
-    <form method="post" action="/super/keys" class="stack-form compact key-form" data-once>
-      <input type="hidden" name="_csrf" value="${esc(csrf)}" />
-      ${keyRows.map(([name, label, , help, hint]) => `<label>${esc(label)} ${hint ? `<span class="badge badge-ok">저장됨 ${esc(hint)}</span>` : (String(env[name] || "").trim() ? `<span class="badge badge-ok">워커 Secret</span>` : "")}
-        <input type="text" name="${name}" placeholder="${hint ? "바꾸려면 새 값을 붙여넣으세요" : "붙여넣기"}" autocomplete="off" spellcheck="false" />
-        <small>${esc(help)}</small></label>`).join("")}
-      <div class="finish-acts"><button class="btn btn-outline btn-sm">열쇠 저장</button>
-        <span class="panel-hint">빈 칸은 그대로 둡니다 (지우지 않음). 카카오 열쇠는 저장 전에 카카오에 한 번 물어봅니다.</span></div>
-    </form>
-    ${keyRows.some((k) => k[4]) ? `<details class="key-clear-box"><summary class="panel-hint">저장된 열쇠 지우기</summary>
-      <p class="panel-hint">지우면 그 기능이 바로 꺼집니다. 하나씩, 확인을 거쳐 지웁니다.</p>
-      ${keyRows.filter((k) => k[4]).map(([name, label, , , hint]) => `<form method="post" action="/super/keys" class="inline-form" data-confirm="${esc(label)} (${esc(hint)}…)을 지울까요? 지우면 그 기능이 바로 꺼지고, 다시 쓰려면 원래 값을 새로 붙여넣어야 합니다.">
-        <input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="clear_${name}" value="1" />
-        <button class="btn btn-ghost btn-xs">${esc(label)} 지우기</button></form>`).join(" ")}
-    </details>` : ""}
     <ul class="wire-list">${wired.map(([label, on, keys, help]) => `<li class="${on ? "is-on" : ""}">
       <span class="wire-dot" aria-hidden="true"></span>
       <div><b>${esc(label)}</b> <span class="badge ${on ? "badge-ok" : "badge-muted"}">${on ? "켜짐" : "안 켜짐"}</span>
@@ -7132,60 +7121,68 @@ export async function superConsole(ctx) {
 
   // 콘솔이 한 화면에 14개 패널로 쏟아지던 것을 5개 묶음으로 나눈다.
   // 왼쪽에서 하나를 고르면 그것만 보인다(JS 꺼져 있으면 전부 보이는 문서로 폴백).
+  // '지금 할 일'은 맨 앞 하나를 크게, 나머지는 줄로 보여 준다(consoleHome.js). 그래서 배열 순서가 곧 급한 순서다.
+  let adsHome = null;
+  const adsCounts = await soft("광고 할 일", async () => {
+    // 광고주마다 리포트를 읽어 세므로, 가장 자주 여는 이 화면에서는 10분 동안 셈을 재사용한다(D1 읽기 · 응답 시간).
+    // 정확한 최신 목록은 '모든 매체 한눈에' 가 매번 새로 센다.
+    const KEY = "ads_todo_cache", C = await import("./channelsPage.js");
+    let cached = null;
+    try { cached = JSON.parse((await D.getSetting(db, KEY)) || "null"); } catch {}
+    if (cached && Date.now() - Number(cached.at) < 10 * 60000 && Array.isArray(cached.counts) && cached.counts.length === C.TODO_LABELS.length) {
+      adsHome = cached.home || null;
+      return cached.counts;
+    }
+    const rows = await C.channelRows(db), counts = C.todoCounts(rows);
+    adsHome = C.homeSummary(rows);
+    await D.setSetting(db, KEY, JSON.stringify({ at: Date.now(), counts, home: adsHome })).catch(() => {});
+    return counts;
+  }, []);
+  const [watchMeta, watchGads, connNaver, chatN] = await soft("연결 상태", async () => {
+    const [G, M, A, C] = await Promise.all([import("./googleAds.js"), import("./metaAds.js"), import("./ads.js"), import("./chat.js")]);
+    return Promise.all([D.getSetting(db, M.META_WATCH_KEY), D.getSetting(db, G.GADS_WATCH_KEY), D.getSetting(db, A.CONNCHECK_KEY), C.counts(db)]);
+  }, []);
+  const conn = connections(env, { meta: watchMeta, gads: watchGads, naver: connNaver });
+  const chatOpen = (chatN && chatN.open) || 0;
+  const [adStop, adWorse, adPend, adLoss] = adsCounts.map((n) => Number(n) || 0);
+  const CH = "/super/channels";
   const todo = [
-    pendCredits.length ? { n: pendCredits.length, label: "충전 승인 대기", tab: "money" } : null,
-    dueSoon ? { n: dueSoon, label: "오늘 연락할 영업", tab: "sales" } : null,
-    // 광고(네이버 · 구글 · 메타): 자세한 목록은 '모든 매체 한눈에' 맨 위 '오늘 할 일'
-    ...(await soft("광고 할 일", async () => {
-      // 광고주마다 리포트를 읽어 세므로, 가장 자주 여는 이 화면에서는 10분 동안 셈을 재사용한다(D1 읽기 · 응답 시간).
-      // 정확한 최신 목록은 '모든 매체 한눈에' 가 매번 새로 센다.
-      const KEY = "ads_todo_cache", C = await import("./channelsPage.js");
-      let cached = null;
-      try { cached = JSON.parse((await D.getSetting(db, KEY)) || "null"); } catch {}
-      let counts = cached && Date.now() - Number(cached.at) < 10 * 60000 && Array.isArray(cached.counts) && cached.counts.length === C.TODO_LABELS.length ? cached.counts : null;
-      if (!counts) {
-        counts = C.todoCounts(await C.channelRows(db));
-        await D.setSetting(db, KEY, JSON.stringify({ at: Date.now(), counts })).catch(() => {});
-      }
-      return C.TODO_LABELS
-        .map((label, i) => ({ n: Number(counts[i]) || 0, label, href: "/super/channels" })).filter((t) => t.n > 0);
-    }, [])),
+    ...conn.filter((c) => c.problem && ["meta", "gads", "nads"].includes(c.id)).map((c) => ({ n: 1, label: `${c.name} 연결 확인`, big: `${c.name} 연결을 확인해 주세요`, why: c.problem, btn: "키와 연결 열기", href: `#k-${c.id}` })),
+    adStop ? { n: adStop, label: "광고 멈춤 · 충전 필요", big: `광고 ${adStop}곳이 멈췄거나 곧 멈춰요`, why: "일부러 끈 것인지, 충전이 필요한지 먼저 봐 주세요.", btn: "어디인지 보기", href: CH } : null,
+    chatOpen ? { n: chatOpen, label: "답변할 상담", big: `상담 ${chatOpen}건이 답을 기다려요`, why: "손님이 남긴 문의예요. 열면 대화가 그대로 보여요.", btn: "답하러 가기", href: "/super/chat" } : null,
+    pendCredits.length ? { n: pendCredits.length, label: "충전 승인 대기", big: `충전 신청 ${pendCredits.length}건을 확인해 주세요`, why: "입금을 확인하고 승인하면 바로 충전돼요.", btn: "신청 보기", href: "#s-money" } : null,
+    dueSoon ? { n: dueSoon, label: "오늘 연락할 영업", big: `오늘 연락할 곳이 ${dueSoon}곳 있어요`, why: "다음 연락일이 되었거나 지난 곳이에요.", btn: "영업 열기", href: "#s-sales" } : null,
+    adWorse ? { n: adWorse, label: "광고 나빠진 변경", big: `바꾼 뒤 나빠진 광고가 ${adWorse}건 있어요`, why: "승인해서 바꾼 것 가운데 성과가 떨어진 것이에요. 되돌릴 수 있어요.", btn: "살펴보기", href: CH } : null,
+    adPend ? { n: adPend, label: "광고 승인 대기 제안", big: `승인을 기다리는 제안이 ${adPend}건 있어요`, why: "보고 승인한 것만 광고에 반영돼요.", btn: "제안 보기", href: CH } : null,
+    adLoss ? { n: adLoss, label: "광고로 손해 보는 곳", big: `광고로 손해 보는 곳이 ${adLoss}곳 있어요`, why: "쓴 광고비가 남은 돈보다 많은 광고주예요.", btn: "살펴보기", href: CH } : null,
+    cronAlive ? null : { n: 1, label: "정기 작업 확인", big: "정기 작업이 멈춰 있어요", why: "저절로 돌아야 하는 일이 20분 넘게 소식이 없어요.", btn: "확인하기", href: "#cron-panel" },
+    keyMode === "secret" ? null : { n: 1, label: "보안 설정 남음", big: "보안 설정이 하나 남았어요", why: "전자서명 키를 더 안전한 곳으로 옮기면 돼요.", btn: "설정 열기", href: "#s-settings" },
   ].filter(Boolean);
-  // 할 일이 없을 때 문장 하나만 회색 바탕에 덩그러니 놓으면 화면이 고장 난 것처럼 보인다
-  // ("404 같다" 는 말을 실제로 들었다). 상인회 콘솔과 같은 안내 카드로 맞춘다,
-  // 무엇이 없는지, 그래서 지금 무엇을 하면 되는지까지 한 자리에.
-  const todoBar = todo.length
-    ? `<div class="super-todo">${todo.map((t) => `<a href="${t.href || `#s-${t.tab}`}" class="super-todo-item"><b>${t.n}</b><span>${esc(t.label)}</span></a>`).join("")}</div>`
-    : `<p class="all-done"><span class="ad-ico">${EMPTY_ICO.ok}</span>
-        <b>지금 처리할 일이 없습니다</b>
-        <span>충전 승인도, 오늘 연락할 영업도, 광고 승인 대기도 없습니다</span></p>`;
-  const TABS = [
-    ["home", "고객사"],
-    ["sales", "영업", pendingApps.length],
-    ["money", "알림톡·정산", pendCredits.length],
-    ["settings", "설정·보안", keyMode === "secret" ? 0 : 1],
-  ];
-  const sideNav = superSide(TABS);
+  // 콘솔이 저절로 한 일: 정기 작업이 마지막으로 돈 시각 (없는 것은 지어내지 않는다)
+  const auto = Object.entries(CRON_JOBS).filter(([job]) => cronRuns[job] && cronRuns[job].at)
+    .map(([job, label]) => ({ label, ok: !cronRuns[job].error, when: agoText(cronRuns[job].at), at: cronRuns[job].at }))
+    .sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 4);
+  const sideNav = superMenu("today", { here: true, badges: { today: todo.length, chat: chatOpen, sales: pendingApps.length, money: pendCredits.length, settings: keyMode === "secret" ? 0 : 1 } });
 
   // 제품이 셋이므로 "몇 곳"만으로는 무엇을 파는 회사인지 화면에서 읽히지 않는다.
   const kindCounts = KIND_KEYS.map((k) => [k, KINDS[k].label, list.filter((a) => (a.kind || "merchant") === k).length])
     .filter(([, , n]) => n > 0);
   const body = `<section class="dash dash-shell"><div class="container">
-    <div class="dash-head"><div><h1 class="dash-title">운영사 콘솔</h1>
-      <p class="dash-sub">여기서 하는 일은 모든 고객사에 적용됩니다</p></div>
-      <div class="dash-head-actions"><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
+    <h1 class="sr-only">운영사 콘솔</h1>
     ${flashOf(query)}
     ${loadWarnings.length ? `<div class="flash flash-err"><b>일부 정보를 불러오지 못했습니다.</b> 나머지 기능은 그대로 쓰실 수 있습니다.<br />${loadWarnings.map((w) => esc(w)).join("<br />")}</div>` : ""}
     <div class="console-grid">${sideNav}<div class="console-main">
+      <div class="sgroup" id="s-today" data-tab="today">
+        ${todayTab({ todo, ads: adsHome, chatOpen, conn, auto })}
+      </div>
+
+      <div class="sgroup" id="s-home" data-tab="home">
+        <div class="nx-hd"><h2>고객사</h2><p>홈페이지와 전자계약을 쓰는 곳이에요. 여기서 하는 일은 모든 고객사에 적용돼요</p><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div>
       <div class="kpi-sec"><div class="kpi-grid">
         <div class="kpi"><span class="kpi-k">고객사</span><b class="kpi-v">${ps.associations}</b><span class="kpi-u">곳</span></div>
         <div class="kpi"><span class="kpi-k">사용자</span><b class="kpi-v">${ps.users}</b><span class="kpi-u">명</span></div>
         ${kindCounts.map(([, label, n]) => `<div class="kpi"><span class="kpi-k">${esc(label)}</span><b class="kpi-v">${n}</b><span class="kpi-u">곳</span></div>`).join("")}
       </div></div>
-      ${todoBar}
-
-      <div class="sgroup" id="s-home" data-tab="home">
-        ${cronAlive ? "" : cronPanel}
         ${orgPanel}
     <details class="panel panel-accent panel-fold" id="new-assoc"><summary class="panel-title">새 조직 만들기</summary>
       <p class="panel-hint"><b>고객사 한 곳</b>을 새로 여는 작업입니다, 서초구 상인회, ○○법무법인처럼
@@ -7227,11 +7224,17 @@ export async function superConsole(ctx) {
         <button class="btn btn-primary">복제해서 만들기</button></form></details>
       </div>
 
+      <div class="sgroup" id="s-keys" data-tab="keys">
+        ${keysTab({ rows: keyRows, env, conn, csrf })}
+      </div>
+
       <div class="sgroup" id="s-sales" data-tab="sales">
+        <div class="nx-hd"><h2>영업</h2><p>새로 들어온 신청과 직접 찾은 곳을 한 줄로 관리해요</p></div>
         ${appsPanel}
       </div>
 
       <div class="sgroup" id="s-money" data-tab="money">
+        <div class="nx-hd"><h2>알림톡·정산</h2><p>충전 승인, 단가, 달마다 남은 돈을 여기서 봐요</p></div>
         ${await superBillingList(db, env)}
         <section class="panel"><h2 class="panel-title">이번 달 알림톡 손익 <span class="badge ${margin > 0 ? "badge-ok" : "badge-muted"}">${margin.toLocaleString()}원</span></h2>
           <p class="panel-hint">건당 판매 ${unitPrice.toLocaleString()}원 · 마진율 ${marginPct}%.</p></section>
@@ -7241,6 +7244,8 @@ export async function superConsole(ctx) {
       </div>
 
       <div class="sgroup" id="s-settings" data-tab="settings">
+        <div class="nx-hd"><h2>설정·보안</h2><p>한 번 정해 두면 자주 볼 일이 없는 것들이에요. 열쇠는 <a href="#s-keys" data-goto="keys">키와 연결</a>에 있어요</p></div>
+        ${cronAlive ? "" : cronPanel}
         ${migratePanel}
         ${securityPanel}
     <section class="panel"><h2 class="panel-title">플랫폼 설정</h2>

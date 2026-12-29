@@ -710,15 +710,16 @@ test("운영사 콘솔 첫 화면에 고객사 목록이 있다", async () => {
 // 한 번 쓰고 버리는 안내는 끝나면 사라져야 한다, 접힌 줄도 매일 자리를 차지한다.
 // 되돌아가면(설정이 빠지면) 저절로 다시 나타나므로 지워도 안전하다.
 // 정기 작업은 개통이 아니라 감시다, 멈추면 첫 화면으로 올라와야 한다.
-test("정기 작업은 멈췄을 때만 첫 화면에 뜬다", async () => {
+test("정기 작업은 멈췄을 때만 첫 화면(오늘)에 뜬다", async () => {
+  const today = (h) => (/<div class="sgroup" id="s-today"[\s\S]*?<div class="sgroup"/.exec(h) || [""])[0];
   const dead = await superHtml();
-  const deadHome = (/<div class="sgroup" id="s-home"[\s\S]*?<div class="sgroup"/.exec(dead) || [""])[0];
-  assert.match(deadHome, /id="cron-panel"/, "멈췄으면 첫 화면에서 보여야");
+  assert.match(today(dead), /정기 작업이 멈춰 있어요|정기 작업 확인/, "멈췄으면 첫 화면에서 보여야");
+  assert.match(today(dead), /href="#cron-panel"/, "누르면 정기 작업 칸으로 가야");
 
   const alive = await superHtml({}, 0, true);
-  const aliveHome = (/<div class="sgroup" id="s-home"[\s\S]*?<div class="sgroup"/.exec(alive) || [""])[0];
-  assert.ok(!/id="cron-panel"/.test(aliveHome), "잘 돌면 첫 화면에서 비켜야");
-  assert.match(alive, /id="cron-panel"/, "설정 화면에는 남아 있어야");
+  assert.doesNotMatch(today(alive), /#cron-panel/, "잘 돌면 첫 화면에서 비켜야");
+  assert.match(today(alive), /콘솔이 저절로 한 일/, "마지막으로 돈 시각은 조용히 보여 준다");
+  for (const h of [dead, alive]) assert.match(h, /id="cron-panel"/, "설정 화면에는 남아 있어야");
 });
 
 // ── 요금제: 얼마에 팔지는 운영사가 정한다. 코드가 지어낸 숫자가 화면에 뜨면 안 된다.
@@ -780,10 +781,10 @@ test("고객사 목록은 화면에 한 번만 나온다", async () => {
   assert.ok(!/<th>개별 도메인<\/th>/.test(html), "큰 표는 조직 화면이 대신한다");
 });
 
-test("탭은 넷이고 홈이 곧 고객사 화면이다", async () => {
+test("묶음은 여섯이고 첫 묶음은 오늘 할 일이다", async () => {
   const html = await superHtml();
   const tabs = [...html.matchAll(/data-tab="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(tabs)], ["home", "sales", "money", "settings"]);
+  assert.deepEqual([...new Set(tabs)], ["today", "home", "keys", "sales", "money", "settings"]);
 });
 
 // 표를 없애면서 신호까지 잃으면 안 된다, 오래 조용한 곳은 영업이 봐야 할 대상이다.

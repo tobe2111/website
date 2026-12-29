@@ -4,7 +4,7 @@ import { esc, kstStamp } from "./util.js";
 import { layout, assetUrl } from "./render.js";
 import { html, back } from "./http.js";
 import * as G from "./googleAds.js";
-import { svgDaily, delta, profitDelta } from "./adsPages.js";
+import { svgDaily, delta, profitDelta, REPORT_CSS } from "./adsPages.js";
 
 const HERE = "/super/gads";
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -21,7 +21,7 @@ export async function superGadsMonth(ctx) {
   const acts = await G.monthActions(ctx.db, a.customer_id, ym);
   const name = a.name || G.dashed(a.customer_id), title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 구글 광고 결산`;
   return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true,
-    head: `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`, scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, { "cache-control": "no-store" });
+    head: REPORT_CSS(), scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, { "cache-control": "no-store" });
 }
 
 function changeText(x) {
@@ -44,7 +44,7 @@ export function monthBody(a, m, acts, title, pub = null) {
   const kpis = [kpi(m.settings && m.settings.vat ? "광고비 (부가세 포함)" : "광고비", won(t.cost), dl("cost", true)), kpi("클릭", `${n(t.clk)}번`, dl("clk"))];
   if (num(t.conv)) {
     kpis.push(kpi(word, `${cnt(t.conv)}건`, dl("conv")));
-    if (num(t.cpa)) kpis.push(kpi("1건에 든 광고비", won(t.cpa), p && p.cpa ? delta(t.cpa, p.cpa, true) : ""));
+    if (num(t.cpa)) kpis.push(kpi("1건에 든 광고비", won(t.cpa), p && p.cpa ? delta(t.cpa, p.cpa, "low") : ""));
     if (num(t.sales)) kpis.push(kpi(buy ? "광고로 생긴 매출" : "구글이 센 금액", won(t.sales), dl("sales"), t.cost ? `광고비의 ${(num(t.sales) / t.cost).toFixed(1)}배` : ""));
   }
   if (known) kpis.push(kpi("원가 · 광고비 빼고 남은 돈", won(t.profit), p && p.cost ? profitDelta(num(t.profit) / days, num(p.profit) / pdays) : ""));

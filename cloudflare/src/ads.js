@@ -951,7 +951,7 @@ export async function handleApi({ env, db, url, request }) {
       const k = await openCreds(env, c.naver_creds, c.customer_id);
       if (k) out.push({ customerId: c.customer_id, name: c.name, apiKey: k.apiKey, secret: k.secret });
     }
-    // 운영사 콘솔 '설정 · 보안 → 열쇠 칸'에 넣은 대행사 키도 함께, 네이버 키를 GitHub 에 또 넣지 않아도 되게
+    // 운영사 콘솔 '키와 연결'에 넣은 대행사 키도 함께, 네이버 키를 GitHub 에 또 넣지 않아도 되게
     const agency = naverAdsReady(env) && /^\d{3,20}$/.test(String(env.NAVER_ADS_CUSTOMER_ID || "").trim())
       ? { customerId: String(env.NAVER_ADS_CUSTOMER_ID).trim(), apiKey: String(env.NAVER_ADS_API_KEY).trim(), secret: String(env.NAVER_ADS_SECRET).trim() } : null;
     // 네이버 검색어 트렌드(수요 예측용). 새 방식(네이버 클라우드 NAVER API HUB) 열쇠가 있으면 그것을, 없으면 예전 개발자센터 열쇠를 함께 보냄.
@@ -1907,7 +1907,7 @@ async function takeLock(db, lockKey) {
 }
 export async function applyAction(env, db, client, { itemId, op, expected, preview }, report, opts = {}) {
   opts = await withCreds(env, client, opts);
-  if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
+  if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다. 운영사 콘솔의 키와 연결에 넣어 주세요." };
   if (!Object.prototype.hasOwnProperty.call(APPLY_OPS, op)) return { error: "무엇을 할지 골라 주세요." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   const cid = client.customer_id;
@@ -4210,7 +4210,7 @@ export async function connectionCheck(env, db, opts = {}) {
     if (r.ok) add("ok", "대행사 네이버 키", `됩니다, 관리 중인 광고주 ${Array.isArray(r.data) ? r.data.length : 0}곳`);
     else add("fail", "대행사 네이버 키", hint(r.status));
   } else if (naverAdsReady(env)) add("warn", "대행사 네이버 키", "키는 있는데 고객번호(CUSTOMER_ID)가 비어 있습니다, 열쇠 칸에 함께 넣어 주세요");
-  else if (!clients.some((c) => c.naver_creds)) add("fail", "네이버 키", "아직 없습니다, 설정 · 보안 → 열쇠 칸(대행사 키) 또는 고객 설정의 '네이버 API 키' 칸에 넣어 주세요");
+  else if (!clients.some((c) => c.naver_creds)) add("fail", "네이버 키", "아직 없습니다, 키와 연결(대행사 키) 또는 고객 설정의 '네이버 API 키' 칸에 넣어 주세요");
   else add("ok", "대행사 네이버 키", "없음, 고객별 키만 씁니다 (괜찮습니다)");
   if (!onCount) add("warn", "AI 관리 켜진 고객", "없습니다, 고객 카드의 'AI 관리 켜기'를 눌러야 매일 아침 8시에 분석 · 관리합니다");
   for (const c of clients.slice(0, CONNCHECK_MAX_CLIENTS)) {

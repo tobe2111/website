@@ -5301,7 +5301,7 @@ export async function superSetKeys(ctx) {
   if (cleared.length) parts.push(`${cleared.join(" · ")} 지움.`);
   if (bad.length) parts.push(`받지 않은 값: ${bad.join(", ")}.`);
   if (!parts.length) parts.push("바뀐 것이 없습니다.");
-  return back("/super", parts.join(" "), !saved.length && !cleared.length);
+  return back("/super#s-keys", parts.join(" "), !saved.length && !cleared.length);
 }
 
 // ================= 계약서 작성기 =================

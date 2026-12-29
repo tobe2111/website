@@ -107,6 +107,7 @@ export const GLOBAL = [
   ["GET", "/.well-known/esign-anchors", pages.esignAnchors],
   ["GET", "/super", pages.superConsole, "SUPERADMIN"],
   ["GET", "/super/org/:id", pages.superOrg, "SUPERADMIN"],
+  ["GET", "/super/find", pages.superFind, "SUPERADMIN"],
   ["POST", "/super/association", api.superCreateAssociation, "SUPERADMIN"],
   ["POST", "/super/association/clone", api.superCloneAssociation, "SUPERADMIN"],
   ["POST", "/super/association/:id/toggle", api.superToggleAssociation, "SUPERADMIN"],

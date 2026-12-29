@@ -30,6 +30,8 @@ const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "store
   og: "/img/ads-og.png" };      // 카톡 미리보기 그림 (고객 이름 · 숫자는 넣지 않음: 단체방에 올라가도 새지 않게)
 const OG_REPORT = "매일 아침 새로 바뀌는 우리 가게 광고 리포트입니다. 로그인 없이 바로 열립니다.";
 const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
+// 고객이 보는 보고서(매일 · 월간 · 예시)의 종이 모양. 광고 콘솔과 소개 화면에는 싣지 않는다
+export const REPORT_CSS = () => CSS() + `<link rel="stylesheet" href="${assetUrl("/css/report.css")}" />`;
 const js = (...files) => files.map((f) => `<script src="${assetUrl(f)}" defer></script>`).join("");
 
 // 실행되지 않는 데이터 블록에 JSON 을 넣는다. '<' 를 \u003c 로 바꿔 </script> 로 블록이 끊기지 않게 하고,
@@ -381,8 +383,8 @@ export async function adsDashboard(ctx) {
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
-  return html(layout({ title, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
-    scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
+  return html(layout({ title, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: REPORT_CSS() + PRIVATE_HEAD,
+    scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-report.js", "/js/ads-brief.js") }), 200, PRIVATE_HEADERS);
 }
 
 // 예시 리포트, 영업 · 소개 페이지에서 "이런 리포트를 받습니다"를 바로 보여 준다. 저장 · 표시 · 질문 단추는 모두 숨김(BASE 없음)
@@ -424,7 +426,7 @@ export async function adsSso(ctx) {
 
 export async function adsDemo(ctx) {
   if (offSite(ctx)) return notFoundResponse(ctx);
-  const { DEMO_REPORT } = await import("./adsDemo.js");
+  const { DEMO_REPORT, demoDaily, demoWeek, demoDevice } = await import("./adsDemo.js");
   const today = new Date(Date.now() + 9 * 3600000);
   const ago = (d, h) => new Date(today.getTime() - d * 86400000 - h * 3600000 - 9 * 3600000).toISOString();
   const leadList = [
@@ -437,13 +439,14 @@ export async function adsDemo(ctx) {
   const weekly = [[5, 132000, 4, 0, 0], [4, 128000, 5, 1, 350000], [3, 121000, 6, 2], [2, 110500, 7, 1, 480000], [1, 104000, 8, 2, 820000], [0, 41000, 3, 1, 480000]]
     .map(([k, cost, adLeads, won = 0, wonValue = 0]) => ({ week: mon(k), cost, costDays: 7, adLeads, leads: adLeads + 1, won, wonValue, applied: k === 3 ? 4 : k === 1 ? 2 : 0,
       cpl: Math.round(cost / adLeads), partial: k === 0 }));
-  const data = { name: DEMO_REPORT.client.name, report: { ...DEMO_REPORT, tracking: null }, coupang: null, actions: [], saved: 0, appliedSaved: 0, months: [], actionKinds: [],
+  const data = { name: DEMO_REPORT.client.name, report: { ...DEMO_REPORT, tracking: null, daily: demoDaily(DEMO_REPORT.totals, DEMO_REPORT.period.until),
+    breakdown: { ...DEMO_REPORT.breakdown, weekday: demoWeek(DEMO_REPORT.breakdown.weekday), device: demoDevice(DEMO_REPORT.breakdown.device, DEMO_REPORT.totals.cost) } }, coupang: null, actions: [], saved: 0, appliedSaved: 0, months: [], actionKinds: [],
     csrf: "", operator: false, base: "", canAsk: false, apply: "", settings: { margin: 30, marginConfirmed: true }, demo: true, leadTracking: true, leadList, weekly };
   const body = `<div class="ads ads-app"><div class="container">
     <script type="application/json" id="adsData">${safeJson(data)}</script>
     <div id="adsApp"><p class="ads-muted">예시 리포트를 불러오는 중입니다…</p></div></div></div>`;
   return html(layout({ title: "예시 리포트", description: "유어팀 광고 리포트를 받으면 매일 아침 이런 화면을 봅니다, 키워드별 실제 이익 · 올릴 · 내릴 · 끌 광고 · AI 코멘트.",
-    body, product: PRODUCT, head: CSS(), scripts: js("/js/ads-chart.js", "/js/ads-report.js") }));
+    body, product: PRODUCT, head: REPORT_CSS(), scripts: js("/js/ads-chart.js", "/js/ads-report.js", "/js/ads-brief.js") }));
 }
 
 const leadData = (c, leads, weekly) => ({
@@ -951,12 +954,19 @@ export function svgDaily(rows, eff) {
 }
 const num0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 // neutral: 광고비처럼 늘고 줄어드는 게 좋고 나쁨이 아닌 숫자는 색 없이 (광고비 ▼ 가 빨간 '나쁨'으로 보이지 않게)
-export function delta(cur, prev, neutral = false) {
+// neutral "low": 클릭 1번 비용처럼 내려가면 좋은 숫자는 ▼ 를 초록으로. per: 하루 평균끼리 견줄 때 '하루 '
+export function delta(cur, prev, neutral = false, per = "") {
   if (!prev) return "";
   const d = (cur - prev) / Math.abs(prev);
   if (!Number.isFinite(d)) return "";
+  const tone = (up) => (neutral === true ? "ads-delta-flat" : up === (neutral !== "low") ? "ads-delta-up" : "ads-delta-down");
+  // 손해가 낀 달(마이너스)은 몇 % 가 뜻이 없어 금액으로
+  if (cur < 0 || prev < 0) {
+    const w = Math.round(cur - prev);
+    return w === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${tone(w > 0)}">${w > 0 ? "▲" : "▼"} ${per}${w > 0 ? "+" : "-"}${Math.abs(w).toLocaleString("ko-KR")}원</span>`;
+  }
   const p = Math.round(d * 100);
-  return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${neutral ? "ads-delta-flat" : p > 0 ? "ads-delta-up" : "ads-delta-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
+  return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${tone(p > 0)}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
 }
 // 남은 돈의 변화: 손해가 낀 달은 몇 % 가 뜻이 없어(손해인데 ▲ 3%) 말로 적는다. 두 값은 견줄 수 있게 맞춘 것(하루 평균 등)
 export function profitDelta(cur, prev) {
@@ -1003,7 +1013,7 @@ export async function adsMonthlyMedia(ctx) {
   const title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 ${r.label} 광고 결산`;
   // 제목의 이름은 운영사가 붙인 광고 계정 이름이 아니라 고객 이름으로
   const body = r.body({ ...r.a, name: c.name || c.naver_name || r.a.name }, r.m, await r.X.monthActions(ctx.db, r.id, ym), title, { back: `/ads/r/${c.token}` });
-  return html(layout({ title: `${c.name || "광고"} ${title}`, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+  return html(layout({ title: `${c.name || "광고"} ${title}`, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: REPORT_CSS() + PRIVATE_HEAD,
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, PRIVATE_HEADERS);
 }
 export async function adsMonthly(ctx) {
@@ -1044,7 +1054,7 @@ export async function adsMonthly(ctx) {
   // 두 달 일수가 다르면(2월 28일 vs 1월 31일) 합계가 아니라 하루 평균으로 견줌, 같은 하루 광고비가 '▼10%'로 보이지 않게
   const dThis = Number((m.period || {}).days) || 0, dPrev = Number(pv.days) || 0;
   const pd = (v, n) => (dThis && dPrev && dThis !== dPrev ? num0(v) / n : num0(v));
-  const dl = (k) => delta(pd(t[k], dThis), pd(pv[k], dPrev), k === "cost");
+  const dl = (k) => delta(pd(t[k], dThis), pd(pv[k], dPrev), k === "cost", dThis && dPrev && dThis !== dPrev ? "하루 " : "");
   const leadsMode = m.mode === "leads";
   const kpis = `<div class="ads-kpis">
     ${kpi("광고비", won(t.cost), dl("cost"))}
@@ -1053,7 +1063,7 @@ export async function adsMonthly(ctx) {
       : A.effTracked(m) ? kpi("전환매출", won(t.sales), dl("sales"), `${A.effWhy(m)} 클릭 효율로 판단`)
       : eff ? kpi("문의 · 매출", A.clientPlatform(c) ? "셀 수 없음" : "세지 않음", "", A.clientPlatform(c) ? "플레이스 · 블로그 광고라 전화 · 예약은 잡히지 않음" : "홈페이지에 전환 추적이 없음")
       : kpi("전환매출", won(t.sales), dl("sales"), noMargin ? "" : `ROAS ${pct(t.roas)}`)}
-    ${eff && !leadsMode && !A.effTracked(m) ? kpi("클릭 1번 비용", num0(t.clk) ? won(num0(t.cost) / num0(t.clk)) : "-", num0(t.clk) && num0(pv.clk) ? delta(num0(t.cost) / num0(t.clk), num0(pv.cost) / num0(pv.clk), true) : "")
+    ${eff && !leadsMode && !A.effTracked(m) ? kpi("클릭 1번 비용", num0(t.clk) ? won(num0(t.cost) / num0(t.clk)) : "-", num0(t.clk) && num0(pv.clk) ? delta(num0(t.cost) / num0(t.clk), num0(pv.cost) / num0(pv.clk), "low") : "")
       : eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
       : noMargin ? kpi("매출 ÷ 광고비", times(t.sales, t.cost), "", "마진율을 주시면 남은 돈까지 계산")
       : kpi("광고로 실제 남은 돈", won(t.profit), profitDelta(pd(t.profit, dThis), pd(pv.profit, dPrev)))}
@@ -1086,7 +1096,7 @@ export async function adsMonthly(ctx) {
     const now = { cost: num0(t.cost) / md, sales: num0(t.sales) / md, clk: num0(t.clk) / md, profit: num0(t.profit) / md };
     now.cpc = now.clk ? now.cost / now.clk : 0;
     base.perDay.cpc = num0(base.perDay.clk) ? num0(base.perDay.cost) / num0(base.perDay.clk) : 0;
-    const row = (k, lbl, fmt) => `<tr><td>${esc(lbl)}</td><td>${fmt(base.perDay[k])}</td><td>${fmt(now[k])}</td><td class="ads-l">${delta(now[k], num0(base.perDay[k])) || "-"}</td></tr>`;
+    const row = (k, lbl, fmt) => `<tr><td>${esc(lbl)}</td><td>${fmt(base.perDay[k])}</td><td>${fmt(now[k])}</td><td class="ads-l">${(delta(now[k], num0(base.perDay[k]), k === "cost" ? true : k === "cpc" ? "low" : false, "하루 ") || "-").replace("지난달과 같음", "비슷함")}</td></tr>`;
     const w = (v) => won(v), c1 = (v) => `${Math.round(num0(v)).toLocaleString("ko-KR")}회`;
     return `<section class="ads-print-sec"><h2 class="ads-h3">서비스 전 vs 이번 달 (하루 평균)</h2>
       <table class="ads-table"><thead><tr><th>항목</th><th>서비스 전${base.since ? ` (${esc(base.since)} ~ ${esc(base.until)})` : ""}</th><th>이번 달</th><th class="ads-l">변화</th></tr></thead><tbody>
@@ -1125,7 +1135,7 @@ export async function adsMonthly(ctx) {
     <p class="ads-print-foot">유어팀 · ${c.autopilot ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 대시보드 조치 기록에 남고, 말씀하시면 담당자가 되돌립니다."
       : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다."}${showProfit ? " · 실제 이익 = 전환매출 × 마진율 − 광고비" : ""}</p>
   </div></div>`;
-  return html(layout({ title: `${c.name} ${yy}년 ${Number(mo)}월 광고 결산`, description: "한 달 동안 쓴 광고비와 결과, 다음 달에 할 일을 정리했습니다. 로그인 없이 바로 열립니다.", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+  return html(layout({ title: `${c.name} ${yy}년 ${Number(mo)}월 광고 결산`, description: "한 달 동안 쓴 광고비와 결과, 다음 달에 할 일을 정리했습니다. 로그인 없이 바로 열립니다.", body, product: PRODUCT, noIndex: true, head: REPORT_CSS() + PRIVATE_HEAD,
     scripts: js("/js/ads-print.js") }), 200, PRIVATE_HEADERS);
 }
 
@@ -1809,7 +1819,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <ol class="ads-steps">
       <li><b>연동 키 발급</b>, 위 <b>자동 실행 연동 키</b>에서 발급해 GitHub Secrets 의 <code>DASHBOARD_TOKEN</code> 에, 이 사이트 주소 <code>${esc(origin)}</code> 를 <code>DASHBOARD_URL</code> 에 넣습니다.</li>
       <li><b>메일</b>, GitHub Secrets 의 <code>SMTP_USER</code> · <code>SMTP_PASS</code> · <code>REPORT_TO</code> (제휴 메일 때 넣은 값 그대로).</li>
-      <li><b>네이버 키</b>, 유어팀 광고 계정(계정 책임자)의 <b>도구 → API 사용 관리</b> 세 값을 <a href="/super">운영사 콘솔</a>의 열쇠 칸에.
+      <li><b>네이버 키</b>, 유어팀 광고 계정(계정 책임자)의 <b>도구 → API 사용 관리</b> 세 값을 운영사 콘솔의 <a href="/super#s-keys">키와 연결</a>에.
         고객 계정 전용 키는 <b>고객 추가</b>나 고객 링크의 ⚙ 설정에서 넣습니다.</li>
       <li><b>AI</b>, 따로 할 일 없음 (GitHub 실행이 키 없이 Anthropic 에 연결됩니다).</li>
       <li><b>시험</b>, GitHub → Actions → 네이버 광고 리포트 → Run workflow 에서 <b>check</b>(점검) → <b>test</b>(리포트를 고객 대신 REPORT_TO 로만) 순서로.</li>

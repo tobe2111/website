@@ -1057,7 +1057,7 @@ export async function keywordToolAccess(env, db) {
   }
   return null;
 }
-export const NO_KEY_MSG = "네이버 검색광고 API 열쇠가 없어 추천을 못 합니다. 운영사 콘솔 → '있으면 좋은 것' 에서 API 키 · 비밀키 · 고객번호를 넣거나, 광고 리포트에 고객 계정을 하나 등록해 주세요.";
+export const NO_KEY_MSG = "네이버 검색광고 API 열쇠가 없어 추천을 못 합니다. 운영사 콘솔 → '키와 연결' 에서 API 키 · 비밀키 · 고객번호를 넣거나, 광고 리포트에 고객 계정을 하나 등록해 주세요.";
 
 export async function suggestKeywords(env, seedsRaw, { fetchImpl, db } = {}) {
   const { naverCall } = await import("./naverAds.js");
@@ -1315,7 +1315,7 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
       const res = await fetchImpl(EMAIL_LOOKUP_URL, { method: "POST", signal: AbortSignal.timeout(20000),
         headers: { "x-lookup-key": key, "content-type": "application/json", "user-agent": UA },
         body: JSON.stringify({ business_nos: part }) });
-      if (res.status === 401) { error = "유어딜이 조회 열쇠를 거절했습니다. 운영사 콘솔 → '있으면 좋은 것' 의 '유어딜 이메일 조회 열쇠' 를 확인하세요."; break; }
+      if (res.status === 401) { error = "유어딜이 조회 열쇠를 거절했습니다. 운영사 콘솔 → '키와 연결' 의 '유어딜 이메일 조회 열쇠' 를 확인하세요."; break; }
       if (!res.ok) { error = `유어딜 응답 ${res.status}`; break; }
       data = await res.json();
     } catch (e) { error = `유어딜에 연결하지 못했습니다: ${String(e && e.message || e).slice(0, 60)}`; break; }
@@ -1469,7 +1469,7 @@ export async function collectionHealth(db, env) {
   const key = !!String((env && env.URDEAL_LOOKUP_KEY) || "").trim();
   const problems = [];
   if (kw === 0) problems.push({ level: "err", msg: "키워드가 없어 수집이 멈춰 있습니다. 자동 선정이 꺼져 있다면 켜세요." });
-  if (!key) problems.push({ level: "warn", msg: "유어딜 이메일 조회 열쇠가 없어 공공데이터 이메일이 안 붙습니다. '있으면 좋은 것'에서 넣으세요." });
+  if (!key) problems.push({ level: "warn", msg: "유어딜 이메일 조회 열쇠가 없어 공공데이터 이메일이 안 붙습니다. '키와 연결'에서 넣으세요." });
   if (est && est.error) problems.push({ level: "warn", msg: `이메일 조회 오류: ${String(est.error).slice(0, 120)}` });
   if (auto.on && auto.lastError && auto.lastAdded === 0 && /열쇠|키|권한|고객/.test(auto.lastError)) problems.push({ level: "warn", msg: `키워드 자동 선정: ${String(auto.lastError).slice(0, 120)}` });
   return { ok: problems.filter((p) => p.level === "err").length === 0, problems,

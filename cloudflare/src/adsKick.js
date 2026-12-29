@@ -46,7 +46,7 @@ export const mediaRunKey = (key) => `ads_media_run:${key}`;
 export async function runMedia(env, key, by = "", now = Date.now(), fetchImpl = fetch) {
   const m = MEDIA.find((x) => x.key === key), db = env.DB;
   const token = String((await withStoredKeys(env, db, db)).GITHUB_ACTIONS_TOKEN || "").trim();
-  if (!m || !token) return { ok: false, text: "GitHub 실행 키가 없어 시작하지 못했습니다. '설정 · 보안 → 열쇠 칸'에 넣어 주세요." };
+  if (!m || !token) return { ok: false, text: "GitHub 실행 키가 없어 시작하지 못했습니다. '키와 연결'에 넣어 주세요." };
   const raw = (await D.getSetting(db, mediaRunKey(key))) || "";
   let st = {};
   try { st = JSON.parse(raw || "{}") || {}; } catch {}
@@ -106,10 +106,10 @@ function noteToken(st, r, now) {
 }
 export function tokenWarning(st, now = Date.now()) {
   if (!st) return "";
-  if (st.tokenBad) return "GitHub 실행 키가 거절됐습니다(만료되었거나 지워짐), 매일 아침 광고 실행이 시작되지 않습니다. 새 키를 만들어 '설정 · 보안 → 열쇠 칸'의 GitHub 실행 키에 넣어 주세요.";
+  if (st.tokenBad) return "GitHub 실행 키가 거절됐습니다(만료되었거나 지워짐), 매일 아침 광고 실행이 시작되지 않습니다. 새 키를 만들어 '키와 연결'의 GitHub 실행 키에 넣어 주세요.";
   const left = st.tokenExp ? Math.ceil((Date.parse(st.tokenExp) - now) / 86400e3) : NaN;
   if (Number.isFinite(left) && left <= TOKEN_WARN_DAYS)
-    return `GitHub 실행 키가 ${left <= 0 ? "오늘" : `${left}일 뒤`}(${String(st.tokenExp).slice(0, 10)}) 만료됩니다, 만료되면 매일 아침 광고 실행이 멈춥니다. 미리 새 키를 만들어 '설정 · 보안 → 열쇠 칸'에 넣어 주세요.`;
+    return `GitHub 실행 키가 ${left <= 0 ? "오늘" : `${left}일 뒤`}(${String(st.tokenExp).slice(0, 10)}) 만료됩니다, 만료되면 매일 아침 광고 실행이 멈춥니다. 미리 새 키를 만들어 '키와 연결'에 넣어 주세요.`;
   return "";
 }
 export async function watchToken(env, now = Date.now(), send = null) {

@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   document.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest("[data-print]")) window.print();
+    // 화면 공통 스크립트(app.js)가 먼저 인쇄 창을 열었으면 다시 열지 않는다
+    if (!e.defaultPrevented && e.target.closest && e.target.closest("[data-print]")) window.print();
   });
 })();

@@ -537,7 +537,7 @@ export async function applyProposal(env, db, account, { proposalId, expected, pr
     return { ok: true, preview: true, demo: true, op: p.op, label: OPS[p.op], before: show(unit, p.before), after: show(unit, p.after),
       expected: String(p.after), note: "가상 데이터: 구글을 부르지 않고 리포트 값으로 보여 줍니다" };
   }
-  if (!googleAdsReady(env)) return { error: `구글 광고 열쇠가 없습니다 (${missingKeys(env).join(", ")}). 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요.` };
+  if (!googleAdsReady(env)) return { error: `구글 광고 열쇠가 없습니다 (${missingKeys(env).join(", ")}). 운영사 콘솔의 키와 연결에 넣어 주세요.` };
   const key = itemKey(p.op, p.target);
   if (await recentlyChanged(db, cid, key, p.op))
     return { error: p.op.startsWith("troas") ? "목표 광고 수익률은 14일에 한 번만 바꿉니다 (구글이 다시 배우는 기간)." : "이 대상은 최근 7일 안에 이미 바꿨습니다. 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
@@ -801,7 +801,7 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
 export async function checkConnection(env, db, opts = {}) {
   const steps = [], children = [];
   const miss = missingKeys(env);
-  if (miss.length) return { ok: false, steps: [{ ok: false, text: `열쇠가 없습니다: ${miss.join(", ")}. 설정 · 보안 → 열쇠 칸에 넣어 주세요.` }], children };
+  if (miss.length) return { ok: false, steps: [{ ok: false, text: `열쇠가 없습니다: ${miss.join(", ")}. 키와 연결에 넣어 주세요.` }], children };
   try {
     await accessToken(env, { ...opts, fresh: true });
     steps.push({ ok: true, text: "구글 로그인(갱신 토큰) 정상" });
@@ -923,7 +923,7 @@ export async function watchGads(env, now = Date.now(), send = null, opts = {}) {
   if (accounts.length) {
     const { withStoredKeys } = await import("./keys.js");
     const env2 = await withStoredKeys(env, db, db).catch(() => env);
-    if (!googleAdsReady(env2)) out.problems.push(`구글 열쇠가 없어 매일 아침 분석이 멈춰 있습니다 (${missingKeys(env2).join(", ")}). 설정 · 보안 → 열쇠 칸을 확인해 주세요.`);
+    if (!googleAdsReady(env2)) out.problems.push(`구글 열쇠가 없어 매일 아침 분석이 멈춰 있습니다 (${missingKeys(env2).join(", ")}). 키와 연결을 확인해 주세요.`);
     else {
       try { await accessToken(env2, { ...opts, fresh: true }); }
       catch (e) { out.problems.push(`구글 연결이 끊겼습니다: ${hintOf(e)}`); }
