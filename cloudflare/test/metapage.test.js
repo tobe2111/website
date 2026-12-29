@@ -400,3 +400,99 @@ test("찾은 광고 계정: 자동 실행이 알려 준 목록에서 골라 추�
   assert.equal((await M.getAccount(env.DB, "6660001")).margin_confirmed, 1);
   await M.deleteAccount(env.DB, "6660001");
 });
+
+test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금액 안에서만 올리고, 안전 기준에 걸리면 남김", async () => {
+  const db = env.DB, ID = "8880001", keys = { META_ACCESS_TOKEN: "EAAB" + "x".repeat(60) };
+  const { AUTOPILOT_PAUSE_KEY } = A;
+  const form = { account_id: ID, name: "자동가게", margin: "40", managed: "1", vat: "1" };
+  await post("/super/meta/account", form);
+  const acct = () => M.getAccount(db, ID);
+  const bud = (id, name, b, c) => ({ kind: "budget", level: "adset", id, name, why: "", before: { daily_budget: b }, after: { daily_budget: c }, skip: null });
+  const off = (id, name, level = "adset") => ({ kind: "pause", level, id, name, why: "", before: { status: "ACTIVE" }, after: { status: "PAUSED" }, skip: null });
+  let n = 0;
+  const rep = (plan, more = {}) => ({ ...REPORT(), generatedAt: new Date(Date.now() - ++n).toISOString(), plan, ...more });
+  let writes = [], budgets = {}, active = ["70001", "70002", "70009"];
+  const fetchImpl = async (u, init = {}) => {
+    const url = new URL(String(u)), last = url.pathname.split("/").pop();
+    if (init.method === "GET") {
+      if (last === "adsets" || last === "ads") return new Response(JSON.stringify({ data: active.map((id) => ({ id })) }));
+      if (url.searchParams.get("fields") === "adset_id") return new Response(JSON.stringify({ adset_id: "70001" }));
+      return new Response(JSON.stringify({ id: last, status: "ACTIVE", effective_status: "ACTIVE", daily_budget: String(budgets[last] || 0) }));
+    }
+    writes.push([last, Object.fromEntries(new URLSearchParams(init.body))]);
+    return new Response(JSON.stringify({ success: true }));
+  };
+  const go = async (r) => { writes = []; return M.autoApply(keys, db, await acct(), r, { fetchImpl }); };
+  const reset = () => db.prepare("DELETE FROM meta_actions WHERE account_id=?").bind(ID).run();
+  budgets = { 70001: 10000, 70002: 20000, 70003: 30000 };
+  const plan = [bud("70002", "잘됨", 20000, 24000), bud("70003", "잘됨2", 30000, 36000), off("70001", "손해")];
+  // 기본 꺼짐
+  assert.equal(await go(rep(plan)), null);
+  assert.equal(writes.length, 0);
+  // 켠 첫 주: 줄이기만
+  await post("/super/meta/account", { ...form, auto_level: "2" });
+  assert.equal(Number((await acct()).auto_level), 2);
+  let r = await go(rep(plan));
+  assert.deepEqual(writes, [["70001", { status: "PAUSED" }]]);
+  assert.match(r.held[0].why, /첫 주/);
+  assert.equal((await D.first(db, "SELECT by_name FROM meta_actions WHERE account_id=?", ID)).by_name, M.AUTO_BY);
+  // 저장을 다시 해도 켠 날은 그대로 (첫 주가 다시 시작되지 않음)
+  await db.prepare("UPDATE meta_accounts SET auto_on_at='2026-01-01T00:00:00.000Z' WHERE account_id=?").bind(ID).run();
+  await post("/super/meta/account", { ...form, auto_level: "2" });
+  assert.equal((await acct()).auto_on_at, "2026-01-01T00:00:00.000Z");
+  // 끈 광고세트의 하루 10,000원 안에서만 올림: 4,000 + 6,000 까지
+  await reset();
+  r = await go(rep([...plan, bud("70004", "잘됨3", 5000, 6000)]));
+  assert.deepEqual(writes, [["70001", { status: "PAUSED" }], ["70002", { daily_budget: "24000" }], ["70003", { daily_budget: "36000" }]]);
+  assert.match(r.held[0].why, /오늘 줄인 금액보다/);
+  // 같은 대상은 7일 안에 다시 안 건드림, 사람이 되돌린 것도 안 건드림
+  r = await go(rep([bud("70003", "잘됨2", 30000, 24000)]));
+  assert.match(r.held[0].why, /7일이 안 됨/);
+  await db.prepare("UPDATE meta_actions SET undone_at=? WHERE obj_id='70003'").bind(new Date().toISOString()).run();
+  r = await go(rep([bud("70003", "잘됨2", 30000, 24000)]));
+  assert.match(r.held[0].why, /되돌린/);
+  assert.equal(writes.length, 0);
+  // 마지막 하나는 끄지 않음 · 끄기는 하루 2건 · 전체 하루 5건
+  await reset();
+  active = ["70001"];
+  r = await go(rep([off("70001", "하나뿐")]));
+  assert.match(r.held[0].why, /통째로 멈춤/);
+  active = ["70001", "70002", "70009"];
+  await go(rep(["1", "2", "3"].map((k) => off(`7100${k}`, k, "ad"))));
+  assert.equal(writes.length, 2);
+  await reset();
+  budgets = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((k) => [`7200${k}`, 10000]));
+  const downs = () => rep(Object.keys(budgets).map((id) => bud(id, id, 10000, 8000)));
+  await go(downs());
+  assert.equal(writes.length, 5);
+  await go(downs());
+  assert.equal(writes.length, 0, "같은 날 다시 분석해도 하루 5건을 넘지 않음");
+  // 통째로 쉬는 경우
+  await reset();
+  for (const [more, why] of [[{ mode: "efficiency" }, /이익으로/], [{ tracking: { suspect: true } }, /추적/], [{ alerts: [{ level: "높음", title: "급증" }] }, /이상 신호/],
+    [{ leads: { valueSource: "implied" } }, /상담 1건/]]) {
+    r = await go(rep(plan, more));
+    assert.match(r.stop, why); assert.equal(writes.length, 0);
+  }
+  await D.setSetting(db, AUTOPILOT_PAUSE_KEY, "1");
+  assert.match((await go(rep(plan))).stop, /전체 멈춤/);
+  await D.setSetting(db, AUTOPILOT_PAUSE_KEY, "0");
+  await post("/super/meta/account", { ...form, margin: "", auto_level: "2" });
+  assert.match((await go(rep(plan))).stop, /마진율/);
+  // 아침 분석이 리포트를 올리면 바로 돌고, 화면에 결과가 보임
+  await post("/super/meta/account", { ...form, auto_level: "1" });
+  env.META_ACCESS_TOKEN = keys.META_ACCESS_TOKEN;
+  const real = globalThis.fetch; globalThis.fetch = fetchImpl;
+  try {
+    budgets = { 70001: 10000, 70002: 20000 }; writes = [];
+    const res = await (await put(ID, rep([off("70001", "손해"), bud("70002", "잘됨", 20000, 24000)]))).json();
+    assert.deepEqual(res.auto, { done: 1, held: 1, stopped: false });
+    assert.deepEqual(writes, [["70001", { status: "PAUSED" }]]);
+  } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
+  const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
+  assert.match(page, /자동 운영 <span class="badge badge-ok">손해 줄이기만/);
+  assert.match(page, /남겨 둔 것 1건/);
+  assert.match((await M.weeklyMail(db, await acct(), REPORT())).html, /안전 기준 안에서 자동으로/);
+  await post(`/super/meta/account/${ID}/delete`, {});
+  assert.equal(await M.autoState(db, ID), null);
+});

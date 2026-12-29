@@ -37,18 +37,23 @@ export function normalizeAccount(get, prev = {}) {
     marginConfirmed: get("margin") == null ? Number(prev.margin_confirmed) === 1 : str(get("margin")) !== "",      // 빈칸 = 모름 (30% 로 가정)
     minClicks: Math.round(clamp(get("min_clicks"), 5, 1000, Number(prev.min_clicks) || 30)), vat: on(get("vat")),
     leadValue: Math.round(clamp(get("lead_value"), 0, 100_000_000, 0)), basis, managed: on(get("managed")), memo: str(get("memo")).slice(0, 300),
+    autoLevel: Math.round(clamp(get("auto_level"), 0, 2, get("auto_level") == null ? Number(prev.auto_level) || 0 : 0)),
     reportEmail: get("report_email") == null ? str(prev.report_email) : emailOk(get("report_email")) ? str(get("report_email")).trim().toLowerCase() : "" } };
 }
 export async function saveAccount(db, s) {
-  await D.run(db, `INSERT INTO meta_accounts (account_id, name, margin, organic, min_clicks, vat, lead_value, basis, managed, memo, report_email, margin_confirmed, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+  await D.run(db, `INSERT INTO meta_accounts (account_id, name, margin, organic, min_clicks, vat, lead_value, basis, managed, memo, report_email, margin_confirmed, auto_level, auto_on_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
     ON CONFLICT(account_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
-      vat=excluded.vat, lead_value=excluded.lead_value, basis=excluded.basis, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email, margin_confirmed=excluded.margin_confirmed, updated_at=datetime('now')`,
-  s.accountId, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.leadValue, s.basis, s.managed ? 1 : 0, s.memo, s.reportEmail || "", s.marginConfirmed ? 1 : 0);
+      vat=excluded.vat, lead_value=excluded.lead_value, basis=excluded.basis, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email, margin_confirmed=excluded.margin_confirmed,
+      auto_on_at=CASE WHEN excluded.auto_level=0 THEN '' WHEN meta_accounts.auto_level=0 THEN excluded.auto_on_at ELSE meta_accounts.auto_on_at END,
+      auto_level=excluded.auto_level, updated_at=datetime('now')`,
+  s.accountId, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.leadValue, s.basis, s.managed ? 1 : 0, s.memo, s.reportEmail || "", s.marginConfirmed ? 1 : 0,
+  s.autoLevel || 0, s.autoLevel ? new Date().toISOString() : "");
 }
 export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
+  await D.run(db, "DELETE FROM settings WHERE key=?", autoKey(id));
 }
 // 자동 실행이 분석에 쓰는 설정 (naverads Settings.from_dict 와 같은 이름)
 export const settingsOut = (a) => ({ margin: Number(a.margin), marginConfirmed: Number(a.margin_confirmed) === 1, organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
@@ -205,7 +210,7 @@ export async function applyItem(env, db, account, report, { id, preview, expecte
   const after = valOf(x, "after");
   if (x.kind === "budget" && before !== valOf(x, "before")) return { error: `그 사이 메타의 하루 예산이 바뀌었습니다 (리포트 ${won(valOf(x, "before"))} · 지금 ${won(before)}). 다음 리포트에서 다시 판단합니다.` };
   const label = `${LEVELS[x.level]} '${x.name}' ${KINDS[x.kind]}: ${showVal(x.kind, before)} → ${showVal(x.kind, after)}`;
-  if (preview) return { preview: true, label, before, after, why: x.why || "" };
+  if (preview) return { preview: true, label, before, after, why: x.why || "", budget: Number(cur.daily_budget) || 0 };
   if (String(expected) !== String(after)) return { error: "미리보기와 값이 달라졌습니다. 다시 미리보기를 눌러 주세요." };
   try {
     await graph(env, "POST", x.id, x.kind === "pause" ? { status: "PAUSED" } : { daily_budget: String(after) }, opts);
@@ -232,6 +237,81 @@ export async function undoAction(env, db, account, actionId, by, opts = {}) {
   await D.run(db, "UPDATE meta_actions SET undone_at=? WHERE id=?", new Date().toISOString(), a.id);
   await D.run(db, "DELETE FROM settings WHERE key='ads_todo_cache'").catch(() => {});
   return { ok: true, label: `${LEVELS[a.level] || ""} '${a.name}' 되돌림` };
+}
+
+// ---------- 자동 운영 (계정마다 켜야 동작, 기본 꺼짐) ----------
+// 아침 분석이 리포트를 올린 직후, 사람이 누르는 것과 똑같이 미리보기(지금 값 확인) → 적용. 기록에 '자동 운영'으로 남아 되돌릴 수 있다.
+//   1 손해 줄이기만: 손해 나는 광고세트 · 소재 끄기, 하루 예산 내리기
+//   2 예산 옮기기까지: 그날 자동으로 줄인 금액 안에서만 잘 되는 광고세트의 예산을 올림 (하루 예산 총액은 늘지 않음)
+export const AUTO_BY = "자동 운영";
+export const AUTO_LEVELS = ["꺼짐", "손해 줄이기만", "예산 옮기기까지"];
+export const AUTO_MAX_PER_DAY = 5, AUTO_MAX_PAUSE = 2, AUTO_WARM_DAYS = 7, AUTO_GAP_DAYS = 7;
+export const autoKey = (id) => `meta_auto:${digits(id)}`;
+export async function autoState(db, id) {
+  try { return JSON.parse((await D.getSetting(db, autoKey(id))) || "null"); } catch { return null; }
+}
+// 자동 운영을 통째로 쉬어야 하는 이유 (없으면 빈 글자)
+export function autoStop(account, report) {
+  if (report.mode !== "profit") return "구매 · 상담이 잡히지 않아 이익으로 판단할 수 없음";
+  if (Number(account.margin_confirmed) !== 1) return "마진율을 아직 넣지 않음";
+  if (report.leads && report.leads.valueSource !== "manual") return "상담 1건 가치를 아직 넣지 않음";
+  if (report.tracking && report.tracking.suspect) return "구매 추적 고장이 의심됨";
+  if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && a.level === "높음")) return "급한 이상 신호가 있어 사람이 먼저 확인";
+  return "";
+}
+// 끄면 광고가 통째로 멈추는지: 같은 묶음(계정의 광고세트 · 광고세트의 소재)에 켜진 것이 이것 말고 또 있어야 끔
+async function othersOn(env, account, x, opts) {
+  const parent = x.level === "adset" ? `act_${digits(account.account_id)}/adsets` : `${str((await graph(env, "GET", x.id, { fields: "adset_id" }, opts)).adset_id)}/ads`;
+  const j = await graph(env, "GET", parent, { fields: "id", effective_status: JSON.stringify(["ACTIVE"]), limit: "50" }, opts);
+  return (Array.isArray(j.data) ? j.data : []).some((o) => o && str(o.id) !== str(x.id));
+}
+export async function autoApply(env, db, account, report, opts = {}) {
+  const level = Number(account && account.auto_level) || 0;
+  if (!level || !account.managed || !report || (report.account && report.account.demo)) return null;
+  const now = Date.now(), out = { at: new Date(now).toISOString(), done: [], held: [], stop: "" };
+  const finish = async () => { await D.setSetting(db, autoKey(account.account_id), JSON.stringify(out)); return out; };
+  const { AUTOPILOT_PAUSE_KEY } = await import("./ads.js");
+  out.stop = (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1" ? "운영사가 자동 운영을 전체 멈춤"
+    : missingKeys(env).length ? "메타 토큰이 없음" : autoStop(account, report);
+  if (out.stop) return finish();
+  const iso = (days) => new Date(now - days * DAY).toISOString();
+  const recent = await D.all(db, "SELECT obj_id, kind, by_name, done_at, undone_at FROM meta_actions WHERE account_id=? AND done_at > ?", digits(account.account_id), iso(UNDO_DAYS));
+  const today = recent.filter((r) => r.by_name === AUTO_BY && r.done_at > iso(20 / 24));
+  let left = AUTO_MAX_PER_DAY - today.length, pauses = AUTO_MAX_PAUSE - today.filter((r) => r.kind === "pause").length;
+  let freed = 0, errors = 0;
+  const sm = report.effectsSummary || {}, onAt = Date.parse(account.auto_on_at || "");
+  const noUp = level < 2 ? "자동 운영이 '손해 줄이기만'" : !Number.isFinite(onAt) || now - onAt < AUTO_WARM_DAYS * DAY ? "켠 뒤 첫 주는 손해 줄이기만"
+    : Number(sm.worse) > Number(sm.better || 0) ? "그동안 바꾼 것 중 나빠진 것이 더 많아 늘리기는 쉼" : "";
+  const up = (x) => x.kind === "budget" && budgetOf(x.after) > budgetOf(x.before);
+  // 줄이기를 먼저 끝내야 옮길 돈이 정해진다
+  const items = planItems(report).slice().sort((a, b) => Number(up(a)) - Number(up(b)));
+  for (const x of items) {
+    const hold = (why) => out.held.push({ id: pid(x), name: str(x.name).slice(0, 100), why: str(why).slice(0, 200) });
+    const mine = recent.filter((r) => r.obj_id === str(x.id));
+    const diff = up(x) ? budgetOf(x.after) - budgetOf(x.before) : 0;
+    if (left <= 0) { hold(`하루 ${AUTO_MAX_PER_DAY}건까지`); continue; }
+    if (errors >= 3) { hold("메타 오류가 이어져 오늘은 멈춤"); continue; }
+    if (mine.some((r) => r.undone_at)) { hold("사람이 되돌린 것이라 다시 바꾸지 않음"); continue; }
+    if (mine.some((r) => r.done_at > iso(AUTO_GAP_DAYS))) { hold(`바꾼 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
+    if (diff && noUp) { hold(noUp); continue; }
+    if (diff > freed) { hold("오늘 줄인 금액보다 많이 올리게 됨"); continue; }
+    if (x.kind === "pause" && pauses <= 0) { hold(`끄기는 하루 ${AUTO_MAX_PAUSE}건까지`); continue; }
+    if (x.kind === "pause") {
+      try { if (!(await othersOn(env, account, x, opts))) { hold("이것까지 끄면 광고가 통째로 멈춤, 사람이 확인"); continue; } }
+      catch (e) { errors++; hold(hintOf(e)); continue; }
+    }
+    const pv = await applyItem(env, db, account, report, { id: pid(x), preview: true, by: AUTO_BY }, opts);
+    const r = pv.error ? pv : await applyItem(env, db, account, report, { id: pid(x), expected: pv.after, by: AUTO_BY }, opts);
+    if (r.error) { if (/메타가 거절|토큰|한도|권한/.test(r.error)) errors++; hold(r.error); continue; }
+    left--;
+    if (x.kind === "pause") { pauses--; if (x.level === "adset") freed += pv.budget; }
+    else freed += pv.before - pv.after;      // 내리면 +, 올리면 -
+    out.done.push(r.label);
+  }
+  out.held = out.held.slice(0, 30);
+  if (out.done.length) await D.logAudit(db, { associationId: null, userId: null, actorName: AUTO_BY, action: "meta.auto",
+    detail: `act_${digits(account.account_id)}: ${out.done.length}건 자동 적용` }).catch(() => {});
+  return finish();
 }
 
 // ---------- 자동 실행용 API (/ads/api/meta/…) ----------
@@ -281,7 +361,12 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     await saveReport(db, m[1], r.value);
     let mailed = false;
     try { mailed = await sendAlertMail(env, db, await getAccount(db, m[1]), r.value); } catch { mailed = false; }
-    return jres({ ok: true, plan: planItems(r.value).length, alertMailed: mailed });
+    let auto = null;
+    try {
+      const { withStoredKeys } = await import("./keys.js");
+      auto = await autoApply(await withStoredKeys(env, db, db), db, await getAccount(db, m[1]), r.value);
+    } catch (e) { console.log("meta auto error", String((e && e.message) || e).slice(0, 200)); }
+    return jres({ ok: true, plan: planItems(r.value).length, alertMailed: mailed, ...(auto ? { auto: { done: auto.done.length, held: auto.held.length, stopped: !!auto.stop } } : {}) });
   }
   return null;
 }
@@ -368,8 +453,8 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
     <h2 style="font-size:16px;margin:18px 0 6px">성과</h2>${kpi}
     <h2 style="font-size:16px;margin:18px 0 6px">지난주 바꾼 것</h2>${did}
     ${effLine ? `<h2 style="font-size:16px;margin:18px 0 6px">바꾼 것의 효과</h2>${effLine}` : ""}
-    ${pending ? `<p style="margin:14px 0 0;color:#6e6e73">담당자가 검토 중인 개선 제안이 ${pending}건 더 있습니다. 확인한 것만 반영합니다.</p>` : ""}
-    <p style="margin:14px 0 0;font-size:12px;color:#86868b">AI 가 매일 분석해 제안하고, 담당자가 하나씩 확인한 것만 메타 광고에 반영합니다. 궁금한 점은 이 메일에 답장해 주세요.</p>`;
+    ${pending ? `<p style="margin:14px 0 0;color:#6e6e73">담당자가 검토 중인 개선 제안이 ${pending}건 더 있습니다.${Number(account.auto_level) ? "" : " 확인한 것만 반영합니다."}</p>` : ""}
+    <p style="margin:14px 0 0;font-size:12px;color:#86868b">AI 가 매일 분석해 제안하고, ${Number(account.auto_level) ? "정해 둔 안전 기준 안에서 자동으로 반영하거나 담당자가 확인해 반영합니다. 바꾼 것은 모두 기록하고 되돌릴 수 있습니다." : "담당자가 하나씩 확인한 것만 메타 광고에 반영합니다."} 궁금한 점은 이 메일에 답장해 주세요.</p>`;
   return { subject: `[${name}] 메타 광고 주간 요약`, html: mailShell("메타 광고 주간 요약", inner, "유어팀 광고 리포트") };
 }
 export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
