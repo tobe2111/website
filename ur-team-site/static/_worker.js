@@ -2871,17 +2871,25 @@ async function tgOpen(env, sealed) {
 const tossKeyBad = (status, code) => status === 401 || /^(INVALID_API_KEY|UNAUTHORIZED_KEY|INCORRECT_BASIC_AUTH_FORMAT)$/.test(String(code || ""));
 // 서버에 들어 있는 토스 시크릿 키를 토스가 받아 주는지: 없는 주문 번호를 조회만 한다(돈 · 주문 기록 없음). 키 값은 뒤 4글자만 돌려준다.
 const TOSS_KEYS = [["TOSS_SECRET_KEY", "견적서 결제 · 구독 · 정산"], ["SHOP_TOSS_WIDGET_SECRET_KEY", "쇼핑몰 결제 · 환불"], ["SHOP_TOSS_SECRET_KEY", "쇼핑몰 환불 (선택)"]];
-async function tossKeyCheck(env) {
-  return Promise.all(TOSS_KEYS.map(async ([name, use]) => {
-    const k = String(env[name] || "").trim(), o = { name, use }; if (!k) return { ...o, st: "none" };
-    o.tail = k.length > 16 ? k.slice(-4) : ""; o.test = k.startsWith("test_");
+async function tossKeyProbe(k) { // 키 하나 → { st: ok · bad · unknown, code }
     try {
       const r = await fetch(TG_TOSS + "/v1/payments/orders/keycheck-" + crypto.randomUUID(), { headers: { authorization: "Basic " + btoa(k + ":") }, signal: AbortSignal.timeout(8000) });
       const d = await r.json().catch(() => ({})), code = String((d && d.code) || "");
-      if (r.ok || /^NOT_FOUND/.test(code)) return { ...o, st: "ok" }; // 키는 맞고 그런 주문이 없다는 답
-      return { ...o, st: tossKeyBad(r.status, code) ? "bad" : "unknown", code: code || "HTTP_" + r.status };
-    } catch { return { ...o, st: "unknown", code: "NETWORK" }; }
+      if (r.ok || /^NOT_FOUND/.test(code)) return { st: "ok" }; // 키는 맞고 그런 주문이 없다는 답
+      return { st: tossKeyBad(r.status, code) ? "bad" : "unknown", code: code || "HTTP_" + r.status };
+    } catch { return { st: "unknown", code: "NETWORK" }; }
+}
+async function tossKeyCheck(env) {
+  return Promise.all(TOSS_KEYS.map(async ([name, use]) => {
+    const k = String(env[name] || "").trim(), o = { name, use }; if (!k) return { ...o, st: "none" };
+    return { ...o, tail: k.length > 16 ? k.slice(-4) : "", test: k.startsWith("test_"), ...(await tossKeyProbe(k)) };
   }));
+}
+async function tossKeyNow(env, sk) { // 결제 · 환불 도중 토스가 키를 거절함: 그 키만 다시 물어보고, 정말 안 맞으면 바로 사장님께 (6시간에 한 번)
+  const kv = store(env); if (!kv || (await kv.get("toss:keybad"))) return;
+  if ((await tossKeyProbe(sk)).st !== "bad") return;
+  await kv.put("toss:keybad", String(Date.now()), { expirationTtl: 6 * 3600 });
+  await ownerAlert(env, "방금 결제나 환불 요청에서 토스가 우리 키를 거절했어요. 지금 결제 · 환불이 안 될 수 있으니 관리자 설정의 '토스 키 확인'을 봐 주세요.", "set/toss");
 }
 async function tossKeyDaily(env) { // 매일 정기 작업: 안 맞는 키가 있으면 사장님께
   const bad = (await tossKeyCheck(env)).filter((x) => x.st === "bad"); if (!bad.length) return "ok";
@@ -2897,6 +2905,7 @@ async function tgToss(env, path, body, idem) {
     let data = null; try { data = await r.json(); } catch {}
     if (r.ok && data) return { ok: true, data };
     if (r.status >= 500 || !data) return { ok: false, unknown: true, code: "HTTP_" + r.status, message: "토스 서버가 응답하지 않았습니다." };
+    if (tossKeyBad(r.status, data.code)) await tossKeyNow(env, sk).catch(() => {});
     return { ok: false, code: String(data.code || "HTTP_" + r.status), message: String(data.message || "결제가 거절되었습니다.").slice(0, 200), ...(tossKeyBad(r.status, data.code) ? { keyBad: true } : {}) };
   } catch { return { ok: false, unknown: true, code: "NETWORK", message: "토스에 닿지 못했습니다." }; } finally { clearTimeout(t); }
 }
@@ -3964,7 +3973,7 @@ async function shopRefund(env, kv, id, o, amount, reason, opt = {}) {
   if (fee && fee >= left) return { error: "fee", message: "반품 택배비가 남은 결제 금액보다 큽니다." };
   const amt = fee ? left - fee : amount ? Math.min(left, Math.max(1, Math.round(amount))) : left;
   if (o.currency === "USD" && amt < left) return { error: "usd", message: "페이팔(달러) 결제는 여기서 전액 환불만 할 수 있습니다. 부분 환불은 토스 상점관리자에서 해 주세요." };
-  const tossEnv = { TOSS_SECRET_KEY: String((o.w && env.SHOP_TOSS_WIDGET_SECRET_KEY) || env.SHOP_TOSS_SECRET_KEY || env.TOSS_SECRET_KEY || "") }; // 위젯 결제는 위젯 시크릿 키로
+  const tossEnv = { ...env, TOSS_SECRET_KEY: String((o.w && env.SHOP_TOSS_WIDGET_SECRET_KEY) || env.SHOP_TOSS_SECRET_KEY || env.TOSS_SECRET_KEY || "") }; // 위젯 결제는 위젯 시크릿 키로
   const body = { cancelReason: reason }; if (amt < left || done) body.cancelAmount = amt;
   const r = await tgToss(tossEnv, "/v1/payments/" + encodeURIComponent(key) + "/cancel", body, `shop-refund-${id}-${done}-${amt}`);
   const now = Date.now(), log = (o.refund && o.refund.log) || [];
@@ -4224,7 +4233,7 @@ const shopTossEnv = (env, o) => (o && o.w && String(env.SHOP_TOSS_WIDGET_SECRET_
 async function tossGet(env, path) {
   const sk = String(env.TOSS_SECRET_KEY || "").trim(); if (!sk) return null;
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
-  try { const r = await fetch(TG_TOSS + path, { signal: ac.signal, headers: { authorization: "Basic " + btoa(sk + ":") } }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); }
+  try { const r = await fetch(TG_TOSS + path, { signal: ac.signal, headers: { authorization: "Basic " + btoa(sk + ":") } }); if (r.status === 401) await tossKeyNow(env, sk).catch(() => {}); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); }
 }
 async function shopTossHook(req, env) {
   const ok = () => new Response("ok", { headers: { "content-type": "text/plain" } }), kv = store(env);
@@ -4717,7 +4726,7 @@ const RECON_BIZ = (oid) => (/^SHOP-/.test(oid) ? "쇼핑몰 아득 · 온등" : 
 async function tossRecon(env, ym, fix = false, now = Date.now()) {
   const kv = store(env), end = ymEnd(ym); if (!kv) return { ym, error: "kv" };
   const S = await tossSettle(env, ym + "-01", end).catch(() => null);
-  if (!S) return { ym, error: "toss", message: "토스에서 정산 내역을 받지 못했습니다. 잠시 뒤 다시 해 보세요." };
+  if (!S) return { ym, error: "toss", message: "토스에서 정산 내역을 받지 못했습니다. 잠시 뒤 다시 해 보고, 그래도 같으면 설정 · 백업의 '토스 키 확인'을 눌러 보세요." };
   if (S.none) return { ym, none: true, message: "실제 토스 결제 열쇠가 없어 대조할 수 없습니다(시험 키는 건너뜁니다)." };
   const pay = new Map(); let amt = 0;
   for (const s of S.rows) { const A = +s.amount, o = String(s.orderId || ""); if (!o || !isFinite(A) || A <= 0) continue;
