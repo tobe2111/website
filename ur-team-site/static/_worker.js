@@ -1493,7 +1493,7 @@ function mailDraftOf(all, L, id) {
   const out = leadIO(L).said, a = Object.entries(all || {}).filter(([, x]) => x.lead === id && (x.cc || typeof x.body === "string")), live = a.filter(([, x]) => x.at > out);
   if (!live.length) return a.length ? { old: Math.max(...a.map(([, x]) => x.at)) } : undefined;
   if (live.length > 1) return { many: live.length }; const [did, x] = live[0]; if (x.cc) return { cc: 1, at: x.at }; if (x.long) return { long: 1, at: x.at }; if (x.body.length < 5 && !(x.files || []).length) return undefined;
-  return { id: did, mid: x.mid, at: x.at, t: x.body, s: x.subject, files: x.files || [], inl: x.inl || 0, rich: x.rich || 0 };
+  return { id: did, mid: x.mid, at: x.at, t: x.body, s: x.subject, files: x.files || [], inl: x.inl || 0, rich: x.rich || 0, ...(x.nw ? { nw: 1 } : {}) };
 }
 // 손님의 마지막 말 뒤에 우리가 이미 답한 때 (없으면 0). 보내기 전에 한 번 더 확인하는 기준
 const mailSaid = (L) => { const t = leadIO(L), at = Math.max(t.said, L.ansAt || 0); return at > t.in ? at : 0; };

@@ -158,7 +158,7 @@ test("Gmail 초안: 새 메일 초안은 그 주소의 문의가 하나일 때�
   g.draft("r-11", g.mk("thread-81", []), { to: "손님 <one@example.com>", subject: "안내", body: "새 메일 초안" }); g.draft("r-12", g.mk("thread-82", []), { to: "two@example.com", body: "둘 중 누구" }); g.draft("r-13", g.mk("thread-83", []), { to: "cc@example.com", cc: "boss@c.com", body: "참조 있음" });
   await g.run("setup"); const gd = (await mine(w, "web-aaaaaa")).gd; assert.equal(gd.t, "새 메일 초안"); assert.equal((await mine(w, "web-bbbbbb")).gd, undefined); assert.equal((await mine(w, "web-dddddd")).gd.cc, 1);
   assert.ok(![...w.m.values()].some((v) => /둘 중 누구|참조 있음/.test(String(v))));
-  assert.ok((await admin(w, { id: "web-aaaaaa", mail: { subject: "안내", body: "새 메일 초안", draft: { id: gd.id, mid: gd.mid } } })).ok); T += 6e4; await g.run("outbox"); assert.deepEqual(g.out, [{ to: "one@example.com", subject: "안내", body: "새 메일 초안" }]);
+  assert.ok((await admin(w, { id: "web-aaaaaa", mail: { subject: "고친 제목", body: "고친 본문입니다", draft: { id: gd.id, mid: gd.mid } } })).ok); T += 6e4; await g.run("outbox"); assert.deepEqual(g.out, [{ to: "one@example.com", subject: "고친 제목", body: "고친 본문입니다" }], "Gmail 원래 글이 아니라 고친 글이 나간다");
 });
 test("보낸 뒤 그 초안 하나만 지우고, 첨부가 함께 나가며, 확인되지 않거나 바뀐 초안은 남긴다", async () => {
   const w = setup(), g = gmail(w), t = g.mk("thread-91", [cust({})]), o = g.mk("thread-92", []); await g.run("setup"); const id = w.leads()[0].id;
@@ -168,7 +168,7 @@ test("보낸 뒤 그 초안 하나만 지우고, 첨부가 함께 나가며, 확
   d.m.mid = "changed"; assert.ok((await admin(w, { id, mail: { body: "고친 글입니다", draft: dr, files: [up.f] } })).ok); T += 6e4; await g.run("outbox");
   assert.equal(g.out.length, 0); assert.equal(w.leads()[0].mails[0].st, "fail"); assert.match(w.leads()[0].mails[0].err, /초안이 그사이/); assert.equal(d.gone, false); assert.ok(w.m.has("mailead:f:" + up.f), "실패하면 다시 보낼 수 있게 둔다");
   d.m.mid = gd.mid; g.hide(true); assert.ok((await admin(w, { id, mail: { body: "고친 글입니다", draft: dr, files: [up.f] } })).ok); T += 6e4; await g.run("outbox");
-  assert.deepEqual(g.out[0].files, ["초안.pdf", "도면.stl"]); assert.equal(d.gone, false, "보낸 메일이 보이기 전에는 지우지 않는다"); assert.deepEqual(w.leads()[0].mails[1].files, ["초안.pdf", "도면.stl"]); assert.ok(!w.m.has("mailead:f:" + up.f));
+  assert.equal(g.out[0].body, "고친 글입니다"); assert.deepEqual(g.out[0].files, ["초안.pdf", "도면.stl"]); assert.equal(d.gone, false, "보낸 메일이 보이기 전에는 지우지 않는다"); assert.deepEqual(w.leads()[0].mails[1].files, ["초안.pdf", "도면.stl"]); assert.ok(!w.m.has("mailead:f:" + up.f));
   t.ms.push({ from: ME, to: "jung@example.com", at: T }); T += 6e5; await g.run("scan"); assert.equal(d.gone, true); assert.equal(keep.gone, false); assert.equal((await mine(w, id)).gd, undefined);
 });
 test("중복 답장: 이미 답했으면 한 번 더 확인해야 나가고, Gmail 에서 방금 답한 것도 알아보고 멈춘다", async () => {
