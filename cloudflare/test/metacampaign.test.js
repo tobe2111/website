@@ -191,3 +191,35 @@ test("꺼진 광고: 이 계정의 광고세트 · 광고할 수 있는 페이�
     assert.match(after, /Winter ad<\/b> <span class="badge badge-ok">New/);
   } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
 });
+
+test("상담 신청서 만들기: 우리 토큰이 관리하는 페이지에만, 페이지 토큰으로 세 칸짜리 신청서를 만든다", async () => {
+  env.META_ACCESS_TOKEN = "EAAB" + "f".repeat(60);
+  const PAGE_TOKEN = "EAAP" + "q".repeat(60);
+  const real = globalThis.fetch; const writes = [];
+  globalThis.fetch = async (u, init = {}) => {
+    const s = String(u);
+    if (!s.startsWith("https://graph.facebook.com/")) return real(u, init);
+    const path = s.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+\//, "").split("?")[0];
+    const tok = String(init.headers.authorization).slice(7);
+    if (path === "me/accounts") return Response.json({ data: [{ id: "555000111", name: "Test Page", access_token: PAGE_TOKEN }] });
+    if ((init.method || "GET") === "POST" && path === "555000111/leadgen_forms") {
+      writes.push({ tok, body: Object.fromEntries(new URLSearchParams(init.body)) });
+      return Response.json({ id: "777000999" });
+    }
+    if (path === "555000111/leadgen_forms") return Response.json({ data: [{ id: "777000999", name: "Winter consult", status: "ACTIVE", leads_count: 0 }] });
+    if (path === "777000999/leads") return Response.json({ data: [] });
+    return Response.json({ error: { code: 100, message: "no" } }, { status: 400 });
+  };
+  try {
+    assert.ok(M.leadFormDraft((k) => ({ page: "1", name: "a", privacy: "http://x.kr" })[k]).error);
+    assert.match(loc(await post("/super/meta/leads/forms", { page: "999", name: "Winter consult", privacy: "https://ur-team.com/privacy" })), /err=1/);
+    assert.equal(writes.length, 0);
+    const r = await post("/super/meta/leads/forms", { page: "555000111", name: "Winter consult", privacy: "https://ur-team.com/privacy" });
+    assert.match(loc(r), /new=777000999/);
+    assert.equal(writes[0].tok, PAGE_TOKEN);
+    assert.deepEqual(JSON.parse(writes[0].body.questions).map((q) => q.type), ["FULL_NAME", "EMAIL", "PHONE"]);
+    const page = await (await f("/super/meta/leads?page=555000111&form=0&new=777000999", { headers: { cookie: jar } })).text();
+    assert.match(page, /Winter consult<\/b> <span class="badge badge-ok">New/);
+    assert.match(page, /Create a lead form for this Page/);
+  } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
+});

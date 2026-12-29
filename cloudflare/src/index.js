@@ -240,6 +240,7 @@ export const GLOBAL = [
   ["GET", "/super/meta/:id/month/:ym", metaPages.superMetaMonth, "SUPERADMIN"],
   ["GET", "/super/gads/:id/month/:ym", gadsMonth.superGadsMonth, "SUPERADMIN"],
   ["GET", "/super/meta/leads", metaPages.superMetaLeads, "SUPERADMIN"],
+  ["POST", "/super/meta/leads/forms", metaPages.superMetaLeadFormCreate, "SUPERADMIN"],
   ["GET", "/super/meta/:id/campaigns", metaPages.superMetaCampaigns, "SUPERADMIN"],
   ["POST", "/super/meta/:id/campaigns", metaPages.superMetaCampaignCreate, "SUPERADMIN"],
   ["POST", "/super/meta/:id/campaigns/ads", metaPages.superMetaAdCreate, "SUPERADMIN"],

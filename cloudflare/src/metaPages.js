@@ -589,8 +589,9 @@ export async function superMetaLeads(ctx) {
   const env = await envOf(ctx);
   const r = await M.leadsView(env, { page: ctx.query.get("page") || "", form: ctx.query.get("form") || "" }, { fetchImpl: ctx.fetchImpl });
   const pageOpts = (r.pages || []).map((p) => `<option value="${esc(p.id)}"${p.id === r.page ? " selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("");
-  const formRows = (r.forms || []).map((x) => `<tr${x.id === r.form ? ' style="background:#eef7ee"' : ""}>
-      <td class="ads-l"><b>${esc(x.name)}</b><span class="ads-sub2">ID ${esc(x.id)}</span></td>
+  const freshForm = String(ctx.query.get("new") || "");
+  const formRows = (r.forms || []).map((x) => `<tr${x.id === r.form || x.id === freshForm ? ' style="background:#eef7ee"' : ""}>
+      <td class="ads-l"><b>${esc(x.name)}</b>${x.id === freshForm ? ' <span class="badge badge-ok">New</span>' : ""}<span class="ads-sub2">ID ${esc(x.id)}</span></td>
       <td data-l="Status"><span class="badge ${x.status === "ACTIVE" ? "badge-ok" : "badge-muted"}">${esc(x.status || "-")}</span></td>
       <td data-l="Leads">${esc(String(x.count))}</td>
       <td><a class="btn btn-ghost btn-xs" href="${HERE}/leads?page=${esc(r.page)}&form=${esc(x.id)}">View leads</a></td></tr>`).join("");
@@ -600,12 +601,19 @@ export async function superMetaLeads(ctx) {
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">Meta Ads · Leads</h1>
       <p class="dash-sub">Lead form submissions from Facebook Pages · 상담 신청자 확인</p></div></div>
+    ${flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok")}
     <div class="console-grid">${classicSide("meta")}<div class="console-main">
       <section class="panel"><h2 class="panel-title">Page</h2>
         <p class="panel-hint">Pages that our access token manages. Lead details are shown here only for the client's staff to call back. They are not stored or logged by this console. 화면에만 보이고 저장하지 않습니다.</p>
         ${r.pages && r.pages.length ? `<form method="get" action="${HERE}/leads" class="ads-form"><label>Facebook Page <select name="page">${pageOpts}</select></label>
           <div class="ads-row"><button class="btn btn-primary btn-sm">Show lead forms</button></div></form>` : `<p class="empty">No Pages found. 관리하는 페이지가 없습니다.</p>`}</section>
-      ${r.page ? `<section class="panel"><h2 class="panel-title">Lead forms <span class="badge badge-muted">${(r.forms || []).length}</span></h2>
+      ${r.page ? `<section class="panel"><h2 class="panel-title">Create a lead form for this Page</h2>
+        <p class="panel-hint">Creates an Instant Form (full name, email, phone) on the Page for the client's lead ads. The form is not shown to anyone until it is used in an ad. 광고에 붙이기 전에는 보이지 않습니다.</p>
+        <form method="post" action="${HERE}/leads/forms" class="ads-form"><input type="hidden" name="_csrf" value="${esc(ctx.csrf)}" /><input type="hidden" name="page" value="${esc(r.page)}" />
+          <label>Form name <input name="name" maxlength="100" required placeholder="e.g. Winter consultation" /></label>
+          <label>Client privacy policy URL <input name="privacy" type="url" required placeholder="https://" /></label>
+          <div class="ads-row"><button class="btn btn-primary btn-sm">Create lead form</button></div></form></section>
+      <section class="panel"><h2 class="panel-title">Lead forms <span class="badge badge-muted">${(r.forms || []).length}</span></h2>
         ${formRows ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">Form</th><th>Status</th><th>Leads</th><th></th></tr></thead><tbody>${formRows}</tbody></table></div>` : `<p class="empty">No lead forms on this Page. 신청서가 없습니다.</p>`}</section>` : ""}
       ${r.form ? `<section class="panel"><h2 class="panel-title">Latest leads <span class="badge badge-muted">${(r.leads || []).length}</span></h2>
         ${leadRows ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">Received</th><th>Answers</th></tr></thead><tbody>${leadRows}</tbody></table></div>` : `<p class="empty">No leads yet. 아직 신청이 없습니다.</p>`}
@@ -614,4 +622,14 @@ export async function superMetaLeads(ctx) {
       <a class="btn btn-ghost btn-sm" href="${HERE}">Back · 돌아가기</a>
     </div></div></div></section>`;
   return html(layout({ title: "Meta Ads · Leads", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS(), classic: true }), 200, NOSTORE);
+}
+
+export async function superMetaLeadFormCreate(ctx) {
+  const d = M.leadFormDraft((k) => ctx.form.get(k));
+  const at = `${HERE}/leads?page=${encodeURIComponent(String(ctx.form.get("page") || ""))}`;
+  if (d.error) return back(at, d.error, true);
+  const r = await M.createLeadForm(await envOf(ctx), d.value, { fetchImpl: ctx.fetchImpl });
+  if (r.error) return back(at, r.error, true);
+  await audit(ctx, "meta.leadform.create", `메타 상담 신청서 만듦 page ${r.page}: ${r.name}`);
+  return back(`${HERE}/leads?page=${r.page}&form=0&new=${r.id}`, `Created lead form "${r.name}" (ID ${r.id}) on the Page. It is listed below. 신청서를 만들었습니다.`);
 }

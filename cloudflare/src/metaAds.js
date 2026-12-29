@@ -778,3 +778,30 @@ export async function createAd(env, db, account, d, by, opts = {}) {
   await saveCreated(db, list);
   return { ok: true, id, creative: str(cr.id), name: d.name };
 }
+
+// 상담 신청서 만들기 (pages_manage_ads): 그 페이지 토큰으로 이름 · 이메일 · 전화 세 칸짜리 신청서를 만든다.
+// 신청서는 광고에 붙이기 전에는 아무에게도 보이지 않는다.
+export function leadFormDraft(get) {
+  const name = str(get("name")).replace(/\s+/g, " ").trim();
+  const privacy = (() => { try { const u = new URL(str(get("privacy")).trim()); return u.protocol === "https:" ? u.toString() : ""; } catch { return ""; } })();
+  if (!name || name.length > 100) return { error: "Enter a form name (up to 100 characters). 신청서 이름을 넣어 주세요." };
+  if (!privacy) return { error: "Enter the client's https privacy policy URL. https 처리방침 주소를 넣어 주세요." };
+  return { value: { page: digits(get("page")), name, privacy } };
+}
+export async function createLeadForm(env, d, opts = {}) {
+  if (missingKeys(env).length) return { error: "No Meta token. 메타 토큰이 없습니다." };
+  let pages;
+  try { pages = pageList(await graph(env, "GET", "me/accounts", { fields: "id,name,access_token", limit: "50" }, opts)); }
+  catch (e) { return { error: hintOf(e) }; }
+  const p = pages.find((x) => x.id === d.page);
+  if (!p || !p.token) return { error: "That Page is not managed by our token. 우리 토큰이 관리하는 페이지가 아닙니다." };
+  let j;
+  try {
+    j = await graphWith(env, p.token, "POST", `${p.id}/leadgen_forms`, { name: d.name,
+      questions: JSON.stringify([{ type: "FULL_NAME" }, { type: "EMAIL" }, { type: "PHONE" }]),
+      privacy_policy: JSON.stringify({ url: d.privacy, link_text: "Privacy Policy" }) }, opts);
+  } catch (e) { return { error: hintOf(e) }; }
+  const id = str(j.id);
+  if (!/^\d{5,25}$/.test(id)) return { error: "Meta did not return a form ID. 메타가 신청서 번호를 주지 않았습니다." };
+  return { ok: true, id, page: p.id, name: d.name };
+}
