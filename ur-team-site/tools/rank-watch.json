@@ -1,5 +1,7 @@
 {
  "targets": [
+  {"kw": "stl step 변환", "url": "/blog/2026-12-29-stl-to-step-conversion/"},
+  {"kw": "3d 파일 변환", "url": "/3d-converter/"},
   {"kw": "커스텀 피규어", "url": "/blog/2026-12-29-custom-figure-making/", "vol": 170},
   {"kw": "커스텀 피규어 제작", "url": "/blog/2026-12-29-custom-figure-making/", "vol": 70},
   {"kw": "골프 피규어", "url": "/blog/2026-12-29-custom-figure-making/", "vol": 90},
