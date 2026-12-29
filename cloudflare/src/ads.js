@@ -3043,15 +3043,18 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 전환 추적이 없는 계정은 '감액'(평균보다 비싼 클릭 · 클릭률 낮음)이면 시험 실패로 봄, 예전엔 '중단 검토'가 안 나와 영영 켜져 있었음.
     // 클릭 값으로 판단하는 계정의 '유지 · 증액'은 팔렸다는 뜻이 아니라 클릭 값이 보통이라는 뜻 → 그 판정으로 안 팔리는 시험을 살려 두지 않음.
     // 예전엔 3주 동안 하나도 안 팔려도 클릭 값만 보통이면 영영 켜진 채 시험할 돈을 붙잡았음 (12-28)
+    // 리포트 기간(4주) 앞에 팔린 적이 있으면(soldBefore) '한 번도 안 팔림'이 아님: 예전엔 등록 초기에 팔린 키워드도 그 판매가
+    // 4주 밖으로 밀려나는 날 꺼졌음 (12-29, 여러 상황을 섞은 이어 돌리기 시험에서 발견). 앞 4주에도 없으면 그때 끔
+    const neverSold = (it) => Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0) && !it.soldBefore;
     const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
-      (tracked && (report.mode === "efficiency" || !["증액", "유지"].includes(it.verdict)) && Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0)) ||
+      (tracked && (report.mode === "efficiency" || !["증액", "유지"].includes(it.verdict)) && neverSold(it)) ||
       (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
     // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것, 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
     // 표에 있어도 그동안 클릭이 한 번도 없으면 같음 (노출만 되는 키워드가 끝없이 쌓이지 않게)
     const stale = (a, it) => !(it && Number(it.clk) > 0) && a.age > TRIAL_DAYS * 2;
     // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가르기 어려움: 명절을 뺀 보통 날만으로 3주를 채우고도 한 번도 안 팔린 것만 끔.
     // 예전엔 4주 내내 하나도 안 꺼서, 안 팔리는 시험이 돈을 붙잡아 새 시험이 5주 멈췄음 (12-28, 설을 낀 13주 이어 돌리기 시험에서 발견)
-    const plainFail = (a, it) => tracked && it && !it.untracked && Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0)
+    const plainFail = (a, it) => tracked && it && !it.untracked && neverSold(it)
       && a.age - holidayDays(kstToday(Date.parse(a.done_at)), today) > TRIAL_DAYS;
     // 전환이 끊겼던 동안은 '안 팔림'이 아니라 '못 셈': 그 날들을 빼고도 3주를 채웠고 지금 셀 수 있을 때만 끔.
     // 예전엔 추적이 빠진 3주 동안 잘 팔리던 시험 키워드까지 모두 꺼졌음 (12-28, 추적이 끊기는 12주 이어 돌리기 시험에서 발견)
@@ -3798,6 +3801,13 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   if (!ap.created) {
     const live = ap.field === "budget" ? Number(obj.dailyBudget) : ap.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
       : ap.field === "networkBidWeight" ? Number(obj[ap.weightKey]) : ap.field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
+    // 이미 원래 값: 앞서 되돌릴 때 네이버는 바뀌었는데 응답만 끊긴 것(또는 사람이 먼저 되돌림). 되돌린 것으로 적음.
+    // 예전엔 '다른 곳에서 바꿈'으로 보고 기록이 실제와 어긋난 채 남아, 그 키워드를 28일 동안 손대지 않았음 (12-29, 섞어 돌리기 시험에서 발견)
+    const follows = ap.field === "adAttr" ? !!(obj.adAttr && obj.adAttr.useGroupBidAmt) : ap.level === "keyword" && ap.field === "bidAmt" && !!obj.useGroupBidAmt;
+    if (String(live) !== String(ap.afterValue) && (ap.groupBid ? follows : !follows && String(live) === String(ap.beforeValue))) {
+      await D.run(db, "UPDATE ads_actions SET undone_at=?, apply_json=? WHERE id=?", new Date().toISOString(), JSON.stringify({ ...ap, undoStatus: "already", ...(opts.undoBy ? { undoBy: opts.undoBy } : {}) }), a.id);
+      return { ok: true, already: true };
+    }
     if (String(live) !== String(ap.afterValue))
       return { error: `네이버의 지금 값(${live})이 적용했던 값(${ap.afterValue})과 달라 되돌리지 않습니다. 그 사이 다른 곳에서 바꿨을 수 있습니다.`, live: String(live) };
   }

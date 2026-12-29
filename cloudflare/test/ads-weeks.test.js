@@ -109,8 +109,9 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
       const since = Date.now() - 28 * DAY - DAY / 2, names = new Set([...kw.values()].map((k) => k.name));
       const sum = (l, f) => l.reduce((a, x) => a + x[f], 0);
       const items = [...kw.values()].filter((k) => k.on).map((k) => {
+        const old = k.days.filter((x) => x.t <= since && x.t > since - 28 * DAY);
         const l = k.days.filter((x) => x.t > since), clk = Math.round(sum(l, "clk")), cost = sum(l, "cost"), conv = sum(l, "conv");
-        return { id: k.id, name: k.name, campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, clk, imp: clk * 30, cost, conv, sales: mode === "leads" ? 0 : conv * 60000, profit: 0, ...(mode === "leads" ? { leads: conv } : {}),
+        return { id: k.id, name: k.name, ...(!conv && sum(old, "conv") ? { soldBefore: true } : {}), campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, clk, imp: clk * 30, cost, conv, sales: mode === "leads" ? 0 : conv * 60000, profit: 0, ...(mode === "leads" ? { leads: conv } : {}),
           rank: k.bid > 900 ? 1.5 : 3, verdict: verdictOf(k, clk, conv, cost) };
       });
       const l = total.slice(-28);
@@ -401,4 +402,43 @@ test("'이상 신호'로 쉬는 날: 하루짜리는 멈춤으로 안 세고, �
   assert.equal(await go("1", "이상 신호가 있어 오늘은 바꾸지 않음 (어제 광고비가 평소의 3.1배)"), false);
   assert.equal(await go("2", "이상 신호가 있어 오늘은 바꾸지 않음 (전환 0건이 이어짐, 운영 콘솔에서 실제 주문이 있었는지 답해 주세요)"), true);
   assert.equal(await go("3", "이상 신호가 있어 오늘은 바꾸지 않음 (문의 추적 신호가 5일째 없음)"), true);
+});
+
+test("예산이 모자란 캠페인: 천천히 팔리는 시험 키워드를, 그 판매가 4주 밖으로 밀려났다고 끄지 않음 · 안 팔리는 것은 그대로 정리", async () => {
+  for (const mode of ["efficiency", "profit"]) {
+    const { log, kw } = await runWeeks({ days: 84, camps: true, mode });
+    for (const day of log) for (const x of of(day, "expand", "trial_off")) {
+      const k = [...kw.values()].find((v) => v.name === x.name), at = Date.parse("2027-04-05T23:10:00Z") + day.d * DAY;
+      assert.equal(k.days.filter((v) => v.t < at && v.t > at - 56 * DAY).reduce((a, v) => a + v.conv, 0), 0, `${mode} ${day.d}일째 팔린 적 있는 ${x.name} 을 끔`);
+    }
+    assert.equal([...kw.values()].find((k) => k.name === "후보2").on, true, mode);
+    assert.ok(log.flatMap((d) => of(d, "expand", "trial_off")).length >= 5, `${mode}: 안 팔리는 시험을 정리하지 않음`);
+  }
+});
+
+test("여러 상황을 섞은 12주 (네이버 장애 · 충전금 · 추적 끊김 · 빠진 날 · 예산 부족 · 급증 · 명절): 오류 없이, 기록이 실제와 맞고, 광고비는 안 늘고, 팔린 것은 안 끔", async () => {
+  const runs = [1036, ...Array.from({ length: 13 }, (_, i) => 2000 + i * 17)];      // 1036: 되돌리는 중 응답이 끊겨 기록이 어긋났던 조합
+  for (const n of runs) {
+    let x = n * 7919 + 13;
+    const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647, ch = (p) => rnd() < p, int = (a, b) => a + Math.floor(rnd() * (b - a)), pick = (l) => l[int(0, l.length)];
+    for (let i = 0; i < 5; i++) rnd();
+    const o = { days: 84, seed: n * 31 + 7, mode: pick(["efficiency", "profit"]), start: Date.parse(pick(["2027-04-05", "2026-12-20", "2027-01-15", "2027-09-05"]) + "T23:10:00Z") };
+    if (ch(0.6)) o.flaky = pick([0.03, 0.1, 0.2]);
+    if (ch(0.6)) o.copy = true;
+    if (ch(0.35)) { const a = int(3, 60); o.halt = [a, a + int(1, 21)]; }
+    if (ch(0.35)) { const a = int(3, 50); o.broken = [a, a + int(5, 40)]; }
+    if (ch(0.3)) o.missing = Array.from({ length: int(1, 10) }, () => int(0, 84));
+    for (const [k, v] of [["camps", true], ["groupBid", true], ["twice", true], ["junk", int(1, 8)], ["spike", [int(3, 40), int(40, 80)]], ["slots", 3]]) if (ch(0.35)) o[k] = v;
+    if (n === 1036) Object.assign(o, { seed: 32123, mode: "profit", flaky: 0.2, copy: true, groupBid: true, spike: [21, 55], start: Date.parse("2027-04-05T23:10:00Z"), halt: undefined, broken: undefined, missing: undefined, camps: undefined, twice: undefined, junk: undefined, slots: undefined });
+    const r = await runWeeks(o), tag = `조합 ${n} ${JSON.stringify(o)}`;
+    if (!o.flaky) for (const d of r.log) for (const [t, v] of Object.entries(d.out)) assert.ok(!v.error && !v.fault, `${tag} ${d.d}일째 ${t}: ${v.error}`);
+    assert.deepEqual(await mismatches(r, o.start + 80 * DAY), [], tag);
+    assert.equal(new Set([...r.kw.values()].map((k) => k.name)).size, r.kw.size, `${tag}: 같은 키워드를 두 번 등록`);
+    const before = r.total.slice(0, 60).reduce((a, v) => a + v.cost, 0) / 60, roof = o.mode === "profit" ? 1.45 : 1.1;
+    for (let w = 0; w < 12; w++) assert.ok(r.total.slice(60 + w * 7, 67 + w * 7).reduce((a, v) => a + v.cost, 0) / 7 <= before * roof, `${tag} ${w + 1}주째 광고비`);
+    for (const d of r.log) for (const v of Object.values(d.out).flatMap((y) => y.done || [])) if (["trial_off", "off"].includes(v.op)) {
+      const k = [...r.kw.values()].find((y) => v.name.endsWith(y.name)), at = o.start + d.d * DAY;
+      assert.ok(!k || !k.days.some((y) => y.t < at && y.t > at - 54 * DAY && y.conv), `${tag} ${d.d}일째 팔린 ${v.name} 을 끔`);
+    }
+  }
 });
