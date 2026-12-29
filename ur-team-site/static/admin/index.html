@@ -436,7 +436,7 @@ input[type=checkbox],input[type=radio]{min-height:0}
 @media(min-width:1100px){section[data-panel=dash][data-sub="0"]:not([hidden]){display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:0 12px;align-items:start}
   section[data-panel=set]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}section[data-panel=set]>#usersCard,section[data-panel=set]>#jlcCard,section[data-panel=set]>#abCard{grid-column:1/-1}}
 @media(min-width:1000px){.inboxbar{display:flex;gap:10px;align-items:center}.inboxbar .fbar{flex:1;margin:0}}
-/* 3D 업무 현황: 한 줄에 한 건 */
+/* 3D 작업: 한 줄에 한 건 */
 .b3top{padding:10px 0 0}.b3bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:0 12px 10px}.b3top .note{margin:0 12px 10px}
 .b3steps{display:flex;flex-wrap:wrap;gap:4px}.b3steps button{min-height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:7px;background:#fff;font:inherit;font-size:13px;color:#374151;cursor:pointer;white-space:nowrap}
 .b3steps button:hover{border-color:#8b94a3}.b3steps b{font-variant-numeric:tabular-nums}.b3steps .zero{color:#767e8a;border-color:transparent}.b3steps .zero b{font-weight:500}.b3steps [aria-pressed=true]{background:#111827;border-color:#111827;color:#fff}
@@ -539,30 +539,135 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
 @media(min-width:761px) and (max-width:1300px){.b3dg{grid-template-columns:1fr 1.2fr}.b3dp{grid-column:1/-1}}
 @media(max-width:760px){.b3sum{padding:8px 12px}.b3t .c1{padding-left:24px!important}.b3chev{left:-10px;width:36px;height:44px;margin-top:-22px}.b3t .b3det{display:block;padding:0}.b3t .b3det>td{padding:10px 12px 14px;display:block}.b3dg{grid-template-columns:minmax(0,1fr)}.b3t .c6:has(small){display:block;grid-area:5/1/6/-1;text-align:left}.b3t .c6 small{display:inline;margin-left:6px}
   .b3det table{display:table}.b3det tbody{display:table-row-group}.b3t .b3det .b3pt thead{display:table-header-group}.b3t .b3det table tr{display:table-row}.b3t .b3det table td{display:table-cell;padding:5px 8px 5px 0}}
+
+/* ══ 2026-12-30 새 모습 (사장님이 고른 1차 시안): 흰 메뉴, 파랑 하나, 문의함은 목록과 상세를 나란히, 휴대폰은 아래쪽 메뉴 ══ */
+:root{--side:192px;--bg:#f6f7f9;--card:#fff;--ink:#161c2a;--ink2:#525d70;--muted:#667085;--line:#e7eaf0;--line2:#d3d9e3;--accent:#1f5fe0;--accent-bg:#eaf1ff;--bad:#c22f28;--good:#0a7a4c;--soft:#f6f8fa;--soft2:#edf0f5;--warn:#8a5200;--warnb:#fff3d9;--badb:#fdecea;--okb:#e6f6ee}
+body{color:var(--ink);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}h3{color:var(--ink)}
+.card{border-radius:12px;padding:15px 18px;border-color:var(--line)}
+.btn{border-radius:9px;border-color:var(--line2);color:var(--ink);box-shadow:none}.btn:hover{background:#fff;border-color:#98a2b3}
+.btn.sm{border-radius:8px}.btn.pri,a.btn.pri,a.btn.pri:visited{background:var(--accent);border-color:var(--accent);box-shadow:none}.btn.pri:hover{background:#194fbd;border-color:#194fbd}
+.btn.danger,a.btn.danger{border-color:#f1c4c0;color:var(--bad)}
+input,select,textarea{border-color:var(--line2);border-radius:9px;color:var(--ink)}input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,95,224,.14)}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+label{color:var(--ink2)}.sum,.scroll{border-color:var(--line);border-radius:11px}th{background:var(--soft);color:var(--muted)}td{border-bottom-color:#f0f2f6}
+.note{background:var(--accent-bg);color:#1d3f86}.note.warn{background:var(--warnb);color:var(--warn)}
+.ctag{height:22px;line-height:22px;padding:0 7px;border-radius:6px;font-weight:600;background:var(--soft2);color:var(--ink2)}.ctag--3d{background:var(--accent-bg);color:#1a4fbb}.ctag--dist{background:var(--okb);color:var(--good)}.ctag--mkt{background:var(--warnb);color:var(--warn)}.ctag--shop{background:#f1ebfe;color:#5b35b5}
+.tag{border-radius:6px}.tag.sale{background:var(--accent-bg);color:#1a4fbb}.tag.cost{background:var(--soft2);color:var(--ink2)}
+.tg{display:inline-block;flex:none;height:22px;line-height:22px;border-radius:6px;padding:0 7px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--soft2);color:var(--ink2)}.tg.ok{background:var(--okb);color:var(--good)}.tg.bad{background:var(--badb);color:var(--bad)}.tg.warn{background:var(--warnb);color:var(--warn)}.tg.b{background:var(--accent-bg);color:#1a4fbb}
+.sub1{background:#e4e8ef;border-radius:10px}.sub1 button{border-radius:8px;color:var(--ink2)}.seg{background:#e4e8ef}.seg button[aria-selected="true"]{color:var(--ink)}
+.b3steps [aria-pressed=true]{background:var(--ink);border-color:var(--ink)}
+.pf-chart .b{fill:#c9dafc}.pf-chart .b.on,.pf-chart .b.on.now,.pf-chart g:hover .b.on{fill:var(--accent)}.pf-chart .b.now{fill:#a6c2f7}.pf-chart .ax.sel{fill:var(--accent)}.pf-flow .tr i{background:var(--accent)}.pf-flow li button[aria-pressed=true]{background:var(--accent-bg);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.nbadge{min-width:18px;height:18px;padding:0 5px;font-size:11px;background:#d9433b}
+/* 왼쪽 메뉴 */
+header{background:#fff;color:var(--ink);border-right:1px solid var(--line);padding:16px 10px 12px}
+header .brand{padding:0 10px 14px}header .brand span{color:var(--muted);font-size:12px}
+header nav{gap:1px}header nav button{min-height:36px;padding:0 10px;border-radius:9px;color:var(--ink2);font-weight:500}header nav button i{color:inherit!important}
+header nav button:hover{background:var(--soft);color:var(--ink)}header nav button[aria-selected=true],header nav button.on{background:var(--accent-bg);color:var(--accent);font-weight:700}
+header nav .navg{margin:14px 10px 5px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;font-weight:500;color:var(--muted)}
+header nav .navsub{display:none!important}header a.out{color:var(--muted)}#navAll{display:none}
+#pageTitle{font-size:21px;letter-spacing:-.03em}
+/* 오늘 */
+.dnow{display:flex;align-items:center;gap:20px;border-color:#bfd2f7;border-left:4px solid var(--accent)}.dnow small{display:block;font-size:12.5px;font-weight:700;color:var(--accent)}.dnow b.t{display:block;font-size:20px;line-height:1.4;letter-spacing:-.03em}.dnow p{margin:1px 0 0;color:var(--ink2)}.dnow .btn{margin-left:auto;min-height:44px;padding:0 20px;font-size:15px;border-radius:11px}.dnow.calm{border-color:#b5decb;border-left-color:var(--good)}.dnow.calm small{color:var(--good)}
+#dNewCat{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#dNewCat:empty{display:none}#dNewCat .ctag{height:26px;line-height:26px;padding:0 9px;font-weight:600}
+.dkpi{display:flex;flex-wrap:wrap;gap:12px 0;padding:13px 0}.dkpi>div{flex:1 1 170px;padding:0 18px;border-left:1px solid var(--line)}.dkpi>div:first-child{border-left:0}.dkpi small{display:block;color:var(--ink2);font-size:13px}.dkpi b{display:block;font-size:21px;line-height:1.35;letter-spacing:-.02em}.dkpi small+b+small{font-size:12.5px;color:var(--muted)}
+.dstg button{display:flex;align-items:center;width:calc(100% + 16px);height:38px;margin:0 -8px;padding:0 8px;border:0;border-radius:8px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.dstg button:hover{background:var(--soft)}.dstg span{flex:none;width:82px;color:var(--ink2)}.dstg u{flex:1 1 0;height:8px;border-radius:4px;background:var(--soft2);overflow:hidden}.dstg i{display:block;height:8px;border-radius:4px;background:var(--accent)}.dstg b{flex:none;width:32px;text-align:right}
+@media(min-width:1100px){section[data-panel=dash][data-sub="0"]:not([hidden]){grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);grid-template-areas:"now now" "kpi kpi" "pf todo" "pf stg" "new stg";grid-template-rows:auto auto auto 1fr auto}
+  #dHeroCard{grid-area:now}#dKpi{grid-area:kpi}#pfCard{grid-area:pf}#dTodoCard{grid-area:todo}#dStageCard{grid-area:stg;align-self:start}#dNewCard{grid-area:new}}
+/* 문의 줄 (오늘, 문의함) */
+.ir{display:block;width:100%;padding:10px 14px 11px;border:0;border-bottom:1px solid #f0f2f6;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.ir:hover{background:var(--soft)}.ir.is-sel{background:var(--accent-bg)}
+.ir .r1,.ir .r3{display:flex;align-items:center;gap:5px}.ir .r1 b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ir.nd .r1 b{font-weight:700}.ir .r1 em{margin-left:auto;flex:none;font-style:normal;font-size:12px;color:var(--muted)}.ir.nd .r1 em{color:var(--bad);font-weight:600}
+.ir .r2{display:block;margin:1px 0 6px;color:var(--ink2);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ir.nd .r2{color:var(--ink)}.ir .r3{overflow:hidden}.ir .r3 strong{margin-left:auto;font-weight:600;font-size:13px;white-space:nowrap}
+#dNewCard .ir{width:calc(100% + 36px);margin:0 -18px;padding:10px 18px}#dNewCard .ir:last-child{border-bottom:0}
+/* 문의함 */
+.ibx{padding:0;overflow:hidden}.ibl{background:#fff}.ibh{padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+.ibq{display:flex;gap:6px;margin-bottom:9px}.ibq label{flex:1 1 0;min-width:0}.ibq input{min-height:36px}.ibq .btn{flex:none;min-height:36px;padding:0 11px}
+.ibc{display:flex;gap:5px}.ibc button,.ibm>summary{flex:none;height:30px;line-height:28px;padding:0 9px;border:1px solid var(--line2);border-radius:15px;background:#fff;font:inherit;font-size:13px;line-height:28px;font-weight:600;color:var(--ink2);white-space:nowrap;cursor:pointer;list-style:none}.ibm>summary::-webkit-details-marker{display:none}
+.ibc button b{margin-left:4px}.ibc button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.ibm{position:relative;margin-top:8px}.ibm>summary{display:inline-block;border-color:transparent;background:var(--soft2)}.ibm.on>summary{background:var(--accent-bg);color:var(--accent)}.ibm>div{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--soft)}.ibm .seg{flex-wrap:wrap;background:none;padding:0;margin-bottom:8px}.ibm .seg button{border:1px solid var(--line2);background:#fff;padding:0 9px}.ibm .seg button[aria-selected=true]{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);box-shadow:none}.ibf{display:flex;align-items:center;gap:8px}.ibf .muted{margin-left:auto}
+.ibg{margin:0;padding:12px 14px 6px;font-size:12.5px;font-weight:600;color:var(--muted);background:var(--soft);border-bottom:1px solid var(--line)}
+.ibv{padding:30px 16px;text-align:center;color:var(--ink2)}.ibv b{display:block;color:var(--ink);font-size:15px}.ibv .btn{margin-top:12px}.ibe{margin:0;padding:12px 14px 18px;font-size:12.5px;color:var(--muted)}
+.ibsp{border-bottom:1px solid var(--line);font-size:13px}.ibsp>summary{padding:11px 14px;color:var(--ink2);cursor:pointer}.ibsp ul{list-style:none;margin:0;padding:0 14px 10px}.ibsp li{padding:8px 0;border-top:1px solid #f0f2f6;overflow-wrap:anywhere}
+#inewf{margin:0!important;border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--soft)!important}
+.ibn{display:none}
+/* 문의 상세: 대화, 견적서, 제작과 배송, 손님 정보 */
+#idet:not([hidden]){display:flex;flex-direction:column;padding:0;background:#fff;border:0;border-radius:0;width:min(760px,94vw);overflow:hidden}
+#idet .hd{position:static;flex:none;flex-wrap:nowrap;gap:10px;min-height:58px;margin:0;padding:9px 16px;border-bottom:0;background:#fff}
+.dht{flex:1 1 0;min-width:0}#idTitle{margin:0;font-size:17px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#idSub{margin:0;color:var(--ink2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#idSub .ctag{height:18px;line-height:18px;font-size:11.5px;padding:0 5px;margin-right:5px}
+#idet .hd label{flex:none;gap:6px;font-size:12.5px}#idet .hd select{width:auto;min-height:34px;font-weight:600;font-size:13.5px}
+#idClose{width:36px;padding:0;font-size:20px;border-color:transparent}
+#idTabs{flex:none;display:flex;gap:20px;padding:0 18px;border-bottom:1px solid var(--line)}#idTabs button{height:36px;padding:0;border:0;border-bottom:2px solid transparent;background:none;font:inherit;font-weight:500;color:var(--ink2);cursor:pointer;white-space:nowrap}#idTabs [aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
+#idSay{flex:none}#idSay:empty{display:none}#idSay details{margin:10px 16px 0;padding:8px 12px;border-radius:10px;background:var(--soft);font-size:13px;color:var(--ink2)}#idSay details.warn{background:var(--warnb);color:var(--warn)}#idSay summary{cursor:pointer}#idSay summary b{font-weight:600;color:inherit}#idSay p{margin:6px 0 0}#idSay .plain>summary{list-style:none;cursor:default}#idSay .plain>summary::-webkit-details-marker{display:none}
+#idScroll{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px}
+#idScroll>div>h3:first-child{margin-top:0}#idScroll h3{font-size:15px}#idScroll .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.mg{max-width:84%;margin:0 0 14px}.mg small{display:block;margin-bottom:4px;font-size:12px;color:var(--muted)}.mg p{margin:0;padding:10px 14px;border-radius:4px 14px 14px 14px;background:var(--soft2);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.mg.out{margin-left:auto}.mg.out small{text-align:right}.mg.out p{background:var(--accent-bg);border-radius:14px 4px 14px 14px}.mg p.cut{max-height:300px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 76%,transparent);mask-image:linear-gradient(#000 76%,transparent)}.mg .lkb{margin-top:4px}
+.lkb{padding:4px 0;border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:none}
+.ln{margin:0 0 14px;text-align:center;font-size:12.5px;color:var(--muted)}.ln a{color:var(--accent);font-weight:600}
+.fi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px;padding:9px 11px;border:1px solid var(--line);border-radius:11px}.fi>div{flex:1 1 180px;min-width:0}.fi b{display:block;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}.fi span{font-size:12.5px;color:var(--ink2)}
+.fdx{margin:0 0 12px;border:1px solid var(--line);border-radius:11px;padding:0 13px}.fdx>summary{padding:10px 0;font-weight:600;font-size:13.5px;cursor:pointer}.fdx>summary small{margin-left:6px;font-weight:400;font-size:12.5px;color:var(--muted)}.fdx[open]{padding-bottom:12px}.fdx p{margin:6px 0}
+.kvs{margin:0}.kvs>div{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px;border-bottom:1px solid #f0f2f6}.kvs dt{flex:none;width:84px;color:var(--muted)}.kvs dd{flex:1 1 0;min-width:0;margin:0;overflow-wrap:anywhere}.kvs a{color:var(--accent);font-weight:600;text-decoration:none}
+#idet #idDel{margin-top:22px}
+/* 답장 쓰는 칸 */
+#idComp{flex:none}#idComp:empty{display:none}.cp{margin:0 14px 8px;padding:10px 12px;border:1px solid #c3d3f5;border-radius:13px;background:#fff;box-shadow:0 2px 10px rgba(22,28,42,.05)}.cp:focus-within{border-color:var(--accent)}
+.cph{display:flex;align-items:center;gap:8px;min-height:24px}.cph b{flex:none;white-space:nowrap}.cph .muted{min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cph .lkb,.cph .btn{margin-left:auto;flex:none}#rpClose,#rpEdit,#rpOpen{display:none}
+#rpNote{font-size:12.5px;color:var(--ink2)}#rpNote p{margin:5px 0 0}#rpNote .rpw{padding:7px 10px;border-radius:8px;background:var(--warnb);color:var(--warn);font-weight:600}#rpNote ul{margin:6px 0 0;padding:0;list-style:none}#rpNote li{margin:4px 0}#rpNote summary{cursor:pointer}
+.cps{display:flex;flex-direction:row;align-items:center;gap:8px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}.cps input{flex:1;min-height:34px;padding:0;border:0;border-radius:0;box-shadow:none!important;font-size:13.5px}
+.cp textarea{display:block;width:100%;height:clamp(120px,27vh,290px);min-height:0;padding:8px 0;border:0;border-radius:0;box-shadow:none!important;line-height:1.6;resize:vertical}
+.cpb{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding-top:10px;border-top:1px solid var(--line)}.cpb label.btn{flex-direction:row;color:var(--ink)}#rpMsg{flex:1 1 100%;margin:0;font-size:12.5px;color:var(--ink2)}#rpMsg:empty{display:none}
+.cp.shut{box-shadow:none;border-color:var(--line)}.cp.shut>:not(.cph){display:none}.cp.shut #rpOpen{display:block}
+.cpq{flex:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 18px 10px}.cpq:not(:has(button:not([hidden]))),#idet:not([data-d=talk]) .cpq{display:none}.cpq .btn{min-height:28px;padding:0;border:0;background:none;color:var(--ink2);font-weight:500;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+#idBar{flex:none;display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--line);background:var(--soft)}#idBar .btn{display:none}#idBar.dirty .btn{display:inline-flex}#idBar .n0{display:none;font-weight:600}#idBar.dirty .n0{display:block}#idBar:not(.dirty):has(#idMsg:empty){display:none}#idMsg{flex:1 1 0;color:var(--ink)}#idBar.dirty #idMsg:empty{display:block}
+#idet[data-d=talk] [data-pane]:not([data-pane=talk]),#idet[data-d=quote] [data-pane]:not([data-pane=quote]),#idet[data-d=make] [data-pane]:not([data-pane=make]),#idet[data-d=info] [data-pane]:not([data-pane=info]){display:none}
+@media(min-width:1100px){
+  main:has(section[data-panel=inbox]:not([hidden])){max-width:none;padding-bottom:16px}
+  .ibx:not(.suboff){display:flex;flex-direction:column;height:calc(100vh - 82px);min-height:500px;margin:0}#inewf{flex:none;max-height:62vh;overflow-y:auto}
+  .ibw{flex:1 1 0;min-height:0;display:flex}.ibl{flex:none;width:348px;display:flex;flex-direction:column;border-right:1px solid var(--line)}.ibh{flex:none}.ibs{flex:1 1 0;min-width:0;min-height:0;overflow-y:auto}.ibd{flex:1 1 0;min-width:0;display:flex}
+  .ibn{display:grid;place-content:center;flex:1;color:var(--muted)}.ibd:has(>#idet:not([hidden])) .ibn{display:none}
+  #idet.split:not([hidden]){position:static;flex:1 1 0;width:auto;min-width:0;z-index:auto;box-shadow:none;animation:none}#idet.split #idClose{display:none}}
+@media(min-width:1500px){.ibl{width:380px}#idScroll{padding:18px 26px}.mg{max-width:760px}#idScroll>div:not([data-pane=talk]){max-width:720px}}
+/* 휴대폰: 아래쪽 메뉴 */
+@media(max-width:900px){
+  header,header.all{position:sticky;padding:0 8px 0 16px;min-height:48px;flex-wrap:nowrap;border-right:0;border-bottom:1px solid var(--line)}header .brand{padding:0}header a.out{padding:12px 8px}
+  header nav{position:fixed;left:0;right:0;bottom:0;z-index:5;width:auto;margin:0;padding:0 20% env(safe-area-inset-bottom,0) 0;height:calc(62px + env(safe-area-inset-bottom,0px));gap:0;flex-direction:row;overflow:hidden;background:#fff;border-top:1px solid var(--line)}
+  header nav button,header nav button[aria-selected=true],header nav button.on{flex:1 1 0;flex-direction:column;justify-content:center;gap:2px;min-height:62px;padding:0;border-radius:0;font-size:12px;background:none;position:relative;white-space:nowrap}header nav button i{display:grid;width:24px;height:24px}header nav button i svg{width:22px;height:22px}
+  header nav button[aria-selected=true],header nav button.on{color:var(--accent)}header nav .nbadge{position:absolute;top:6px;left:50%;margin-left:5px}
+  header:not(.all) nav .navx{display:none}header:not(.all) nav:has([data-tab=shop][hidden]) [data-tab=list]{display:flex}
+  #navAll{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:fixed;right:0;bottom:env(safe-area-inset-bottom,0);z-index:6;width:20%;height:62px;padding:0;border:0;background:none;font:500 12px/1.5 inherit;font-family:inherit;color:var(--ink2);cursor:pointer}#navAll::before{content:"";width:18px;height:2px;margin:5px 0 9px;border-radius:2px;background:currentColor;box-shadow:0 -6px 0 currentColor,0 6px 0 currentColor}#navAll.on{color:var(--accent);font-weight:700}
+  header.all::before{content:"";position:fixed;inset:0;background:rgba(22,28,42,.42)}header.all nav{flex-wrap:wrap;align-content:flex-start;height:auto;max-height:80vh;overflow-y:auto;padding:14px 10px calc(70px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0}header.all nav button{flex:0 0 25%;min-height:70px;border-radius:11px!important}header.all nav .navg:not([hidden]){display:block;flex:0 0 100%;margin:8px 0 4px;padding:12px 6px 0}header.all #navAll{left:0;width:100%;flex-direction:row;background:#fff;border-top:1px solid var(--line);font-size:15px;font-weight:600;color:var(--ink)}header.all #navAll::before{display:none}
+  body{font-size:15px}main{padding:14px 12px calc(86px + env(safe-area-inset-bottom,0px))}.totop{bottom:76px}
+  input,select,textarea{font-size:16px}.card{padding:14px 15px}
+  .dnow{display:block}.dnow .btn{display:flex;width:100%;margin:12px 0 0}.dkpi>div{flex:1 1 40%;padding:0 15px}.dkpi>div:nth-child(odd){border-left:0}.dkpi b{font-size:19px}.dstg button{height:42px}
+  main:has(section[data-panel=inbox]:not([hidden])){background:#fff}.ibx{margin:0 -12px;border:0;border-radius:0}.ibh{padding:2px 16px 10px}.ibq input,.ibq .btn{min-height:44px}.ibc{overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}.ibc button{height:36px;line-height:34px;border-radius:18px;padding:0 12px;font-size:14px}.ibm>summary{height:36px;line-height:34px;border-radius:18px}
+  .ir{padding:13px 16px}.ir .r1 b{font-size:16px}.ir .r1 em{font-size:13px}.ir .r2{margin:2px 0 7px;font-size:15px}#dNewCard .ir{width:calc(100% + 30px);margin:0 -15px;padding:13px 15px}}
+@media(max-width:760px){
+  #idet:not([hidden]){width:100vw;height:100dvh;bottom:auto}#idet .hd{gap:6px;padding:6px 10px 6px 4px}#idClose{width:44px;min-height:44px}#idNext,#idet .hd label>span{display:none}#idet .hd select{min-height:40px;max-width:118px;font-size:14px}#idTel{min-height:40px}
+  #idTabs{gap:18px;padding:0 16px;overflow-x:auto;scrollbar-width:none}#idTabs button{flex:none;height:42px;font-size:15px}#idScroll{padding:14px 16px}.mg{max-width:93%}.mg p{font-size:15.5px}.kvs>div{padding:11px 0;font-size:15px}
+  .cp{margin:0;padding:10px 14px;border-width:1px 0 0;border-radius:0;box-shadow:none;background:#f7faff}.cp:not(.full):not(.shut) .cps,.cp:not(.full) .rpi,.cp:not(.full) .cpb>:not(#rpMail):not(#rpSend):not(#rpEdit):not(#rpMsg):not(.only){display:none}.cp:not(.full) textarea{height:78px;padding:4px 0;background:none;resize:none;overflow:hidden}
+  .cp:not(.full) .cpb{border:0;padding-top:6px}.cp:not(.full) .cpb .btn{flex:1 1 0;min-height:46px;font-size:15px}.cp:not(.full) #rpEdit{display:inline-flex;order:-1;flex:0 0 96px}
+  .cp.full{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;height:100dvh;background:#fff;border:0}.cp.full #rpClose{display:inline-flex}.cp.full textarea{flex:1 1 0;height:auto;font-size:16px;resize:none}.cp.full #rpNote{max-height:30vh;overflow-y:auto}
+  .cpq{padding:0 16px 8px;background:#f7faff}.cpq .btn{min-height:36px;font-size:14px}.cp.shut{background:#fff}#idBar{flex-wrap:wrap}#idBar .btn{min-height:44px}#idBar.dirty #idMsg:empty{flex:0}#idBar.dirty .btn.pri{flex:1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header><b class="brand"><img src="/assets/img/urteam_white.webp" alt="유어팀" width="95" height="18"><span>관리자</span></b><button type="button" id="navAll" aria-expanded="false">전체 메뉴</button><nav role="tablist" aria-label="메뉴">
-  <span class="navg" data-g="a">손님 · 주문</span>
-  <button role="tab" aria-selected="false" data-tab="dash"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/></svg></i>한눈에</button>
+<header><b class="brand"><img src="/assets/img/urteam_black.webp" alt="유어팀" width="95" height="18"><span>관리자</span></b><button type="button" id="navAll" aria-expanded="false">더 보기</button><nav role="tablist" aria-label="메뉴">
+  <button role="tab" aria-selected="false" data-tab="dash"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/></svg></i>오늘</button>
   <button role="tab" aria-selected="false" data-tab="inbox"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg></i>문의함<b class="nbadge" id="inboxBadge" hidden></b></button>
-  <button role="tab" aria-selected="false" data-tab="p3b"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></i>3D 업무 현황<b class="nbadge" id="b3Badge" hidden></b></button>
-  <button role="tab" aria-selected="false" data-tab="quote"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6M9 11h2M13 11h2M9 15h2M13 15h2"/></svg></i>즉시 견적</button>
-  <span class="navg" data-g="b">3D 도구</span>
-  <button role="tab" aria-selected="false" data-tab="subs"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0114-3l2 2M20 4v4h-4M20 15a8 8 0 01-14 3l-2-2M4 20v-4h4"/></svg></i>구독</button>
-  <button role="tab" aria-selected="false" data-tab="stats"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg></i>도구 통계</button>
-  <span class="navg" data-g="c">돈 관리</span>
-  <button role="tab" aria-selected="true" data-tab="add"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i>기록 입력</button>
-  <button role="tab" aria-selected="false" data-tab="list"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 9h6M9 13h6"/></svg></i>장부</button>
-  <button role="tab" aria-selected="false" data-tab="tax"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M8 6.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM16 14.500a1.500 1.500 0 100 3 1.500 1.500 0 000-3z"/></svg></i>세금 계산</button>
-  <span class="navg" data-g="d">관리</span>
+  <button role="tab" aria-selected="false" data-tab="p3b"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></i>3D 작업<b class="nbadge" id="b3Badge" hidden></b></button>
   <button role="tab" aria-selected="false" data-tab="shop" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V7a3 3 0 016 0v1"/></svg></i>쇼핑몰</button>
-  <button role="tab" aria-selected="false" data-tab="vault" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4H4zM5 9v10h14V9M10 13h4"/></svg></i>모델 보관함</button>
-  <button role="tab" aria-selected="false" data-tab="adsai" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 4V6l-8 4zM18 9.500a4 4 0 010 5"/></svg></i>광고 AI 콘솔</button>
-  <button role="tab" aria-selected="false" data-tab="set"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg></i>설정 · 백업</button>
+  <button class="navx" role="tab" aria-selected="false" data-tab="list"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 9h6M9 13h6"/></svg></i>장부</button>
+  <button class="navsub" role="tab" aria-selected="false" data-tab="add"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i>새로 적기</button>
+  <button class="navsub" role="tab" aria-selected="false" data-tab="tax"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M8 6.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM16 14.500a1.500 1.500 0 100 3 1.500 1.500 0 000-3z"/></svg></i>세금 계산</button>
+  <span class="navg" data-g="x">가끔 쓰는 메뉴</span>
+  <button class="navx" role="tab" aria-selected="false" data-tab="quote"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6M9 11h2M13 11h2M9 15h2M13 15h2"/></svg></i>즉시 견적</button>
+  <button class="navx" role="tab" aria-selected="false" data-tab="subs"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0114-3l2 2M20 4v4h-4M20 15a8 8 0 01-14 3l-2-2M4 20v-4h4"/></svg></i>구독</button>
+  <button class="navx" role="tab" aria-selected="false" data-tab="stats"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg></i>도구 통계</button>
+  <button class="navx" role="tab" aria-selected="false" data-tab="vault" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4H4zM5 9v10h14V9M10 13h4"/></svg></i>모델 보관함</button>
+  <button class="navx" role="tab" aria-selected="false" data-tab="adsai" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 4V6l-8 4zM18 9.500a4 4 0 010 5"/></svg></i>광고 콘솔</button>
+  <button class="navx" role="tab" aria-selected="false" data-tab="set"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg></i>설정</button>
 </nav><a class="out" href="logout">로그아웃</a></header>
 <main>
-<div class="phead"><h1 id="pageTitle">한눈에</h1><div id="subnav"></div></div>
+<div class="phead"><h1 id="pageTitle">오늘</h1><div class="sub1" id="lednav" role="group" aria-label="장부 메뉴" hidden><button type="button" data-led="list">장부</button><button type="button" data-led="add">새로 적기</button><button type="button" data-led="tax">세금 계산</button></div><div id="subnav"></div></div>
 <p class="note" id="where">불러오는 중…</p>
 
 <section data-panel="add">
@@ -650,15 +755,19 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
 </section>
 
 <section data-panel="dash" hidden>
-  <div class="card" id="dTodoCard"><div class="hd"><h2>지금 할 일</h2><div class="hd__act" id="dNewCat"></div></div><ul id="dTodo" class="todo"></ul></div>
+  <div class="card dnow calm" id="dHeroCard" hidden></div>
+  <div class="card dkpi" id="dKpi" hidden></div>
+  <div class="card" id="dTodoCard"><div class="hd"><h2>할 일</h2></div><ul id="dTodo" class="todo"></ul></div>
   <div class="card" id="pfCard">
-    <div class="hd"><h2>성과 그래프</h2><div class="hd__act"><div class="seg" id="pfMode" role="tablist" aria-label="보기"><button type="button" role="tab" data-v="day" aria-selected="true">일별</button><button type="button" role="tab" data-v="month" aria-selected="false">월별</button></div></div></div>
+    <div class="hd"><h2>매출과 문의</h2><div class="hd__act"><div class="seg" id="pfMode" role="tablist" aria-label="보기"><button type="button" role="tab" data-v="day" aria-selected="true">일별</button><button type="button" role="tab" data-v="month" aria-selected="false">월별</button></div></div></div>
     <div class="pf-bar"><div class="seg" id="pfMet" role="tablist" aria-label="무엇을 볼까요"></div><label class="pf-pick" id="pfDayL"><span>날짜</span><input type="date" id="pfDay" aria-label="날짜"></label><label class="pf-pick" id="pfMonL" hidden><span>마지막 달</span><input type="month" id="pfMon" aria-label="마지막 달"></label></div>
     <div class="pf-sum" id="pfSum"></div>
     <div class="pf-flow" id="pfFlow" hidden></div>
     <div class="pf-chart" id="pfChart" role="img"></div>
     <div class="pf-day" id="pfDet"></div>
   </div>
+  <div class="card" id="dStageCard" hidden><div class="hd"><h2>3D 작업 단계</h2><div class="hd__act"><button class="lkb" type="button" data-gop3b="">모두 보기</button></div></div><div class="dstg" id="dStage"></div></div>
+  <div class="card" id="dNewCard" hidden><div class="hd"><h2>새로 들어온 문의</h2><div class="hd__act"><button class="lkb" type="button" data-golead="">모두 보기</button></div></div><div id="dNew"></div></div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">손님 흐름</h2><label>달<input type="month" id="dm"></label></div>
     <p class="muted">무료 도구에서 문의 · 견적 · 결제 · 매출까지 어디서 손님이 빠지는지 봅니다. 도구 숫자는 '도구 통계', 문의는 '문의함', 매출은 '장부'에서 가져옵니다.</p>
@@ -688,11 +797,8 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
 </section>
 
 <section data-panel="inbox" hidden>
-  <div class="card">
-    <div class="hd inboxhd"><h2>문의함</h2><div class="hd__act"><button class="btn sm" type="button" id="iload">새로 고침</button><button class="btn sm pri" type="button" id="inew">+ 결제 링크 만들기</button></div></div>
-    <div class="inboxbar"><div class="seg" id="icat" role="tablist" aria-label="문의 종류"></div>
-    <div class="fbar"><label class="fbar__f"><span class="sr">상태</span><select id="ifl"><option value="">모든 상태</option><option value="need">답장 필요</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 손님 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><label class="fbar__q"><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 내용, 문의 번호로 찾기"></label><span class="muted" id="icnt"></span></div></div>
-    <form id="inewf" class="card" hidden style="margin-top:12px;background:#f7f8fa">
+  <div class="card ibx">
+    <form id="inewf" class="card" hidden>
       <h3 style="margin-top:0">손님 결제 링크 만들기</h3>
       <p class="muted">손님 이름과 금액만 넣으면 카드로 결제할 수 있는 링크가 만들어집니다. 카톡 · 문자로 보내면 손님이 링크에서 바로 결제하고, 결제되면 문의함 상태와 장부가 자동으로 바뀝니다.</p>
       <div class="grid">
@@ -712,23 +818,50 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
         <p class="muted" style="margin:8px 0 0">이 링크를 손님에게 카톡이나 문자로 보내 주세요. 유효 기간은 14일입니다.</p>
       </div>
     </form>
-    <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 설정 · 백업에서 연결하면 메일로 직접 온 문의도 들어옵니다. 24시간 넘게 답하지 않은 문의는 휴대폰으로 알려 드립니다. 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
-    <div class="scroll" style="margin-top:12px"><table class="itbl"><thead><tr><th>받은 때</th><th>분야</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
-  </div>
-  <div class="card" id="idet" hidden>
-    <div class="hd"><h2 id="idTitle"></h2><div class="hd__act"><span class="tag" id="idCat"></span><button class="btn sm" type="button" id="idClose">닫기</button></div></div>
-    <div id="idBody" style="margin-top:10px"></div>
-    <div class="grid" style="margin-top:14px">
-      <label>상태<select id="idStatus"><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label>
-      <label>택배사<select id="idCarrier"><option value="">없음</option><option value="cj">CJ대한통운</option><option value="epost">우체국택배</option><option value="hanjin">한진택배</option><option value="lotte">롯데택배</option><option value="logen">로젠택배</option><option value="quick">퀵 · 직접 전달</option></select></label>
-      <label>송장 번호<input id="idShipNo" inputmode="numeric" placeholder="넣으면 고객 주문 조회에 배송 조회가 뜹니다"></label>
-      <label>금액 (부가세 포함, 원)<input id="idAmount" inputmode="numeric"></label>
+    <div class="ibw">
+      <div class="ibl">
+        <div class="ibh">
+          <div class="ibq"><label><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 문의 번호"></label><button class="btn" type="button" id="iload">새로 고침</button><button class="btn" type="button" id="inew">결제 링크</button></div>
+          <div class="ibc" id="ichip" role="group" aria-label="어떤 문의를 볼까요"></div>
+          <details class="ibm" id="imore"><summary id="imoreT">거르기</summary><div><div class="seg" id="icat" role="tablist" aria-label="문의 종류"></div>
+            <div class="ibf"><label><span class="sr">상태</span><select id="ifl"><option value="">모든 상태</option><option value="need" selected>답장 필요</option><option value="work">진행 중 (주문 확정부터 발송까지)</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 손님 (3일 넘음)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><span class="muted" id="icnt"></span></div></div></details>
+        </div>
+        <div class="ibs"><details class="ibsp" id="ispam" hidden><summary></summary><ul></ul></details><div id="irows"></div>
+          <p class="ibe">홈페이지와 메일로 온 문의가 여기 모입니다. 24시간 넘게 답하지 않으면 휴대폰으로 알려 드리고, 받은 지 365일이 지나면 저절로 지워집니다.</p></div>
+      </div>
+      <div class="ibd" id="ibd"><p class="ibn">왼쪽에서 문의를 골라 주세요.</p></div>
     </div>
-    <div class="grid" id="idMdW" style="margin-top:10px"><label>모델링 (3D 업무 현황에 보임, 고객에게 안 보임)<select id="idMd"><option value="">필요 없음</option><option value="todo">모델링 필요</option><option value="doing">모델링 중</option><option value="check">손님 확인 중</option><option value="done">모델링 끝</option></select></label></div>
-    <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
-    <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idAns" hidden>답장했어요 (답장 필요에서 빼기)</button><button class="btn" type="button" id="idFollow" hidden>연락했어요 (3일 뒤 다시 알림)</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><span class="muted" id="idMsg" role="status"></span><button class="btn danger" type="button" id="idDel">삭제</button></div>
-    <div id="idX">
-    <h3>외주 생산 (JLC · 다른 업체): 장비에 없는 소재</h3><datalist id="fabV"><option value="JLC"><option value="PCBWay"><option value="Craftcloud"><option value="Xometry"><option value="Shapeways"><option value="국내 업체"></datalist>
+  </div>
+  <div id="idet" data-d="talk" hidden>
+    <div class="hd"><button class="btn" type="button" id="idClose" aria-label="닫기">‹</button><div class="dht"><h2 id="idTitle"></h2><p id="idSub"></p></div>
+      <label><span>상태</span><select id="idStatus" aria-label="상태"><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><a class="btn sm" id="idTel" hidden>전화</a><button class="btn sm" type="button" id="idNext" hidden>다음 문의</button></div>
+    <div id="idTabs" role="tablist" aria-label="문의 상세"><button type="button" role="tab" data-p="talk">대화</button><button type="button" role="tab" data-p="quote">견적서</button><button type="button" role="tab" data-p="make">제작과 배송</button><button type="button" role="tab" data-p="info">손님 정보</button></div>
+    <div id="idSay"></div>
+    <div id="idScroll">
+      <div data-pane="talk" id="idBody"></div>
+      <div data-pane="quote">
+        <div id="idQuoted"></div>
+        <h3>견적서 만들기</h3>
+        <p class="muted">만들면 손님에게 보낼 주소가 나옵니다. 손님이 '주문 확정'을 누르면 상태가 저절로 바뀝니다.</p>
+        <div id="qItems"></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="qAdd">항목 추가</button></div>
+        <fieldset class="vt"><legend>적은 금액에 부가세가 들어 있나요?</legend><label><input type="radio" name="qvat" value="1" id="qVat" checked><span><b>들어 있어요</b><small>적은 금액 그대로 결제</small></span></label><label><input type="radio" name="qvat" value="0"><span><b>빠져 있어요</b><small>10%를 더해서 결제</small></span></label></fieldset>
+        <details class="fdx" style="margin-top:12px"><summary>안내 글과 유효 기간 <small>안 바꾸면 14일</small></summary><label>유효 기간 (일)<input id="qDays" type="number" value="14" min="1" max="90" style="width:90px"></label><label style="margin-top:8px">견적서에 넣을 안내<textarea id="qMemo" rows="2" placeholder="예: 파일 검토 결과 받침 제거 후 사포 마감 포함"></textarea></label></details>
+        <p class="vtr" id="qTot" aria-live="polite"></p>
+        <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="qMake">견적서 만들기</button><span class="muted" id="qMsg" role="status"></span></div>
+        <div id="qLink" style="margin-top:8px"></div>
+        <h3 style="margin-top:26px">돈을 받고 끝낸 일</h3>
+        <div class="two"><label>받은 금액 (부가세 포함, 원)<input id="idAmount" inputmode="numeric"></label><label id="idEvW">증빙<select id="idEv"><option value="tax_invoice">세금계산서 발행</option><option value="card">카드 결제</option><option value="cash_receipt">현금영수증 발행</option><option value="platform">플랫폼 정산</option><option value="none">증빙 없음</option></select></label></div>
+        <div class="row" style="margin-top:10px"><button class="btn" type="button" id="idDone">완료로 바꾸고 장부에 적기</button></div>
+      </div>
+      <div data-pane="make">
+        <div id="idMdW"><label>모델링 (손님에게 안 보임)<select id="idMd"><option value="">필요 없음</option><option value="todo">모델링 필요</option><option value="doing">모델링 중</option><option value="check">손님 확인 중</option><option value="done">모델링 끝</option></select></label></div>
+        <h3>보낼 때</h3>
+        <div class="two"><label>택배사<select id="idCarrier"><option value="">없음</option><option value="cj">CJ대한통운</option><option value="epost">우체국택배</option><option value="hanjin">한진택배</option><option value="lotte">롯데택배</option><option value="logen">로젠택배</option><option value="quick">퀵 · 직접 전달</option></select></label><label>송장 번호<input id="idShipNo" inputmode="numeric" placeholder="숫자만"></label></div>
+        <p class="muted" style="margin:6px 0 16px">송장 번호를 저장하면 손님 주문 조회에 배송 조회가 뜹니다.</p>
+        <div id="idMakeX"></div>
+        <details class="fdx" id="idX"><summary>밖에 맡기기 <small>JLC, 다른 업체</small></summary>
+<datalist id="fabV"><option value="JLC"><option value="PCBWay"><option value="Craftcloud"><option value="Xometry"><option value="Shapeways"><option value="국내 업체"></datalist>
     <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요. 그 뒤로는 실제 금액 · 제작 진행 · 국제 송장이 2시간마다 저절로 채워집니다.</p>
     <div class="grid">
       <label>JLC 원가 (USD)<input id="xUsd" type="number" step="0.01" min="0" inputmode="decimal"></label>
@@ -746,17 +879,19 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
       <label>도착 예상일<input id="xEta" type="date"></label>
     </div>
     <p class="note" id="xOut" style="margin-top:8px">달러 금액을 넣으면 손님 가격이 계산됩니다.</p>
-    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="xAdd" disabled>이 가격을 견적서 항목에 넣기</button><span class="muted">저장은 위 '저장' 단추로</span></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="xAdd" disabled>이 가격을 견적서 항목에 넣기</button><span class="muted">적은 뒤 아래 '저장'을 눌러 주세요</span></div>
+        </details>
+      </div>
+      <div data-pane="info">
+        <div id="idInfo"></div>
+        <label style="margin-top:16px">메모 (손님에게 안 보임)<textarea id="idNotes" rows="4"></textarea></label>
+        <div id="idMates" style="margin-top:14px"></div>
+        <button class="btn sm danger" type="button" id="idDel">이 문의 지우기</button>
+      </div>
     </div>
-    <h3>견적서 만들기</h3>
-    <p class="muted">항목을 넣고 만들면 고객에게 보낼 견적서 주소가 생깁니다. 고객이 열어 보고 '주문 확정'을 누르면 여기 상태가 '주문 확정'으로 바뀌고, 아래 입금 안내가 보입니다.</p>
-    <div id="qItems"></div>
-    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="qAdd">항목 추가</button><label>유효 기간 (일)<input id="qDays" type="number" value="14" min="1" max="90" style="width:90px"></label></div>
-    <fieldset class="vt"><legend>적은 금액에 부가세가 들어 있나요?</legend><label><input type="radio" name="qvat" value="1" id="qVat" checked><span><b>들어 있어요</b><small>적은 금액 그대로 결제</small></span></label><label><input type="radio" name="qvat" value="0"><span><b>빠져 있어요</b><small>10%를 더해서 결제</small></span></label></fieldset>
-    <p class="vtr" id="qTot" aria-live="polite"></p>
-    <label style="margin-top:10px">견적서에 넣을 안내 (선택)<textarea id="qMemo" rows="2" placeholder="예: 파일 검토 결과 받침 제거 후 사포 마감 포함"></textarea></label>
-    <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="qMake">견적서 만들기</button><span class="muted" id="qMsg" role="status"></span></div>
-    <p id="qLink" style="margin-top:8px"></p>
+    <div id="idComp"></div>
+    <div class="cpq"><button class="btn" type="button" id="idAns" hidden>카톡이나 전화로 이미 답했어요</button><button class="btn" type="button" id="idFollow" hidden>따로 연락했어요 (3일 뒤 다시 알림)</button></div>
+    <div id="idBar"><span class="n0">바꾼 내용이 있어요</span><span class="muted" id="idMsg" role="status"></span><button class="btn" type="button" id="idUndo">되돌리기</button><button class="btn pri" type="button" id="idSave">저장</button></div>
   </div>
   <div class="card" id="p3rvCard"><h2>3D 의뢰 후기</h2>
     <p class="muted">발송 · 완료된 3D프린팅 주문의 손님이 주문 조회 화면에서 남긴 후기입니다(실제 주문한 사람만, 견적 번호와 연락처 뒷자리로 확인). 발송 · 완료 5일 뒤 손님 휴대폰으로 후기 부탁 문자가 한 번 갑니다(문자 열쇠가 있을 때).
@@ -774,7 +909,7 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
 
 <section data-panel="quote" hidden>
   <div class="card"><h2>즉시 견적 설정</h2>
-    <p class="muted">손님이 3D 도구에 파일을 올리면 나오는 가격을 정하는 곳입니다. 유어팀 장비(FDM · SLA)는 '설정 · 백업'의 그램당 단가로, 장비에 없는 나일론 · 금속 등은 JLC 원가에 아래 마진을 붙여 계산합니다. 손님 화면에는 JLC 이름 · 달러 원가가 나오지 않습니다.</p>
+    <p class="muted">손님이 3D 도구에 파일을 올리면 나오는 가격을 정하는 곳입니다. 유어팀 장비(FDM · SLA)는 '설정'의 그램당 단가로, 장비에 없는 나일론 · 금속 등은 JLC 원가에 아래 마진을 붙여 계산합니다. 손님 화면에는 JLC 이름 · 달러 원가가 나오지 않습니다.</p>
     <form id="qf">
       <div class="grid">
         <label class="chk" style="align-self:center"><input type="checkbox" name="on"> JLC 가격으로 손님 즉시 견적 보여 주기</label>
@@ -1349,7 +1484,7 @@ async function setPass(on) { const r = await fetch("/api/admin/tool-pass", { met
 function applyPerms() {
   $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" || k === "adsai" || k === "shop" ? !ME.owner : k === "set" ? false : k === "inbox" || k === "p3b" ? !(can("inbox") || can("p3")) : !can(TABP[k]); });
   $$(".navg").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("navg")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
-  $("#jlcCard").hidden = !ME.owner; $("#passCard").hidden = false; drawPass(); $("#bkCard").hidden = !LEDGER; $("#abCard").hidden = !ME.owner; if (ME.owner) lazy("set", abLoad); $("#idDone").textContent = LEDGER ? "완료 처리 · 장부에 매출 기록" : "완료 처리";
+  $("#jlcCard").hidden = !ME.owner; $("#passCard").hidden = false; drawPass(); $("#bkCard").hidden = !LEDGER; $("#abCard").hidden = !ME.owner; if (ME.owner) lazy("set", abLoad); $("#idDone").textContent = LEDGER ? "완료로 바꾸고 장부에 적기" : "완료로 바꾸기"; $("#idEvW").hidden = !LEDGER;
 }
 
 // ── 저장: 서버(KV)가 연결돼 있으면 서버에, 아니면 이 브라우저에 ─────────
@@ -1364,7 +1499,7 @@ async function boot() {
   } catch (e) {}
   if (!server && LEDGER) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) DB = l; } catch (e) {} }
   $("#where").className = "note" + (server ? "" : " warn");
-  $("#where").textContent = server ? "장부는 서버에 저장됩니다. 어느 기기에서 로그인해도 같은 장부가 보입니다." : "지금은 장부가 이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않고, 브라우저 기록을 지우면 사라집니다. '설정 · 백업'에서 백업 파일을 자주 받아 두세요. (서버 저장을 켜려면 Cloudflare 에서 저장 공간 연결이 필요합니다)";
+  $("#where").textContent = server ? "장부는 서버에 저장됩니다. 어느 기기에서 로그인해도 같은 장부가 보입니다." : "지금은 장부가 이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않고, 브라우저 기록을 지우면 사라집니다. '설정'에서 백업 파일을 자주 받아 두세요. (서버 저장을 켜려면 Cloudflare 에서 저장 공간 연결이 필요합니다)";
   $("#pwCard").hidden = false; $("#priceCard").hidden = !can("settings");
   if (ME.owner) lazy("set", async () => { try { const jr = await (await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json();
     $("#jlcState").textContent = jr.configured ? `열쇠가 연결되어 있습니다. (보내는 곳: ${jr.base})` : "아직 열쇠가 없습니다. Cloudflare 에 JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY 를 Secret 으로 넣은 뒤 다시 배포해야 합니다."; } catch (e) { $("#jlcState").textContent = "확인하지 못했습니다."; } });
@@ -1424,7 +1559,7 @@ function render() {
   const sale = s("sale", (r) => r.supply), buy = s("buy", (r) => r.supply), cost = s("cost", (r) => r.supply);
   $("#listSum").innerHTML = `<div><small>매출 (공급가액)</small><b>${won(sale)}원</b></div><div><small>매입 (공급가액)</small><b>${won(buy)}원</b></div><div><small>기타 경비</small><b>${won(cost)}원</b></div><div><small>남은 금액 (매출 − 매입 − 경비)</small><b class="${sale - buy - cost < 0 ? "bad" : "good"}">${won(sale - buy - cost)}원</b></div>`;
   const evn = (r) => (Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]) || ""; $("#rowsMore").hidden = rows.length <= rowsMax; $("#rowsMore").textContent = `50줄 더 보기 (남은 기록 ${rows.length - rowsMax}줄)`;
-  $("#rows").innerHTML = rows.slice(0, rowsMax).map((r) => `<tr><td>${r.date}</td><td><span class="tag ${r.kind}">${KN[r.kind]}</span></td><td>${esc(r.biz || "")}</td><td>${esc(r.partner)}${r.item ? "<br><span class=muted>" + esc(r.item) + "</span>" : ""}${r.memo ? "<br><span class=muted>" + esc(r.memo) + "</span>" : ""}</td><td>${(Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]) || ""}${r.nodeduct ? "<br><span class=muted>불공제</span>" : ""}</td><td class="n">${won(r.supply)}</td><td class="n">${won(r.vat)}</td><td class="n">${won(r.supply + r.vat)}</td><td><button class="btn sm" data-edit="${r.id}">수정</button> <button class="btn sm" data-del="${r.id}">삭제</button><button class="m-more" type="button" aria-expanded="false" aria-label="${esc(r.partner)} 자세히"></button></td><td class="xl"><span>공급가액 ${won(r.supply)}원</span><span>부가세 ${won(r.vat)}원</span><span>${evn(r)}${r.nodeduct ? ", 불공제" : ""}</span><button class="btn sm" data-edit="${r.id}">수정</button><button class="btn sm" data-del="${r.id}">삭제</button></td></tr>`).join("") || `<tr><td colspan="9" class="muted">이 기간에 기록이 없습니다. '기록 입력'에서 첫 기록을 남겨 주세요.</td></tr>`;
+  $("#rows").innerHTML = rows.slice(0, rowsMax).map((r) => `<tr><td>${r.date}</td><td><span class="tag ${r.kind}">${KN[r.kind]}</span></td><td>${esc(r.biz || "")}</td><td>${esc(r.partner)}${r.item ? "<br><span class=muted>" + esc(r.item) + "</span>" : ""}${r.memo ? "<br><span class=muted>" + esc(r.memo) + "</span>" : ""}</td><td>${(Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]) || ""}${r.nodeduct ? "<br><span class=muted>불공제</span>" : ""}</td><td class="n">${won(r.supply)}</td><td class="n">${won(r.vat)}</td><td class="n">${won(r.supply + r.vat)}</td><td><button class="btn sm" data-edit="${r.id}">수정</button> <button class="btn sm" data-del="${r.id}">삭제</button><button class="m-more" type="button" aria-expanded="false" aria-label="${esc(r.partner)} 자세히"></button></td><td class="xl"><span>공급가액 ${won(r.supply)}원</span><span>부가세 ${won(r.vat)}원</span><span>${evn(r)}${r.nodeduct ? ", 불공제" : ""}</span><button class="btn sm" data-edit="${r.id}">수정</button><button class="btn sm" data-del="${r.id}">삭제</button></td></tr>`).join("") || `<tr><td colspan="9" class="muted">이 기간에 기록이 없습니다. '새로 적기'에서 첫 기록을 남겨 주세요.</td></tr>`;
   tax();
 }
 ["#ly", "#lm", "#lk", "#lb"].forEach((q) => $(q).addEventListener("change", () => { rowsMax = 50; render(); }));
@@ -1561,6 +1696,7 @@ async function aiLoad() { // AI 3D 만들기 (사장님만)
 $("#aiForm").addEventListener("submit", async (e) => { e.preventDefault(); $("#aiMsg").textContent = "저장 중…"; const eng = {}; document.querySelectorAll("#aiEng input[data-eng]").forEach((c) => (eng[c.dataset.eng] = c.checked));
   const j = await (await fetch("/api/admin/ai3d", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: $("#aiOn").checked, price: $("#aiPrice").value, quota: $("#aiQuota").value, xn: $("#aiXn").value, xprice: $("#aiXprice").value, daily: $("#aiDaily").value, eng }) })).json().catch(() => ({}));
   $("#aiMsg").textContent = j.ok ? "저장했습니다." : "저장하지 못했습니다."; aiLoad(); });
+const spamLi = (d) => d.map((x) => `<li style="margin:6px 0;overflow-wrap:anywhere">${tKST(x.at)} <b>${esc(x.from)}</b> ${esc(x.subject || "(제목 없음)")} ${x.gone ? '<span class="muted">Gmail 에서 이미 지워져 되살리지 못했습니다</span>' : x.rv ? '<span class="muted">되살리는 중 (10분 안)</span>' : `<button class="btn sm" type="button" data-mlrv="${esc(x.tid)}">되살리기</button>`}</li>`).join("");
 let mlTimer = 0;
 async function mlLoad() { // 메일 문의 자동 등록 (사장님만)
   const r = await fetch("/api/admin/mailleads", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); if (j.kv === false) return;
@@ -1570,7 +1706,7 @@ async function mlLoad() { // 메일 문의 자동 등록 (사장님만)
   { const d = j.drop || []; $("#mlDrop").hidden = !d.length; $("#mlDrop summary").textContent = `거른 메일 ${d.length}건 보기`;
     $("#mlDropL").innerHTML = d.map((x) => `<li style="margin:6px 0">${tKST(x.at)} <b>${esc(x.from)}</b> ${esc(x.subject)} <span class="muted">(${x.why === "tax" ? "계산서, 명세서" : "영업 제안"})</span> ${x.url ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(x.url)}">Gmail 에서 보기</a> ` : ""}${x.rv ? '<span class="muted">되살리는 중 (10분 안)</span>' : `<button class="btn sm" type="button" data-mlrv="${esc(x.tid)}">되살리기</button>`}</li>`).join(""); }
   { const d = j.spam || []; $("#mlSpam").hidden = !d.length; $("#mlSpam summary").textContent = `스팸함 의심 ${d.length}건 보기`;
-    $("#mlSpamL").innerHTML = d.map((x) => `<li style="margin:6px 0;overflow-wrap:anywhere">${tKST(x.at)} <b>${esc(x.from)}</b> ${esc(x.subject || "(제목 없음)")} ${x.gone ? '<span class="muted">Gmail 에서 이미 지워져 되살리지 못했습니다</span>' : x.rv ? '<span class="muted">되살리는 중 (10분 안)</span>' : `<button class="btn sm" type="button" data-mlrv="${esc(x.tid)}">되살리기</button>`}</li>`).join(""); }
+    $("#mlSpamL").innerHTML = spamLi(d); }
   const box = $("#mlReq"); box.textContent = "";
   if (q.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = (q.length > 1 ? "요청이 여러 개입니다. " : "") + "구글 앱스 스크립트 실행 기록에 나온 확인 번호와 같을 때만 허용해 주세요. 다르면 거절해 주세요." + (j.on ? " 허용하면 지금 연결은 끊기고 새 연결로 바뀝니다." : ""); box.append(p); }
   q.forEach((x) => { const d = document.createElement("div"); d.className = "row"; d.style.marginBottom = "8px"; const b = document.createElement("b"); b.style.cssText = "font-size:22px;letter-spacing:.06em"; b.textContent = x.code.slice(0, 3) + " " + x.code.slice(3);
@@ -1751,9 +1887,19 @@ $("#p3rvRows").addEventListener("click", async (e) => {
 async function inbox() {
   p3rv().catch(() => {});
   const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json().catch(() => ({}));
-  if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
-  LEADS = j.rows || []; LSMS = !!j.sms; LGM = !!j.gmail; LGM2 = !!j.gmail2; drawInbox(); goLead(); setTimeout(scanAll, 2500);
+  if (!j.kv) { $("#irows").innerHTML = `<div class="ibv"><b>${"kv" in j ? "서버 저장 공간이 연결되어 있지 않습니다." : "문의를 불러오지 못했습니다."}</b>${"kv" in j ? "" : "잠시 뒤 '새로 고침'을 눌러 주세요."}</div>`; return; }
+  const open = cur && !$("#idet").hidden ? cur : null; // 열어 둔 문의는 같은 것을 이어 쓴다 (보내는 중이거나 고치던 칸이 있으면 화면은 그대로 둔다)
+  LEADS = keepCur(j.rows || []); LSMS = !!j.sms; LGM = !!j.gmail; LGM2 = !!j.gmail2; drawInbox(); setTimeout(scanAll, 2500);
+  if (GOLEAD) { goLead(); if ($("#idet").hidden) idFirst(); } else if (IGO) { const id = IGO; IGO = ""; openLead(id); } else if (open && LEADS.includes(open)) { if (!idIsDirty() && !($("#rpMail") && $("#rpMail").disabled) && !document.activeElement?.closest("#idComp")) openLead(open.id, $("#idet").dataset.d); } else idFirst();
+  spamBox().catch(() => {});
 }
+const keepCur = (rows) => { const o = cur && !$("#idet").hidden ? cur : null; return rows.map((l) => (o && l.id === o.id ? Object.assign(o, l) : l)); };
+let IGO = ""; // 다른 화면에서 고른 문의: 문의함이 열리면 바로 보여 준다
+function idFirst() { if (!WIDE.matches || $('[data-panel="inbox"]').hidden || idIsDirty()) return; const r = $("#irows [data-id]"); if (r) openLead(r.dataset.id); } // 넓은 화면에서는 맨 위 문의를 바로 연다
+async function spamBox() { // 스팸함 의심 메일 (사장님만): 설정까지 가지 않고 여기서 되살린다
+  if (!ME.owner) return; const r = await fetch("/api/admin/mailleads", { credentials: "same-origin" }); if (!r.ok) return; const d = (await r.json()).spam || [];
+  $("#ispam").hidden = !d.length; $("#ispam summary").textContent = `스팸함에 있는 메일 ${d.length}건`; $("#ispam ul").innerHTML = spamLi(d); }
+$("#ispam").addEventListener("click", async (e) => { const t = e.target.dataset.mlrv; if (!t) return; e.target.disabled = true; e.target.textContent = "되살리는 중…"; await fetch("/api/admin/mailleads", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "revive", tid: t }) }).catch(() => {}); spamBox().catch(() => {}); });
 // ── 접수 파일 자동 검사: 손님이 붙인 3D 파일을 3D 뷰어의 '하자 찾기'로 뒤에서 하나씩 검사한다 (사람이 단추를 누르지 않아도 결과가 보이게) ──
 const scanFiles = (l) => [l.file ? { n: 1, name: l.file.name, size: l.file.size } : null, ...(l.files || []).filter((x) => x.n > 1 && x.n <= 10)].filter((x) => x && MESH.test(x.name || "") && x.size < 40e6);
 const scanUrl = (l, f, how) => `/3d-viewer/?src=${encodeURIComponent("/api/admin/lead-file?id=" + l.id + (f.n > 1 ? "&n=" + f.n : ""))}&name=${encodeURIComponent(f.name)}&${how}=1`;
@@ -1775,11 +1921,12 @@ async function scanAll() {
 const scanFix = (l) => { const r = Object.values(l.scan || {}).filter((x) => x.fdm && x.resin); return r.some((x) => x.fdm.fix.length) ? "고칠 곳 있음" : r.some((x) => x.resin.fix.length) ? "레진이면 고칠 곳 있음" : ""; };
 function scanHtml(l) {
   const fs = scanFiles(l); if (!fs.length) return "";
-  return `<div class="note" style="margin-top:10px"><b>파일 자동 검사</b>${fs.map((f) => { const r = l.scan && l.scan[f.n], nm = fs.length > 1 ? `<b>${esc(f.name)}</b> ` : ""; let t;
+  const rs = fs.map((f) => (l.scan || {})[f.n]), sum = rs.some((r) => !r) ? "검사 중" : rs.some((r) => r.unit) ? "크기 단위를 확인해 주세요" : scanFix(l) || (rs.some((r) => r.fail || r.big) ? "자동으로 검사하지 못함" : "찾은 문제 없음");
+  return `<details class="fdx"><summary>파일 검사 <small>${sum}</small></summary>${fs.map((f) => { const r = l.scan && l.scan[f.n], nm = fs.length > 1 ? `<b>${esc(f.name)}</b> ` : ""; let t;
     if (!r) t = "검사 중입니다. 잠시만 기다려 주세요."; else if (r.fail) t = "검사하지 못했습니다. 3D 뷰어로 직접 열어 확인해 주세요."; else if (r.big) t = "삼각형이 너무 많아 자동으로 검사하지 못했습니다. 출력 프로그램에서 확인해 주세요.";
     else { const F = r.fdm.all, R = r.resin.all.filter((x) => !F.includes(x));
       t = (r.unit ? '<span class="bad">크기 단위가 mm 가 아닐 수 있습니다. 손님께 크기를 확인해 주세요.</span><br>' : "") + (F.length || R.length ? [...F.map((x) => `<span class="bad">${esc(x)}</span>`), ...R.map((x) => `<span class="bad">${esc(x)}</span> (레진으로 뽑을 때)`)].join("<br>") : "자동 검사에서 찾은 하자가 없습니다.") + (r.size && r.size.length ? `<br>크기 ${r.size.map((v) => esc(v)).join(" × ")} mm, 받침이 필요한 겉면 약 ${esc(r.over)}%` : ""); }
-    return `<p style="margin:6px 0 0">${nm}${nm ? "<br>" : ""}${t}<br><a class="btn sm" target="_blank" href="${esc(scanUrl(l, f, "bad"))}">하자 위치 보기</a> <a class="btn sm" target="_blank" href="${esc(scanUrl(l, f, "bad").replace("/3d-viewer/", "/admin/slice/"))}">출력 경로 보기</a> <button type="button" class="btn sm" data-rescan="${f.n}">다시 검사</button></p>`; }).join("")}<p class="muted" style="margin:6px 0 0">모양만 보고 하는 자동 검사입니다. 출력 전에 출력 프로그램에서 한 번 더 확인해 주세요.</p></div>`;
+    return `<p style="margin:6px 0 0">${nm}${nm ? "<br>" : ""}${t}<br><a class="btn sm" target="_blank" href="${esc(scanUrl(l, f, "bad"))}">하자 위치 보기</a> <a class="btn sm" target="_blank" href="${esc(scanUrl(l, f, "bad").replace("/3d-viewer/", "/admin/slice/"))}">출력 경로 보기</a> <button type="button" class="btn sm" data-rescan="${f.n}">다시 검사</button> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent("/api/admin/lead-file?id=" + l.id + (f.n > 1 ? "&n=" + f.n : ""))}&name=${encodeURIComponent(f.name)}">오류 검사</a></p>`; }).join("")}<p class="muted" style="margin:6px 0 0">모양만 보고 하는 자동 검사입니다. 출력 전에 출력 프로그램에서 한 번 더 확인해 주세요.</p></details>`;
 }
 document.addEventListener("click", async (e) => { const b = e.target.closest("[data-rescan]"); if (!b || !cur) return; const l = cur, f = scanFiles(l).find((x) => x.n === +b.dataset.rescan); if (!f) return; b.disabled = true; b.textContent = "검사 중…"; await scanRun(l, f); });
 // 견적을 보내고 3일 넘게 답이 없는 손님 (서버의 staleLead 와 같은 기준). '연락했어요'를 누르면 3일 동안 빠진다
@@ -1825,7 +1972,7 @@ function leadCat(l) {
   if (/마케팅|광고|블로그|인스타|플레이스|체험단|맘카페|당근/.test(m)) return "mkt";
   return "etc";
 }
-// ══ 3D 업무 현황 ══ 3D 의뢰만 모아 결제 · 모델링 · 제작(JLC) · 배송을 한 화면에 (서버: /api/admin/leads?board=1 · /api/admin/p3board)
+// ══ 3D 작업 ══ 3D 의뢰만 모아 결제 · 모델링 · 제작(JLC) · 배송을 한 화면에 (서버: /api/admin/leads?board=1 · /api/admin/p3board)
 const B3 = { o: new Set(), d: {}, on: false, busy: null, f: "", info: null, jlc: 0 };
 const B3S = [["ask", "문의 · 견적"], ["pay", "입금 대기"], ["model", "모델링"], ["ready", "제작 준비"], ["make", "제작 중"], ["intl", "해외 배송"], ["ship", "국내 배송"], ["done", "완료"]], B3N = Object.fromEntries(B3S);
 const B3M = { "": "없음", todo: "필요", doing: "모델링 중", check: "손님 확인", done: "끝" };
@@ -1975,7 +2122,7 @@ function b3Draw() {
 function b3Msg(t) { $("#b3Err").hidden = !t; $("#b3Err").textContent = t || ""; }
 async function b3Load() { let j = {}; try { j = await (await fetch("/api/admin/leads?board=1", { credentials: "same-origin" })).json(); } catch (e) {}
   if (!j.kv || !j.rows) { b3Msg("의뢰를 불러오지 못했습니다. 잠시 뒤 '새로 확인'을 눌러 주세요."); return false; }
-  LEADS = j.rows; LSMS = !!j.sms; LGM = !!j.gmail; LGM2 = !!j.gmail2; B3.info = j.board || {}; B3.on = true; drawInbox();
+  LEADS = keepCur(j.rows); LSMS = !!j.sms; LGM = !!j.gmail; LGM2 = !!j.gmail2; B3.info = j.board || {}; B3.on = true; drawInbox();
   $("#b3At").textContent = !B3.info.on ? "JLC 연결 안 됨" : B3.info.at ? `JLC ${tKST(B3.info.at).slice(11, 16)} 확인, 주문 ${B3.info.cnt ?? (B3.info.jlc || []).length}건` : "JLC 확인 전"; b3Msg(B3.info.err || ""); return true; }
 const b3Post = async (b) => (await fetch("/api/admin/p3board", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json().catch(() => ({ error: "서버가 답하지 않습니다." }));
 function b3Sync(ev, now) { if (B3.busy) return B3.busy; const b = $("#b3Sync"); b.disabled = true; b.textContent = "확인하는 중…";
@@ -2034,9 +2181,18 @@ function mateMap() { const by = new Map(), out = new Map(); for (const l of LEAD
   for (const l of LEADS) { if (out.has(l.id)) continue; const g = new Set([l]); for (const x of g) for (const k of mateKeys(x)) by.get(k).forEach((y) => g.add(y)); if (g.size > 1) { const a = [...g].sort((x, y) => y.at - x.at); a.forEach((x) => out.set(x.id, a)); } }
   MATES = out; }
 function mateBox(l) { const a = (MATES.get(l.id) || []).filter((x) => x.id !== l.id); if (!a.length) return "";
-  return `<details class="note" style="margin-top:10px"><summary><b>같은 손님의 다른 문의 ${a.length}건</b> <span class="muted">(메일 주소나 전화번호가 같아요)</span></summary>${a.map((x) => `<div style="margin-top:10px;border-top:1px solid #dfe3e8;padding-top:8px"><b>${tKST(x.at)}</b> ${esc(x.name || "")} <span class="tag ${needAns(x) ? "sale" : "cost"}">${stName(x)}</span> <button class="btn sm" type="button" data-mate="${esc(x.id)}">이 문의 열기</button><p style="margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc((x.message || "").trim().slice(0, 400))}${(x.message || "").trim().length > 400 ? "…" : ""}</p>${x.notes ? `<p class="muted" style="margin:4px 0 0">메모: ${esc(String(x.notes).slice(0, 200))}</p>` : ""}</div>`).join("")}</details>`; }
-document.addEventListener("click", (e) => { const id = e.target.dataset && e.target.dataset.mate; if (id) { openLead(id); drawInbox(); } });
-const mailTags = (l) => [l.mail && l.mail.spam ? "스팸함에서 찾음" : "", l.gd && l.gd.fu ? "다시 여쭙는 글 있음" : "", MATES.has(l.id) ? `같은 손님 ${MATES.get(l.id).length}건` : ""].filter(Boolean).map((t) => `<span class="tag cost">${t}</span> `).join("");
+  return `<details class="fdx"><summary>같은 손님의 다른 문의 ${a.length}건 <small>메일 주소나 전화번호가 같아요</small></summary>${a.map((x) => `<div style="margin-top:10px;border-top:1px solid #dfe3e8;padding-top:8px"><b>${tKST(x.at)}</b> ${esc(x.name || "")} <span class="tag ${needAns(x) ? "sale" : "cost"}">${stName(x)}</span> <button class="btn sm" type="button" data-mate="${esc(x.id)}">이 문의 열기</button><p style="margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc((x.message || "").trim().slice(0, 400))}${(x.message || "").trim().length > 400 ? "…" : ""}</p>${x.notes ? `<p class="muted" style="margin:4px 0 0">메모: ${esc(String(x.notes).slice(0, 200))}</p>` : ""}</div>`).join("")}</details>`; }
+document.addEventListener("click", (e) => { const id = e.target.dataset && e.target.dataset.mate; if (id) openLead(id); });
+const IWORK = ["accepted", "paid", "making", "shipped"], iday = (ms) => (tKST(ms).slice(0, 4) === tKST(Date.now()).slice(0, 4) ? tKST(ms).slice(5, 10).replace("-", "/") : tKST(ms).slice(2, 10).replace(/-/g, "/"));
+const iago = (ms) => { const m = Math.max(0, Math.floor((Date.now() - ms) / 6e4)); return m < 60 ? `${m || 1}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+const itag = (l) => (needAns(l) ? ["답장 필요", "bad"] : stale(l) ? [`${Math.floor((Date.now() - Math.max(leadIO(l).said, l.quotedAt || 0, l.followAt || 0)) / 864e5)}일째 답 없음`, "warn"] : [stName(l), { quoted: "b", accepted: "warn", paid: "ok", making: "b", shipped: "ok" }[l.status] || ""]);
+// 메일 본문에 딸려 오는 긴 주소(<https://…>)는 화면에서만 뺀다 (저장된 글은 그대로)
+const itidy = (t) => String(t || "").replace(/\s*<https?:\/\/[^>\s]*>/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+const isubj = (l) => (l.funnel === "mail" ? itidy((l.message || "").split("\n")[0].replace("[메일 문의] ", "")) || "제목 없는 메일" : FUN[l.funnel] || "홈페이지 문의");
+const itext = (l) => itidy(l.funnel === "mail" ? (l.message || "").split("\n").slice(1).join("\n") : l.message) || "(내용 없음)";
+function irow(l) { const [t, c] = itag(l), nd = needAns(l), x = l.funnel === "mail" ? isubj(l) : itext(l).replace(/^관심 분야:[^\n]*\n/, "").replace(/\s+/g, " ");
+  const more = [l.mail && l.mail.spam ? "스팸함에서 찾음" : "", l.gd && l.gd.fu ? "다시 여쭙는 글 있음" : "", scanFix(l)].filter(Boolean).map((v) => `<span class="tg">${v}</span>`).join("");
+  return `<button type="button" class="ir${nd ? " nd" : ""}${cur && l.id === cur.id && !$("#idet").hidden ? " is-sel" : ""}" data-id="${esc(l.id)}"><span class="r1"><b>${esc(l.name || "이름 없음")}</b><em>${nd ? iago(leadIO(l).in) : iday(l.at)}</em></span><span class="r2">${esc(x.slice(0, 120))}</span><span class="r3"><span class="tg ${c}">${t}</span><span class="ctag ctag--${l._c || leadCat(l)}">${LCAT_N[l._c || leadCat(l)]}</span>${more}${l.amount ? `<strong>${won(l.amount)}원</strong>` : ""}</span></button>`; }
 function drawInbox() {
   mateMap();
   if (B3.on) b3Draw();
@@ -2050,20 +2206,29 @@ function drawInbox() {
   const fl = $("#ifl").value, q0 = ($("#iq").value || "").trim().toLowerCase(), qn = (q0.match(/\d{4}-\d{4}/) || [])[0];
   // 손님이 카톡에 '문의 번호 1216-0042' 를 붙여 보내면 그 줄을 통째로 붙여도 번호로 찾는다 (번호는 종류 · 상태와 상관없이 모든 문의에서)
   const byNo = qn ? LEADS.filter((l) => l.no === qn) : [], q = qn && byNo.length ? "" : q0;
-  const rows = byNo.length ? byNo : pool.filter((l) => (!fl || (fl === "stale" ? stale(l) : fl === "need" ? needAns(l) : l.status === fl)) && (!q || [l.name, l.phone, l.email, l.message, l.page, l.no].join(" ").toLowerCase().includes(q)));
+  const FT = { need: needAns, stale: (l) => stale(l), work: (l) => IWORK.includes(l.status) }, is = (l, k) => !k || (FT[k] ? FT[k](l) : l.status === k); // 찾기는 종류, 상태와 상관없이 모든 문의에서
+  const rows = byNo.length ? byNo : q ? LEADS.filter((l) => [l.name, l.phone, l.email, l.message, l.page, l.no, l.notes].join(" ").toLowerCase().includes(q)) : pool.filter((l) => is(l, fl)), need1 = fl === "need" && !q0;
+  if (need1) rows.sort((a, b) => leadIO(a).in - leadIO(b).in); // 답장 필요: 오래 기다린 손님부터
+  const late = need1 ? pool.filter((l) => stale(l)) : [];
+  $("#ichip").innerHTML = [["need", "답장 필요"], ["quoted", "견적 보냄"], ["work", "진행 중"], ["", "모두"]].map(([k, t]) => { const n = pool.filter((l) => is(l, k)).length; return `<button type="button" data-f="${k}" aria-pressed="${!q0 && fl === k}">${t}${n ? `<b>${n}</b>` : ""}</button>`; }).join("");
+  { const o = $("#ifl").selectedOptions[0], on = [ICAT === "all" ? "" : LCAT_N[ICAT], ["", "need", "quoted", "work"].includes(fl) || !o ? "" : o.dataset.t || o.textContent].filter(Boolean); $("#imoreT").textContent = on.length ? `거르기: ${on.join(", ")}` : "거르기"; $("#imore").classList.toggle("on", on.length > 0); }
   $("#icnt").textContent = `${rows.length}건`;
-  for (const o of $("#ifl").options) { const n = !o.value ? pool.length : o.value === "need" ? pool.filter(needAns).length : o.value === "stale" ? pool.filter((l) => stale(l)).length : c(o.value); o.textContent = (o.dataset.t = o.dataset.t || o.textContent) + (n ? ` ${n}` : ""); }
-  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"${needAns(l) ? ' class="is-new"' : ""}><td>${tKST(l.at).slice(0, 4) === tKST(Date.now()).slice(0, 4) ? tKST(l.at).slice(5, 16).replace("-", "/") : tKST(l.at)}${l.no ? `<br><span class="muted">${esc(l.no)}</span>` : ""}</td><td><span class="ctag ctag--${l._c}">${LCAT_N[l._c]}</span></td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${mailTags(l)}${esc(((l.message || "").replace(/^관심 분야:[^\n]*\n/, "").trim() || l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}${scanFix(l) ? ` <span class="tag cost">${scanFix(l)}</span>` : ""}</td><td><span class="tag ${needAns(l) ? "sale" : "cost"}">${stName(l)}</span>${leadTag(l) ? `<br><span class="muted"> ${leadTag(l)}</span>` : ""}</td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${q || fl ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
+  for (const o of $("#ifl").options) { const n = !o.value ? pool.length : o.value === "need" ? pool.filter(needAns).length : FT[o.value] ? pool.filter((l) => is(l, o.value)).length : c(o.value); o.textContent = (o.dataset.t = o.dataset.t || o.textContent) + (n ? ` ${n}` : ""); }
+  $("#irows").innerHTML = (rows.map(irow).join("") || (need1 ? `<div class="ibv"><b>답장할 문의가 없습니다.</b>${ICAT === "all" ? "모두 답하셨어요." : `'${LCAT_N[ICAT]}' 문의만 보고 있어요.`}<br><button type="button" class="btn sm" data-iall>모든 문의 보기</button></div>` : `<div class="ibv"><b>${q0 ? "찾는 문의가 없습니다." : "여기에 해당하는 문의가 없습니다."}</b></div>`)) + (late.length ? `<p class="ibg">답이 없는 손님 ${late.length}명, 한 번 더 연락해 보세요</p>${late.map(irow).join("")}` : "");
+  idNextUI();
 }
 $("#icat").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (!b) return; ICAT = b.dataset.c; try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} drawInbox(); });
 $("#iq").addEventListener("input", () => { drawInbox(); // 문의 번호로 딱 하나 찾으면 바로 연다
   const qn = (($("#iq").value || "").match(/\d{4}-\d{4}/) || [])[0], hit = qn && LEADS.filter((l) => l.no === qn);
-  if (hit && hit.length === 1 && (!cur || cur.id !== hit[0].id || $("#idet").hidden)) openLead(hit[0].id); });
+  if (hit && hit.length === 1 && !idIsDirty() && (!cur || cur.id !== hit[0].id || $("#idet").hidden)) openLead(hit[0].id); });
 // 한눈에 '지금 할 일' → 문의함을 그 상태 · 종류로 걸러서 연다
-document.addEventListener("click", (e) => { const b = e.target.closest("#dTodo [data-go], #dNewCat [data-gocat]"); if (!b) return;
+document.addEventListener("click", (e) => { const b = e.target.closest("#dTodo [data-go], #dNewCat [data-gocat], [data-golead], [data-gop3b]"); if (!b) return;
+  if ("gop3b" in b.dataset) { B3.f = b.dataset.gop3b; document.querySelector('nav [data-tab="p3b"]').click(); if (B3.on) b3Draw(); return; }
+  if ("golead" in b.dataset) { IGO = b.dataset.golead; ICAT = "all"; $("#ifl").value = b.dataset.need ? "need" : ""; } else
   if (b.dataset.gocat) { ICAT = b.dataset.gocat; $("#ifl").value = "need"; } else { ICAT = "all"; $("#ifl").value = b.dataset.go; }
   try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} $("#iq").value = ""; document.querySelector('nav [data-tab="inbox"]').click(); });
-$("#irows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) openLead(tr.dataset.id); });
+$("#irows").addEventListener("click", (e) => { const r = e.target.closest("[data-id]"); if (r) return openLead(r.dataset.id); if (e.target.closest("[data-iall]")) { ICAT = "all"; try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} $("#ifl").value = ""; drawInbox(); } });
+$("#ichip").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; $("#ifl").value = b.dataset.f; $("#iq").value = ""; drawInbox(); $(`#ichip [data-f="${b.dataset.f}"]`)?.focus({ preventScroll: true }); if (!cur || !$(`#irows [data-id="${CSS.escape(cur.id)}"]`)) idFirst(); });
 $("#ifl").addEventListener("change", drawInbox); $("#iload").addEventListener("click", inbox);
 function qRow(it = {}) { const d = document.createElement("div"); d.className = "row"; d.style.marginTop = "6px";
   d.innerHTML = `<label style="flex:2">품목<input class="qn" value="${esc(it.name || "")}"></label><label>수량<input class="qq" type="number" min="1" value="${it.qty || 1}" style="width:80px"></label><label>단가 (원)<input class="qp" inputmode="numeric" value="${it.price ? won(it.price) : ""}" style="width:130px"></label><button type="button" class="btn sm">빼기</button>`;
@@ -2082,7 +2247,7 @@ async function xCalc() {
 }
 ["#xUsd", "#xShip"].forEach((q) => $(q).addEventListener("input", xCalc));
 $("#xAdd").addEventListener("click", () => { if (!xKrw) return; const blank = [...$("#qItems").children].find((d) => !d.querySelector(".qp").value.trim());
-  if (blank) { blank.querySelector(".qp").value = won(xKrw); blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; qCalc(); $("#idAmount").value = xKrw; $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
+  if (blank) { blank.querySelector(".qp").value = won(xKrw); blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; qCalc(); $("#idAmount").value = won(xKrw); $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
 // 손님 결제 링크 만들기: 문의함에 손님을 넣고(관리자 직접 추가) 견적서 한 장을 바로 만들어 /q/ 결제 링크를 준다
 // (3D 전용 계정은 3D프린팅으로만 만들어진다 — 서버가 정함)
 $("#inew").addEventListener("click", () => { const f = $("#inewf"); f.hidden = !f.hidden; $("#inewKind").hidden = !ME.owner && !ME.perms.includes("inbox"); if (!f.hidden) f.querySelector("[name=name]").focus(); });
@@ -2113,7 +2278,7 @@ $("#inewf").addEventListener("submit", async (e) => {
 });
 // 답장 초안: 서버가 자주 묻는 질문에서 찾아 만든 글 → 사장님이 고쳐서 복사하거나 문자로 보낸다 (저절로 보내지 않음)
 const RH = { ship: "배송 기간", fee: "배송비", return: "교환 · 반품", gift: "선물", build: "조립", stock: "재입고 · 출시", track: "주문 조회", price3d: "3D 견적", file3d: "3D 파일" };
-const MST = (r) => (r.st === "sent" ? "보냄" : r.st === "fail" ? "실패: " + esc(r.err || "") : Date.now() - r.at > 6e5 ? "아직 안 나감 (설정 · 백업에서 Gmail 연결을 확인해 주세요)" : "보내는 중 (1분 안에 나갑니다)");
+const MST = (r) => (r.st === "sent" ? "보냄" : r.st === "fail" ? "실패: " + esc(r.err || "") : Date.now() - r.at > 6e5 ? "아직 안 나감 (설정에서 Gmail 연결을 확인해 주세요)" : "보내는 중 (1분 안에 나갑니다)");
 // 답장 칸에서 고치던 것(글 · 제목 · 붙인 파일 · 불러온 Gmail 초안)은 문의마다 기억해, 다른 문의를 열었다 와도 · 새 초안이 와도 덮어쓰지 않는다
 const RPK = {}, RP_MAX = 18 * 1048576, RP_BAD = /\.(ade|adp|apk|appx|bat|cab|chm|cmd|com|cpl|dll|dmg|exe|hta|img|ins|iso|isp|jar|jse?|lib|lnk|mde|ms[cipx]|msix|mst|nsh|pif|ps1|scr|sct|shb|sys|vb[es]?|vhd|vxd|ws[cfh]|xll)$/i;
 const rpMB = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB");
@@ -2134,15 +2299,18 @@ function rpState(L, auto, subj) { // 처음 열 때: 고치던 글이 있으면 
 function rpNote(L, k) { // 초안 안내 한 줄 + 붙일 파일 목록
   const g = L.gd || {}, d = k.draft, li = (h) => `<li style="margin:4px 0">${h}</li>`, fs = [...((d && d.files) || []).map((f) => li(`${esc(f.name)} (${rpMB(f.size)}) <span class="muted">Gmail 초안에 붙어 있던 파일</span>`)),
     ...k.files.map((f, i) => li(`${esc(f.name)}${f.size ? ` (${rpMB(f.size)})` : ""} ${f.err ? `<b class="bad">${esc(f.err)}</b>` : f.f ? "" : '<span class="muted">올리는 중…</span>'} <button class="btn sm" style="margin:3px 0" type="button" data-rpdel="${i}">빼기</button>`))];
-  let h = k.saved && k.touched ? `고치던 글을 이어서 보여 드려요 (${tKST(k.saved)}에 저장, 이 기기에만 남아요).<br>` : "";
+  let h = k.saved && k.touched ? `고치던 글을 이어서 보여 드려요 (${tKST(k.saved)}에 저장, 이 기기에만 남아요).<br>` : "", w = ""; // h = 안내(휴대폰에서는 글을 고칠 때만), w = 꼭 볼 것(늘 보임)
   if (d && d.fu) h += `우리 답장(${tKST(leadIO(L).said)}) 뒤로 답이 없는 손님께 다시 여쭙는 글이에요.<br>`;
-  if (d) h += `<b>Gmail 초안을 불러왔어요</b> (${tKST(d.at)}에 쓴 글). 아래에서 고치면 고친 글이 나갑니다. ${d.nw ? "새 메일로 나가고 제목도 고칠 수 있어요. " : ""}보내고 나면 Gmail 의 이 초안은 지워집니다. <button class="btn sm" style="margin:3px 0" type="button" id="rpOff">이 초안 쓰지 않기</button>${d.at < leadIO(L).in ? "<br><b>이 초안을 쓴 뒤에 손님이 메일을 더 보냈어요. 내용을 확인해 주세요.</b>" : ""}${d.inl ? `<br><b>본문 속 그림 ${d.inl}개는 함께 나가지 않아요. 필요하면 파일로 붙여 주세요.</b>` : ""}${d.rich ? "<br>표와 링크 모양은 빠지고 글만 나갑니다." : ""}${g.id && g.mid !== d.mid ? '<br><b>Gmail 에서 이 초안이 바뀌었어요.</b> <button class="btn sm" style="margin:3px 0" type="button" id="rpUse">바뀐 초안 불러오기</button>' : !g.id && L.gdAt ? "<br><b>Gmail 에서 이 초안이 없어졌거나 더 불러올 수 없어요. '이 초안 쓰지 않기'를 누르면 글은 남습니다.</b>" : ""}`;
-  else if (LGM2 && g.id) h += `Gmail 에 이 손님께 쓰던 초안이 있어요 (${tKST(g.at)}). <button class="btn sm" style="margin:3px 0" type="button" id="rpUse">초안 불러오기</button>${k.touched ? " 지금 고치던 글은 그 초안으로 바뀝니다." : ""}`;
+  const B = (id, t) => `<button class="lkb" type="button" id="${id}">${t}</button>`;
+  if (d) { h += `Gmail 초안을 불러왔어요 (${tKST(d.at)}에 쓴 글). ${B("rpOff", "이 초안 쓰지 않기")}<details><summary>보내면 어떻게 되나요?</summary>고친 글이 나가고, 보내고 나면 Gmail 의 이 초안은 지워집니다.${d.nw ? " 새 메일로 나가고 제목도 고칠 수 있어요." : ""}${d.rich ? " 표와 링크 모양은 빠지고 글만 나갑니다." : ""}</details>`;
+    if (d.at < leadIO(L).in) w += '<p class="rpw">이 초안을 쓴 뒤에 손님이 메일을 더 보냈어요. 내용을 확인해 주세요.</p>'; if (d.inl) w += `<p class="rpw">본문 속 그림 ${d.inl}개는 함께 나가지 않아요. 필요하면 파일로 붙여 주세요.</p>`;
+    if (g.id && g.mid !== d.mid) w += `<p class="rpw">Gmail 에서 이 초안이 바뀌었어요. ${B("rpUse", "바뀐 초안 불러오기")}</p>`; else if (!g.id && L.gdAt) w += "<p class=\"rpw\">Gmail 에서 이 초안이 없어졌거나 더 불러올 수 없어요. '이 초안 쓰지 않기'를 누르면 글은 남습니다.</p>"; }
+  else if (LGM2 && g.id) h += `Gmail 에 이 손님께 쓰던 초안이 있어요 (${tKST(g.at)}). ${B("rpUse", "초안 불러오기")}${k.touched ? " 지금 고치던 글은 그 초안으로 바뀝니다." : ""}`;
   else if (g.many) h += `Gmail 에 이 손님께 쓰던 초안이 ${g.many}개 있어 불러오지 않았어요. Gmail 에서 확인해 주세요.`;
   else if (g.cc) h += "Gmail 초안에 받는 사람이나 참조가 더 있어 불러오지 않았어요. Gmail 에서 보내 주세요.";
   else if (g.long) h += "Gmail 초안이 너무 길어 불러오지 않았어요. Gmail 에서 보내 주세요.";
   else if (g.old) h += `Gmail 에 남은 초안(${tKST(g.old)})은 마지막 답장보다 먼저 쓴 글이라 불러오지 않았어요.`;
-  return `${h ? `<p class="muted" style="margin:6px 0 0">${h}</p>` : ""}${fs.length ? `<ul style="margin:6px 0 0;padding-left:18px">${fs.join("")}</ul>` : ""}${rpSize(k) > RP_MAX ? '<p class="bad" style="margin:6px 0 0"><b>붙인 파일이 모두 합쳐 18MB 를 넘어 메일로 보낼 수 없어요. 큰 파일은 빼고 링크로 보내 주세요.</b></p>' : ""}`;
+  return `${w}${h ? `<div class="rpi" style="margin-top:5px">${h}</div>` : ""}${fs.length ? `<ul>${fs.join("")}</ul>` : ""}${rpSize(k) > RP_MAX ? '<p class="rpw"><b>붙인 파일이 모두 합쳐 18MB 를 넘어 메일로 보낼 수 없어요. 큰 파일은 빼고 링크로 보내 주세요.</b></p>' : ""}`;
 }
 function rpNoteDraw() { const k = cur && RPK[cur.id], el = $("#rpNote"); if (k && $("#rpKind")) $("#rpKind").textContent = k.draft && k.draft.fu ? "다시 여쭙는 글" : "답장 초안"; if (k && el) el.innerHTML = rpNote(cur, k); }
 function rpFill(k) { const L = cur; if (!L || RPK[L.id] !== k || !$("#rpT")) return; $("#rpT").value = k.t; if ($("#rpSubj")) $("#rpSubj").value = k.s; rpNoteDraw(); }
@@ -2160,15 +2328,22 @@ document.addEventListener("change", async (e) => { if (e.target.id !== "rpF" || 
     rpKeep(L.id); if (cur === L) rpNoteDraw(); } });
 function replyBox(L) {
   const d = L.draft; if (!d || (!L.phone && !L.email)) return "";
-  const sent = (L.replies || []).map((r) => `<p class="muted" style="margin:6px 0 0">${new Date(r.at).toLocaleString("ko-KR")} 문자로 보냄 — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("") + (L.mails || []).map((r) => `<p class="muted" style="margin:6px 0 0">${tKST(r.at)} 메일 ${MST(r)} — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}${(r.files || []).length ? ` · 파일 ${r.files.length}개 (${esc(r.files.join(", "))})` : ""}</p>`).join("");
   const subj = L.funnel === "mail" ? "Re: " + ((L.message || "").split("\n")[0].replace("[메일 문의] ", "") || "문의") : rvAsk(L) ? "유어팀입니다. 맡겨 주신 작업은 잘 받으셨나요?" : "유어팀입니다. 문의 주신 내용 답변드립니다";
   const ch = chase(L), rv = rvAsk(L), k = rpState(L, lateDraft(L) || d.t, subj);
-  return `<div class="note" style="margin-top:10px"><b id="rpKind">${k.draft && k.draft.fu ? "다시 여쭙는 글" : "답장 초안"}</b> ${k.draft ? "" : ch ? '<span class="muted">(견적을 받고 결제하지 않은 손님께 보낼 글이에요. 고쳐서 보내세요)</span>' : rv ? '<span class="muted">(작업을 마친 손님께 후기를 부탁하는 글이에요. 고쳐서 보내세요)</span>' : d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
+  const mail = L.email && LGM, sms = L.phone && LSMS, shut = !needAns(L) && !ch && !rv && !k.draft && !k.touched && !k.files.length; // 이미 답한 문의는 접어 둔다
+  const why = k.draft ? "" : ch ? "결제 전 손님께 보낼 글, 확인하고 보내세요" : rv ? "후기를 부탁하는 글, 확인하고 보내세요" : d.hit.length ? `${d.hit.map((x) => RH[x] || x).join(", ")} 질문을 보고 만든 글, 확인하고 보내세요` : "인사만 적어 두었어요, 고쳐서 보내세요";
+  return `<div class="cp${shut ? " shut" : ""}" id="rpBox"><div class="cph"><b id="rpKind">${k.draft && k.draft.fu ? "다시 여쭙는 글" : "답장 초안"}</b><span class="muted">${why}</span><button class="lkb" type="button" id="rpOpen">답장 쓰기</button><button class="btn sm pri" type="button" id="rpClose">다 썼어요</button></div>
     <div id="rpNote">${rpNote(L, k)}</div>
-    <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(k.t)}</textarea>
-    ${L.email && LGM ? `<label style="display:block;margin-top:6px">메일 제목${L.funnel === "mail" ? ' <span class="muted">(손님 메일에 이어서 답장하면 원래 제목으로 나갑니다)</span>' : ""}<input id="rpSubj" maxlength="150" value="${esc(k.s)}" style="width:100%"></label>${LGM2 ? '<label style="display:block;margin-top:6px">파일 붙이기 <span class="muted">(메일에만, 모두 합쳐 18MB 까지)</span><input id="rpF" type="file" multiple style="width:100%"></label>' : '<p class="muted" style="margin:6px 0 0">설정 · 백업의 메일 스크립트를 새 글로 바꾸면 Gmail 초안 불러오기와 파일 붙이기를 쓸 수 있어요.</p>'}` : ""}
-    <div class="row" style="margin-top:6px">${L.email && LGM ? '<button class="btn sm pri" type="button" id="rpMail">메일로 보내기</button> ' : ""}<button class="btn sm" type="button" id="rpCopy">복사</button>${L.phone && LSMS ? ` <button class="btn sm pri" type="button" id="rpSend">문자로 보내기</button>` : ""} <span class="muted" id="rpMsg" role="status">${L.phone && !LSMS ? "문자 열쇠(네이버 SENS 또는 알리고)를 넣으면 문자로도 보낼 수 있어요." : ""}${L.email && !LGM ? " 설정 · 백업에서 '메일 문의 자동 등록'을 연결하면 여기서 메일로 바로 보낼 수 있어요." : ""}</span></div>${sent}</div>`;
+    ${mail ? `<label class="cps">제목<input id="rpSubj" maxlength="150" value="${esc(k.s)}"${L.funnel === "mail" ? ' title="손님 메일에 이어서 답장하면 원래 제목으로 나갑니다"' : ""}></label>` : ""}
+    <textarea id="rpT" rows="7" aria-label="보낼 글">${esc(k.t)}</textarea>
+    <div class="cpb">${mail ? '<button class="btn pri" type="button" id="rpMail">메일로 보내기</button>' : ""}${sms ? `<button class="btn${mail ? "" : " pri"}" type="button" id="rpSend">문자로 보내기</button>` : ""}<button class="btn" type="button" id="rpEdit">고치기</button><button class="btn${mail || sms ? "" : " only"}" type="button" id="rpCopy">복사</button>${mail && LGM2 ? '<label class="btn" title="메일에만, 모두 합쳐 18MB 까지">파일 붙이기<input id="rpF" class="sr" type="file" multiple></label>' : ""}
+    <p id="rpMsg" role="status">${L.email && !LGM ? "설정에서 '메일 문의 자동 등록'을 연결하면 여기서 메일로 바로 보낼 수 있어요." : mail && !LGM2 ? "설정의 메일 스크립트를 새 글로 바꾸면 Gmail 초안 불러오기와 파일 붙이기를 쓸 수 있어요." : !mail && !sms ? "복사해서 카카오톡이나 문자로 보내 주세요." : ""}</p></div></div>`;
 }
+// 휴대폰: 글을 누르면 화면 가득 펼쳐 고치고, '다 썼어요'로 돌아온다
+const NAR = matchMedia("(max-width:760px)");
+function rpFull(v) { const b = $("#rpBox"); if (b) b.classList.toggle("full", v); }
+document.addEventListener("focusin", (e) => { if (e.target.id === "rpT" && NAR.matches) rpFull(true); });
+document.addEventListener("click", (e) => { if (e.target.id === "rpOpen") { $("#rpBox").classList.remove("shut"); $("#rpT").focus(); } else if (e.target.id === "rpEdit") $("#rpT").focus(); else if (e.target.id === "rpClose") { rpFull(false); document.activeElement?.blur?.(); } });
 document.addEventListener("click", async (e) => {
   if (e.target.id === "rpCopy") { try { await navigator.clipboard.writeText($("#rpT").value); e.target.textContent = "복사됨"; } catch { $("#rpT").select(); } return; }
   if (e.target.id === "rpMail" && cur) { const t = $("#rpT").value.trim(), s = $("#rpSubj").value.trim(), L = cur, say = (m) => { if (cur === L && $("#rpMsg")) $("#rpMsg").textContent = m; };
@@ -2179,18 +2354,18 @@ document.addEventListener("click", async (e) => {
     const fu = !!(k.draft && k.draft.fu && pre < k.draft.at); // 다시 여쭙는 글: 이미 답한 뒤에 보내는 것이 맞으므로 경고 대신 확인 글에 한 줄로 알린다. 초안을 쓴 뒤에 또 답했으면 경고한다
     if (pre > io.in) { if (!fu && !confirm(warn(pre))) return; again = pre; }
     if (!confirm(`${fu ? `다시 여쭙는 글입니다. 마지막 답장은 ${tKST(pre)}에 보냈고 아직 답이 없습니다.\n\n` : ""}${L.name || "손님"}님(${L.email})께 회사 Gmail 로 이 글을 보낼까요?${names.length ? `\n\n붙인 파일 ${names.length}개: ${names.join(", ")}` : ""}\n\n${t.slice(0, 300)}${t.length > 300 ? "…" : ""}`)) return;
-    e.target.disabled = true; say("보내는 중…");
+    e.target.disabled = true; rpFull(false); say("보내는 중…");
     const put = async () => (await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: L.id, mail: { subject: s, body: t, again, files: k.files.map((f) => f.f), draft: k.draft ? { id: k.draft.id, mid: k.draft.mid } : undefined } }) })).json().catch(() => ({}));
     let j = await put(); if (j.error === "again") { if (!confirm(warn(j.at))) { e.target.disabled = false; return say("보내지 않았습니다."); } again = j.at; j = await put(); }
-    if (!j.ok) { e.target.disabled = false; return say({ draft: "불러온 Gmail 초안이 그사이 바뀌었거나 없어졌습니다. '이 초안 쓰지 않기'를 누르거나 문의를 다시 열어 주세요.", file: "붙인 파일을 찾지 못했습니다. 빼고 다시 붙여 주세요.", big: "붙인 파일이 18MB 를 넘어 보낼 수 없습니다.", oldscript: "메일 스크립트가 옛 글이라 파일과 초안을 보낼 수 없습니다. 설정 · 백업에서 새 글로 바꿔 주세요.", nolink: "Gmail 연결이 끊겨 있습니다. 설정 · 백업에서 다시 연결해 주세요.", email: "손님 이메일 주소를 확인해 주세요.", blank: "아직 고르지 않은 빈칸이 있습니다. 고쳐서 보내 주세요.", wait: "앞서 보낸 메일이 아직 나가는 중입니다. 잠시 뒤 다시 보내 주세요." }[j.error] || "보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); }
+    if (!j.ok) { e.target.disabled = false; return say({ draft: "불러온 Gmail 초안이 그사이 바뀌었거나 없어졌습니다. '이 초안 쓰지 않기'를 누르거나 문의를 다시 열어 주세요.", file: "붙인 파일을 찾지 못했습니다. 빼고 다시 붙여 주세요.", big: "붙인 파일이 18MB 를 넘어 보낼 수 없습니다.", oldscript: "메일 스크립트가 옛 글이라 파일과 초안을 보낼 수 없습니다. 설정에서 새 글로 바꿔 주세요.", nolink: "Gmail 연결이 끊겨 있습니다. 설정에서 다시 연결해 주세요.", email: "손님 이메일 주소를 확인해 주세요.", blank: "아직 고르지 않은 빈칸이 있습니다. 고쳐서 보내 주세요.", wait: "앞서 보낸 메일이 아직 나가는 중입니다. 잠시 뒤 다시 보내 주세요." }[j.error] || "보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); }
     Object.assign(L, j.lead); say("보내기를 눌렀습니다. 1분 안에 나가고, 결과를 여기에 알려 드립니다."); const oid = L.mails[L.mails.length - 1].id;
     for (const ms of [45e3, 45e3, 90e3, 180e3]) { await new Promise((r) => setTimeout(r, ms)); const g = await fetch("/api/admin/leads", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})), n = (g.rows || []).find((l) => l.id === L.id), h = n && (n.mails || []).find((x) => x.id === oid);
-      if (h && h.st !== "wait") { Object.assign(L, { mails: n.mails, mail: n.mail, gd: n.gd }); if (h.st === "sent") { delete RPK[L.id]; rpKeep(L.id); } drawInbox(); if (cur === L) $("#idAns").hidden = !needAns(L); if (h.st === "sent" && cur === L && $("#rpNote")) { $("#rpNote").innerHTML = ""; $("#rpF")?.closest("label").remove(); } say(h.st === "sent" ? "메일이 나갔습니다." : "나가지 않았습니다: " + (h.err || "")); if (h.st !== "sent") e.target.disabled = false; return; } }
-    return say("아직 나가지 않았습니다. 설정 · 백업에서 Gmail 연결을 확인해 주세요."); }
+      if (h && h.st !== "wait") { Object.assign(L, { mails: n.mails, mail: n.mail, gd: n.gd }); if (h.st === "sent") { delete RPK[L.id]; rpKeep(L.id); } drawInbox(); if (cur === L) $("#idAns").hidden = !needAns(L); if (h.st === "sent" && cur === L && $("#rpNote")) { $("#rpNote").innerHTML = ""; $("#rpF")?.closest("label").remove(); } if (cur === L && $("#idTalk")) $("#idTalk").innerHTML = talkHtml(L); say(h.st === "sent" ? "메일이 나갔습니다." : "나가지 않았습니다: " + (h.err || "")); if (h.st !== "sent") e.target.disabled = false; return; } }
+    return say("아직 나가지 않았습니다. 설정에서 Gmail 연결을 확인해 주세요."); }
   if (e.target.id !== "rpSend" || !cur) return; const t = $("#rpT").value.trim(); if (t.length < 5) return;
   if (!confirm(`${cur.name || "손님"}님(${cur.phone})께 이 글을 문자로 보낼까요?`)) return; e.target.disabled = true; $("#rpMsg").textContent = "보내는 중…";
   const j = await (await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cur.id, reply: t }) })).json().catch(() => ({}));
-  if (j.ok) { Object.assign(cur, j.lead); $("#rpMsg").textContent = "보냈습니다."; } else { e.target.disabled = false; $("#rpMsg").textContent = j.error === "nosms" ? "문자 열쇠가 없습니다." : "보내지 못했습니다. 번호 · 열쇠를 확인하세요."; } });
+  if (j.ok) { Object.assign(cur, j.lead); $("#rpMsg").textContent = "보냈습니다."; if ($("#idTalk")) $("#idTalk").innerHTML = talkHtml(cur); drawInbox(); } else { e.target.disabled = false; $("#rpMsg").textContent = j.error === "nosms" ? "문자 열쇠가 없습니다." : "보내지 못했습니다. 번호 · 열쇠를 확인하세요."; } });
 // 견적서를 보낸 손님: 기한이 남았는지, 저절로 나가는 안내가 이미 갔는지
 const quoteOver = (l) => !!(l.q && !l.q.paidAt && !l.q.acceptedAt && Date.now() > l.q.end);
 function quoteMore(l) {
@@ -2222,29 +2397,49 @@ async function quoteLoad(l) { // 견적서 상태를 받아 맨 위 문장과 �
   const t = $("#rpT"); if (t && first && t.value === first && was === first) { t.value = lateDraft(l) || l.draft.t; if (k0) k0.t = k0.auto = t.value; }
 }
 function sayBox() { // 문의 상세 맨 위 한 문장 (저장하면 다시 그린다)
-  const l = cur, S = leadSay(l), el = $("#idSay"); if (!el) return; if (!S) { el.innerHTML = ""; return; }
+  const l = cur, S = l.status === "new" ? (needAns(l) || NO_ANS(l) ? (l.funnel === "shop-notify" ? leadSay(l) : null) : ["답장했어요.", "손님 답을 기다리는 중이에요.", ""]) : leadSay(l), el = $("#idSay"); if (!el) return; if (!S) { el.innerHTML = ""; return; } // 답장할 문의에는 아무 말도 붙이지 않는다 (대화와 답장 칸이 바로 보이게)
   const q = l.status === "quoted" && !(l.q && l.q.paidAt), days = Math.floor((Date.now() - (l.quotedAt || l.updatedAt || l.at)) / 864e5), old = q && stale(l);
   const more = [esc(S[1]), q && `${days > 0 ? `견적을 보낸 지 ${days}일 됐어요` : "오늘 견적을 보냈어요"}.${l.followAt ? ` 마지막 연락 ${leadMD(l.followAt)}.` : ""}${old ? " 답이 없으니 전화나 문자로 한 번 연락해 보세요." : ""}`, q && quoteMore(l)].filter(Boolean).join(" ");
-  el.innerHTML = `<p class="note${S[2] || old ? " warn" : ""}"><b>${esc(S[0])}</b>${more ? "<br>" + more : ""}</p>`;
+  const wasOpen = !!el.querySelector("details[open]"); el.innerHTML = `<details class="${S[2] || old ? "warn" : ""}${more ? "" : " plain"}"${wasOpen ? " open" : ""}><summary><b>${esc(S[0])}</b>${quoteOver(l) ? " 견적 기한이 지났어요." : old ? " 한 번 연락해 보세요." : ""}</summary>${more ? `<p>${more}</p>` : ""}</details>`;
 }
 const FUN = { "instant-pay": "즉시 견적에서 '바로 결제'를 누름", "instant-quote": "즉시 견적에서 견적서만 받음", "quote-gate": "견적 문의서", "shop-notify": "쇼핑몰 출시 알림", mail: "메일", "mk-print": "산 모델의 출력 견적 요청", reorder: "다시 주문", ai3d: "AI 3D 만들기 구독" };
-function openLead(id) {
+// 상세의 네 화면: 대화 / 견적서 / 제작과 배송(3D, 쇼핑몰) / 손님 정보
+function idPane(p) { const D = $("#idet"), b = $(`#idTabs [data-p="${p}"]`); if (!b || b.hidden) p = "talk"; D.dataset.d = p; $$("#idTabs [data-p]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.p === p))); $("#idComp").hidden = p !== "talk"; $("#idScroll").scrollTop = 0; }
+$("#idTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (b) idPane(b.dataset.p); });
+const iwhen = (ms) => { const t = tKST(ms), d = t.slice(0, 10), n = tKST(Date.now()); return `${d === n.slice(0, 10) ? "오늘" : (d.slice(0, 4) === n.slice(0, 4) ? "" : d.slice(0, 4) + "년 ") + `${+d.slice(5, 7)}월 ${+d.slice(8)}일`} ${t.slice(11)}`; };
+const ibub = (out, who, at, text, foot) => { const long = text.length > 900 || text.split("\n").length > 22; return `<div class="mg${out ? " out" : ""}"><small>${who}, ${iwhen(at)}</small><p${long ? ' class="cut"' : ""}>${esc(text)}</p>${long ? '<button class="lkb" type="button" data-cut>모두 보기</button>' : ""}${foot || ""}</div>`; };
+document.addEventListener("click", (e) => { if (!("cut" in (e.target.dataset || {}))) return; e.target.previousElementSibling.classList.remove("cut"); e.target.remove(); });
+const quotedHtml = (l) => (l.qdoc ? `<div class="fi"><div><b>보낸 견적서${l.amount ? ` ${won(l.amount)}원` : ""}</b><span>${l.q && l.q.paidAt ? "결제 끝" : l.q && l.q.viewedAt ? `손님이 ${leadMD(l.q.viewedAt)}에 봤어요` : "손님에게 보낸 주소"}</span></div><a class="btn sm" target="_blank" href="${"/q/" + esc(l.qdoc)}">열어 보기</a></div>` : "");
+function talkHtml(l) { // 손님 말은 왼쪽, 우리 답은 오른쪽, 오래된 것부터
+  const url = (n) => "/api/admin/lead-file?id=" + encodeURIComponent(l.id) + (n ? "&n=" + n : ""), mb = (n) => (n / 1048576).toFixed(n < 104858 ? 2 : 1) + " MB";
+  const card = (f, n) => `<div class="fi"><div><b>${esc(f.name)}</b><span>${mb(f.size || 0)}</span></div><a class="btn sm" href="${url(n)}">받기</a>${MESH.test(f.name || "") ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(url(n))}&name=${encodeURIComponent(f.name)}">3D로 보기</a>` : ""}</div>`;
+  const files = (l.file ? card(l.file, 0) : "") + (l.files || []).map((x) => card(x, x.n) + (x.shot ? `<a target="_blank" href="${url(x.n)}&show=1"><img alt="손님이 모델에 표시한 곳" src="${url(x.n)}&show=1" style="display:block;width:100%;max-width:560px;margin:0 0 10px;border:1px solid var(--line);border-radius:11px"></a>` : "")).join("") + `<div id="idScan">${scanHtml(l)}</div>`
+    + (l.fileDrop ? `<p class="note warn">손님이 올린 ${esc(l.fileDrop.name)} (${mb(l.fileDrop.size)})은 너무 커서 받지 못했어요. 손님께 파일을 다시 받아 주세요.</p>` : "");
+  const spam = l.mail && l.mail.spam ? '<p class="note warn"><b>스팸함에서 찾은 메일이에요.</b> 메일 속 링크와 첨부는 보낸 사람을 확인한 뒤에 여세요. 진짜 문의면 Gmail 에서 \'스팸 아님\'을 눌러 주세요(그대로 두면 Gmail 이 30일 뒤 지웁니다).</p>' : "";
+  const ev = [[l.at, spam + ibub(0, l.funnel === "mail" ? "손님 메일" : "손님", l.at, itext(l)) + files]], mails = l.mails || [];
+  (l.asks || []).forEach((a) => ev.push([a.at, ibub(0, "손님이 견적서에서 남긴 말", a.at, [a.msg || "(글 없음)", a.file ? "파일: " + a.file : ""].filter(Boolean).join("\n"))]));
+  if (l.mail && l.mail.last && l.mail.in) ev.push([l.mail.in, ibub(0, "손님 메일", l.mail.in, itidy(l.mail.last))]);
+  (l.replies || []).forEach((r) => ev.push([r.at, ibub(1, "문자로 보냄", r.at, r.t || "")]));
+  mails.forEach((r) => ev.push([r.at, ibub(1, `메일 ${MST(r)}`, r.at, r.t || "", (r.files || []).length ? `<small>붙인 파일: ${esc(r.files.join(", "))}</small>` : "")]));
+  if (l.mail && l.mail.out && !mails.some((r) => r.st === "sent" && Math.abs((r.sentAt || r.at) - l.mail.out) < 36e5)) ev.push([l.mail.out, `<p class="ln">${iwhen(l.mail.out)}, Gmail 에서 답장했어요</p>`]);
+  if (l.qdoc) ev.push([l.quotedAt || l.at + 1, `<p class="ln">${l.quotedAt ? iwhen(l.quotedAt) + ", " : ""}견적서${l.amount ? ` ${won(l.amount)}원` : ""} <a target="_blank" href="${"/q/" + esc(l.qdoc)}">열어 보기</a></p>`]);
+  return ev.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join("") + ((l.asks || []).length ? '<p class="ln">금액이 바뀌면 견적서를 새로 만들어 보내 주세요. 이 문의에는 결제 안내 문자가 저절로 가지 않아요.</p>' : "")
+    + (l.mail && /^https:\/\/mail\.google\.com\//.test(l.mail.url || "") ? `<p class="ln"><a target="_blank" rel="noopener" href="${esc(l.mail.url)}">${l.mail.spam ? "Gmail 스팸함에서 확인" : "Gmail 에서 전체 메일 보기"}</a></p>` : "");
+}
+function openLead(id, pane) {
+  if (cur && id !== cur.id && !idLeave()) return;
   cur = LEADS.find((l) => l.id === id); if (!cur) return;
-  $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}${cur.no ? " · 문의 번호 " + cur.no : ""}`;
-  { const k = leadCat(cur), t = $("#idCat"); t.className = "ctag ctag--" + k; t.textContent = LCAT_N[k]; $("#idX").hidden = k !== "3d" && !cur.ext; $("#idMdW").hidden = $("#idX").hidden; $("#idMd").value = cur.md || ""; }
-  const f = cur.file, fileUrl = f ? "/api/admin/lead-file?id=" + encodeURIComponent(cur.id) : "";
-  $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["들어온 방법", FUN[cur.funnel] || cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]
-    .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
-    (f ? `<p>📎 ${esc(f.name)} (${(f.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="${fileUrl}">내려받기</a> ${MESH.test(f.name) ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">3D 뷰어로 보기</a> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">오류 검사</a>` : ""}</p>` : "") +
-    (cur.mail && cur.mail.spam ? '<p class="note warn" style="margin-top:10px"><b>스팸함에서 찾음</b><br>스팸함에 있던 메일입니다. 링크는 눌러도 열리지 않게 숨겼어요. 메일 속 링크와 첨부는 보낸 사람을 확인한 뒤에 여세요. 진짜 문의면 Gmail 에서 \'스팸 아님\'을 눌러 주세요(그대로 두면 Gmail 이 30일 뒤 지웁니다).</p>' : "") +
-    mateBox(cur) + `<div id="idScan">${scanHtml(cur)}</div>` +
-    (cur.mail ? `<div class="note" style="margin-top:10px"><b>메일 대화</b> — 손님 마지막 메일 ${cur.mail.in ? tKST(cur.mail.in) : "없음"} · 우리 마지막 답장 ${cur.mail.out ? tKST(cur.mail.out) : "<b>아직 없음</b>"}${/^https:\/\/mail\.google\.com\//.test(cur.mail.url || "") ? ` <a class="btn sm" target="_blank" rel="noopener" href="${esc(cur.mail.url)}">${cur.mail.spam ? "Gmail 스팸함에서 확인" : "Gmail 에서 열기 · 답장"}</a>` : ""}${cur.mail.last ? `<p style="margin:6px 0 0;white-space:pre-wrap">가장 최근 내용: ${esc(cur.mail.last)}</p>` : ""}</div>` : "") +
-    replyBox(cur) +
-    (cur.fileDrop ? `<p class="muted">⚠ 손님이 올린 ${esc(cur.fileDrop.name)} (${(cur.fileDrop.size / 1048576).toFixed(1)} MB) 는 너무 커서 받지 못했어요 — 손님께 파일을 다시 받아 주세요.</p>` : "") +
-    ((cur.asks || []).length ? `<div class="note" style="margin-top:10px"><b>견적서에서 온 추가 문의 · 수정 요청 ${cur.asks.length}건</b>${cur.asks.map((a) => `<p style="margin:6px 0 0">${new Date(a.at).toLocaleString("ko-KR")} — ${esc(a.msg || "(글 없음)")}${a.file ? ` · 📎 ${esc(a.file)}` : ""}</p>`).join("")}<p class="muted" style="margin:6px 0 0">금액이 바뀌면 견적서를 새로 만들어 보내 주세요. 이 문의에는 결제 독촉 문자가 가지 않습니다.</p></div>` : "") +
-    (cur.files || []).map((x) => `<p>📎 ${esc(x.name)} (${(x.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="/api/admin/lead-file?id=${encodeURIComponent(cur.id)}&n=${x.n}">내려받기</a></p>${x.shot ? `<p><a target="_blank" href="/api/admin/lead-file?id=${encodeURIComponent(cur.id)}&n=${x.n}&show=1"><img alt="손님이 모델에 표시한 곳" src="/api/admin/lead-file?id=${encodeURIComponent(cur.id)}&n=${x.n}&show=1" style="display:block;width:100%;max-width:640px;border:1px solid #dfe3e8;border-radius:8px"></a></p>` : ""}`).join("") +
-    (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "") +
-    (cur.rfq && cur.rfq.id ? `<div class="note" style="margin-top:10px"><b>입점 출력소 견적</b> — 출력소 ${cur.rfq.sent ?? "?"}곳에 보냄 · 도착 ${cur.rfq.n || 0}건${cur.rfq.min ? ` · 최저 ${won(cur.rfq.min)}원` : ""}${cur.rfq.pick ? ` · <b>손님이 ${esc(cur.rfq.pick.name || "")} (${won(cur.rfq.pick.price)}원) 를 골랐어요</b>` : ""}<br><a target="_blank" href="${"/rfq/" + esc(cur.rfq.id) + "-" + esc(cur.rfq.tk)}">손님 비교 화면 보기</a></div>`
+  const k = leadCat(cur), tel = String(cur.phone || "").replace(/[^\d+]/g, ""), make = k === "3d" || k === "shop" || k === "etc" || !!cur.ext || !!cur.ship || !!(cur.jlc && cur.jlc.length);
+  $("#idet").hidden = false; $("#idTitle").textContent = cur.name || "이름 없음";
+  $("#idSub").innerHTML = `<span class="ctag ctag--${k}">${LCAT_N[k]}</span>${esc(isubj(cur))}`;
+  $("#idTel").hidden = tel.length < 8; $("#idTel").href = "tel:" + tel; $("#idTel").title = cur.phone || "";
+  $('#idTabs [data-p="make"]').hidden = !make; $("#idX").hidden = k !== "3d" && !cur.ext; $("#idMdW").hidden = $("#idX").hidden; $("#idMd").value = cur.md || "";
+  $("#idBody").innerHTML = `<div id="idTalk">${talkHtml(cur)}</div>`; $("#idComp").innerHTML = replyBox(cur); $("#idQuoted").innerHTML = quotedHtml(cur);
+  const kv = (rows) => `<dl class="kvs">${rows.filter(([, v]) => v).map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl>`, cp = (v) => `<button class="lkb" type="button" data-cp="${esc(v)}">복사</button>`;
+  $("#idInfo").innerHTML = kv([["전화", cur.phone && `${tel.length < 8 ? esc(cur.phone) : `<a href="tel:${esc(tel)}">${esc(cur.phone)}</a>`} ${cp(cur.phone)}`], ["메일", cur.email && `${esc(cur.email)} ${cp(cur.email)}`], ["받은 때", iwhen(cur.at)], ["문의 번호", cur.no && esc(cur.no)], ["예산", cur.budget && esc(cur.budget)]])
+    + `<details class="fdx" style="margin-top:14px"><summary>어디서 왔나요 <small>들어온 페이지, 광고</small></summary>${kv([["방법", esc(FUN[cur.funnel] || cur.funnel || "홈페이지 문의")], ["페이지", esc(cur.page || "")], ["광고", esc([cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / "))], ["이전 페이지", esc(cur.referrer || "")]])}</details>`;
+  $("#idMates").innerHTML = mateBox(cur);
+  $("#idMakeX").innerHTML = (cur.rfq && cur.rfq.id ? `<div class="note" style="margin-top:10px"><b>입점 출력소 견적</b> — 출력소 ${cur.rfq.sent ?? "?"}곳에 보냄 · 도착 ${cur.rfq.n || 0}건${cur.rfq.min ? ` · 최저 ${won(cur.rfq.min)}원` : ""}${cur.rfq.pick ? ` · <b>손님이 ${esc(cur.rfq.pick.name || "")} (${won(cur.rfq.pick.price)}원) 를 골랐어요</b>` : ""}<br><a target="_blank" href="${"/rfq/" + esc(cur.rfq.id) + "-" + esc(cur.rfq.tk)}">손님 비교 화면 보기</a></div>`
       : (cur.file || (cur.files || []).length) ? `<div class="note" style="margin-top:10px"><b>입점 출력소들에 견적 요청 보내기</b> <span class="muted">— 손님이 파일 공유에 동의한 문의만. 손님 연락처는 손님이 고른 출력소에만 갑니다.</span><br><input id="rfqText" maxlength="300" style="width:100%;margin-top:6px" placeholder="출력소에 보여 줄 요청 (예: 피규어 10cm, 레진, 2개) — 연락처는 넣지 마세요"> <button type="button" class="btn sm" id="rfqGo" style="margin-top:6px">출력소들에 보내기</button> <span id="rfqMsg" class="muted"></span></div>` : "") +
     (cur.jlc && cur.jlc.length ? `<div class="note" style="margin-top:10px"><b>제휴 생산 (JLC) ${cur.jlc.length}줄</b> — ${cur.jlc.map((x) => esc(x.item) + " ×" + x.qty + (x.fast ? " (빠른 제작)" : "")).join(", ")}<br>${cur.jlcOrd && cur.jlcOrd.batch
       ? `JLC 주문 <b>${esc(cur.jlcOrd.batch)}</b> 만듦 (${cur.jlcOrd.done || 0}/${cur.jlcOrd.of || cur.jlc.length}줄) — JLC 사이트에서 결제해 주세요. 금액 · 진행은 저절로 채워집니다.${cur.jlcOrd.err ? `<br><span class="bad">${esc(cur.jlcOrd.err)}</span>` : ""}`
@@ -2262,24 +2457,48 @@ function openLead(id) {
     const j = await (await fetch("/api/admin/jlcorder", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "lead", lead: cur.id }) })).json().catch(() => ({ error: "응답을 읽지 못했습니다." }));
     $("#idJlcMsg").textContent = j.batch ? `만들었습니다: ${j.batch}${j.error ? " (일부 실패: " + j.error + ")" : ""}` : j.error === "dup" ? "이미 만든 주문이 있습니다." : "실패: " + (j.error || "");
     if (j.batch) { cur.jlcOrd = { batch: j.batch, done: j.done }; cur.ext = { ...(cur.ext || {}), v: "JLC", no: j.batch }; } else e.target.disabled = false; });
-  $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
-  $("#qItems").innerHTML = ""; $("#qVat").checked = true; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
+  $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount ? won(cur.amount) : ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
+  $("#qItems").innerHTML = ""; $("#qVat").checked = true; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || (leadCat(cur) === "3d" ? "3D프린팅 출력" : ""), qty: 1 });
   const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xKrw").value = x.krw || ""; $("#xV").value = x.v || ""; $("#xDom").checked = !!x.dom; $("#xEv").value = x.ev || "tax_invoice"; xDomUI(); $("#xDuty").value = x.duty || ""; $("#xCvat").value = x.cvat || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; $("#xJst").textContent = x.jst ? `자동 추적: ${x.jst}${x.jstAt ? " · " + new Date(x.jstAt).toLocaleDateString("ko-KR") : ""}${x.auto ? " · 금액은 JLC 실제 값" : ""}` : (x.no ? "JLC 번호를 넣으면 몇 시간 안에 금액 · 진행 · 국제 송장이 저절로 채워져요" : ""); xCalc();
-  { const q = cur.status === "quoted";
-    $("#idFollow").hidden = !q; $("#idAns").hidden = !needAns(cur);
-    $("#idBody").insertAdjacentHTML("afterbegin", '<div id="idSay"></div>'); sayBox(); if (cur.qdoc || (cur.email && LGM2)) quoteLoad(cur); }
-  $("#idet").scrollTop = 0;
+  $("#idFollow").hidden = cur.status !== "quoted"; $("#idAns").hidden = !needAns(cur); $("#idEv").value = cur.q && cur.q.paidAt && !cur.q.bank ? "card" : "tax_invoice";
+  $("#idSay").innerHTML = ""; sayBox(); if (cur.qdoc || (cur.email && LGM2)) quoteLoad(cur);
+  idPane(pane || "talk"); idMark(); $$("#irows [data-id]").forEach((r) => r.classList.toggle("is-sel", r.dataset.id === cur.id)); idNextUI();
+  if ($("#idTalk").childElementCount > 3) $("#idScroll").scrollTop = $("#idScroll").scrollHeight; // 오간 말이 있으면 가장 최근 말부터
 }
-$("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
+document.addEventListener("click", async (e) => { const v = e.target.dataset && e.target.dataset.cp; if (!v) return; try { await navigator.clipboard.writeText(v); e.target.textContent = "복사했어요"; } catch { e.target.textContent = "복사하지 못했어요"; } });
+// 고친 칸이 있을 때만 '저장' 줄이 뜬다. 저장하지 않고 다른 문의나 메뉴로 넘어가려 하면 한 번 묻는다
+const ID_F = ["#idStatus", "#idCarrier", "#idShipNo", "#idAmount", "#idMd", "#idNotes", "#xUsd", "#xShip", "#xV", "#xDom", "#xNo", "#xKrw", "#xEv", "#xDuty", "#xCvat", "#xStage", "#xCarrier", "#xTrack", "#xEta"];
+const idSnap = () => Object.fromEntries(ID_F.map((q) => { const e = $(q); return [q, e.type === "checkbox" ? e.checked : q === "#idAmount" ? num(e.value) : e.value.trim()]; }));
+let ID_W = {};
+function idIsDirty() { if (!cur || $("#idet").hidden) return false; const n = idSnap(); return ID_F.some((q) => n[q] !== ID_W[q]); }
+function idDirty() { $("#idBar").classList.toggle("dirty", idIsDirty()); }
+function idMark(only) { const n = idSnap(); if (only) only.forEach((q) => { ID_W[q] = n[q]; }); else ID_W = n; idDirty(); }
+function idLeave() { if (!idIsDirty()) return true; if (!confirm("저장하지 않은 내용이 있습니다. 저장하지 않고 넘어갈까요?")) return false; idMark(); return true; }
+["input", "change", "click"].forEach((t) => $("#idet").addEventListener(t, () => setTimeout(idDirty)));
+$("#idAmount").addEventListener("input", (e) => comma(e.target));
+$("#idUndo").addEventListener("click", () => { idMark(); openLead(cur.id, $("#idet").dataset.d); });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-tab], [data-led]") && !idLeave()) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+addEventListener("beforeunload", (e) => { if (idIsDirty()) e.preventDefault(); });
+// 다음 문의: 지금 목록에서 바로 아래 것
+const idNextId = () => { const a = [...$$("#irows [data-id]")], i = cur ? a.findIndex((r) => r.dataset.id === cur.id) : -1, n = a[i + 1]; return n ? n.dataset.id : ""; };
+function idNextUI() { $("#idNext").hidden = $('[data-panel="inbox"]').hidden || !idNextId(); }
+$("#idNext").addEventListener("click", () => { const id = idNextId(); if (id) { openLead(id); $("#irows .is-sel")?.scrollIntoView?.({ block: "nearest" }); } });
+function idShut() { if (history.state && history.state.lead) history.back(); else $("#idet").hidden = true; }
+$("#idClose").addEventListener("click", () => { if (idLeave()) idShut(); });
+
 // ── 문의 상세는 오른쪽에서 열리는 창(휴대폰은 전체 화면) · 바깥을 누르거나 Esc 로 닫힘 · 고른 줄 표시 ──
-document.querySelector("main").appendChild($("#idet")); // 3D 업무 현황 탭에서도 같은 상세 창을 연다
-{ const D = $("#idet"), bg = document.createElement("div"); bg.className = "drawer-bg"; bg.hidden = true; document.body.appendChild(bg);
-  const sync = () => { const open = !D.hidden; bg.hidden = !open; document.body.classList.toggle("drawer-open", open);
-    $$("#irows tr.is-sel").forEach((t) => t.classList.remove("is-sel")); if (open && cur) { const tr = $(`#irows tr[data-id="${CSS.escape(cur.id)}"]`); if (tr) tr.classList.add("is-sel"); } };
-  new MutationObserver(sync).observe(D, { attributes: true, attributeFilter: ["hidden"] });
-  bg.addEventListener("click", () => { D.hidden = true; });
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !D.hidden) D.hidden = true; });
-  $$("[data-tab]").forEach((b) => b.addEventListener("click", () => { D.hidden = true; })); }
+// 넓은 화면의 문의함에서는 목록 옆 칸에, 그 밖(휴대폰, 3D 작업)에서는 오른쪽에서 열리는 창으로 같은 상세를 보여 준다
+const WIDE = matchMedia("(min-width:1100px)");
+const idBg = document.createElement("div"); idBg.className = "drawer-bg"; idBg.hidden = true; document.body.appendChild(idBg);
+function idSync() { const D = $("#idet"), side = !D.hidden && !D.classList.contains("split"); idBg.hidden = !side; document.body.classList.toggle("drawer-open", side); if (D.hidden) $$("#irows .is-sel").forEach((r) => r.classList.remove("is-sel"));
+  if (side && !(history.state && history.state.lead)) try { history.pushState({ lead: 1 }, ""); } catch (e) {} } // 휴대폰의 '뒤로'가 관리자를 나가지 않고 상세만 닫게
+function idPlace() { const D = $("#idet"), on = WIDE.matches && !$('[data-panel="inbox"]').hidden, to = on ? $("#ibd") : document.querySelector("main"); if (D.parentElement !== to) to.appendChild(D); D.classList.toggle("split", on); idSync(); }
+idPlace(); WIDE.addEventListener("change", idPlace);
+new MutationObserver(idSync).observe($("#idet"), { attributes: true, attributeFilter: ["hidden"] });
+addEventListener("popstate", () => { const D = $("#idet"); if (D.hidden || D.classList.contains("split")) return; if (idLeave()) D.hidden = true; else idSync(); });
+idBg.addEventListener("click", () => { if (idLeave()) idShut(); });
+addEventListener("keydown", (e) => { if (e.key !== "Escape" || $("#idet").hidden) return; if ($("#rpBox.full")) return rpFull(false); if (!$("#idet").classList.contains("split") && idLeave()) idShut(); });
+$$("[data-tab]").forEach((b) => b.addEventListener("click", () => { $("#idet").hidden = true; }));
 function xDomUI() { const d = $("#xDom").checked; document.querySelectorAll(".xAbr").forEach((e) => (e.hidden = d)); document.querySelectorAll(".xDomOnly").forEach((e) => (e.hidden = !d));
   $(".xK1").textContent = d ? "결제 금액 (원, 부가세 포함)" : "카드 청구 원화 (선택 · 카드 명세서 금액)"; $("#xKrw").placeholder = d ? "예: 132000" : "비우면 환율로 계산"; }
 $("#xDom").addEventListener("change", xDomUI);
@@ -2287,20 +2506,19 @@ $("#qAdd").addEventListener("click", () => qRow());
 async function saveLead(extra) {
   const body = { id: cur.id, md: $("#idMd").value, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ext: { usd: +$("#xUsd").value || 0, ship: +$("#xShip").value || 0, no: $("#xNo").value, v: $("#xV").value || "JLC", dom: $("#xDom").checked, ev: $("#xEv").value, krw: +$("#xKrw").value || 0, duty: +$("#xDuty").value || 0, cvat: +$("#xCvat").value || 0, stage: $("#xStage").value, carrier: $("#xCarrier").value, track: $("#xTrack").value, eta: $("#xEta").value }, ...extra };
   const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({})); if (j.lead) Object.assign(cur, j.lead); drawInbox(); sayBox();
+  const j = await r.json().catch(() => ({})); if (j.lead) Object.assign(cur, j.lead); if (r.ok && j.ok) idMark(); drawInbox(); sayBox();
   if (j.lead && j.lead.book && j.lead.ext && j.lead.ext.no) $("#xOut").innerHTML = `장부에 외주 생산 매입 <b>${won(j.lead.book.krw)}원</b>을 적었습니다${j.lead.book.fx ? ` (오늘 환율 ${won(j.lead.book.fx)}원으로 낸 추정 — 카드 명세서 금액을 넣고 저장하면 바뀝니다)` : ""}.${/^jlc/i.test(j.lead.ext.v || "JLC") && !j.lead.ext.dom ? ` JLC 외주 합계 $${j.lead.book.sum}` : ""}`;
   return r.ok && j.ok;
 }
 $("#idShipNo").addEventListener("change", () => { if ($("#idShipNo").value.trim() && $("#idCarrier").value && !["shipped", "done"].includes($("#idStatus").value)) $("#idStatus").value = "shipped"; });
-$("#idAns").addEventListener("click", async () => { const ok = await saveLead({ ansAt: Date.now() }); if (ok) { openLead(cur.id); drawInbox(); } $("#idMsg").textContent = ok ? "답장한 것으로 표시했습니다. 손님이 메일로 다시 답하면 '답장 필요'로 돌아옵니다." : "저장하지 못했습니다."; });
+$("#idAns").addEventListener("click", async () => { const ok = await saveLead({ ansAt: Date.now() }); if (ok) openLead(cur.id); $("#idMsg").textContent = ok ? "답장한 것으로 표시했습니다. 손님이 메일로 다시 답하면 '답장 필요'로 돌아옵니다." : "저장하지 못했습니다."; });
 $("#idFollow").addEventListener("click", async () => { const ok = await saveLead({ followAt: Date.now() }); if (ok) openLead(cur.id); $("#idMsg").textContent = ok ? "연락 기록을 남겼습니다. 3일 뒤에도 답이 없으면 다시 알려 드립니다." : "저장하지 못했습니다."; });
 $("#idSave").addEventListener("click", async () => { $("#idMsg").textContent = (await saveLead()) ? "저장했습니다." : "저장하지 못했습니다."; });
 $("#idDone").addEventListener("click", async () => {
   const amt = num($("#idAmount").value); if (!amt) { $("#idMsg").textContent = "금액(부가세 포함)을 먼저 넣어 주세요."; $("#idAmount").focus(); return; }
   if (!LEDGER) { $("#idStatus").value = "done"; const ok = await saveLead({ doneAt: Date.now() }); $("#idMsg").textContent = ok ? "완료 처리했습니다. (장부 기록은 장부 권한이 있는 계정이 합니다)" : "저장하지 못했습니다."; return; }
   if (cur.ledgerId && !confirm("이미 장부에 기록한 문의입니다. 한 번 더 기록할까요?")) return;
-  const ev = prompt("증빙을 골라 숫자로 넣어 주세요.\n1 세금계산서 발행  2 카드 결제  3 현금영수증 발행  4 플랫폼 정산  5 증빙 없음", "1"); if (ev === null) return;
-  const evidence = ["tax_invoice", "card", "cash_receipt", "platform", "none"][(+ev || 5) - 1] || "none";
+  const evidence = $("#idEv").value; if (!confirm(`상태를 '완료'로 바꾸고 장부에 매출 ${won(amt)}원을 적을까요?\n\n증빙: ${$("#idEv").selectedOptions[0].textContent}`)) return;
   const supply = Math.round(amt / 1.1), row = { id: crypto.randomUUID(), date: today(), kind: "sale", biz: "3D프린팅", partner: cur.name || "", item: "문의 " + tKST(cur.at).slice(0, 10) + " 건", supply, vat: amt - supply, evidence, nodeduct: false, memo: "문의함에서 기록", at: Date.now() };
   DB.rows.push(row); persist(); years(); render();
   $("#idStatus").value = "done"; const ok = await saveLead({ doneAt: Date.now(), ledgerId: row.id });
@@ -2308,13 +2526,13 @@ $("#idDone").addEventListener("click", async () => {
 });
 $("#idDel").addEventListener("click", async () => { if (!confirm("이 문의와 첨부 파일을 지울까요? 되돌릴 수 없습니다.")) return;
   await fetch("/api/admin/leads", { method: "DELETE", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cur.id }) });
-  LEADS = LEADS.filter((l) => l.id !== cur.id); $("#idet").hidden = true; drawInbox(); });
+  LEADS = LEADS.filter((l) => l.id !== cur.id); idMark(); idShut(); drawInbox(); idFirst(); });
 $("#qMake").addEventListener("click", async () => {
   const items = [...$("#qItems").children].map((d) => ({ name: d.querySelector(".qn").value.trim(), qty: +d.querySelector(".qq").value, price: num(d.querySelector(".qp").value) })).filter((i) => i.name && i.qty && i.price);
   if (!items.length) { $("#qMsg").textContent = "품목 · 수량 · 단가를 넣어 주세요."; return; }
   const r = await fetch("/api/admin/qdocs", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: cur.id, customer: cur.name || "", items, vatIncluded: $("#qVat").checked, validDays: +$("#qDays").value, memo: $("#qMemo").value }) });
   const j = await r.json().catch(() => ({})); if (!j.ok) { $("#qMsg").textContent = "만들지 못했습니다."; return; }
-  cur.qdoc = j.id; cur.status = cur.status === "new" ? "quoted" : cur.status; cur.amount = j.sum.total; $("#idStatus").value = cur.status; $("#idAmount").value = j.sum.total; drawInbox();
+  cur.qdoc = j.id; cur.status = cur.status === "new" ? "quoted" : cur.status; cur.amount = j.sum.total; $("#idStatus").value = cur.status; $("#idAmount").value = won(j.sum.total); idMark(["#idStatus", "#idAmount"]); $("#idQuoted").innerHTML = quotedHtml(cur); drawInbox(); sayBox();
   $("#qMsg").textContent = `견적서를 만들었습니다. 합계 ${won(j.sum.total)}원 (공급가액 ${won(j.sum.supply)} + 부가세 ${won(j.sum.vat)})`;
   $("#qLink").innerHTML = `<input readonly value="${esc(j.url)}" style="width:100%"> <a class="btn sm" target="_blank" href="${esc(j.url)}">열어 보기</a> <button class="btn sm" type="button" id="qCopy">주소 복사</button>`;
   $("#qCopy").addEventListener("click", () => navigator.clipboard?.writeText(j.url).then(() => { $("#qCopy").textContent = "복사했습니다"; }));
@@ -2326,7 +2544,7 @@ document.querySelectorAll("[data-tab=inbox]").forEach((b) => b.addEventListener(
 $("#dm").value = today().slice(0, 7);
 async function dash() {
   const m = $("#dm").value, l1 = LEAD1; LEAD1 = null; const [st, ld] = await Promise.all([fetch("/api/admin/stats?m=" + m, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})), (l1 ? l1.then((j) => j || {}) : fetch("/api/admin/leads", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})))]);
-  if (ld.rows) LEADS = ld.rows;
+  if (ld.rows && (!LEADS.length || !$('[data-panel="dash"]').hidden)) LEADS = keepCur(ld.rows); // 그사이 문의함으로 옮겼으면 그쪽 목록을 지킨다
   const by = {}; for (const [k, n] of Object.entries(st.stats || {})) { const [ev, path] = k.split("|"); (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
   const T = Object.values(by).reduce((s, v) => ({ open: s.open + v.open, quote: s.quote + v.quote, lead: s.lead + v.lead }), { open: 0, quote: 0, lead: 0 });
   const inM = LEADS.filter((l) => tKST(l.at).startsWith(m)), has = (l, ks) => ks.includes(l.status);
@@ -2339,15 +2557,30 @@ async function dash() {
   const tn = (p) => TOOLN[p] || p;
   $("#dTools").innerHTML = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open).slice(0, 10).map(([p, v]) => `<tr><td>${esc(tn(p))}</td><td class="n">${won(v.open)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">이 달 도구 기록이 없습니다.</td></tr>';
   const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length; // [문장, 문의함 상태 거르기, 급함]
-  { const nd = LEADS.filter(needAns).length; if (nd) todo.push([`답장이 필요한 문의 ${nd}건`, "견적서나 답장을 보내 주세요.", "need", 1]); }
+  dashTop(c);
+
   { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push([`견적 · 답장을 보내고 3일 넘게 답이 없는 손님 ${st.length}명`, `${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}, 연락해 보세요.`, "stale", 1]); }
   if (c("accepted")) todo.push([`주문 확정, 입금 기다리는 건 ${c("accepted")}건`, "입금되면 상태를 '결제 완료'로 바꿔 주세요.", "accepted"]);
   if (c("paid")) todo.push([`결제 완료, 제작 시작 전 ${c("paid")}건`, "제작을 시작하면 '제작 중'으로 바꿔 주세요.", "paid"]);
   if (c("making")) todo.push([`제작 중 ${c("making")}건`, "발송하면 택배사와 송장 번호를 넣어 주세요.", "making"]);
   $("#dTodo").innerHTML = todo.length ? todo.map(([t, d, st, hot]) => `<li><button type="button" data-go="${st}"${hot ? ' class="hot"' : ""}><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></button></li>`).join("") : '<li class="todo__none">밀린 일이 없습니다.</li>';
-  { const nw = LEADS.filter(needAns), cats = LCAT.filter(([k]) => k !== "all").map(([k, n]) => [k, n, nw.filter((l) => leadCat(l) === k).length]).filter((x) => x[2]);
-    $("#dNewCat").innerHTML = cats.map(([k, n, v]) => `<button type="button" class="ctag ctag--${k}" data-gocat="${k}">${n} 답장 필요 ${v}</button>`).join(""); }
   if (typeof perf === "function") perf(); shTodo(todo.length).catch(() => {});
+}
+// 맨 위: 답장을 기다리는 손님, 이번 달 숫자, 새 문의, 3D 단계 (지난달과 견줄 때는 같은 날짜까지만 센다)
+function dashTop(c) {
+  const see = can("inbox") || can("p3"), nd = LEADS.filter(needAns).sort((a, b) => leadIO(a).in - leadIO(b).in), H = $("#dHeroCard"); H.hidden = !see; H.classList.toggle("calm", !nd.length);
+  const cats = LCAT.filter(([k]) => k !== "all").map(([k, n]) => [k, n, nd.filter((l) => leadCat(l) === k).length]).filter((x) => x[2]);
+  if (see) H.innerHTML = nd.length ? `<div><small>지금 할 일</small><b class="t">${nd.length}명이 답장을 기다려요</b><p>${esc(nd[0].name || "이름 없는 손님")} 님이 가장 오래 기다렸어요 (${iago(leadIO(nd[0]).in)})</p><div id="dNewCat">${cats.length > 1 ? cats.map(([k, n, v]) => `<button type="button" class="ctag ctag--${k}" data-gocat="${k}">${n} ${v}</button>`).join("") : ""}</div></div><button type="button" class="btn pri" data-golead="${esc(nd[0].id)}" data-need="1">답장하기</button>`
+    : '<div><small>지금 할 일</small><b class="t">답장을 기다리는 손님이 없어요</b><p>새 문의가 오면 여기에 먼저 보여 드려요.</p></div>';
+  const m = today().slice(0, 7), pm = pfMonAdd(m, -1), dd = today().slice(8), upto = (d) => d.startsWith(m) || (d.startsWith(pm) && d.slice(8, 10) <= dd);
+  const sale = (x) => DB.rows.filter((r) => r.kind === "sale" && (r.date || "").startsWith(x) && upto(r.date)).reduce((a, r) => a + (+r.supply || 0) + (+r.vat || 0), 0), inq = (x) => LEADS.filter((l) => { const d = tKST(l.at); return d.startsWith(x) && upto(d); }).length;
+  const qm = LEADS.filter((l) => l.quotedAt && tKST(l.quotedAt).startsWith(m)), pd = qm.filter((l) => FL_P.includes(l.status)).length, K = [];
+  if (LEDGER) K.push(["이번 달 매출", won(sale(m)) + "원", `지난달 같은 날까지 ${won(sale(pm))}원`]);
+  if (see) K.push(["이번 달 문의", inq(m) + "건", `지난달 같은 날까지 ${inq(pm)}건`], ["이번 달 견적 가운데 결제", qm.length ? `${pd}건` : "없음", qm.length ? `견적 ${qm.length}건을 보냈어요` : "이번 달에 보낸 견적이 없어요"], ["만드는 중", c("making") + "건", `결제하고 기다리는 일 ${c("paid")}건`]);
+  $("#dKpi").hidden = !K.length; $("#dKpi").innerHTML = K.map(([t, v, d]) => `<div><small>${t}</small><b>${v}</b><small>${d}</small></div>`).join("");
+  const nw = [...LEADS].sort((a, b) => b.at - a.at).slice(0, 5); $("#dNewCard").hidden = !see || !nw.length; $("#dNew").innerHTML = nw.map((l) => irow(l).replace('data-id="', 'data-golead="')).join("");
+  const S = LEADS.filter(b3Is).map(b3Stage), st = B3S.filter(([k]) => k !== "done").map(([k, t]) => [k, t, S.filter((x) => x === k).length]), top = Math.max(1, ...st.map((x) => x[2]));
+  $("#dStageCard").hidden = !see || !S.length; $("#dStage").innerHTML = st.map(([k, t, n]) => `<button type="button" data-gop3b="${k}"><span>${t}</span><u><i style="width:${n / top * 100}%"></i></u><b>${n}</b></button>`).join("");
 }
 let SHT = null; // 쇼핑몰 주문에서 할 일 (1분 동안은 다시 묻지 않는다)
 async function shTodo(n) { if (!ME.owner) return; if (!SHT || Date.now() - SHT.at > 6e4) { const r = await fetch("/api/admin/shop?todo=1", { credentials: "same-origin" }); if (!r.ok) return; SHT = { ...(await r.json()).todo, at: Date.now() }; }
@@ -2355,7 +2588,7 @@ async function shTodo(n) { if (!ME.owner) return; if (!SHT || Date.now() - SHT.a
   document.querySelectorAll("#dTodo [data-goshop]").forEach((b) => b.parentElement.remove()); if (!L.length) return; if (!n) $("#dTodo").innerHTML = "";
   $("#dTodo").insertAdjacentHTML("afterbegin", L.map(([, t, d, hot]) => `<li><button type="button" data-goshop${hot ? ' class="hot"' : ""}><b>${t}</b><span>${d}</span><i aria-hidden="true">›</i></button></li>`).join("")); }
 $("#dTodo").addEventListener("click", (e) => { if (!e.target.closest("[data-goshop]")) return; document.querySelector('nav button[data-tab="shop"]').click(); subTabs("shop", "주문"); });
-async function jlcBox() { // JLC 외주 합계 · 선불 잔액 (3D 업무 현황 → JLC 주문)
+async function jlcBox() { // JLC 외주 합계 · 선불 잔액 (3D 작업 → JLC 주문)
   if (ME.owner) fetch("/api/admin/jlc/balance", { credentials: "same-origin" }).then((r) => r.json()).then((b) => { // JLC 선불 잔액
     const el = $("#dJlcBal"); if (!el) return;
     el.innerHTML = b.ok ? `JLC 선불 잔액 <b class="${b.balance < 20 ? "bad" : "good"}">$${b.balance.toFixed(2)}</b>${b.frozen ? ` · 묶인 금액 $${b.frozen.toFixed(2)}` : ""}${b.active ? "" : ' · <span class="bad">JPay 계정이 아직 켜지지 않았습니다</span>'}${b.balance < 20 ? " — 잔액이 적습니다. 외주 주문 전에 충전해 주세요." : ""}` : "JLC 잔액을 불러오지 못했습니다.";
@@ -2612,13 +2845,13 @@ async function subs() { vens().catch(() => {});
 }
 document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("click", subs));
 // ── 탭 ─────────────────────────────────────────────────
-// 광고 AI 콘솔: 사장님 계정(tobe2111)에게만 보인다. 탭을 열면 콘솔이 이 화면 안에 바로 뜬다(/admin/ads-go 가 로그인까지 해 준다).
+// 광고 콘솔: 사장님 계정(tobe2111)에게만 보인다. 탭을 열면 콘솔이 이 화면 안에 바로 뜬다(/admin/ads-go 가 로그인까지 해 준다).
 // 새 창이 편하면 위 '새 창으로 열기'. 콘솔 쪽이 ur-team.com 안에 끼워 보이는 것만 허락한다(다른 사이트는 못 띄움).
 function adsai() { if (!ME.owner || $("#adsaiBox").childElementCount) return; const C = "/admin/ads-go";
-  $("#adsaiBox").innerHTML = `<div class="adsai-bar"><span class="muted">광고 AI 콘솔 · 네이버 · 구글 · 메타 광고를 한곳에서</span>
+  $("#adsaiBox").innerHTML = `<div class="adsai-bar"><span class="muted">광고 콘솔 · 네이버 · 구글 · 메타 광고를 한곳에서</span>
       <a class="btn ghost" href="${C}" target="_blank" rel="noopener noreferrer">새 창으로 열기 ↗</a></div>
     <div class="adsai-wrap"><p class="adsai-wait muted">콘솔을 여는 중입니다…</p>
-      <iframe class="adsai-frame" src="${C}" title="광고 AI 콘솔" referrerpolicy="no-referrer"></iframe></div>
+      <iframe class="adsai-frame" src="${C}" title="광고 콘솔" referrerpolicy="no-referrer"></iframe></div>
     <details class="adsai-help"><summary>키는 어디에 넣나요?</summary>
     <ol style="line-height:1.9;padding-left:1.2em;margin:8px 0 0">
       <li><b>새 고객사</b>: 콘솔 → <b>고객 추가</b>에 그 고객사 광고 계정의 키 세 개(고객 ID · 엑세스 라이선스 · 비밀키)를 넣습니다. 키는 네이버 광고 → 도구 → API 사용 관리에서 복사합니다.</li>
@@ -2628,9 +2861,12 @@ function adsai() { if (!ME.owner || $("#adsaiBox").childElementCount) return; co
     </ol></details>`;
   const f = $("#adsaiBox .adsai-frame"); f.addEventListener("load", () => { const w = $("#adsaiBox .adsai-wait"); if (w) w.remove(); }, { once: true }); }
 document.querySelectorAll("[data-tab=adsai]").forEach((b) => b.addEventListener("click", adsai));
-{ const n = document.getElementById("navAll"), h = n.closest("header"), set = (v) => { h.classList.toggle("all", v); n.setAttribute("aria-expanded", v); n.textContent = v ? "접기" : "전체 메뉴"; };
+{ const n = document.getElementById("navAll"), h = n.closest("header"), set = (v) => { h.classList.toggle("all", v); n.setAttribute("aria-expanded", v); n.textContent = v ? "닫기" : "더 보기"; };
+  h.addEventListener("click", (e) => { if (e.target === h) set(false); }); addEventListener("keydown", (e) => { if (e.key === "Escape" && h.classList.contains("all")) set(false); });
   n.addEventListener("click", () => set(!h.classList.contains("all"))); h.querySelector("nav").addEventListener("click", (e) => { if (e.target.closest("[data-tab]")) set(false); }); }
-function tab(k) { for (const f of (LAZY[k] || []).splice(0)) f(); const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = [...cur.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); document.title = (document.title.match(/^\(\d+\+?\) /) || [""])[0] + $("#pageTitle").textContent + " | 유어팀 관리자"; cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = null; } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); window.scrollTo(0, 0); if (typeof subTabs === "function") subTabs(k); }
+const LEDT = { list: 1, add: 1, tax: 1 }; // 메뉴에는 '장부' 하나, 나머지 둘은 제목 옆 작은 탭
+$("#lednav").addEventListener("click", (e) => { const b = e.target.closest("[data-led]"); if (b) document.querySelector(`nav button[data-tab="${b.dataset.led}"]`).click(); });
+function tab(k) { for (const f of (LAZY[k] || []).splice(0)) f(); const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = LEDT[k] ? "장부" : [...cur.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); document.title = (document.title.match(/^\(\d+\+?\) /) || [""])[0] + $("#pageTitle").textContent + " | 유어팀 관리자"; cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.tab === k)); b.classList.toggle("on", !!LEDT[k] && b.dataset.tab === "list"); }); $("#lednav").hidden = !LEDT[k]; $$("#lednav [data-led]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.led === k))); $("#navAll").classList.toggle("on", !!cur && cur.matches(".navx, .navsub")); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = null; } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); idPlace(); window.scrollTo(0, 0); if (typeof subTabs === "function") subTabs(k); }
 $$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
 $("#passOn").addEventListener("click", () => setPass(true)); $("#passOff").addEventListener("click", () => setPass(false));
 // ── 모델 보관함 (사장님 계정만) ─────────────────────────────
@@ -2822,7 +3058,7 @@ async function ckDraw() {
     [SH.seenAt && now - SH.seenAt < 30 * 864e5, "쇼핑몰 주소 shop.ur-team.com", SH.seenAt ? `연결됨 — 마지막으로 손님이 들어온 때 ${day(SH.seenAt)}` : "아직 이 주소로 들어온 기록이 없습니다. Cloudflare → Pages urteam-homepage → Custom domains → 'Set up a custom domain' 에 shop.ur-team.com 을 넣으세요.", true],
     [sell.length > 0, "판매 중인 상품", sell.length ? `${sell.length}개 판매 중` : "'상품' 탭에서 판매가를 넣고 '판매'에 체크한 뒤 저장하세요.", true],
     [!!(META && META.mailOrder), "통신판매업 신고번호", META && META.mailOrder ? "쇼핑몰 아래쪽 사업자 정보에 보입니다." : "구청(정부24)에서 통신판매업 신고를 하고 번호를 알려 주시면 넣어 드립니다. 네이버 쇼핑 입점 · 구글 머천트에도 필요합니다.", true],
-    [sell.length > 0 && !noCost.length, "판매 상품의 원가표", !sell.length ? "판매 중인 상품이 생기면 확인합니다." : noCost.length ? `원가표 없는 판매 상품 ${noCost.length}개: ${noCost.slice(0, 4).map((p) => p.name).join(", ")}${noCost.length > 4 ? " …" : ""} — 설정 · 백업 탭 '브랜드 제품 원가표'에서 만드세요. (없으면 매출 보고의 남는 돈이 부풀려집니다)` : "모두 있습니다.", false],
+    [sell.length > 0 && !noCost.length, "판매 상품의 원가표", !sell.length ? "판매 중인 상품이 생기면 확인합니다." : noCost.length ? `원가표 없는 판매 상품 ${noCost.length}개: ${noCost.slice(0, 4).map((p) => p.name).join(", ")}${noCost.length > 4 ? " …" : ""} — 설정 탭 '브랜드 제품 원가표'에서 만드세요. (없으면 매출 보고의 남는 돈이 부풀려집니다)` : "모두 있습니다.", false],
     [!!(SH.tg || SH.osms), "사장님 알림 받을 곳 (텔레그램 또는 문자)", SH.tg ? "텔레그램으로 사장님께 주문 · 고장 · 마감 알림이 갑니다." : SH.osms ? "문자로 사장님께 알림이 갑니다." : "텔레그램 봇을 만들어 Secret TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID 를 넣으세요. 없으면 새 주문 · 결제 실패 · 세금 마감 알림을 받을 곳이 없습니다.", true],
     [!!SH.sms, "손님 문자", SH.sms ? `문자 열쇠가 있습니다 (${SH.smsVia}). 알림톡이 안 되면 문자로 갑니다.` : "알림톡이 실패할 때 대신 보낼 문자입니다. 네이버 SENS 면 Secret SENS_SMS_ID · SENS_FROM 을 더 넣으세요(선택).", false],
     [!!SH.kakao && codes === nT, "카카오 알림톡", !SH.kakao ? "네이버 SENS 알림톡 열쇠(NCP_ACCESS_KEY · NCP_SECRET_KEY · SENS_KAKAO_ID · SENS_KAKAO_CH)가 없습니다. '제작, 배송'의 '손님 알림' 순서대로 넣으세요." : `템플릿 코드 ${codes} / ${nT}개 — 아래 '손님 알림' 카드에 승인받은 코드를 넣으세요. 없는 것은 문자로 갑니다.`, false],
@@ -3750,12 +3986,12 @@ document.querySelectorAll("details.shg").forEach((d) => { d.open = true; }); // 
 // ── 작은 탭: 한 메뉴 안의 카드를 쌓아 두지 않고 하나씩 보여 준다 (고른 탭은 이 기기에 기억) ──
 // [이름, 카드(번호 또는 제목 앞머리)…] — 안 적힌 카드는 제목으로 저절로 탭이 된다. 끝에 배열이 있으면 그 안에서 한 번 더 나눈다(배열에 적은 것끼리는 묶음)
 const SUBS = {
-  dash: [["오늘", ["#dTodoCard", "#pfCard"]], ["손님 흐름", ["손님 흐름"]]],
+  dash: [["오늘", ["#dHeroCard", "#dKpi", "#pfCard", "#dTodoCard", "#dStageCard", "#dNewCard"]], ["손님 흐름", ["손님 흐름"]]],
   p3b: [["업무", [".b3top"]], ["맡기는 곳", ["#b3ShopCard"]], ["도움말", ["#b3HelpCard"]]],
   inbox: [["문의", [":first"]], ["3D 후기", ["3D 의뢰 후기"]], ["입금 안내", ["입금 안내"]]],
   quote: [["설정", ["즉시 견적 설정"]], ["견적 기록", ["즉시 견적 기록"]], ["PCB · 부품", ["#pcbCard"]]],
   subs: [["3D 도구 구독", ["3D 도구 구독"]], ["출력소 입점", ["출력소 입점"]]],
-  list: [["장부", [":first"]], ["명세서 넣기", ["#impCard"]]],
+  list: [["적은 내역", [":first"]], ["명세서 넣기", ["#impCard"]]],
   tax: [["예상 세금", [":first"]], ["신고 자료", ["신고할 때"]], ["토스 대조", ["토스"]]],
   shop: [["주문", [":first", "#tdCard", "#mkCard"]], ["상품", ["#spCard"]], ["제작, 배송", ["details[data-shg=make] .card"], [["택배 보내기", ["#epCard", "송장 한꺼번에"]], ["공장 자동 주문", ["#jkCard"]], ["부자재", ["#mtCard", "#byCard"]], ["원가 기록", ["#kpCard", "#kaCard"]]]], ["색상, 할인", ["details[data-shg=deco] .card"], []], ["홍보, 손님", ["details[data-shg=promo] .card"], [["구글, 네이버 노출", ["#gmcCard", "구글 쇼핑 (", "네이버 쇼핑"]], ["손님 명단", ["#nlCard", "#cuCard"]]]], ["보고, 점검", ["details[data-shg=report] .card"], []]],
   vault: [["원가표", ["#pcCard"]], ["모델 파일", ["모델 보관함", "보관된 파일"]], ["아카이브 · 작가", ["모델 아카이브", "작가 입점"]]],

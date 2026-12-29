@@ -80,7 +80,7 @@ async function sessKey(env) { const c = await creds(env); return unhex(c.verify)
 // 추가 관리자 계정 (KV admin:users). 계정마다 쓸 수 있는 메뉴(perms)를 사장님 계정이 정한다.
 // 서버가 주소마다 권한을 확인하므로, 화면에서 메뉴를 숨기는 것만으로 끝나지 않는다.
 // 사장님 계정만: 관리자 계정 · 모델 보관함(온등 · 아득 원본) · JLC 연결 시험. perms 가 없는 계정은 DEFAULT_PERMS.
-const PERMS = { dash: "한눈에", inbox: "문의함 · 견적서 · 배송", p3: "문의함 · 3D프린팅 문의만", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
+const PERMS = { dash: "오늘", inbox: "문의함 · 견적서 · 배송", p3: "문의함 · 3D프린팅 문의만", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
 const DEFAULT_PERMS = ["dash", "inbox", "stats"];
 const ACCOUNT_DEFAULT = {}; // 계정별 기본 권한 (지금은 없음)
 const permsOf = (u) => (u && ACCOUNT_DEFAULT[u.id] && !u.custom ? ACCOUNT_DEFAULT[u.id] : u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
@@ -1445,7 +1445,7 @@ const SPAM_MS = 30 * 864e5, mailSpam = async (kv, now) => ((await kv.get("mailea
 const spamPut = (kv, d) => kv.put("mailead:spam", JSON.stringify(d), { expirationTtl: SPAM_MS / 1000 });
 async function mailLeadWatch(env, kv, now) { // 스크립트가 하루 넘게 조용하면 한 번 알린다 — 조용히 멈추면 문의를 놓치니까
   const c = await kv.get("mailead:cfg", "json"); if (!c || !c.hash || !c.seen || c.down || now - c.seen < 864e5) return;
-  const ok = await ownerAlert(env, "메일 문의 자동 등록이 하루 넘게 멈춰 있어요. 관리자 > 설정 · 백업 '메일 문의 자동 등록'에서 다시 연결해 주세요. 그동안 메일 문의는 메일함에서 직접 봐 주세요.", "set/mail");
+  const ok = await ownerAlert(env, "메일 문의 자동 등록이 하루 넘게 멈춰 있어요. 관리자 > 설정 '메일 문의 자동 등록'에서 다시 연결해 주세요. 그동안 메일 문의는 메일함에서 직접 봐 주세요.", "set/mail");
   if (ok.some(Boolean)) { c.down = now; await kv.put("mailead:cfg", JSON.stringify(c)); }
 }
 const MAIL_PAIR_MS = 30 * 6e4, MAIL_PAIR_MAX = 5;
@@ -1690,9 +1690,11 @@ const REPLY_RULES = [
   ["price3d", /견적|가격|비용|얼마|단가/, (c, d) => (d ? "모델 파일을 ur-team.com/3d-printing/ 에 올리시면 소재별 가격을 바로 보실 수 있어요. 파일을 보내 주시면 저희가 확인해서 정확한 견적서를 드릴게요." : "")],
   ["file3d", /파일|STL|stl|도면|모델링/, (c, d) => (d ? "3D 파일(STL 등)을 보내 주시면 출력 가능 여부 · 크기 · 소재를 확인해서 알려 드려요. 파일이 없으면 사진이나 치수만으로도 상담할 수 있어요." : "")],
 ];
+const SHOP_ONLY = ["ship", "fee", "return", "gift", "build", "stock", "track"]; // 쇼핑몰 상품 안내라서 쇼핑몰 문의에만 쓴다 (마케팅 문의의 '환불' 에 반품 안내가 붙던 일을 막는다)
+const isShopLead = (L) => /^shop/.test(L.funnel || "") || /^\[쇼핑몰/.test(L.message || "") || /^\/shop\//.test(L.page || "") || (!is3dLead(L) && /아득|온등|키트/.test(L.message || ""));
 function replyDraft(L, cfg) {
-  const m = String(L.message || ""), d = is3dLead(L) || /3d|3D|프린팅|출력/.test(m), hit = [], body = [];
-  for (const [k, re, f] of REPLY_RULES) if (re.test(m)) { const t = f(cfg || SHOP_CFG0, d, m); if (t) { hit.push(k); body.push(t); } }
+  const m = String(L.message || ""), shop = isShopLead(L), d = !shop && (is3dLead(L) || /3d|3D|프린팅|출력/.test(m)), hit = [], body = [];
+  for (const [k, re, f] of REPLY_RULES) if (re.test(m) && (shop || !SHOP_ONLY.includes(k) || (d && k === "ship"))) { const t = f(cfg || SHOP_CFG0, d, m); if (t) { hit.push(k); body.push(t); } }
   const name = String(L.name || "").trim();
   const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 메시지에 답장 주시거나 카카오톡으로 물어봐 주세요.\n카카오톡 채팅: https://pf.kakao.com/_AITdn/chat"].join("\n\n");
   return { t, hit };
@@ -4746,7 +4748,7 @@ async function bkAuto(env, now = Date.now(), force = false) {
     for (const nm of names.sort().reverse()) { if (n >= BK_MAX) { partial = true; break; } const v = await kv.get(nm, "json").catch(() => null); if (v != null) { S.k[nm] = v; n++; } } }
   const body = JSON.stringify(S); if (body.length > 20e6) return { error: "big" };
   const d = kday(now); await kv.put("bk:" + d, body, { expirationTtl: 91 * 86400, metadata: { n, size: body.length, partial } }); await kv.put("bk:last", String(now));
-  if (partial) await ownerAlert(env, `주간 백업: 자료가 많아 ${n}건까지만 담았어요. 관리자 → 설정 · 백업 → '자동 백업'에서 내려받아 따로 보관하세요.`, "set/backup").catch(() => {});
+  if (partial) await ownerAlert(env, `주간 백업: 자료가 많아 ${n}건까지만 담았어요. 관리자 → 설정 → '자동 백업'에서 내려받아 따로 보관하세요.`, "set/backup").catch(() => {});
   return { d, n, size: body.length, partial };
 }
 async function taxAuto(env, now = Date.now()) {
