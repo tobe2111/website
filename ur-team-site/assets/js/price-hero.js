@@ -1,5 +1,5 @@
 // 3D프린팅 첫 화면: '파일 올리기'는 아래 견적 도구(p3-tools.js)로, '사진 보내기'는 문의서로 이어 준다.
-// 파일 고르기는 label[for=pq-file] 이 도구의 input 을 바로 연다. 여기서는 끌어 놓기 · 사진 붙이기 · 스크롤 · 비교 그림만 맡는다.
+// 파일 고르기는 label[for=pq-file] 이 도구의 input 을 바로 연다. 여기서는 끌어 놓기 · 사진 붙이기 · 스크롤만 맡는다(비교 그림은 compare-ba.js).
 (() => {
   const d = document, drop = d.querySelector("[data-pqh-drop]"), pick = d.getElementById("pq-file");
   if (!drop || !pick) return;
@@ -37,20 +37,6 @@
       const x = form.querySelector("[data-draft]"); if (x) setTimeout(() => x.focus({ preventScroll: true }), reduce ? 0 : 700);
     };
     img.addEventListener("change", () => { if (img.files.length) photo(img.files[0]); });
-  }
-  // 스케치 ↔ 실물
-  const ba = d.querySelector("[data-pqh-ba]"), r = ba && ba.querySelector("[data-pqh-range]");
-  if (r) {
-    let own = 46;
-    const cut = (v) => ba.style.setProperty("--cut", v + "%");
-    r.addEventListener("input", () => { own = +r.value; cut(own); });
-    r.addEventListener("pointerdown", () => ba.classList.add("is-drag"));
-    ["pointerup", "pointercancel", "blur"].forEach((n) => r.addEventListener(n, () => ba.classList.remove("is-drag")));
-    d.querySelectorAll("[data-pqh-side]").forEach((o) => {
-      const on = () => cut(o.dataset.pqhSide === "real" ? 24 : 70), off = () => cut(own);
-      o.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") on(); });
-      o.addEventListener("pointerleave", off); o.addEventListener("focusin", on); o.addEventListener("focusout", off);
-    });
   }
   // 휴대폰: 두 단추가 보이는 동안에는 아래 고정 띠를 내려 둔다
   const bar = d.querySelector(".rf-mbar"), ops = d.querySelector(".pqh__ops");
