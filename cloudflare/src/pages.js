@@ -7502,7 +7502,6 @@ function legalWrap(title, inner, info, csrf) {
     <h1 class="article-title">${esc(title)}</h1>
     <p class="legal-meta">${esc(info.siteName)}${contact ? " · " + contact : ""}</p>
     ${inner}
-    <p class="legal-note">※ 본 문서는 표준 양식입니다. 실제 서비스 운영 전 사업 형태에 맞게 검토·보완하시길 권장합니다.</p>
   </div></section>`;
   return html(layout({ title, body, csrf }));
 }
