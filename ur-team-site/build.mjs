@@ -636,7 +636,7 @@ function render(file, lang) {
 }
 
 // 3D프린팅 짧은 문의 칸(한국어): 글 끝과 소재 · 용도별 페이지 끝에 그 자리에서 바로 묻게 한다.
-// 이름 · 연락처(필수, 서버도 없으면 거절) · 만들 물건을 받고 이메일(2026-12-23 부터 선택) · 사진 · 스케치 · 파일은 선택(5MB 이하). 접수 방식은 상담 페이지 폼과 같다(site.js 의 data-lead).
+// 이름 · 연락처(필수, 서버도 없으면 거절) · 만들 물건을 받고 이메일(2026-12-23 부터 선택) · 사진 · 스케치 · 파일은 선택(24MB 이하). 접수 방식은 상담 페이지 폼과 같다(site.js 의 data-lead).
 // 모양(2026-12-23 사장님이 고른 시안): 흰 바탕 · 밑줄 칸, 이름과 연락처는 한 줄, 이메일만 비워도 된다.
 const askAlt = (en) => `<p class="qform__alt">${en ? "Rather not type?" : "글로 쓰기 번거로우면"} <a href="${esc(site.kakao)}" target="_blank" rel="noopener">${en ? "Chat on KakaoTalk" : "카카오톡으로 사진 보내기"}</a><a href="tel:${esc(site.phone)}">${en ? "Call" : "전화"} ${esc(site.phone)}</a></p>`;
 const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post__cta post__cta--p3" id="${id}">
@@ -648,7 +648,7 @@ const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post_
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
         <input type="hidden" data-msg-part="${fromKey}" value="${from}">
         <label><span>만들고 싶은 것</span><textarea rows="2" maxlength="600" data-msg-part="만들 물건" data-draft placeholder="${hint}"></textarea></label>
-        <label class="qform__up"><span data-up>사진이나 파일 붙이기</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <label class="qform__up"><span data-up>사진이나 파일 붙이기</span><input type="file" name="attachment" data-max-mb="24" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
         <div class="qform__row">
           <label><span>이름</span><input name="name" required maxlength="60" autocomplete="name" placeholder="홍길동"></label>
           <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
@@ -671,7 +671,7 @@ const p3AskEn = ({ id, title, text, hint, from }) => `<aside class="post__cta po
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
         <input type="hidden" data-msg-part="보고 온 페이지" value="${from}">
         <label><span>What would you like made?</span><textarea rows="2" maxlength="600" data-msg-part="Item" data-draft placeholder="${hint}"></textarea></label>
-        <label class="qform__up"><span data-up>Attach a photo or file</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <label class="qform__up"><span data-up>Attach a photo or file</span><input type="file" name="attachment" data-max-mb="24" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
         <div class="qform__row">
           <label><span>Name</span><input name="name" required maxlength="60" autocomplete="name" placeholder="Alex Kim"></label>
           <label><span>Phone <i>with country code</i></span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="+82 10-0000-0000"></label>

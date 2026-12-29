@@ -8,8 +8,8 @@ const dir = mkdtempSync(join(tmpdir(), "w-"));
 copyFileSync(new URL("../static/_worker.js", import.meta.url), join(dir, "w.mjs"));
 const worker = (await import(join(dir, "w.mjs"))).default;
 let ip = 0;
-async function send(fields) {
-  const m = new Map(), kv = { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, String(v)); }, async delete(k) { m.delete(k); },
+async function send(fields, broke) {
+  const m = new Map(), kv = { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { if (broke && /^leadfile:/.test(k)) throw new Error("KV"); m.set(k, String(v)); }, async delete(k) { m.delete(k); },
     async list({ prefix }) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; } };
   globalThis.fetch = async () => new Response("{}", { status: 404 });
   const body = new FormData(); for (const [k, v] of Object.entries(fields)) body.append(k, v);
@@ -25,4 +25,9 @@ test("뷰어에서 표시한 그림은 두 번째 파일로 남고, 그림이 �
   const jpg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2])], "marked.jpg", { type: "image/jpeg" }), r = await send({ ...F, shot: jpg });
   assert.equal(r.status, 200); assert.equal(r.leads[0].files.length, 1); assert.equal(r.leads[0].files[0].n, 2); assert.equal(r.leads[0].files[0].shot, 1);
   const bad = await send({ ...F, shot: new File(["<script>"], "a.jpg", { type: "image/jpeg" }) }); assert.equal(bad.status, 200); assert.equal(bad.leads[0].files, undefined);
+});
+const mb = (n) => new File([new Uint8Array(n * 1048576)], `m${n}.stl`);
+test("5MB 가 넘는 파일도 24MB 까지는 문의함에 남는다", async () => { const r = await send({ ...F, attachment: mb(12) }); assert.equal(r.leads[0].file.size, 12 * 1048576); assert.equal(r.leads[0].fileDrop, undefined); });
+test("24MB 가 넘거나 저장에 실패하면 파일만 빼고 문의는 남는다", async () => {
+  for (const r of [await send({ ...F, attachment: mb(25) }), await send({ ...F, attachment: mb(6) }, true)]) { assert.equal(r.status, 200); assert.equal(r.leads.length, 1); assert.equal(r.leads[0].file, undefined); assert.ok(r.leads[0].fileDrop.size > 5e6); }
 });
