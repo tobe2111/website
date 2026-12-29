@@ -7,7 +7,7 @@
 import * as D from "./db.js";
 import { stoppedNote } from "./util.js";
 
-export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET"];
+export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET", "META_SANDBOX_TOKEN"];
 const VERSION = "v26.0";
 const GRAPH = "https://graph.facebook.com";
 const REPORT_MAX_BYTES = 1_900_000;
@@ -139,8 +139,17 @@ export function hintOf(e) {
   if (c === 17 || c === 4 || c === 613 || c === 80004) return "메타 요청 한도에 걸렸습니다. 잠시 뒤 다시 눌러 주세요.";
   return `메타가 거절했습니다${e && e.message ? `: ${String(e.message).slice(0, 160)}` : ""}`;
 }
+// 연습용(샌드박스) 광고 계정은 그 계정 전용 토큰으로만 들어갈 수 있다. 진짜 토큰이 권한 없음(200 · 10 · 294)으로
+// 막히고 연습용 토큰이 있으면 한 번만 그 토큰으로 다시 묻는다. 진짜 계정은 진짜 토큰이 되므로 다시 묻지 않는다.
 export async function graph(env, method, path, params = {}, opts = {}) {
-  const token = str(env.META_ACCESS_TOKEN);
+  try { return await graphWith(env, str(env.META_ACCESS_TOKEN), method, path, params, opts); }
+  catch (e) {
+    const sb = str(env.META_SANDBOX_TOKEN);
+    if (!sb || !(e instanceof MetaError) || ![200, 10, 294].includes(Number(e.code))) throw e;
+    return graphWith(env, sb, method, path, params, opts);
+  }
+}
+async function graphWith(env, token, method, path, params = {}, opts = {}) {
   if (!token) throw new MetaError(0, "메타 토큰이 없습니다.");
   // 토큰은 주소가 아니라 머리말로 (주소는 로그 · 오류 메시지에 남기 쉬움). 주소에는 서명(appsecret_proof)만
   const p = new URLSearchParams(params);

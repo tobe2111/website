@@ -81,3 +81,26 @@ test("캠페인: 꺼진 상태로 만들고 목록에 보이고, 콘솔에서 �
     assert.match(loc(await post("/super/meta/1234567/campaigns/120200099/delete", {})), /err=1/, "두 번 지우지 않음");
   } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
 });
+
+test("진짜 토큰이 권한 없음으로 막히면 연습용(샌드박스) 토큰으로 한 번만 다시 묻는다", async () => {
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    const tok = String(init.headers.authorization).slice(7);
+    seen.push(tok);
+    if (tok === "real-token-0000000000000000000000000000000000") {
+      return new Response(JSON.stringify({ error: { code: 200, message: "no permission" } }), { status: 400 });
+    }
+    return new Response(JSON.stringify({ data: [{ id: "1", name: "Sandbox test", status: "PAUSED" }] }), { status: 200 });
+  };
+  const env2 = { META_ACCESS_TOKEN: "real-token-0000000000000000000000000000000000", META_SANDBOX_TOKEN: "sandbox-token-000000000000000000000000000000" };
+  const j = await M.graph(env2, "GET", "act_9/campaigns", {}, { fetchImpl });
+  assert.equal(j.data[0].name, "Sandbox test");
+  assert.deepEqual(seen, [env2.META_ACCESS_TOKEN, env2.META_SANDBOX_TOKEN]);
+  // 연습용 토큰이 없으면 원래 오류 그대로
+  await assert.rejects(M.graph({ META_ACCESS_TOKEN: env2.META_ACCESS_TOKEN }, "GET", "act_9/campaigns", {}, { fetchImpl }), (e) => e.code === 200);
+  // 토큰 만료(190)는 다시 묻지 않는다
+  const seen190 = [];
+  const f190 = async (url, init) => { seen190.push(1); return new Response(JSON.stringify({ error: { code: 190, message: "expired" } }), { status: 400 }); };
+  await assert.rejects(M.graph(env2, "GET", "me", {}, { fetchImpl: f190 }), (e) => e.code === 190);
+  assert.equal(seen190.length, 1);
+});

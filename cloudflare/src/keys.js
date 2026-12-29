@@ -35,6 +35,8 @@ export const STORED_KEYS = [
   ["GOOGLE_ADS_LOGIN_CUSTOMER_ID", "구글 광고 관리자 계정 번호", /^\d{3}-?\d{3}-?\d{4}$/, "대행사 관리자 계정(MCC) 고객 ID, 오른쪽 위 10자리 (예: 123-456-7890)"],
   // 메타 광고의 '승인형 적용'(metaAds.js) · 매일 분석(revate metaads). 받는 법: revate metaads/README.md
   ["META_ACCESS_TOKEN", "메타 광고 토큰 (시스템 사용자)", /^[A-Za-z0-9_-]{40,800}$/, "business.facebook.com → 비즈니스 설정 → 시스템 사용자 → 토큰 생성 (ads_read · ads_management 권한, 만료 없음)"],
+  // 메타 연습용(샌드박스) 광고 계정 전용 토큰. 진짜 토큰이 그 계정에 권한이 없을 때만 대신 씀(metaAds.js graph)
+  ["META_SANDBOX_TOKEN", "메타 연습용 계정 토큰 (샌드박스)", /^[A-Za-z0-9_-]{40,800}$/, "developers.facebook.com → 내 앱 → 이용 사례 → 광고 만들기 및 관리 → 도구 → 샌드박스 광고 계정의 열쇠 모양(액세스 토큰 받기). 앱 검수 영상용, 실제 광고는 나가지 않음"],
   ["META_APP_SECRET", "메타 앱 시크릿", /^[0-9a-f]{32}$/i, "developers.facebook.com → 내 앱 → 앱 설정 → 기본 설정 → 앱 시크릿 코드 (영문 · 숫자 32자, 선택)"],
   // 광고 리포트 대시보드의 "궁금한 걸 물어보세요"(adsAi.js). 없으면 그 칸이 보이지 않는다.
   ["ANTHROPIC_API_KEY", "AI 질문용 Anthropic API 키", /^sk-ant-[\w-]{20,300}$/, "console.anthropic.com → API Keys 에서 만든 키 (sk-ant-…). 광고 리포트 대시보드의 '궁금한 걸 물어보세요' 에 씁니다"],
