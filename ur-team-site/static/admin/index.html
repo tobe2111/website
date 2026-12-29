@@ -664,7 +664,7 @@ td a:not(.btn),.muted a:not(.btn){color:var(--accent)}
 .b3p{white-space:nowrap}.b3t .b3mo>td{height:auto;padding:8px 16px 10px;cursor:default}.b3t .b3mo .btn{width:100%}
 /* 문의함: 거르기를 찾기 줄에 두어 목록이 한 줄 더 보이게 */
 .ibon{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--ink2)}.ibon[hidden]{display:none}.ibon b{color:var(--accent)}#iload{width:38px;padding:0}#iload svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-@media(min-width:901px){.ibh{position:relative}.ibq{padding-right:64px}.ibm{margin-top:0}.ibm>summary{position:absolute;top:14px;right:14px;height:36px;line-height:36px;border:0;border-radius:9px}.ibm[open]>div{margin-top:9px}}
+@media(min-width:901px){.ibh{position:relative}.ibq{padding-right:64px}.ibm{position:static;margin-top:0}.ibm>summary{position:absolute;top:14px;right:14px;height:36px;line-height:36px;border:0;border-radius:9px}.ibm[open]>div{margin-top:9px}}
 /* 설정 칸: 짧은 이름, 설명은 아래 작은 글씨 */
 .hint{display:block;margin-top:4px;font-size:12.5px;font-weight:400;line-height:1.45;color:var(--muted)}label.chk .hint{margin-top:1px}.chks{display:grid;gap:10px;margin-bottom:14px}.chks label.chk{align-items:flex-start;color:var(--ink);font-weight:500}.chks label.chk input{margin-top:2px}
 .two2{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:12px}
@@ -674,7 +674,7 @@ td a:not(.btn),.muted a:not(.btn){color:var(--accent)}
 #lq{min-width:200px}
 .fnl{display:grid;grid-template-columns:150px minmax(0,1fr) 104px;gap:10px;align-items:center;min-height:32px;font-size:13.5px}.fnl u{display:block;height:14px;border-radius:7px;background:var(--soft2);text-decoration:none}.fnl i{display:block;height:100%;border-radius:7px;background:var(--accent)}.fnl b{text-align:right}.fnl b small{margin-left:6px;font-weight:400;color:var(--muted)}
 @media(max-width:900px){.qkb{order:1;width:44px;min-height:44px;margin:0 0 0 auto;padding:0;justify-content:center;border:0;background:none;color:var(--ink)}.qkb svg{width:21px;height:21px}.qkb span,.qkb kbd{display:none}header a.out{margin-left:0!important}.qk{padding:0}.qk__b{width:100%;max-height:none;height:100dvh;border-radius:0}.qk__l button{min-height:52px}
-  .ibq .btn{min-width:44px}.exr{grid-template-columns:minmax(0,1fr)}.exr div{display:flex;justify-content:space-between;align-items:center}.exr div+div{border-left:0;border-top:1px solid var(--line)}.two2{grid-template-columns:repeat(2,minmax(0,1fr))}.fnl{grid-template-columns:118px minmax(0,1fr) 84px}#lq{min-width:0}.lqw{flex:1 0 100%}}
+  .ibq .btn{min-width:44px}.exr{grid-template-columns:minmax(0,1fr)}.exr div{display:flex;justify-content:space-between;align-items:center}.exr div+div{border-left:0;border-top:1px solid var(--line)}.two2{grid-template-columns:repeat(2,minmax(0,1fr))}.fnl{grid-template-columns:118px minmax(0,1fr) 84px}#lq{min-width:0}.lqw{flex:1 0 100%}.subl span{display:block;padding:3px 0}.subl span+span::before{display:none}}
 body.qk-open{overflow:hidden}
 @media print{.qk{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -1067,7 +1067,7 @@ body.qk-open{overflow:hidden}
     <p class="muted">아직 보내지 않은 주문마다 지금 할 일 하나를 보여 줘요. 체크하면 다음 일이 나와요. 약속한 날이 가까운 주문이 위에 와요. 체크는 관리자만 보고, 손님에게는 아무것도 보내지 않아요.</p>
     <div id="tdSum"></div><div id="tdRows"></div>
   </div>
-  <div class="card" id="mkCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">오늘 만들 것 (제작 목록)</h2><button class="btn" type="button" id="mkPrint">인쇄</button></div>
+  <div class="card" id="mkCard" hidden><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">오늘 만들 것 (제작 목록)</h2><button class="btn" type="button" id="mkPrint">인쇄</button></div>
     <p class="muted">'결제 완료, 제작 중'이고 송장이 아직 없는 주문을 상품, 색상별로 묶었습니다. 오래 기다린 주문이 위에 옵니다. 인쇄해서 작업대에 두고 쓰세요.</p>
     <div class="scroll"><table class="mcard ml"><thead><tr><th>상품, 색상</th><th class="n">수량</th><th>주문 (결제한 지)</th></tr></thead><tbody id="mkRows"></tbody></table></div>
     <h3>출력 계획</h3>
@@ -2147,7 +2147,7 @@ function b3JRow(r) { const s = b3JStage(r), a = b3JAct(r), kit = r.kit || [], sh
 function b3Draw() {
   const nos = new Set(LEADS.filter((l) => l.status !== "lost").map((l) => l.ext && l.ext.no).filter(Boolean)), can2 = LEADS.filter((l) => b3Is(l) && !(l.ext && l.ext.no) && ["accepted", "paid", "making"].includes(l.status));
   const jl = ((B3.info || {}).jlc || []).filter((r) => r.pay !== "closed" && !nos.has(r.no) && !(r.nos || []).some((n) => nos.has(n))), T = (x) => (x.j ? x.j.sentAt || x.j.at : b3Since(x.l, x.s));
-  const L = [...LEADS.filter(b3Is).map((l) => ({ l, s: b3Stage(l), a: b3Act(l) })), ...jl.map((j) => ({ j, s: b3JStage(j), a: b3JAct(j) }))], n = (k) => L.filter((r) => r.s === k).length, hot = L.filter((r) => r.a && r.a.hot).length, live = L.filter((r) => r.s !== "done").length, od = B3S.map(([k]) => k);
+  const L = [...LEADS.filter(b3Is).map((l) => ({ l, s: b3Stage(l), a: b3Act(l) })), ...jl.map((j) => ({ j, s: b3JStage(j), a: b3JAct(j) }))], n = (k) => L.filter((r) => r.s === k).length, hot = L.filter((r) => r.a && r.a.hot).length, live = L.filter((r) => r.s !== "done").length, od = B3S.map(([k]) => k).filter((k) => k !== "ask").concat("ask"); // 문의 단계는 맨 아래: 돈 받고 만드는 일이 먼저
   { const b = $("#b3Badge"); b.textContent = hot > 99 ? "99+" : String(hot); b.hidden = !hot; }
   $("#b3Steps").innerHTML = [["", "진행 중", live], ["hot", "급한 일", hot], ...B3S.map(([k, t]) => [k, t, n(k)])].map(([k, t, c]) => `<button type="button" data-s="${k}" aria-pressed="${B3.f === k}"${c ? "" : ' class="zero"'}>${t} <b>${c}</b></button>`).join("");
   b3Sums(L); const q = $("#b3Q").value.trim().toLowerCase();
@@ -4050,7 +4050,7 @@ const SUBS = {
   set: [["계정", ["#pwCard", "#usersCard", "#passCard"]], ["알림 · 메일", ["#alertCard", "#lkCard", "#mlCard"]], ["단가 · AI 3D", ["#priceCard", "#aiCard"]], ["백업", ["#bkCard", "#abCard"]], ["토스 · JLC 연결", ["#tkCard", "#jlcCard"]]],
 };
 const h2Of = (c) => { const h = c.querySelector("h2"); if (!h) return ""; const k = h.cloneNode(true); k.querySelectorAll("button, .sp-cnt").forEach((x) => x.remove()); return k.textContent.trim(); };
-const subMem = (k, v) => { try { if (v == null) return localStorage.getItem("sub-" + k) || ""; localStorage.setItem("sub-" + k, v); } catch (e) {} return ""; };
+const subMem = (k, v) => { if (k === "dash") return ""; /* 오늘은 언제나 첫 화면부터 */ try { if (v == null) return localStorage.getItem("sub-" + k) || ""; localStorage.setItem("sub-" + k, v); } catch (e) {} return ""; };
 const subNow = {};
 function subGroups(k, P) { // 이 메뉴의 카드를 작은 탭으로 나눈 모습
   const cards = [...P.querySelectorAll(".card")].filter((c) => !c.parentElement.closest(".card")), left = new Set(cards), G = [];
