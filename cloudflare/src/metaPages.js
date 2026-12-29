@@ -7,7 +7,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
-import { svgDaily, delta, profitDelta, REPORT_CSS } from "./adsPages.js";
+import { svgDaily, delta, profitDelta, settleLine, REPORT_CSS } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
 import { prepList, prepBadge, classicSide } from "./adsNav.js";
 
@@ -459,7 +459,7 @@ export function monthBody(a, m, acts, title, pub = null) {
       <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.${pub ? "" : " 네이버 고객과 한 줄로 묶어 두면 광고주도 자기 주소로 볼 수 있고, 아니면 PDF 를 보내 주세요."}</span></p>
     <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(a.name || `act_${a.account_id}`)} 님</h1>
       <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc((m.period || {}).since || "")} ~ ${esc((m.period || {}).until || "")} · 인스타그램 · 페이스북</p></section>
-    <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${Number(p.days) !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}</section>
+    <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${Number(p.days) !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}${settleLine(m)}</section>
     ${sec("한 달 요약", m.aiComment || (m.summary || []).length ? `<div class="ads-summary">${esc(m.aiComment || (m.summary || []).join("\n"))}</div>` : "")}
     ${m.aiComment ? sec("지난달과 달라진 이유", cause) : ""}
     ${sec("다음 달에 먼저 할 일", next.length ? `<ol class="ads-print-next">${next.map((x) => `<li><b>${esc(x.title)}</b><span class="ads-sub2">${esc(x.why)}</span><span class="ads-sub2">할 일: ${esc(x.how)}</span></li>`).join("")}</ol>`
@@ -469,7 +469,7 @@ export function monthBody(a, m, acts, title, pub = null) {
     ${sec("아쉬웠던 소재", adTable(m.weak))}
     ${sec("어디서 누구에게 팔렸나", seg ? `${seg}<p class="ads-muted ads-small">${SEG_NOTE}</p>` : "")}
     ${sec("이번 달에 바꾼 것", actRows ? `<table class="ads-table ads-left"><thead><tr><th>날짜</th><th>대상</th><th class="ads-l">바꾼 내용</th></tr></thead><tbody>${actRows}</tbody></table>` : "")}
-    <p class="ads-print-foot">유어팀${prof && !all ? " · 매출은 광고를 누르고 7일 안에 산 것만 셌습니다. 보기만 하고 산 구매까지 세는 메타 화면보다 작게 보일 수 있습니다." : ""} 월말에 누른 사람의 구매는 다음 달 초에 잡히므로 8일까지 숫자가 조금 바뀔 수 있습니다.</p>
+    <p class="ads-print-foot">유어팀${prof && !all ? " · 매출은 광고를 누르고 7일 안에 산 것만 셌습니다. 보기만 하고 산 구매까지 세는 메타 화면보다 작게 보일 수 있습니다." : ""}</p>
   </div></div>`;
 }
 export async function superMetaUndo(ctx) {

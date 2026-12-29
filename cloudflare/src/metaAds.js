@@ -405,9 +405,12 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     const ideas = new Map((await D.all(db, "SELECT account_id, json_extract(json,'$.ideas.at') AS t FROM meta_reports")).map((r) => [r.account_id, r.t]));
     const start = new Map((await D.all(db, "SELECT key, json_extract(value,'$.at') AS t FROM settings WHERE key LIKE 'meta_start:%'")).map((r) => [r.key, r.t]));
     // 지난달 보고서가 이미 있는지. 그 뒤에 계정 설정(마진율 등)을 고쳤으면 없는 것으로 알려 새 설정으로 다시 만들게
-    const month = new Map((await D.all(db, `SELECT m.account_id, MAX(m.month) AS m FROM meta_monthly m JOIN meta_accounts a ON a.account_id=m.account_id
-      WHERE m.updated_at >= a.updated_at GROUP BY m.account_id`)).map((r) => [r.account_id, r.m]));
-    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, month: month.get(a.account_id) || "", ideasAt: ideas.get(a.account_id) || "", startAt: start.get(startKey(a.account_id)) || "",
+    const made = await D.all(db, `SELECT m.account_id, MAX(m.month) AS m, m.json FROM meta_monthly m JOIN meta_accounts a ON a.account_id=m.account_id
+      WHERE m.updated_at >= a.updated_at GROUP BY m.account_id`);
+    const month = new Map(made.map((r) => [r.account_id, r.m]));
+    // 8일에 숫자를 다시 맞출 때 이미 드린 '다음 달 할 일'을 그대로 두게 함께 알림 (MAX 와 같은 줄의 json)
+    const next = new Map(made.map((r) => { try { return [r.account_id, JSON.parse(r.json).next]; } catch { return [r.account_id, []]; } }));
+    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, month: month.get(a.account_id) || "", monthNext: next.get(a.account_id) || [], ideasAt: ideas.get(a.account_id) || "", startAt: start.get(startKey(a.account_id)) || "",
       reportAt: [at.get(a.account_id) || "", idle.get(idleKey(a.account_id)) || ""].sort()[1], settings: settingsOut(a) })) });
   }
   if (path === "/ads/api/meta/found") {

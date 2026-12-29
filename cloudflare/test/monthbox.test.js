@@ -47,7 +47,7 @@ test("보냄 표시 → 아래로 내려가고, 취소하면 돌아옴", async (
   let m = await rowsNow();
   assert.equal(m.rows.at(-1).key, "n111"); assert.match(m.rows.at(-1).sent, /^\d{4}-\d\d-\d\d$/);
   const box = monthBox(m, O, "c", now);
-  assert.match(box, /2곳 남음/); assert.match(box, / open>/); assert.match(box, /보냄 취소/); assert.match(box, /8일까지/); assert.doesNotMatch(box, /<b>A/);
+  assert.match(box, /2곳 남음/); assert.match(box, / open>/); assert.match(box, /보냄 취소/); assert.match(box, /8일 아침에/); assert.doesNotMatch(box, /<b>A/);
   assert.doesNotMatch(monthBox(m, O, "c", now + 20 * 86400000), / open>/, "월 중순부터는 접어 둠");
   await send({ ym: "2026-12", key: "n111", undo: "1" });
   m = await rowsNow();

@@ -1,10 +1,10 @@
 // 구글 월간 보고서: 광고주에게 PDF 로 드리는 한 달 결산 (/super/gads/:id/month/:ym)
-// 자료는 매일 자동 실행(revate googleads/month_google.py)이 1일에 만들고 8일까지 숫자를 다시 맞춘다. 마진율 · 내부 판정은 싣지 않는다
+// 자료는 매일 자동 실행(revate googleads/month_google.py)이 1일에 만들고 8일에 숫자를 한 번 더 맞춘다. 마진율 · 내부 판정은 싣지 않는다
 import { esc, kstStamp } from "./util.js";
 import { layout, assetUrl } from "./render.js";
 import { html, back } from "./http.js";
 import * as G from "./googleAds.js";
-import { svgDaily, delta, profitDelta, REPORT_CSS } from "./adsPages.js";
+import { svgDaily, delta, profitDelta, settleLine, REPORT_CSS } from "./adsPages.js";
 
 const HERE = "/super/gads";
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -63,7 +63,7 @@ export function monthBody(a, m, acts, title, pub = null) {
     <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(a.name || G.dashed(a.customer_id))} 님</h1>
       <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc((m.period || {}).since || "")} ~ ${esc((m.period || {}).until || "")} · 구글</p></section>
     <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${pdays !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}${
-      num(t.other) >= 1 ? `<p class="ads-muted ads-small">이 밖에 문의 · 가입 같은 다른 전환이 ${cnt(t.other)}건 있었습니다. 구매에는 넣지 않았습니다.</p>` : ""}</section>
+      num(t.other) >= 1 ? `<p class="ads-muted ads-small">이 밖에 문의 · 가입 같은 다른 전환이 ${cnt(t.other)}건 있었습니다. 구매에는 넣지 않았습니다.</p>` : ""}${settleLine(m)}</section>
     ${sec("한 달 요약", text ? `<div class="ads-summary">${esc(text)}</div>` : "")}
     ${sec("지난달과 달라진 이유", cause)}
     ${sec("다음 달에 먼저 할 일", next.length ? `<ol class="ads-print-next">${next.map((x) => `<li><b>${esc(x.title)}</b>${x.why ? `<span class="ads-sub2">${esc(x.why)}</span>` : ""}${x.how ? `<span class="ads-sub2">할 일: ${esc(x.how)}</span>` : ""}</li>`).join("")}</ol>`
@@ -73,6 +73,6 @@ export function monthBody(a, m, acts, title, pub = null) {
     ${sec("아쉬웠던 키워드", known ? kwTable(m.weak) : "")}
     ${sec(`손님이 실제로 검색한 말 (${word}까지 이어진 것)`, words)}
     ${sec("이번 달에 바꾼 것", actRows ? `<table class="ads-table ads-left"><thead><tr><th>날짜</th><th>대상</th><th class="ads-l">바꾼 내용</th></tr></thead><tbody>${actRows}</tbody></table>` : "")}
-    <p class="ads-print-foot">유어팀 · 월말에 광고를 누른 손님의 구매는 며칠 뒤에도 잡혀, 다음 달 8일까지 숫자가 조금 바뀔 수 있습니다.</p>
+    <p class="ads-print-foot">유어팀</p>
   </div></div>`;
 }
