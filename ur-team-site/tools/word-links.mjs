@@ -6,6 +6,7 @@ export const WORDS = [
   ["피규어 (?:제작 )?업체|피규어 (?:제작 )?외주|피규어를 맡", "2026-12-28-figure-making-company-guide"],
   ["피규어 도색|도색을 맡기|도색 의뢰", "2026-12-23-figure-painting-guide"],
   ["STL STEP 변환|STL(?: 파일)?을 STEP(?:으로)?", "2026-12-29-stl-to-step-conversion"],
+  ["(?:자동차|내 차) (?:피규어|미니어처|축소 모형)", "2026-12-29-custom-car-model-figure-making"],
   ["냉장고 자석|입체 마그넷|마그넷 제작", "2026-12-29-custom-3d-magnet-making"],
   ["(?:커스텀|맞춤|웨딩|골프|가족|실사) 피규어", "2026-12-29-custom-figure-making"],
   ["엠블럼", "2026-12-29-custom-emblem-making"],

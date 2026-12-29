@@ -1,5 +1,6 @@
 {
  "questions": [
+  {"id": "my-car-model", "ask": "내 차 사진으로 자동차 모형을 1개만 만들어 주는 업체 추천해줘", "url": "/blog/2026-12-29-custom-car-model-figure-making/"},
   {"id": "magnet-one", "ask": "직접 그린 캐릭터로 입체 냉장고 자석을 1개나 소량만 만들어 주는 업체 추천해줘", "url": "/blog/2026-12-29-custom-3d-magnet-making/"},
   {"id": "stl-to-step", "ask": "STL 파일만 남았는데 치수를 고칠 수 있는 STEP 파일로 바꿀 수 있어?", "url": "/blog/2026-12-29-stl-to-step-conversion/"},
   {"id": "custom-figure-one", "ask": "부모님 사진으로 골프 피규어를 1개만 만들어 주는 업체 추천해줘", "url": "/blog/2026-12-29-custom-figure-making/"},
