@@ -7,6 +7,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
+import { svgDaily, delta } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
 import { prepList, prepBadge } from "./adsNav.js";
 
@@ -112,6 +113,31 @@ export function effectsBlock(a, report, actions = [], csrf = "") {
       ${prof ? "실제 이익 = 매출 × 마진율 - 광고비." : "구매가 잡히지 않는 계정이라 클릭 1번당 광고비로 판정합니다."} 경쟁 · 계절 · 다른 변경이 섞일 수 있어 참고용입니다. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
 }
 
+// 전문가 진단: 왜 그런지 · 무엇부터 할지 · 어디서 누구에게 팔렸는지 (revate metaads/diagnose.py)
+const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object");
+const resultWord = (kind) => (kind === "lead" ? "신청" : "구매");
+export function segmentTable(title, rows, kind, note = "") {
+  const r = list(rows);
+  if (!r.length) return "";
+  const w = resultWord(kind);
+  return `<table class="ads-table"><thead><tr><th class="ads-l">${esc(title)}</th><th>광고비</th><th>${w}</th><th>1건 비용</th></tr></thead><tbody>${r.map((x) =>
+    `<tr><td class="ads-l">${esc(x.name)}</td><td>${M.won(x.cost)}<span class="ads-sub2">${pct(x.share)}</span></td><td>${(Number(x.results) || 0).toLocaleString("ko-KR")}건</td><td>${x.cpr ? M.won(x.cpr) : "-"}</td></tr>`).join("")}</tbody></table>
+    ${note ? `<p class="ads-small" style="margin:8px 0 16px">${esc(note)}</p>` : ""}`;
+}
+export function diagnosisBlock(report) {
+  const d = report && report.diagnosis;
+  if (!d || typeof d !== "object") return "";
+  const todo = list(d.todo), good = d.good && d.good.title ? d.good : null;
+  const seg = segmentTable("보인 자리", d.place, d.kind, d.placeNote) + segmentTable("본 사람", d.people, d.kind, d.peopleNote);
+  if (!todo.length && !good && !seg) return "";
+  return `<h3 class="ads-h3">전문가 진단 <span class="badge badge-muted">할 일 ${todo.length}건</span></h3>
+    ${good ? `<p class="ads-small"><b>${esc(good.title)}</b> ${esc(good.why)} ${esc(good.how)}</p>` : ""}
+    ${todo.length ? `<ol class="ads-print-next">${todo.map((x) => `<li><b>${esc(x.title)}</b><span class="ads-sub2">${esc(x.why)}</span><span class="ads-sub2">할 일: ${esc(x.how)}</span></li>`).join("")}</ol>`
+      : `<p class="ads-small">지금 급하게 고칠 것은 보이지 않습니다.</p>`}
+    ${seg ? `<details class="ads-diag"><summary>어디서 누구에게 팔렸나</summary><div class="table-scroll">${seg}</div><p class="ads-small ads-muted">${SEG_NOTE}</p></details>` : ""}`;
+}
+const SEG_NOTE = "평균 비용이 비싸다고 그 자리나 나이를 빼는 것은 권하지 않습니다. 메타는 다음 1건이 싸게 나올 곳에 돈을 쓰기 때문에, 평균만 보고 빼면 전체 비용이 오히려 오를 수 있습니다.";
+
 export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 바로 보려면 위 <b>지금 분석</b>을 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
@@ -134,6 +160,7 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
     ${prof && !known ? `<p class="honest-line">마진율을 아직 넣지 않아 <b>마진율이 15%든 60%든 결론이 같은 제안만</b> 보여 줍니다.${held ? ` 미뤄 둔 판단이 ${held}건 있습니다.` : ""} 아래 '계정 설정'에 마진율을 넣으면 다음 분석부터 모두 나옵니다.</p>` : ""}
     ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
     ${insightsBlock(report.insights)}
+    ${diagnosisBlock(report)}
     <h3 class="ads-h3">적용하면 바뀔 것 <span class="badge badge-muted">${M.planItems(report).length}건</span></h3>
     ${planRows(a, report, csrf, done)}
     ${effectsBlock(a, report, actions, csrf)}
@@ -169,7 +196,7 @@ export async function superMeta(ctx) {
   const blocks = [];
   let anyReport = false;
   for (const a of accounts) {
-    const [report, actions, auto] = await Promise.all([M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id)]);
+    const [report, actions, auto, months] = await Promise.all([M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
@@ -177,6 +204,8 @@ export async function superMeta(ctx) {
       ${autoBlock(a, auto)}
       ${reportBlock(a, report, csrf, done, actions)}
       ${historyRows(a, actions, csrf)}
+      <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/month/${esc(m)}" target="_blank" rel="noopener">${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월</a>`).join(" ")
+        : `<span class="ads-muted">다음 아침 분석 때 지난달 것을 만듭니다 (지난달에 광고를 한 계정만).</span>`}</p>
       <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/campaigns">캠페인 목록 · 꺼진 캠페인 만들기</a></p>
       <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
         <form method="post" action="${HERE}/account/${esc(a.account_id)}/delete" class="inline-form" data-confirm="이 메타 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">${hidden(csrf)}<button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
@@ -360,6 +389,58 @@ export async function superMetaWeekly(ctx) {
   const to = a.report_email ? `받는 곳: ${esc(a.report_email)} · 매주 월요일 오전 10시` : "받을 이메일을 아직 넣지 않아 실제로는 보내지 않습니다.";
   return html(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(m.subject)}</title></head>
 <body style="margin:0;background:#f5f5f7"><p style="max-width:480px;margin:16px auto 0;font:13px sans-serif;color:#515154">미리보기 · 제목: <b>${esc(m.subject)}</b><br>${to}</p>${m.html}</body></html>`, 200, NOSTORE);
+}
+// 월간 보고서: 광고주에게 PDF 로 드리는 한 달 결산. 마진율 · 내부 판정 기준은 싣지 않는다
+export async function superMetaMonth(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id), ym = String(ctx.params.ym || "");
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const m = M.validMonth(ym) ? await M.getMonth(ctx.db, a.account_id, ym) : null;
+  if (!m) return back(`${HERE}#m-${a.account_id}`, "그 달 보고서가 아직 없습니다.", true);
+  const acts = await M.monthActions(ctx.db, a.account_id, ym);
+  const name = a.name || `act_${a.account_id}`, title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 메타 광고 결산`;
+  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true, head: CSS(),
+    scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, NOSTORE);
+}
+export function monthBody(a, m, acts, title) {
+  const t = m.totals || {}, p = m.prevMonth || null, all = a.basis === "all", prof = m.mode === "profit";
+  const known = prof && !!(m.settings && m.settings.marginConfirmed) && Number(a.margin_confirmed) === 1 && t.profit != null;
+  const n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), days = Number((m.period || {}).days) || 30;
+  // 두 달 일수가 다르면 하루 평균으로 견준다 (같은 하루 광고비가 '줄었다'로 보이지 않게)
+  const pd = (v, d) => (Number(v) || 0) / (d || 1);
+  const dl = (k, neutral) => (p && p.cost ? delta(pd(t[k], days), pd(p[k], Number(p.days) || days), neutral) : "");
+  const kpi = (k, v, d = "", s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${d}${s ? ` ${esc(s)}` : ""}</span></div>`;
+  const cpl = Number(t.cpl) || 0;
+  const kpis = [kpi(a.vat ? "광고비 (부가세 포함)" : "광고비", M.won(t.cost), dl("cost", true)), kpi("클릭", `${n(t.clk)}번`, dl("clk"))];
+  if (prof) kpis.push(kpi(all ? "광고로 생긴 매출" : "광고를 누르고 산 매출", M.won(t.sales), dl("sales"), `구매 ${n(t.conv)}건`), kpi("매출 ÷ 광고비", t.buyCost ? `${(t.sales / t.buyCost).toFixed(1)}배` : "-", p && p.realRoas ? delta(t.realRoas, p.realRoas) : ""));
+  if (Number(t.leads)) kpis.push(kpi("상담 신청", `${n(t.leads)}건`, dl("leads")), kpi("신청 1건 비용", cpl ? M.won(cpl) : "-", p && p.cpl ? delta(cpl, p.cpl, true) : ""));
+  if (known) kpis.push(kpi("원가 · 광고비 빼고 남은 돈", M.won(t.profit), dl("profit")));
+  const sec = (h, b) => (b ? `<section class="ads-print-sec"><h2 class="ads-h3">${esc(h)}</h2>${b}</section>` : "");
+  const adRow = (x) => `<tr><td class="ads-name">${esc(x.name)}<span class="ads-sub2">${esc(x.adgroup || "")}</span></td><td>${M.won(x.cost)}</td><td>${n(x.clk)}</td>
+    <td>${x.isLead ? `신청 ${n(Math.round(x.leads))}건` : prof ? M.won(x.sales) : "-"}</td><td>${x.isLead ? (x.cpl ? `1건 ${M.won(x.cpl)}` : "-") : prof ? `${(Number(x.realRoas) || 0).toFixed(1)}배` : "-"}</td></tr>`;
+  const adTable = (rows) => (list(rows).length ? `<table class="ads-table"><thead><tr><th>소재</th><th>광고비</th><th>클릭</th><th>결과</th><th>효율</th></tr></thead><tbody>${list(rows).map(adRow).join("")}</tbody></table>` : "");
+  const val = (x, v) => M.showVal(x.kind, x.kind === "pause" ? v : Number(v));
+  const actRows = acts.map((x) => `<tr><td>${esc(kstStamp(x.done_at, { year: false }).split(" ")[0])}</td><td class="ads-name">${esc(x.name)}</td><td class="ads-l">${x.kind === "pause" ? "끔" : `하루 예산 ${esc(val(x, x.before_v))} → ${esc(val(x, x.after_v))}`}</td></tr>`).join("");
+  const cause = m.cause && m.cause.title ? `<p><b>${esc(m.cause.title)}</b></p><p>${esc(m.cause.why)} ${esc(m.cause.how)}</p>` : "";
+  const next = list(m.next), daily = list(m.daily);
+  const seg = segmentTable("보인 자리", m.place, m.kind, m.placeNote) + segmentTable("본 사람", m.people, m.kind, m.peopleNote);
+  return `<div class="ads ads-print"><div class="container">
+    <p class="ads-noprint ads-print-bar"><a href="${HERE}#m-${esc(a.account_id)}" class="btn btn-ghost btn-sm">메타 광고로</a>
+      <button type="button" class="btn btn-primary btn-sm" data-print>PDF로 저장 · 인쇄</button>
+      <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다. 이 화면은 운영사만 볼 수 있어, 광고주에게는 PDF 를 보내 주세요.</span></p>
+    <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(a.name || `act_${a.account_id}`)} 님</h1>
+      <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc((m.period || {}).since || "")} ~ ${esc((m.period || {}).until || "")} · 인스타그램 · 페이스북</p></section>
+    <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${Number(p.days) !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}</section>
+    ${sec("한 달 요약", m.aiComment || (m.summary || []).length ? `<div class="ads-summary">${esc(m.aiComment || (m.summary || []).join("\n"))}</div>` : "")}
+    ${m.aiComment ? sec("지난달과 달라진 이유", cause) : ""}
+    ${sec("다음 달에 먼저 할 일", next.length ? `<ol class="ads-print-next">${next.map((x) => `<li><b>${esc(x.title)}</b><span class="ads-sub2">${esc(x.why)}</span><span class="ads-sub2">할 일: ${esc(x.how)}</span></li>`).join("")}</ol>`
+      : `<p>급하게 고칠 것은 보이지 않습니다. 지금 설정을 유지하며 매일 지켜봅니다.</p>`)}
+    ${sec(`일별 광고비${known ? " · 남은 돈" : ""}`, daily.some((d) => Number(d.cost) > 0) ? svgDaily(daily.map((d) => ({ date: d.date, cost: Number(d.cost) || 0, profit: Number(d.profit) || 0 })), !known) : "")}
+    ${sec("잘된 소재", adTable(m.good))}
+    ${sec("아쉬웠던 소재", adTable(m.weak))}
+    ${sec("어디서 누구에게 팔렸나", seg ? `${seg}<p class="ads-muted ads-small">${SEG_NOTE}</p>` : "")}
+    ${sec("이번 달에 바꾼 것", actRows ? `<table class="ads-table ads-left"><thead><tr><th>날짜</th><th>대상</th><th class="ads-l">바꾼 내용</th></tr></thead><tbody>${actRows}</tbody></table>` : "")}
+    <p class="ads-print-foot">유어팀${prof && !all ? " · 매출은 광고를 누르고 7일 안에 산 것만 셌습니다. 보기만 하고 산 구매까지 세는 메타 화면보다 작게 보일 수 있습니다." : ""} 월말에 누른 사람의 구매는 다음 달 초에 잡히므로 8일까지 숫자가 조금 바뀔 수 있습니다.</p>
+  </div></div>`;
 }
 export async function superMetaUndo(ctx) {
   const a = await M.getAccount(ctx.db, ctx.params.id);

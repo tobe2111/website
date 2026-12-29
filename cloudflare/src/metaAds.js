@@ -52,6 +52,7 @@ export async function saveAccount(db, s) {
 }
 export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
+  await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM settings WHERE key=?", autoKey(id));
 }
@@ -73,6 +74,20 @@ export async function foundAccounts(db, have) {
   try { v = JSON.parse((await D.getSetting(db, META_FOUND_KEY)) || "null"); } catch {}
   return ((v && Array.isArray(v.accounts) && v.accounts) || []).filter((a) => a && ACCOUNT_RE.test(str(a.id)) && a.status === 1 && !have.has(a.id));
 }
+
+// ---------- 월간 보고서 (계정 · 달마다 한 벌) ----------
+export const validMonth = (ym) => /^20\d\d-(0[1-9]|1[0-2])$/.test(str(ym));
+export async function getMonth(db, id, ym) {
+  const r = await D.first(db, "SELECT json FROM meta_monthly WHERE account_id=? AND month=?", digits(id), str(ym));
+  try { return r ? JSON.parse(r.json) : null; } catch { return null; }
+}
+export const listMonths = async (db, id) =>
+  (await D.all(db, "SELECT month FROM meta_monthly WHERE account_id=? ORDER BY month DESC LIMIT 36", digits(id))).map((r) => r.month);
+export const saveMonth = (db, id, ym, m) => D.run(db, `INSERT INTO meta_monthly (account_id, month, json, updated_at) VALUES (?,?,?,datetime('now'))
+    ON CONFLICT(account_id, month) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, digits(id), ym, JSON.stringify(m));
+// 그 달(한국 시각)에 바꾸고 되돌리지 않은 것
+export const monthActions = (db, id, ym) => D.all(db, `SELECT * FROM meta_actions WHERE account_id=? AND undone_at='' AND strftime('%Y-%m', done_at, '+9 hours')=?
+    ORDER BY done_at LIMIT 100`, digits(id), ym);
 
 // ---------- 리포트 ----------
 export async function getReport(db, id) {
@@ -320,7 +335,10 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const rows = await listAccounts(db);
     const at = new Map((await D.all(db, "SELECT account_id, updated_at FROM meta_reports")).map((r) => [r.account_id, r.updated_at]));     // 예비 실행이 오늘 끝난 계정을 건너뛰게
-    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, reportAt: at.get(a.account_id) || "", settings: settingsOut(a) })) });
+    // 지난달 보고서가 이미 있는지. 그 뒤에 계정 설정(마진율 등)을 고쳤으면 없는 것으로 알려 새 설정으로 다시 만들게
+    const month = new Map((await D.all(db, `SELECT m.account_id, MAX(m.month) AS m FROM meta_monthly m JOIN meta_accounts a ON a.account_id=m.account_id
+      WHERE m.updated_at >= a.updated_at GROUP BY m.account_id`)).map((r) => [r.account_id, r.m]));
+    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, month: month.get(a.account_id) || "", reportAt: at.get(a.account_id) || "", settings: settingsOut(a) })) });
   }
   if (path === "/ads/api/meta/found") {
     if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -348,6 +366,18 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     const rows = await D.all(db, "SELECT * FROM meta_actions WHERE account_id=? AND undone_at='' AND done_at>=? ORDER BY id DESC LIMIT 100", digits(ma[1]), since);
     return jres({ actions: rows.map((x) => ({ id: x.id, objId: x.obj_id, level: x.level, kind: x.kind, name: x.name,
       before: x.kind === "pause" ? x.before_v : Number(x.before_v), after: x.kind === "pause" ? x.after_v : Number(x.after_v), doneAt: x.done_at })) });
+  }
+  const mm = path.match(/^\/ads\/api\/meta\/reports\/(\d{5,20})\/monthly\/([^/]+)$/);
+  if (mm) {
+    if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!validMonth(mm[2])) return jres({ error: "달은 YYYY-MM 형식이어야 합니다." }, 400);
+    if (!(await getAccount(db, mm[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 메타 계정입니다." }, 404);
+    const body = await readJson(request, REPORT_MAX_BYTES);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const v = body.value;
+    if (!v || typeof v !== "object" || v.channel !== "meta" || v.month !== mm[2] || !v.totals || !v.period) return jres({ error: "월간 보고서 모양이 맞지 않습니다." }, 400);
+    await saveMonth(db, mm[1], mm[2], v);
+    return jres({ ok: true });
   }
   const m = path.match(/^\/ads\/api\/meta\/reports\/(\d{5,20})$/);
   if (m) {

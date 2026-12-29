@@ -925,7 +925,7 @@ export async function adsLead(ctx) {
 
 // ======================= 월말 결산 보고서 (/ads/r/:token/m/:ym) =======================
 // 인쇄(→ PDF)에 맞춘 A4 화면. 그래프는 서버가 SVG 로 그려 넣는다(인쇄에 스크립트가 필요 없게).
-function svgDaily(rows, eff) {
+export function svgDaily(rows, eff) {
   if (!rows.length) return "";
   const W = 680, H = 200, L = 50, R = 8, T = 10, B = 24, pw = W - L - R, ph = H - T - B;
   const vals = rows.flatMap((r) => (eff ? [r.cost] : [r.cost, r.profit]));
@@ -951,7 +951,7 @@ function svgDaily(rows, eff) {
 }
 const num0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 // neutral: 광고비처럼 늘고 줄어드는 게 좋고 나쁨이 아닌 숫자는 색 없이 (광고비 ▼ 가 빨간 '나쁨'으로 보이지 않게)
-function delta(cur, prev, neutral = false) {
+export function delta(cur, prev, neutral = false) {
   if (!prev) return "";
   const d = (cur - prev) / Math.abs(prev);
   if (!Number.isFinite(d)) return "";
