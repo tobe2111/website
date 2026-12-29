@@ -478,3 +478,5 @@ node --experimental-sqlite cloudflare/scripts/a11y.mjs        # 접근성 실측
   ① Gmail 초안 → 답장 칸(`mailDrafts` · `mailDraftOf`, KV `mailead:drafts`): 같은 대화 또는 받는 주소의 문의가 딱 하나일 때만, 참조 · 여러 개 · 답장보다 옛 초안은 안내만. 고치던 글은 덮어쓰지 않고 새로 고침 뒤에도 남음(화면 `RPK`, 이 기기 localStorage `ur-rp:`), 보내기는 고친 글 기준. 문의가 아닌 초안의 글은 서버로 보내지 않음.
   ② 보낸 메일이 Gmail 에 보일 때만 그 초안 하나를 지움(`clean_`), 바뀌었거나 확인 못 하면 남김. ③ 거르기 `MAIL_RULES` 의 keep · ask · need · bill · tax · pitch(영업은 두 가지 이상 겹칠 때만) → 라벨 '문의-걸러짐' + 설정 카드 '거른 메일'(KV `mailead:drop`) '되살리기'.
   ④ 이미 답한 손님은 `error:"again"` → 그 답의 때(`again`)를 다시 보내야 나감, 보내기 직전 스크립트가 Gmail 보낸 메일도 확인(`answered_`). ⑤ 파일 `/api/admin/leadmailfile` → KV `mailead:f:` 이틀, 합계 18MB(Gmail 25MB 한도), 실행 파일은 막음, 하나라도 빠지면 보내지 않음.
+  **2026-12-29 메일 3판**(사장님 추가 3가지): ① 스팸함 문의 = 스크립트 `spamOk_` + `MAIL_RULES.spam`(무엇 + 부탁하는 말이 모두 있고 위험한 말 · 파일 · 링크 3개 이상 · 보낸 사람 확인 실패가 없을 때만) → `lead.mail.spam`, 링크는 '[링크 숨김]'으로 바꾸고 같은 주소의 다른 문의와 합치지 않음, 메일은 스팸함에 그대로.
+  ② 다시 여쭙는 글 = 마지막 말이 우리 답장이고 초안이 그보다 나중(`gd.fu`). 글은 메인 채팅의 예약 작업이 Gmail 초안으로 쓰니 관리자에서 새로 만들지 않는다. ③ 같은 손님 묶기 = 화면에서만(`mateMap`, 메일 주소 · 전화번호, 이름만 같으면 안 묶음). 스크립트를 고치면 `VER` 와 `MAIL_V` 를 함께 올린다.
