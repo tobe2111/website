@@ -1,0 +1,74 @@
+// 지난달 보고서 모아 보기 (모든 매체 화면): 고객 한 줄에 네이버 · 구글 · 메타의 지난달 결산과 보낼 글, '보냄' 표시.
+// 네이버는 고객이 여는 주소, 구글 · 메타는 운영사만 여는 화면이라 PDF 로 저장해 붙여 보낸다.
+import { esc, KAKAO_CHAT, callName } from "./util.js";
+import { back } from "./http.js";
+import * as D from "./db.js";
+import * as A from "./ads.js";
+import * as G from "./googleAds.js";
+import * as M from "./metaAds.js";
+import { lastMonthKst } from "./adsPages.js";
+
+const NAME = { naver: "네이버", google: "구글", meta: "메타(인스타그램 · 페이스북)" }, SHORT = { naver: "네이버", google: "구글", meta: "메타" };
+const sentKey = (ym) => `ads_month_sent:${ym}`;
+async function sentMap(db, ym) {
+  try { const v = JSON.parse((await D.getSetting(db, sentKey(ym))) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+
+// [{key, name, naver, google, meta, email}] : 지난달 보고서가 하나라도 있는 고객. 묶어 둔 구글 · 메타는 네이버 고객 줄에 합침
+export async function monthRows(db, clients, now = Date.now()) {
+  const ym = lastMonthKst(now);
+  const has = async (table, col) => new Set((await D.all(db, `SELECT ${col} AS id FROM ${table} WHERE month=?`, ym)).map((r) => String(r.id)));
+  const [n, g, m, gAcc, mAcc, sent] = await Promise.all([has("ads_monthly", "customer_id"), has("gads_monthly", "customer_id"), has("meta_monthly", "account_id"),
+    G.listAccounts(db), M.listAccounts(db), sentMap(db, ym)]);
+  const rows = [], gUsed = new Set(), mUsed = new Set();
+  for (const c of clients) {
+    const gid = G.digits(c.google_customer_id || ""), mid = M.digits(c.meta_account_id || "");
+    const r = { key: `n${c.customer_id}`, name: c.name || c.naver_name || c.customer_id, token: c.token, email: !!c.email,
+      naver: n.has(String(c.customer_id)), google: g.has(gid) ? gid : "", meta: m.has(mid) ? mid : "" };
+    if (r.google) gUsed.add(gid);
+    if (r.meta) mUsed.add(mid);
+    if (r.naver || r.google || r.meta) rows.push(r);
+  }
+  for (const a of gAcc) { const id = G.digits(a.customer_id); if (g.has(id) && !gUsed.has(id)) rows.push({ key: `g${id}`, name: a.name || G.dashed(id), google: id, email: !!a.report_email }); }
+  for (const a of mAcc) if (m.has(a.account_id) && !mUsed.has(a.account_id)) rows.push({ key: `m${a.account_id}`, name: a.name || `act_${a.account_id}`, meta: a.account_id, email: !!a.report_email });
+  for (const r of rows) r.sent = String(sent[r.key] || "");
+  return { ym, rows: rows.sort((a, b) => Number(!!a.sent) - Number(!!b.sent)) };
+}
+
+export function monthText(r, ym, origin) {
+  const mo = `${Number(ym.slice(5))}월`, pdf = ["google", "meta"].filter((k) => r[k]).map((k) => NAME[k]);
+  const link = r.naver && r.token && origin ? `${origin}/ads/r/${r.token}/m/${ym}` : "";
+  const parts = [`[유어팀 광고 리포트] ${callName(r.name)}, ${mo} 광고 결산이 나왔습니다.`];
+  if (link) parts.push(`${pdf.length ? "네이버 광고는 " : ""}아래 주소를 누르시면 바로 보입니다. 로그인은 필요 없습니다.\n${link}`);
+  if (pdf.length) parts.push(`${pdf.join(" · ")} 광고 결산은 함께 보내 드리는 PDF 파일에 있습니다.`);
+  parts.push(`한 달 동안의 광고비와 성과, 다음 달에 먼저 할 일을 정리했습니다. 궁금한 점은 여기로 편하게 물어봐 주세요.\n${KAKAO_CHAT}`);
+  return parts.join("\n\n");
+}
+
+export function monthBox({ ym, rows }, origin, csrf, now = Date.now()) {
+  if (!rows.length) return "";
+  const left = rows.filter((r) => !r.sent).length, day = new Date(now + 9 * 3600e3).getUTCDate(), mo = Number(ym.slice(5));
+  const btn = (href, k) => `<a class="btn btn-ghost btn-xs" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${SHORT[k]} ↗</a>`;
+  const li = (r) => `<li><div><b>${esc(r.name)}</b> ${r.sent ? `<span class="badge badge-ok">${esc(`${Number(r.sent.slice(5, 7))}월 ${Number(r.sent.slice(8, 10))}일 보냄`)}</span>` : ""}
+      <span class="ads-sub2">${[r.google || r.meta ? `${["google", "meta"].filter((k) => r[k]).map((k) => SHORT[k]).join(" · ")} 결산은 열어서 PDF 로 저장해 붙여 주세요` : "", r.email ? "이메일 등록됨" : ""].filter(Boolean).join(" · ")}</span>
+      <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${r.naver && r.token ? btn(`${origin}/ads/r/${r.token}/m/${ym}`, "naver") : ""}${r.google ? btn(`/super/gads/${r.google}/month/${ym}`, "google") : ""}${r.meta ? btn(`/super/meta/${r.meta}/month/${ym}`, "meta") : ""}</span></div>
+      <span style="display:flex;flex-wrap:wrap;gap:6px;margin-left:auto"><button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(monthText(r, ym, origin))}">카톡 문구 복사</button>
+      <form method="post" action="/super/channels/month-sent" class="inline-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="ym" value="${esc(ym)}" /><input type="hidden" name="key" value="${esc(r.key)}" />${
+        r.sent ? `<input type="hidden" name="undo" value="1" /><button class="btn btn-ghost btn-xs">보냄 취소</button>` : `<button class="btn btn-primary btn-xs">보냄 표시</button>`}</form></span></li>`;
+  // 월초이고 아직 안 보낸 곳이 있을 때만 펼쳐 둔다
+  return `<section class="panel" id="month"><details class="ads-diag"${left && day <= 15 ? " open" : ""}><summary><b>${mo}월 보고서 보내기</b> <span class="badge badge-muted">${left ? `${left}곳 남음` : "모두 보냄"}</span></summary>
+    <p class="panel-hint">지난달 결산이 만들어진 고객 ${rows.length}곳입니다. 문구를 복사해 카톡으로 보내고 '보냄 표시'를 누르면 아래로 내려갑니다.${
+      day < 8 ? ` 늦게 잡히는 구매가 있어 8일까지 숫자가 조금 바뀔 수 있습니다. 급하지 않으면 8일 뒤에 보내는 편이 정확합니다.` : ""}</p>
+    <ul class="ads-todo">${rows.map(li).join("")}</ul></details></section>`;
+}
+
+export async function superMonthSent(ctx) {
+  const f = ctx.form || new URLSearchParams(), ym = String(f.get("ym") || ""), key = String(f.get("key") || "");
+  const to = "/super/channels";
+  if (!A.validMonth(ym) || !/^[ngm]\d{1,20}$/.test(key)) return back(to, "어느 보고서인지 알 수 없습니다.", true);
+  const v = await sentMap(ctx.db, ym);
+  if (f.get("undo") === "1") delete v[key];
+  else v[key] = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  await D.setSetting(ctx.db, sentKey(ym), JSON.stringify(v));
+  return back(`${to}#month`, f.get("undo") === "1" ? "보냄 표시를 지웠습니다." : "보냄으로 표시했습니다.");
+}
