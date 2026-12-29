@@ -2709,6 +2709,7 @@ a.prod:hover b { color: var(--accent); }
 .tl__qt tr.is-na .n { font-weight: 400; font-size: 13px; white-space: normal; }
 .tl__qt .btn { min-height: 34px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 .tl__next [data-qbtn] { margin-top: 4px; justify-self: start; }
+.tl__next [data-qbtn][hidden], .tl__order[hidden] { display: none; } /* 파일을 열기 전 · 조회하기 전에는 숨긴다 */
 @media (max-width: 560px) { .tl__qt td:nth-child(2), .tl__qt th:nth-child(2) { display: none; } }
 .tl__order { margin-top: 24px; max-width: 640px; display: grid; gap: 14px; justify-items: start; }
 .tl__order .tl__info { width: 100%; }

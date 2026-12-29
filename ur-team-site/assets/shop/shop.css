@@ -317,6 +317,7 @@ p { text-wrap: pretty; }
 .sum .tot { font-weight: 700; font-size: 19px; padding-top: 6px; }
 .co__msg { margin: 0; font-size: 14px; font-weight: 600; color: #a12a1b; min-height: 1em; }
 .od__form { max-width: 460px; display: grid; gap: 16px; }
+.od__form[hidden] { display: none; }
 .od__card { max-width: 720px; padding: 32px; background: var(--sf); border: 1px solid var(--line); margin-bottom: 40px; }
 .od__card h1 { margin-bottom: 6px; }
 .od__steps { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 24px 0; padding: 0; font-size: 13px; text-align: center; color: var(--mut); }
@@ -356,7 +357,8 @@ p { text-wrap: pretty; }
 .od__trk small { display: block; font-weight: 400; }
 .od__card table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .od__card td { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.od__card td:last-child { text-align: right; }
+.od__card td:last-child { padding-left: 16px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .od__card { padding: 26px 20px; } }
 .doc { max-width: 820px; }
 .doc h2 { font-size: 20px; margin: 36px 0 10px; }
 .doc p, .doc li { color: var(--mut); }
