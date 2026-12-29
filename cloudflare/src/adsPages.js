@@ -1569,7 +1569,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <form method="post" action="/super/ads/connection-check" class="inline-form">
       <button class="btn btn-ghost btn-sm">연결 점검</button>
       <span class="ads-small ads-muted">키와 자동 실행이 되는지 읽기만 해서 확인</span></form>
-    ${conn && Array.isArray(conn.rows) ? `<div class="table-scroll"><table class="ads-table"><caption class="ads-small ads-muted">마지막 점검 ${esc(stamp(conn.at))}</caption>
+    ${conn && Array.isArray(conn.rows) ? `<div class="table-scroll"><table class="ads-table ads-connrows"><caption class="ads-small ads-muted">마지막 점검 ${esc(stamp(conn.at))}</caption>
       <tbody>${conn.rows.map((r) => `<tr><td>${r.s === "ok" ? "✅" : r.s === "warn" ? "⚠️" : "❌"}</td><td>${esc(r.label)}</td><td class="ads-l">${esc(r.msg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
   </section>`;
 

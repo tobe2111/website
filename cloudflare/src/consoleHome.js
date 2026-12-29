@@ -25,10 +25,13 @@ export function connections(env, raw = {}, now = Date.now()) {
   };
   const nv = parse(raw.naver);
   const nvW = nv && nv.at ? { at: nv.at, problems: (nv.rows || []).filter((r) => r && r.s === "fail").map((r) => `${r.label}: ${r.msg}`) } : null;
+  // 네이버 분석은 매일 자동 실행이 고객별 키로 돌린다: 여기 대행사 키가 비어 있어도 이틀 안에 돌았으면 멀쩡한 것
+  const ran = Date.parse(raw.naverRun || ""), nads = (r) => (r.label === "안 넣음" && now - ran < 48 * 3600000
+    ? { ...r, tone: "ok", label: "잘 돌아요", text: `${kstStamp(raw.naverRun, { year: false })} 자동 분석` } : r);
   const toss = has(env, "TOSS_CLIENT_KEY", "TOSS_SECRET_KEY"), tossTest = /^test_/.test(String((env && env.TOSS_CLIENT_KEY) || ""));
   return [
     row("meta", "메타 광고", "M", has(env, "META_ACCESS_TOKEN"), watch(parse(raw.meta))),
-    row("nads", "네이버 광고", "N", has(env, "NAVER_ADS_API_KEY", "NAVER_ADS_SECRET"), watch(nvW, 24 * 30)),
+    nads(row("nads", "네이버 광고", "N", has(env, "NAVER_ADS_API_KEY", "NAVER_ADS_SECRET"), watch(nvW, 24 * 30))),
     row("gads", "구글 광고", "G", has(env, "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"), watch(parse(raw.gads))),
     row("kakao", "카카오 지도와 로그인", "K", has(env, "KAKAO_REST_KEY")),
     row("naver", "네이버 검색과 지도", "N", has(env, "NAVER_SEARCH_ID", "NAVER_SEARCH_SECRET")),
@@ -79,7 +82,7 @@ export function dayChart(days, H = 248) {
 const STATE = { bad: "고쳐야 해요", warn: "봐 주세요", ok: "잘 돌아요" };
 export function customerRows(list) {
   return `<div class="table-scroll"><table class="nx-tb"><thead><tr><th scope="col">광고주</th><th scope="col" class="l">상태</th><th scope="col" class="l nx-wide">지금 상황</th><th scope="col" class="nx-wide">쓴 돈</th><th scope="col">남은 돈</th></tr></thead><tbody>${list.map((r) => `<tr>
-    <td><a href="${esc(r.link)}">${esc(r.name)}</a></td><td class="l">${tag(STATE[r.tone] || STATE.ok, r.tone)}</td><td class="l nx-wide nx-sub">${esc(r.why)}</td>
+    <td><a href="${esc(r.link)}">${esc(r.name)}</a></td><td class="l">${tag(r.why === "광고가 멈췄어요" ? "멈춤" : STATE[r.tone] || STATE.ok, r.tone)}</td><td class="l nx-wide nx-sub">${esc(r.why)}</td>
     <td class="n nx-wide">${won(r.cost)}</td><td class="n${r.profit == null ? " nx-sub" : r.profit < 0 ? " is-minus" : " is-plus"}">${r.profit == null ? "계산 전" : pm(r.profit)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
@@ -89,18 +92,18 @@ export function todayTab({ todo = [], ads = null, chatOpen = 0, conn = [], auto 
   const kpi = (k, v, s, cls = "") => `<div class="nx-kpi${cls}"><dt>${k}</dt><dd>${v}</dd><dd class="nx-kpi-s">${s}</dd></div>`;
   const kpis = ads && ads.n ? `<dl class="nx-kpis">
       ${kpi("최근 한 달 쓴 돈", won(ads.cost), "매체마다 가장 최근 분석 기준")}
-      ${kpi("광고로 남은 돈", ads.profitN ? pm(ads.profit) : "계산 전", ads.profitN ? `마진율을 아는 ${ads.profitN}곳의 합계` : "마진율을 넣으면 보여요", " is-dark")}
+      ${kpi("광고로 남은 돈", ads.profitN ? pm(ads.profit) : "계산 전", ads.profitN ? `마진율을 아는 ${ads.profitN}곳의 합계` : "마진율을 넣으면 보여요", ads.profitN ? " is-dark" : " is-dark is-none")}
       ${kpi("광고주", `${ads.n}곳`, look ? `봐 줄 곳 ${look}곳` : "모두 잘 돌고 있어요")}
       ${kpi("기다리는 상담", `${chatOpen}건`, chatOpen ? "답을 기다리고 있어요" : "모두 답했어요")}
     </dl>` : "";
-  const chart = dayChart(days, Math.min(420, Math.max(220, rest.length * 46 + (auto.length ? auto.length * 26 + 42 : 0) - 34)));
+  const chart = dayChart(days, Math.min(420, Math.max(220, rest.length * 46 + (auto.length ? auto.length * 26 + 42 : 0) - 58)));
   const list = rest.length ? `<div class="super-todo">${rest.map(todoLink).join("")}</div>` : `<p class="nx-sub">${first ? "이것 말고 챙길 일은 없어요." : "오늘 챙길 일이 없어요."}</p>`;
   const stamps = auto.length ? `<div class="nx-auto"><b>콘솔이 저절로 한 일</b>${auto.map((a) => `<div>${icon(a.ok ? "check" : "circle-alert", 15)}<span>${esc(a.label)}</span><time>${esc(a.when)}</time></div>`).join("")}</div>` : "";
   const bad = conn.filter((c) => c.tone === "bad"), shown = [...bad, ...conn.filter((c) => c.tone !== "bad")].slice(0, 5);
   return `${nowBlock(first)}
     ${kpis}
     <div class="nx-g21">
-      <section class="panel"><h2 class="panel-title">날마다 쓴 돈</h2>${chart || `<p class="nx-sub">날짜별 기록이 이틀 넘게 쌓이면 여기에 그래프가 생겨요.</p>`}</section>
+      <section class="panel"><h2 class="panel-title">날마다 쓴 돈</h2>${chart ? `${chart}<p class="nx-note">매체마다 기록이 남아 있는 날만 그렸어요.</p>` : `<p class="nx-sub">날짜별 기록이 이틀 넘게 쌓이면 여기에 그래프가 생겨요.</p>`}</section>
       <section class="panel"><h2 class="panel-title">다음 할 일${rest.length ? ` <span class="nx-cnt">${rest.length}</span>` : ""}</h2>${list}${stamps}</section>
     </div>
     <div class="nx-g21">

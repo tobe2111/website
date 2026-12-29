@@ -10,7 +10,8 @@
 .nx[data-console] :focus-visible{outline:2px solid var(--a-accent);outline-offset:2px}
 
 /* 왼쪽 메뉴 */
-.nx[data-console] .console-side .nx-logo{display:block;padding:0 10px 16px;min-height:0;background:none;color:#fff;font:800 22px/1.1 "Nanum Myeongjo",AppleMyungjo,Batang,serif;letter-spacing:-.02em}
+.nx[data-console] .console-side .nx-logo{display:block;padding:0 10px 16px;min-height:0;background:none;color:#fff}
+.nx[data-console] .nx-logo img{display:block;width:auto;height:20px;filter:brightness(0) invert(1)}
 .nx[data-console] .console-side .nx-logo:hover,.nx[data-console] .console-side .nx-logo.on{background:none;color:#fff}
 .nx-find{display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 10px;margin:0 0 10px;border:1px solid #2f3f63;border-radius:12px;background:none;color:#a9b7d2;font:inherit;font-size:13.5px;cursor:pointer}
 .nx-find[hidden]{display:none}
@@ -58,6 +59,19 @@
 .nx-hd h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.03em}
 .nx-hd p{margin:0;color:var(--a-sub);font-size:14px}
 .nx-hd .btn{margin-left:auto;align-self:center}
+/* 윈도에서 영문 주소 글자가 가는 굴림체로 나오지 않게 */
+.nx[data-console] :is(code,kbd,.mono){font-family:Consolas,Menlo,"Pretendard Variable",Pretendard,sans-serif}
+/* 한 줄에 단추와 고르기 칸이 섞인 줄: 가운데로 맞춰 나란히 */
+.nx[data-console] .ads .inline-form:has(>.btn+span),.nx[data-console] .ads-runform{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:10px 0 0}
+.nx[data-console] .ads-runform label{display:inline-flex;align-items:center;gap:6px}
+.nx[data-console] .ads-runform select{min-height:36px;padding:0 10px;border:1px solid #cbd3e0;border-radius:10px;background:#fff;color:var(--a-ink);font:inherit;font-size:13.5px}
+.nx[data-console] .ads-connrows{margin-top:12px}
+.nx[data-console] .ads-connrows caption{padding-bottom:6px;text-align:left}
+.nx[data-console] .ads-connrows td{text-align:left}
+.nx[data-console] .ads-connrows td:first-child{width:34px}
+.nx[data-console] .ads-connrows td:nth-child(2){white-space:nowrap;font-weight:600}
+/* 화면 읽어 주는 프로그램에만 들리는 글자 */
+.nx[data-console] .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 /* 판 · 숫자 · 표 */
 .nx[data-console] .panel,.nx[data-console] .ads .ads-panel,.nx[data-console] .ads .ads-client{border:0;border-radius:20px;box-shadow:none;padding:19px 22px;margin:0 0 14px}
@@ -115,6 +129,7 @@
 .nx-kpi.is-dark{background:var(--nx-navy);color:#fff}
 .nx-kpi.is-dark dt,.nx-kpi.is-dark dd.nx-kpi-s{color:#a9b7d2}
 .nx-kpi.is-dark dd{color:#7be3b5}
+.nx-kpi.is-none dd{color:#fff}
 .nx-g21{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px;align-items:stretch;margin:0 0 14px}
 .nx[data-console] .nx-g21 .panel{margin:0}
 .nx-lk{margin-left:auto;padding:4px 0;color:var(--a-accent);font-size:13px;font-weight:600;text-decoration:none}
@@ -131,6 +146,7 @@
 .nx-s-n{background:var(--nx-n)}.nx-s-g{background:var(--nx-g)}.nx-s-m{background:var(--nx-m)}
 .nx-ax{display:flex;justify-content:space-between;margin:6px 0 0 46px;color:#667085;font-size:12px}
 .nx-ax-s{display:none}
+.nx-note{margin:6px 0 0 46px;color:#667085;font-size:12.5px}
 .nx-leg{display:flex;gap:14px;margin:8px 0 0 46px;color:var(--a-sub);font-size:13px}
 .nx-leg span{display:flex;align-items:center;gap:6px}
 .nx-leg i{flex:none;width:10px;height:10px;border-radius:3px}
@@ -216,6 +232,8 @@
 .nx-pal>div{width:560px;max-width:100%;overflow:hidden;border-radius:20px;background:#fff;box-shadow:0 24px 60px rgba(15,22,38,.3)}
 .nx-pal label{display:flex;align-items:center;gap:10px;min-height:58px;padding:0 20px;border-bottom:1px solid var(--a-line);color:#667085}
 .nx-pal input{flex:1 1 0;min-width:0;height:56px;border:0;outline:0;background:none;color:var(--a-ink);font:inherit;font-size:16.5px}
+.nx-pal input:focus-visible{outline:0}
+.nx-pal label:focus-within{box-shadow:inset 0 -2px 0 var(--a-accent)}
 .nx-pal ul{max-height:52vh;margin:0;padding:8px;overflow:auto;list-style:none}
 .nx-pal li a{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 12px;border-radius:12px;color:var(--a-ink);font-size:14.5px;font-weight:600;text-decoration:none}
 .nx-pal li a small{margin-left:auto;color:#667085;font-size:12.5px;font-weight:400}

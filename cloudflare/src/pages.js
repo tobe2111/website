@@ -7138,11 +7138,11 @@ export async function superConsole(ctx) {
     await D.setSetting(db, KEY, JSON.stringify({ at: Date.now(), counts, home: adsHome })).catch(() => {});
     return counts;
   }, []);
-  const [watchMeta, watchGads, connNaver, chatN] = await soft("연결 상태", async () => {
+  const [watchMeta, watchGads, connNaver, chatN, naverRun] = await soft("연결 상태", async () => {
     const [G, M, A, C] = await Promise.all([import("./googleAds.js"), import("./metaAds.js"), import("./ads.js"), import("./chat.js")]);
-    return Promise.all([D.getSetting(db, M.META_WATCH_KEY), D.getSetting(db, G.GADS_WATCH_KEY), D.getSetting(db, A.CONNCHECK_KEY), C.counts(db)]);
+    return Promise.all([D.getSetting(db, M.META_WATCH_KEY), D.getSetting(db, G.GADS_WATCH_KEY), D.getSetting(db, A.CONNCHECK_KEY), C.counts(db), D.getSetting(db, A.SYNC_LAST_KEY)]);
   }, []);
-  const conn = connections(env, { meta: watchMeta, gads: watchGads, naver: connNaver });
+  const conn = connections(env, { meta: watchMeta, gads: watchGads, naver: connNaver, naverRun });
   const chatOpen = (chatN && chatN.open) || 0;
   const [adStop, adWorse, adPend, adLoss] = adsCounts.map((n) => Number(n) || 0);
   const CH = "/super/channels";

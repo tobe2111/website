@@ -57,7 +57,7 @@ export function consoleSide(on = "", { here = false, badges = {} } = {}) {
   const at = (k, tab, href) => (tab ? `href="${here ? "" : "/super"}#s-${tab}"${here ? ` data-tab="${tab}"` : ""}` : `href="${href}"`) + (!here && k === on ? ON : "");
   const inAds = ADS.some(([k]) => k === on);
   return `<aside class="console-side"><nav${here ? ` id="superNav"` : ""} aria-label="콘솔 메뉴">
-  <a class="nx-logo" href="/super${here ? "#s-today" : ""}"${here ? ` data-goto="today"` : ""}>UrTeam’</a>
+  <a class="nx-logo" href="/super${here ? "#s-today" : ""}"${here ? ` data-goto="today"` : ""}><img src="/img/urteam-logo.png" width="83" height="20" alt="유어팀 운영사 콘솔" /></a>
   <button type="button" class="nx-find" data-find hidden>${icon("search", 16)}<span>빠른 찾기</span><kbd>/</kbd></button>
   <div class="nx-main">${MAIN.map(([k, tab, label, ic, href]) => `<a ${k === "channels" && inAds ? `href="${href}" class="on"${on === k ? ` aria-current="page"` : ""}` : at(k, tab, href)}>${icon(ic)}<span>${label}</span>${badge(badges[k])}</a>`).join("")}</div>
   <div class="nx-more">
