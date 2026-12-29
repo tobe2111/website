@@ -1531,7 +1531,7 @@ export const STOP_DAYS = 3;
 export function stoppedDays(w, today = kstToday()) {
   if (!w || !w.last || !w.spent || !(Number(w.recent) > 0) || dayNum(today) - dayNum(w.last) > 3) return 0;
   const d = dayNum(w.last) - dayNum(w.spent);
-  return d >= STOP_DAYS ? d : 0;
+  return d >= STOP_DAYS && !(Number(w.rest) >= d) ? d : 0;      // rest: 공휴일 · 늘 쉬던 요일이라 쉰 날 수 (아침 분석이 알려 줌)
 }
 // 광고가 통째로 멈춘 날 (충전금 바닥 · 꺼 둠): 광고비 0원이 3일 넘게 이어진 구간의 날짜들. 주말만 쉬는 곳의 이틀은 평소 모습이라 안 셈.
 // 다시 켠 뒤 이 날들을 평균에 넣으면 '광고비 급증' · '전환 급감'으로 잘못 멈추고, 시험 기한도 광고 없이 흘러감 (12-26)
@@ -1630,7 +1630,8 @@ export async function costWindows(db, today = kstToday(), id = "") {
   const t = dayNum(today), a = ymdOf(t - 27), b = ymdOf(t - 55), out = new Map();
   for (const r of await D.all(db, `SELECT customer_id, SUM(CASE WHEN date >= ? THEN cost ELSE 0 END) AS recent,
       SUM(CASE WHEN date < ? THEN cost ELSE 0 END) AS prev, MIN(date) AS first, MAX(date) AS last, MAX(CASE WHEN cost > 0 THEN date END) AS spent,
-      SUM(CASE WHEN date >= ? AND cost > 0 THEN 1 ELSE 0 END) AS days
+      SUM(CASE WHEN date >= ? AND cost > 0 THEN 1 ELSE 0 END) AS days,
+      (SELECT CASE WHEN json_valid(p.json) THEN json_extract(p.json, '$.rest.days') END FROM ads_reports p WHERE p.customer_id = ads_history.customer_id) AS rest
       FROM ads_history WHERE date >= ? AND date <= ?${id ? " AND customer_id = ?" : ""} GROUP BY customer_id`, a, a, a, b, today, ...(id ? [String(id)] : [])))
     out.set(r.customer_id, { ...r, stopped: stoppedDays(r, today) });
   return out;

@@ -204,7 +204,7 @@
     while (HALT < ALLD.length && !n(ALLD[ALLD.length - 1 - HALT].cost) && !n(ALLD[ALLD.length - 1 - HALT].clk)) HALT++;
     // 충전금이 바닥난 것이 확실하면 하루만 멈춰도 (분석이 stoppedDays 를 붙임)
     var haltAlert = arr(R.alerts).some(function (a) { return a && (a.type === "stopped" || n(a.stoppedDays) > 0); });
-    if ((HALT < 3 && !arr(R.alerts).some(function (a) { return a && n(a.stoppedDays) > 0; })) || !n(t.cost) || data.resumed) HALT = 0;      // resumed: 오늘 다시 나가기 시작한 것을 확인함
+    if ((HALT < 3 && !arr(R.alerts).some(function (a) { return a && n(a.stoppedDays) > 0; })) || !n(t.cost) || data.resumed || (R.rest && n(R.rest.days) >= HALT)) HALT = 0;      // resumed: 오늘 다시 나가기 시작한 것을 확인함
     // 광고가 네이버 플레이스 · 블로그로만 감: 코드를 붙일 수 없으니 설치하라고 하지 않음
     var PLAT = !!(R.tracking && R.tracking.status === "platform");
     var effNote = LEADS ? '<div class="ads-alert is-info"><b>홈페이지 문의 추적으로 판단했습니다</b><p>광고로 들어온 손님이 전화 · 카톡 · 상담 신청을 몇 번 했는지 키워드별로 세어, ' +
@@ -672,6 +672,8 @@
     var lead2 = HALT ? "멈추기 전까지 최근 " + days + "일 동안 광고비 " + won(t.cost) + ", 클릭 " + cnt(t.clk) + "회. " + (data.haltLine ? String(data.haltLine) + " " : "") + (haltAlert ? "" : "비즈머니 잔액, 꺼 둔 캠페인, 네이버 검수 보류를 확인해 주세요. 일부러 끄셨다면 그대로 두셔도 됩니다.") : plan[0] ? "가장 큰 할 일: " + String(plan[0].title || "") + (plan[0].why ? ", " + String(plan[0].why) : "") : "";
     if (!HALT && plan[0] && lead2.length > 110) lead2 = "가장 큰 할 일: " + String(plan[0].title || "");      // 이유까지 붙여 길어지면 잘리지 않게 제목만 (이유는 아래 할 일에 있음)
     if (!HALT && lead2.length > 110) lead2 = lead2.slice(0, 108) + "…";
+    // 공휴일 · 늘 쉬던 요일이라 쉬는 중 (아침 분석이 rest 를 붙임). 어제 0원을 보고 놀라지 않게 먼저 말함
+    if (!HALT && !data.resumed && R.rest && n(R.rest.days) > 0) lead2 = String(R.rest.why || "쉬는 날") + "이라 지금은 광고가 " + cnt(R.rest.days) + "일째 쉬는 중입니다. " + lead2;
     if (BL && NOMARGIN && !EFF) be = n(BL.roas) / 100;
     var gauge = !HALT && !EFF && (!NOMARGIN || BL) && be > 0 ? (function () {
       var max = Math.max(be * 1.5, roas * 1.1, 1), at = Math.min(100, roas / max * 100), bp = be / max * 100, gap = Math.round((roas - be) * 100);

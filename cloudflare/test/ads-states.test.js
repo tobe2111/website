@@ -139,6 +139,10 @@ test("광고가 며칠째 멈춘 고객을 콘솔에서 알림 (12-23, 멈춘 6�
   await put("7501", (i) => (i < 10 ? 0 : 5000)); await put("7502", () => 5000); await put("7503", (i) => (i < 2 ? 0 : 5000)); await put("7504", () => 0);
   const w = await A.costWindows(env.DB);
   assert.deepEqual(["7501", "7502", "7503", "7504"].map((id) => w.get(id).stopped), [10, 0, 0, 0]);
+  // 공휴일 · 늘 쉬던 요일이라 쉰 곳은 멈춤이 아님. 쉬는 날이 지나도 0원이면 그때부터 멈춤
+  const rest = (n) => env.DB.prepare("INSERT OR REPLACE INTO ads_reports (customer_id, json, updated_at) VALUES ('7501', ?, ?)").bind(JSON.stringify({ rest: { days: n } }), new Date().toISOString()).run();
+  await rest(10); assert.equal((await A.costWindows(env.DB)).get("7501").stopped, 0);
+  await rest(9); assert.equal((await A.costWindows(env.DB)).get("7501").stopped, 10);
   assert.equal(A.stoppedDays({ last: day(9), spent: day(20), recent: 1 }), 0);          // 기록이 끊긴 곳은 멈춤이라 단정하지 않음
   assert.ok(A.risksOf({ last_at: "x" }, w.get("7501")).some((r) => r.key === "stopped" && /10일/.test(r.label)));
   const { stoppedAsk } = await import("../src/adsPages.js"), c = { name: "멈춘가게" };
