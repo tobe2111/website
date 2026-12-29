@@ -5,6 +5,7 @@
 export const WORDS = [
   ["피규어 (?:제작 )?업체|피규어 (?:제작 )?외주|피규어를 맡", "2026-12-28-figure-making-company-guide"],
   ["피규어 도색|도색을 맡기|도색 의뢰", "2026-12-23-figure-painting-guide"],
+  ["(?:커스텀|맞춤|웨딩|골프|가족|실사) 피규어", "2026-12-29-custom-figure-making"],
   ["엠블럼", "2026-12-29-custom-emblem-making"],
   ["MC ?나일론|아세탈|POM", "2026-12-29-mc-nylon-vs-acetal"],
   ["(?:플라스틱|부러진|작은) 기어|기어(?=[는를가나] |, )", "2026-12-29-plastic-gear-making"],
