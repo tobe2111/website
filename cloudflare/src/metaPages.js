@@ -124,17 +124,36 @@ export function segmentTable(title, rows, kind, note = "") {
     `<tr><td class="ads-l">${esc(x.name)}</td><td>${M.won(x.cost)}<span class="ads-sub2">${pct(x.share)}</span></td><td>${(Number(x.results) || 0).toLocaleString("ko-KR")}건</td><td>${x.cpr ? M.won(x.cpr) : "-"}</td></tr>`).join("")}</tbody></table>
     ${note ? `<p class="ads-small" style="margin:8px 0 16px">${esc(note)}</p>` : ""}`;
 }
+// 누른 뒤의 일: 단계마다 몇 명이 남았는지 · 새 소재 성적표 (revate metaads/journey.py)
+const pct1 = (v) => `${(Number(v) * 100).toFixed(1).replace(/\.0$/, "")}%`;
+function funnelTable(steps) {
+  const rows = list(steps);
+  if (rows.length < 2) return "";
+  return `<details class="ads-diag"><summary>누른 뒤 어디까지 갔나</summary><div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">단계</th><th>횟수</th><th>앞 단계에서</th></tr></thead>
+    <tbody>${rows.map((x) => `<tr><td class="ads-l">${esc(x.name)}</td><td data-l="횟수">${Number(x.n || 0).toLocaleString("ko-KR")}</td><td data-l="앞 단계에서">${x.rate == null ? "-" : pct1(x.rate)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="ads-small ads-muted">최근 28일 구매 광고 기준입니다. 픽셀이 세지 않는 단계는 빠집니다.</p></details>`;
+}
+const TRIAL = { win: ["badge-ok", "키우기"], lose: ["badge-no", "끄기 검토"], wait: ["badge-muted", "더 보기"] };
+function trialTable(v) {
+  const rows = list(v).filter((x) => TRIAL[x.state]);
+  if (!rows.length) return "";
+  return `<h3 class="ads-h3">새 소재 성적표</h3><div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">소재</th><th>광고비</th><th>결과</th><th>1건 비용</th><th>기존 소재</th></tr></thead>
+    <tbody>${rows.map((x) => `<tr><td class="ads-l">${esc(x.name)} <span class="badge ${TRIAL[x.state][0]}">${TRIAL[x.state][1]}</span><span class="ads-sub2">${esc(x.adset || "")} · ${esc(x.days)}일째</span><span class="ads-sub2">${esc(x.note || "")}</span></td>
+      <td data-l="광고비">${M.won(x.cost)}</td><td data-l="${esc(x.word)}">${esc(x.results)}건</td><td data-l="1건 비용">${x.cpr == null ? "-" : M.won(x.cpr)}</td><td data-l="기존 소재 1건">${M.won(x.otherCpr)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="ads-small ads-muted">같은 광고세트의 기존 소재와 같은 날끼리 견줬습니다.</p>`;
+}
 export function diagnosisBlock(report) {
   const d = report && report.diagnosis;
   if (!d || typeof d !== "object") return "";
   const todo = list(d.todo), good = d.good && d.good.title ? d.good : null;
   const seg = segmentTable("보인 자리", d.place, d.kind, d.placeNote) + segmentTable("본 사람", d.people, d.kind, d.peopleNote);
-  if (!todo.length && !good && !seg) return "";
+  const flow = funnelTable(d.funnel), tests = trialTable(d.trials);
+  if (!todo.length && !good && !seg && !flow && !tests) return "";
   return `<h3 class="ads-h3">전문가 진단 <span class="badge badge-muted">할 일 ${todo.length}건</span></h3>
     ${good ? `<p class="ads-small"><b>${esc(good.title)}</b> ${esc(good.why)} ${esc(good.how)}</p>` : ""}
     ${todo.length ? `<ol class="ads-print-next">${todo.map((x) => `<li><b>${esc(x.title)}</b><span class="ads-sub2">${esc(x.why)}</span><span class="ads-sub2">할 일: ${esc(x.how)}</span></li>`).join("")}</ol>`
       : `<p class="ads-small">지금 급하게 고칠 것은 보이지 않습니다.</p>`}
-    ${seg ? `<details class="ads-diag"><summary>어디서 누구에게 팔렸나</summary><div class="table-scroll">${seg}</div><p class="ads-small ads-muted">${SEG_NOTE}</p></details>` : ""}`;
+    ${seg ? `<details class="ads-diag"><summary>어디서 누구에게 팔렸나</summary><div class="table-scroll">${seg}</div><p class="ads-small ads-muted">${SEG_NOTE}</p></details>` : ""}${flow}${tests}`;
 }
 // 새 소재 문구: 잘된 소재의 사실만 써서 자동 실행이 일주일에 한 번 쓴 것. 사람이 보고 골라 씀 (자동으로 광고가 되지 않음)
 export function ideasBlock(a, v) {
