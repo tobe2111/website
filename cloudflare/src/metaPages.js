@@ -231,7 +231,8 @@ export async function superMeta(ctx) {
   ];
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">메타 연결 ${prepBadge(prep)}</h2>
     ${prepList(prep) || `<p class="panel-hint">메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다.</p>`}
-    ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/check">연결 확인</a> 토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다.</p>`}
+    ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/check">연결 확인</a> 토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다.</p>
+      <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/leads">상담 신청자 보기 (Leads)</a> 페이지 상담 신청서에 들어온 최근 신청을 읽기만 합니다.</p>`}
     ${!missing.length && accounts.some((a) => a.managed) ? await runNowRow(db, "meta", `${HERE}/run`, csrf) : ""}</section>`;
   const addPanel = `<details class="panel panel-fold"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
     <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)를 넣으면(마진율은 모르면 비워 두기), 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
@@ -508,4 +509,36 @@ export async function superMetaCampaignDelete(ctx) {
   if (r.error) return back(at, r.error, true);
   await audit(ctx, "meta.campaign.delete", `메타 꺼진 캠페인 지움 act_${a.account_id}: ${r.name}`);
   return back(at, `Deleted paused campaign "${r.name}". 지웠습니다.`);
+}
+
+// 상담 신청(잠재 고객): 페이지 → 신청서 → 최근 신청 10건. 화면에만 보이고 저장하지 않는다.
+export async function superMetaLeads(ctx) {
+  const env = await envOf(ctx);
+  const r = await M.leadsView(env, { page: ctx.query.get("page") || "", form: ctx.query.get("form") || "" }, { fetchImpl: ctx.fetchImpl });
+  const pageOpts = (r.pages || []).map((p) => `<option value="${esc(p.id)}"${p.id === r.page ? " selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("");
+  const formRows = (r.forms || []).map((x) => `<tr${x.id === r.form ? ' style="background:#eef7ee"' : ""}>
+      <td class="ads-l"><b>${esc(x.name)}</b><span class="ads-sub2">ID ${esc(x.id)}</span></td>
+      <td data-l="Status"><span class="badge ${x.status === "ACTIVE" ? "badge-ok" : "badge-muted"}">${esc(x.status || "-")}</span></td>
+      <td data-l="Leads">${esc(String(x.count))}</td>
+      <td><a class="btn btn-ghost btn-xs" href="${HERE}/leads?page=${esc(r.page)}&form=${esc(x.id)}">View leads</a></td></tr>`).join("");
+  const leadRows = (r.leads || []).map((l) => `<tr>
+      <td class="ads-l" data-l="Received">${esc(l.created ? stamp(l.created) : "-")}<span class="ads-sub2">Lead ID ${esc(l.id)}${l.ad ? ` · ${esc(l.ad)}` : ""}</span></td>
+      <td data-l="Answers">${l.fields.map((d) => `<div><span class="ads-muted">${esc(d.name)}</span>: ${esc(d.value)}</div>`).join("") || "-"}</td></tr>`).join("");
+  const body = `<section class="dash dash-shell ads"><div class="container">
+    <div class="dash-head"><div><h1 class="dash-title">Meta Ads · Leads</h1>
+      <p class="dash-sub">Lead form submissions from Facebook Pages · 상담 신청자 확인</p></div></div>
+    <div class="console-grid">${side("meta")}<div class="console-main">
+      <section class="panel"><h2 class="panel-title">Page</h2>
+        <p class="panel-hint">Pages that our access token manages. Lead details are shown here only for the client's staff to call back. They are not stored or logged by this console. 화면에만 보이고 저장하지 않습니다.</p>
+        ${r.pages && r.pages.length ? `<form method="get" action="${HERE}/leads" class="ads-form"><label>Facebook Page <select name="page">${pageOpts}</select></label>
+          <div class="ads-row"><button class="btn btn-primary btn-sm">Show lead forms</button></div></form>` : `<p class="empty">No Pages found. 관리하는 페이지가 없습니다.</p>`}</section>
+      ${r.page ? `<section class="panel"><h2 class="panel-title">Lead forms <span class="badge badge-muted">${(r.forms || []).length}</span></h2>
+        ${formRows ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">Form</th><th>Status</th><th>Leads</th><th></th></tr></thead><tbody>${formRows}</tbody></table></div>` : `<p class="empty">No lead forms on this Page. 신청서가 없습니다.</p>`}</section>` : ""}
+      ${r.form ? `<section class="panel"><h2 class="panel-title">Latest leads <span class="badge badge-muted">${(r.leads || []).length}</span></h2>
+        ${leadRows ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">Received</th><th>Answers</th></tr></thead><tbody>${leadRows}</tbody></table></div>` : `<p class="empty">No leads yet. 아직 신청이 없습니다.</p>`}
+        <p class="ads-small ads-muted">Read live from the Meta Graph API (leads_retrieval) just now. Up to the latest ${10} leads.</p></section>` : ""}
+      ${r.error ? `<p class="empty">${esc(r.error)}</p>` : ""}
+      <a class="btn btn-ghost btn-sm" href="${HERE}">Back · 돌아가기</a>
+    </div></div></div></section>`;
+  return html(layout({ title: "Meta Ads · Leads", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
 }
