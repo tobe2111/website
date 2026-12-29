@@ -1840,20 +1840,32 @@ export async function spotHands(db, cid, prevJson, report) {
   try { prev = JSON.parse(prevJson || "null"); } catch {}
   const at = Date.parse((prev && prev.generatedAt) || ""), list = (x) => (Array.isArray(x && x.items) ? x.items : []).filter((i) => i && i.id && Number(i.bid) > 0);
   if (!(at > 0)) return [];
-  const was = new Map(list(prev).map((i) => [String(i.id), i]));
-  const diff = list(report).filter((i) => {
-    const o = was.get(String(i.id));
-    // 광고그룹 입찰가를 따르는 키워드는 그룹 값이 바뀐 것일 수 있어, 따르기 자체를 바꿨을 때만
-    return o && (!!o.useGroupBid !== !!i.useGroupBid || (!i.useGroupBid && Number(o.bid) !== Number(i.bid)));
-  }).map((i) => String(i.id));
-  if (!diff.length) return [];
-  // 리포트를 만드는 동안(입찰가를 읽은 뒤) 한 조치도 설명되게 한 시간 앞부터
-  const since = new Date(at - 3600000).toISOString(), ours = new Set();
-  for (const a of await D.all(db, "SELECT item_id, apply_json FROM ads_actions WHERE customer_id=? AND applied=1 AND (done_at > ? OR undone_at > ?)", String(cid), since, since)) {
-    ours.add(String(a.item_id));
-    try { ours.add(String((JSON.parse(a.apply_json || "{}") || {}).objId || "")); } catch {}
+  const was = new Map(list(prev).map((i) => [String(i.id), i])), diff = new Map();      // 번호 → 우리 조치인지 볼 번호들
+  for (const i of list(report)) {
+    const o = was.get(String(i.id)), id = String(i.id);
+    // 광고그룹 입찰가를 함께 따르는 키워드는 그룹 값이 바뀐 것: 우리가 그 그룹을 바꿨는지도 봄
+    if (o && (!!o.useGroupBid !== !!i.useGroupBid || Number(o.bid) !== Number(i.bid) || (o.kwOff && !i.kwOff)))
+      diff.set(id, i.useGroupBid && o.useGroupBid ? [id, String(i.adgroupId || "")] : [id]);
   }
-  const by = diff.filter((id) => !ours.has(id));
+  // 캠페인 하루 예산도 같음: 사람이 올리거나 줄인 예산을 다음 날 '예산 옮기기'가 다시 바꾸지 않게
+  const b0 = (prev && prev.campBudgets) || {}, b1 = (report && report.campBudgets) || {};
+  for (const id of Object.keys(b1)) if (Number(b0[id]) > 0 && Number(b1[id]) > 0 && Number(b0[id]) !== Number(b1[id])) diff.set(id, [id]);
+  if (!diff.size) return [];
+  // 리포트를 만드는 동안(입찰가를 읽은 뒤) 한 조치도 설명되게 한 시간 앞부터
+  const since = new Date(at - 3600000).toISOString(), ours = new Map();
+  // 우리 조치가 있어도, 지금 값이 그 조치의 전 · 후 값이 아니면 사람이 바꾼 것 ('돈 새는 키워드'로 하루 낮췄다 되돌린 날 사람이 고친 것을 놓쳤음, 12-29)
+  const now = new Map([...list(report).map((i) => [String(i.id), Number(i.bid)]), ...list(report).filter((i) => i.useGroupBid).map((i) => [String(i.adgroupId || ""), Number(i.bid)]),
+    ...Object.entries((report && report.campBudgets) || {}).map(([id, v]) => [id, Number(v)])]);
+  for (const a of await D.all(db, "SELECT item_id, apply_json FROM ads_actions WHERE customer_id=? AND applied=1 AND (done_at > ? OR undone_at > ?)", String(cid), since, since)) {
+    let ap = {};
+    try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+    for (const id of new Set([String(a.item_id), String(ap.objId || "")])) {
+      const v = [ap.beforeValue, ap.afterValue].map(Number);
+      const odd = (ap.field === "bidAmt" || ap.field === "budget") && v.every((x) => x > 0) && now.has(id) && !v.some((x) => Math.round(x) === Math.round(now.get(id)));
+      ours.set(id, (ours.get(id) || false) || !odd);
+    }
+  }
+  const by = [...diff].filter(([, ids]) => !ids.some((x) => x && ours.get(x))).map(([id]) => id);
   await addHands(db, String(cid), by);
   return by;
 }
@@ -2515,11 +2527,17 @@ const BRAND_TOP_RANK = 1.5;      // 엔진(revate optimize.BRAND_TOP)과 같게
 // 업체명 키워드 · 늘리는 중(증액)인 키워드는 빼고, 하루 고객당 5개까지.
 // 시뮬레이션(돈 새는 날이 5%인 시장 · 150개): 3배 · 20% 낮춤이 이익 +1.0% · +6.4% 로 30%(+0.8% · +1.4%)보다 나음 · 평소엔 거의 0
 export const RUNAWAY_RATIO = 3, RUNAWAY_CUT = 0.2, RUNAWAY_MIN = 10000, RUNAWAY_MAX_PER_DAY = 5;
+// 꺼져 있는 키워드(kwOff)는 최근 28일 성적이 남아 리포트에 계속 나옴: 입찰가를 바꾸거나 또 끄지 않게 판정을 비움.
+// 예전엔 꺼진 키워드의 입찰가를 매주 바꾸느라, 켜져 있는 키워드 차례가 밀렸음 (12-29)
+export function skipOff(report) {
+  if (!report || !Array.isArray(report.items) || !report.items.some((i) => i && i.kwOff)) return report;
+  return { ...report, items: report.items.map((i) => (i && i.kwOff ? { ...i, verdict: "꺼짐", suggestedBid: 0 } : i)) };
+}
 export function runawayWatchItems(client, report) {
   if (!client || !client.autopilot || !isManaged(client) || !report) return [];
   const days = Number((report.period || {}).days) > 0 ? Number(report.period.days) : 28;
   return (Array.isArray(report.items) ? report.items : [])
-    .filter((i) => i && /^nkw-/.test(String(i.id ?? "")) && Number(i.cost) > 0 && i.verdict !== "증액" && !isBrandKeyword(i.name, client, i))
+    .filter((i) => i && /^nkw-/.test(String(i.id ?? "")) && Number(i.cost) > 0 && !i.kwOff && i.verdict !== "증액" && !isBrandKeyword(i.name, client, i))
     .sort((a, b) => Number(b.cost) - Number(a.cost)).slice(0, 80)
     .map((i) => ({ id: String(i.id), avg: Math.round(Number(i.cost) / days) }));
 }
@@ -2850,7 +2868,7 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   let from = null;
   try {
     from = Number(((await D.first(db, "SELECT MAX(id) AS n FROM ads_actions WHERE customer_id=?", client.customer_id)) || {}).n) || 0;
-    return await autopilotTask(env, db, client, task, opts, today, report, holTail, warm);
+    return await autopilotTask(env, db, client, task, opts, today, skipOff(report), holTail, warm);
   } catch (e) {
     return await taskFault(db, client, task, e, from, today);
   } finally {
@@ -3286,7 +3304,7 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   opts = await withCreds(env, client, opts);
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
-  report = await attachControls(db, client.customer_id, report);
+  report = skipOff(await attachControls(db, client.customer_id, report));
   const all = weeklyPlan(report, { auto: opts.by === "auto", shop: !!(opts.verified && opts.verified.shop), client });
   const plan = opts.holdDown ? all.filter((p) => p.op !== "bid_down") : all;
   const applied = [], skipped = [];
@@ -3718,7 +3736,9 @@ export async function settleUncertain(env, db, client, opts = {}) {
     const got = await getObject(env, client.customer_id, ap.level, ap.field === "networkBidWeight" ? ap.objId : a.item_id, opts).catch(() => null);
     if (!got || !got.ok || !got.data) continue;
     const live = String(fieldValue(got.data, ap.field, ap.weightKey));
-    if (live === String(ap.afterValue)) await settle(a.id, ap);
+    // 광고그룹 입찰가를 따르던 키워드가 아직도 따르고 있으면 안 바뀐 것 (이때 네이버의 bidAmt 는 쓰이지 않는 옛 값이라 견줄 수 없음)
+    if (ap.groupBid && ap.field === "bidAmt" && (got.data.useGroupBidAmt === true || got.data.useGroupBidAmt === 1)) await settle(a.id, null);
+    else if (live === String(ap.afterValue)) await settle(a.id, ap);
     else if (live === String(ap.beforeValue)) await settle(a.id, null);      // 둘 다 아니면 사람이 바꾼 것, 그대로 둠
   }
   return out;

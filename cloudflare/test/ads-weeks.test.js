@@ -108,10 +108,10 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
     const report = () => {
       const since = Date.now() - 28 * DAY - DAY / 2, names = new Set([...kw.values()].map((k) => k.name));
       const sum = (l, f) => l.reduce((a, x) => a + x[f], 0);
-      const items = [...kw.values()].filter((k) => k.on).map((k) => {
+      const items = [...kw.values()].map((k) => {
         const old = k.days.filter((x) => x.t <= since && x.t > since - 28 * DAY);
         const l = k.days.filter((x) => x.t > since), clk = Math.round(sum(l, "clk")), cost = sum(l, "cost"), conv = sum(l, "conv");
-        return { id: k.id, name: k.name, ...(!conv && sum(old, "conv") ? { soldBefore: true } : {}), campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, bid: k.bid, useGroupBid: k.follow, clk, imp: clk * 30, cost, conv, sales: mode === "leads" ? 0 : conv * 60000, profit: 0, ...(mode === "leads" ? { leads: conv } : {}),
+        return { id: k.id, name: k.name, ...(!conv && sum(old, "conv") ? { soldBefore: true } : {}), campaign: campOf(k), campaignId: campOf(k), adgroupId: "grp-1", bidAmt: k.bid, bid: k.bid, useGroupBid: k.follow, ...(k.on ? {} : { kwOff: true }), clk, imp: clk * 30, cost, conv, sales: mode === "leads" ? 0 : conv * 60000, profit: 0, ...(mode === "leads" ? { leads: conv } : {}),
           rank: k.bid > 900 ? 1.5 : 3, verdict: verdictOf(k, clk, conv, cost) };
       });
       const l = total.slice(-28);
@@ -122,7 +122,7 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
       const dryAlert = dry >= 3 && usual >= 4.6 ? [{ level: mode === "profit" ? "높음" : "주의", title: `최근 ${dry}일 전환 0건` }] : [];
       return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : [...dryAlert, ...extraAlerts],
         period: { since: l[0].date, until: l.at(-1).date, days: 28 }, totals: { cost: sum(l, "cost"), clk: sum(l, "clk"), conv: sum(l, "conv"), sales: sum(l, "sales"), profit: 0 },
-        daily: total.slice(-62), items, adTests: slots ? ads.filter((a) => !a.userLock && day0(Date.now()) - a.at >= 21).map((a) => ({ adgroupId: "grp-1", loserAdId: a.nccAdId, loser: "진 문구", campaign: "c" })) : [],
+        daily: total.slice(-62), items, ...(camps ? { campBudgets: { ...budget } } : {}), adTests: slots ? ads.filter((a) => !a.userLock && day0(Date.now()) - a.at >= 21).map((a) => ({ adgroupId: "grp-1", loserAdId: a.nccAdId, loser: "진 문구", campaign: "c" })) : [],
         campaigns: camps ? [{ id: "cmp-win", name: "cmp-win", campaignId: "cmp-win", cost: 1, verdict: "유지" }, { id: "cmp-loss", name: "cmp-loss", campaignId: "cmp-loss", cost: 1, verdict: "감액" }] : [],
         ...(camps && mode !== "efficiency" ? { budgetShift: shiftPlan() } : {}), negativeKeywords: Array.from({ length: junk }, (_, i) => ({ term: `무료 나눔${i}`, adgroupId: "grp-1", campaign: "c", cost: 3000 - i, clk: 5, kind: "junk" })), extensionIdeas: [],
         adCopy: copy ? [{ adId: "nad-1", adgroupId: "grp-1", campaign: "c", headline: "기존 문구", groupAds: 1 + ads.filter((a) => !a.userLock).length, slotsFull: !!slots && ads.length + 1 >= slots, suggestions: slots && ads.length + 1 >= slots ? [] : [0, 1, 2].map((i) => ({ headline: `새 제목 ${adSeq}-${i}`, description: `지어낸 가게의 설명 문장입니다 ${adSeq}-${i}` })) }] : [],
@@ -135,7 +135,7 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
       if (missing.includes(d)) { simDay(Date.now()); log.push({ d, date: kst(Date.now()), out: {} }); continue; }      // 아침 실행이 통째로 빠진 날
       if (onAds) onAds(d, ads);
       if (onDay) await onDay(d, env.DB);
-      if (human) human(d, kw);      // 사람이 네이버 화면에서 직접 바꾼 것
+      if (human) human(d, kw, { budget, ads, grp: (v) => { if (v) { grpBid = v; for (const k of kw.values()) if (k.follow) k.bid = v; } return grpBid; } });      // 사람이 네이버 화면에서 직접 바꾼 것
       const r = report();
       await A.saveReport(env.DB, "9001", r, JSON.stringify(r));
       const c = await A.getClient(env.DB, "9001"), day = { d, date: kst(Date.now()), out: {} };
@@ -479,4 +479,48 @@ test("전환 추적이 오래 끊겨 쉬는 동안에도 응답이 끊긴 등록
   assert.ok(was);
   assert.equal(ap.objId, was);
   assert.equal(ap.status, "settled");
+});
+
+test("사람이 캠페인 예산을 바꾸면 그 캠페인은 4주 동안 예산을 옮기지 않음 (자동으로 바꾼 적이 없어도)", async () => {
+  const at = 5, o = { days: 32, mode: "profit", camps: true };
+  const moved = (l) => l.filter((d) => d.d >= at && d.d - at < 27).flatMap((d) => Object.values(d.out).flatMap((v) => v.done || [])).filter((x) => /^cmp-/.test(x.name));
+  const { log } = await runWeeks({ ...o, human: (d, kw, w) => { if (d === at) { w.budget["cmp-win"] = 14000; w.budget["cmp-loss"] = 15000; } } });
+  assert.deepEqual(moved(log), []);
+  assert.ok(moved((await runWeeks(o)).log).length, "사람이 안 건드리면 옮김 (시험이 헛돌지 않는지)");
+});
+
+test("사람이 바꾼 것 알아보기: 광고그룹 값 · 예산 · 다시 켠 키워드는 잡고, 우리가 바꾼 것은 잡지 않음", async () => {
+  const env = makeEnv(); await ensureSchema(env.DB);
+  const at = Date.now() - DAY, item = (id, bid, x = {}) => ({ id, bid, adgroupId: "grp-1", useGroupBid: false, ...x });
+  const act = (id, ap, undone = "") => D.run(env.DB, "INSERT INTO ads_actions (customer_id, item_id, item_name, op, by_who, applied, done_at, undone_at, apply_json) VALUES ('9001',?,'k','x','auto',1,?,?,?)", id, new Date(at + 60000).toISOString(), undone, JSON.stringify({ field: "bidAmt", ...ap }));
+  await act("nkw-ours", { beforeValue: 1000, afterValue: 1200 });
+  await act("nkw-both", { beforeValue: 1000, afterValue: 1200 });                                              // 우리가 1,200원으로 바꾼 뒤 사람이 900원으로
+  await act("nkw-run", { beforeValue: 1000, afterValue: 800, tag: "runaway" }, new Date(at + 120000).toISOString());   // 하루 낮췄다 되돌린 뒤 사람이 그룹 값을 바꿈
+  await act("grp-2", { beforeValue: 500, afterValue: 600 });                                                   // 그룹 값을 우리가 바꿈
+  await act("cmp-ours", { field: "budget", beforeValue: 10000, afterValue: 12000 });
+  const g = { useGroupBid: true }, g2 = { useGroupBid: true, adgroupId: "grp-2" };
+  const prev = { generatedAt: new Date(at).toISOString(), campBudgets: { "cmp-ours": 10000, "cmp-hand": 10000, "cmp-same": 5000 },
+    items: [item("nkw-ours", 1000), item("nkw-both", 1000), item("nkw-run", 1000, g), item("nkw-grp", 1000, g), item("nkw-g2", 500, g2), item("nkw-on", 700, { kwOff: true }), item("nkw-off", 700), item("nkw-same", 700)] };
+  const next = { generatedAt: new Date().toISOString(), campBudgets: { "cmp-ours": 12000, "cmp-hand": 7000, "cmp-same": 5000, "cmp-new": 1000 },
+    items: [item("nkw-ours", 1200), item("nkw-both", 900), item("nkw-run", 600, g), item("nkw-grp", 600, g), item("nkw-g2", 600, g2), item("nkw-on", 700), item("nkw-off", 700, { kwOff: true }), item("nkw-same", 700), item("nkw-new", 700)] };
+  assert.deepEqual((await A.spotHands(env.DB, "9001", JSON.stringify(prev), next)).sort(), ["cmp-hand", "nkw-both", "nkw-grp", "nkw-on", "nkw-run"]);
+});
+
+test("꺼져 있는 키워드는 입찰가를 바꾸지 않음", async () => {
+  const off = new Map();
+  const { log } = await runWeeks({ days: 60, human: (d, kw) => { if (d === 3) kw.get("nkw-b5").on = false; for (const k of kw.values()) { if (k.on) off.delete(k.name); else if (!off.has(k.name)) off.set(k.name, d); } } });
+  assert.ok(off.size);
+  for (const d of log) for (const x of Object.values(d.out).flatMap((v) => v.done || [])) if (/^bid_/.test(x.op) && off.has(x.name)) assert.ok(d.d < off.get(x.name), `${off.get(x.name)}일째 꺼진 ${x.name} 을 ${d.d}일째 ${x.op}`);
+});
+
+test("광고그룹 입찰가를 따르던 키워드: 응답이 끊긴 채 안 바뀐 입찰가 조정은 기록에서 지움", async () => {
+  const env = makeEnv(); await ensureSchema(env.DB);
+  await A.syncClients(env.DB, [{ id: "9001", name: "지어낸 가게" }]);
+  const ins = (id, item) => D.run(env.DB, "INSERT INTO ads_actions (id, customer_id, item_id, item_name, op, by_who, applied, done_at, undone_at, apply_json) VALUES (?,'9001',?,'k','bid_up','auto',1,?,'',?)", id, item, new Date(Date.now() - DAY).toISOString(),
+    JSON.stringify({ level: "keyword", field: "bidAmt", objId: item, groupBid: true, beforeValue: 1000, afterValue: 1200, status: "uncertain" }));
+  await ins(1, "nkw-a"); await ins(2, "nkw-b");
+  const fetchImpl = async (u) => { const id = String(u).split("/").pop(), yes = id === "nkw-b"; return { ok: true, status: 200, json: async () => ({ nccKeywordId: id, bidAmt: yes ? 1200 : 70, useGroupBidAmt: !yes }) }; };
+  const r = await A.settleUncertain({ ...env, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }, env.DB, { customer_id: "9001" }, { fetchImpl });
+  assert.deepEqual(r, { yes: 1, no: 1 });
+  assert.deepEqual((await D.all(env.DB, "SELECT id FROM ads_actions")).map((x) => x.id), [2]);
 });
