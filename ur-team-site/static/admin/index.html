@@ -1289,9 +1289,10 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
     <details style="margin-top:8px"><summary class="muted">등록할 템플릿 문구 보기</summary><pre id="lkTpl" style="white-space:pre-wrap;background:#f4f5f7;padding:12px;font:inherit;font-size:13px"></pre></details>
   </div>
   <div class="card" id="mlCard" hidden><h2>메일 문의 자동 등록</h2>
-    <p class="muted">회사 Gmail 로 직접 온 문의를 10분마다 문의함에 넣습니다. 메일로 답장하면 '답장함'으로 바뀌고, 24시간 넘게 답하지 않으면 휴대폰으로 알려 드립니다. 스팸함에 들어간 홈페이지 상담 신청 메일도 받은편지함으로 꺼냅니다. 연결하면 문의함에서 답장을 메일로 바로 보낼 수도 있습니다. 직접 보내기를 누른 답장만 나가고, 메일을 지우지 않습니다.</p>
+    <p class="muted">회사 Gmail 로 직접 온 문의를 10분마다 문의함에 넣습니다. 메일로 답장하면 '답장함'으로 바뀌고, 24시간 넘게 답하지 않으면 휴대폰으로 알려 드립니다. 스팸함에 들어간 홈페이지 상담 신청 메일도 받은편지함으로 꺼냅니다. 연결하면 문의함에서 답장을 메일로 바로 보낼 수도 있습니다. Gmail 에 쓰던 초안은 그 손님 문의의 답장 칸에 뜹니다. 직접 보내기를 누른 답장만 나가고, 받은 메일과 보낸 메일은 지우지 않습니다(보낸 초안만 지웁니다).</p>
     <p id="mlState" class="muted">불러오는 중…</p>
     <div id="mlReq" role="status"></div>
+    <details id="mlDrop" hidden style="margin-bottom:8px"><summary></summary><p class="muted">세금계산서, 거래명세서, 영업 제안으로 보고 문의함에 넣지 않은 메일입니다. Gmail 에는 '문의-걸러짐' 라벨로 그대로 있습니다. 문의라면 '되살리기'를 눌러 주세요(10분 안에 들어옵니다).</p><ul id="mlDropL" style="padding-left:18px"></ul></details>
     <div class="row"><button class="btn" type="button" id="mlCopy">스크립트 복사</button><button class="btn" type="button" id="mlOff" hidden>연결 끊기</button><span class="muted" id="mlMsg" role="status"></span></div>
     <textarea id="mlCode" rows="5" readonly hidden aria-label="구글 앱스 스크립트 글" style="width:100%;margin-top:8px;font-family:monospace;font-size:12px"></textarea>
     <details style="margin-top:8px"><summary class="muted">연결하는 방법 (처음 한 번, 약 3분)</summary><ol style="line-height:1.8;padding-left:20px">
@@ -1559,7 +1560,9 @@ async function mlLoad() { // 메일 문의 자동 등록 (사장님만)
   const r = await fetch("/api/admin/mailleads", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); if (j.kv === false) return;
   $("#mlCard").hidden = false; $("#mlOff").hidden = !j.on; const q = j.reqs || [];
   $("#mlState").textContent = !j.on ? (q.length ? "연결 요청이 왔습니다. 아래 번호를 확인해 주세요." : "꺼짐 — 아직 연결하지 않았습니다.") : !j.seen ? "허용했습니다. Gmail 의 첫 신호를 기다리는 중입니다 (보통 2~3분)."
-    : Date.now() - j.seen > 864e5 ? `멈춤 — 마지막 신호 ${tKST(j.seen)}. 다시 연결해 주세요.` : `켜짐 — 등록한 메일 문의 ${j.n}건${j.last ? ` · 마지막 등록 ${tKST(j.last)}` : ""}`;
+    : Date.now() - j.seen > 864e5 ? `멈춤 — 마지막 신호 ${tKST(j.seen)}. 다시 연결해 주세요.` : `켜짐 — 등록한 메일 문의 ${j.n}건${j.last ? ` · 마지막 등록 ${tKST(j.last)}` : ""}${j.old ? " · 새 스크립트가 있습니다. '스크립트 복사'를 눌러 구글 앱스 스크립트의 글을 모두 바꾸고 저장해 주세요 (setup 은 다시 실행하지 않아도 됩니다)." : ""}`;
+  { const d = j.drop || []; $("#mlDrop").hidden = !d.length; $("#mlDrop summary").textContent = `거른 메일 ${d.length}건 보기`;
+    $("#mlDropL").innerHTML = d.map((x) => `<li style="margin:6px 0">${tKST(x.at)} <b>${esc(x.from)}</b> ${esc(x.subject)} <span class="muted">(${x.why === "tax" ? "계산서, 명세서" : "영업 제안"})</span> ${x.url ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(x.url)}">Gmail 에서 보기</a> ` : ""}${x.rv ? '<span class="muted">되살리는 중 (10분 안)</span>' : `<button class="btn sm" type="button" data-mlrv="${esc(x.tid)}">되살리기</button>`}</li>`).join(""); }
   const box = $("#mlReq"); box.textContent = "";
   if (q.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = (q.length > 1 ? "요청이 여러 개입니다. " : "") + "구글 앱스 스크립트 실행 기록에 나온 확인 번호와 같을 때만 허용해 주세요. 다르면 거절해 주세요." + (j.on ? " 허용하면 지금 연결은 끊기고 새 연결로 바뀝니다." : ""); box.append(p); }
   q.forEach((x) => { const d = document.createElement("div"); d.className = "row"; d.style.marginBottom = "8px"; const b = document.createElement("b"); b.style.cssText = "font-size:22px;letter-spacing:.06em"; b.textContent = x.code.slice(0, 3) + " " + x.code.slice(3);
@@ -1574,6 +1577,7 @@ $("#mlCopy").addEventListener("click", async () => { const r = await fetch("/adm
   if (!t.startsWith("//")) { $("#mlMsg").textContent = "불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요."; return; }
   $("#mlCode").hidden = false; $("#mlCode").value = t; let ok = true; try { await navigator.clipboard.writeText(t); } catch { ok = false; $("#mlCode").select(); }
   $("#mlMsg").textContent = ok ? "복사했습니다. 구글 앱스 스크립트에 붙여넣어 주세요." : "아래 글을 모두 복사해 주세요."; });
+$("#mlDropL").addEventListener("click", (e) => { const t = e.target.dataset.mlrv; if (t) mlAct({ op: "revive", tid: t }, "10분 안에 문의함에 들어옵니다."); });
 $("#mlOff").addEventListener("click", async () => { if (!confirm("메일 문의 자동 등록을 끊을까요? 이미 들어온 문의는 그대로 남습니다.")) return;
   await fetch("/api/admin/mailleads", { method: "DELETE", credentials: "same-origin" }); $("#mlMsg").textContent = "끊었습니다."; mlLoad(); });
 async function lkLoad() { // 3D 문의 접수 알림톡 (사장님만)
@@ -1711,7 +1715,7 @@ $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f =
 
 // ── 문의함 · 견적서 ─────────────────────────────────────────
 const ST = { new: "신규", quoted: "견적 보냄", accepted: "주문 확정", paid: "결제 완료", making: "제작 중", shipped: "발송", done: "완료", lost: "보류 · 취소" };
-let LEADS = [], cur = null, LSMS = false, LGM = false;
+let LEADS = [], cur = null, LSMS = false, LGM = false, LGM2 = false;
 const tKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 const MESH = /\.(stl|obj|3mf|ply|off|glb|gltf|amf|step|stp|iges|igs)$/i;
 // ── 3D 의뢰 후기: 기본 숨김, 사장님이 '공개'를 누른 것만 3D 메인 페이지에 실린다 ──
@@ -1740,7 +1744,7 @@ async function inbox() {
   p3rv().catch(() => {});
   const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json().catch(() => ({}));
   if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
-  LEADS = j.rows || []; LSMS = !!j.sms; LGM = !!j.gmail; drawInbox(); setTimeout(scanAll, 2500);
+  LEADS = j.rows || []; LSMS = !!j.sms; LGM = !!j.gmail; LGM2 = !!j.gmail2; drawInbox(); setTimeout(scanAll, 2500);
 }
 // ── 접수 파일 자동 검사: 손님이 붙인 3D 파일을 3D 뷰어의 '하자 찾기'로 뒤에서 하나씩 검사한다 (사람이 단추를 누르지 않아도 결과가 보이게) ──
 const scanFiles = (l) => [l.file ? { n: 1, name: l.file.name, size: l.file.size } : null, ...(l.files || []).filter((x) => x.n > 1 && x.n <= 10)].filter((x) => x && MESH.test(x.name || "") && x.size < 40e6);
@@ -1963,7 +1967,7 @@ function b3Draw() {
 function b3Msg(t) { $("#b3Err").hidden = !t; $("#b3Err").textContent = t || ""; }
 async function b3Load() { let j = {}; try { j = await (await fetch("/api/admin/leads?board=1", { credentials: "same-origin" })).json(); } catch (e) {}
   if (!j.kv || !j.rows) { b3Msg("의뢰를 불러오지 못했습니다. 잠시 뒤 '새로 확인'을 눌러 주세요."); return false; }
-  LEADS = j.rows; LSMS = !!j.sms; LGM = !!j.gmail; B3.info = j.board || {}; B3.on = true; drawInbox();
+  LEADS = j.rows; LSMS = !!j.sms; LGM = !!j.gmail; LGM2 = !!j.gmail2; B3.info = j.board || {}; B3.on = true; drawInbox();
   $("#b3At").textContent = !B3.info.on ? "JLC 연결 안 됨" : B3.info.at ? `JLC ${tKST(B3.info.at).slice(11, 16)} 확인, 주문 ${B3.info.cnt ?? (B3.info.jlc || []).length}건` : "JLC 확인 전"; b3Msg(B3.info.err || ""); return true; }
 const b3Post = async (b) => (await fetch("/api/admin/p3board", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json().catch(() => ({ error: "서버가 답하지 않습니다." }));
 function b3Sync(ev, now) { if (B3.busy) return B3.busy; const b = $("#b3Sync"); b.disabled = true; b.textContent = "확인하는 중…";
@@ -2090,27 +2094,76 @@ $("#inewf").addEventListener("submit", async (e) => {
 // 답장 초안: 서버가 자주 묻는 질문에서 찾아 만든 글 → 사장님이 고쳐서 복사하거나 문자로 보낸다 (저절로 보내지 않음)
 const RH = { ship: "배송 기간", fee: "배송비", return: "교환 · 반품", gift: "선물", build: "조립", stock: "재입고 · 출시", track: "주문 조회", price3d: "3D 견적", file3d: "3D 파일" };
 const MST = (r) => (r.st === "sent" ? "보냄" : r.st === "fail" ? "실패: " + esc(r.err || "") : Date.now() - r.at > 6e5 ? "아직 안 나감 (설정 · 백업에서 Gmail 연결을 확인해 주세요)" : "보내는 중 (1분 안에 나갑니다)");
+// 답장 칸에서 고치던 것(글 · 제목 · 붙인 파일 · 불러온 Gmail 초안)은 문의마다 기억해, 다른 문의를 열었다 와도 · 새 초안이 와도 덮어쓰지 않는다
+const RPK = {}, RP_MAX = 18 * 1048576, RP_BAD = /\.(ade|adp|apk|appx|bat|cab|chm|cmd|com|cpl|dll|dmg|exe|hta|img|ins|iso|isp|jar|jse?|lib|lnk|mde|ms[cipx]|msix|mst|nsh|pif|ps1|scr|sct|shb|sys|vb[es]?|vhd|vxd|ws[cfh]|xll)$/i;
+const rpMB = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB");
+const rpSize = (k) => [...((k.draft && k.draft.files) || []), ...k.files].reduce((a, f) => a + (f.size || 0), 0);
+// 고친 글은 이 기기에 저장해 화면을 닫았다 열어도 남긴다 (보내면 지움, 30일 지나면 지움). 붙인 파일은 서버에 이틀 있으므로 그 뒤에는 다시 붙이라고 알린다
+const RP_LS = "ur-rp:";
+function rpKeep(id) { const k = RPK[id]; try { if (!k || !(k.touched || k.off || k.files.some((f) => f.f))) return localStorage.removeItem(RP_LS + id);
+  localStorage.setItem(RP_LS + id, JSON.stringify({ at: Date.now(), t: k.t, s: k.s, touched: k.touched, off: k.off, draft: k.draft && { ...k.draft, t: "" }, files: k.files.filter((f) => f.f) })); } catch { /* 저장 공간이 막힌 기기: 화면이 열려 있는 동안만 기억 */ } }
+function rpLoad(id, auto, subj) { try { const v = JSON.parse(localStorage.getItem(RP_LS + id) || "null"); if (!v || Date.now() - v.at > 30 * 864e5) return null;
+  v.files.forEach((f) => { if (Date.now() - f.up > 46 * 36e5) Object.assign(f, { f: "", size: 0, err: "이틀이 지나 다시 붙여야 해요" }); }); return { ...v, auto, subj, saved: v.at }; } catch { return null; } }
+try { Object.keys(localStorage).filter((x) => x.startsWith(RP_LS)).forEach((x) => { const v = JSON.parse(localStorage.getItem(x) || "{}"); if (!(Date.now() - v.at < 30 * 864e5)) localStorage.removeItem(x); }); } catch { /* 무시 */ }
+function rpState(L, auto, subj) { // 처음 열 때: 고치던 글이 있으면 그것을, 없으면 Gmail 초안, 그것도 없으면 자동 초안을 넣는다
+  if (!RPK[L.id]) { const v = rpLoad(L.id, auto, subj); if (v && !(L.mails || []).some((x) => x.st === "sent" && (x.sentAt || x.at) > v.at)) /* 이미 보낸 글은 다시 띄우지 않는다 */ RPK[L.id] = v; }
+  let k = RPK[L.id]; if (k && (k.touched || k.files.length)) return k;
+  const g = LGM2 && L.gd && L.gd.id ? L.gd : null; k = RPK[L.id] = { t: g ? g.t : auto, s: g && g.s ? g.s : subj, draft: g, files: [], touched: false, auto, subj, off: k && k.off };
+  if (k.off) Object.assign(k, { t: auto, s: subj, draft: null }); return k;
+}
+function rpNote(L, k) { // 초안 안내 한 줄 + 붙일 파일 목록
+  const g = L.gd || {}, d = k.draft, li = (h) => `<li style="margin:4px 0">${h}</li>`, fs = [...((d && d.files) || []).map((f) => li(`${esc(f.name)} (${rpMB(f.size)}) <span class="muted">Gmail 초안에 붙어 있던 파일</span>`)),
+    ...k.files.map((f, i) => li(`${esc(f.name)}${f.size ? ` (${rpMB(f.size)})` : ""} ${f.err ? `<b class="bad">${esc(f.err)}</b>` : f.f ? "" : '<span class="muted">올리는 중…</span>'} <button class="btn sm" style="margin:3px 0" type="button" data-rpdel="${i}">빼기</button>`))];
+  let h = k.saved && k.touched ? `고치던 글을 이어서 보여 드려요 (${tKST(k.saved)}에 저장, 이 기기에만 남아요).<br>` : "";
+  if (d) h += `<b>Gmail 초안을 불러왔어요</b> (${tKST(d.at)}에 쓴 글). 아래에서 고치면 고친 글이 나갑니다. ${d.nw ? "새 메일로 나가고 제목도 고칠 수 있어요. " : ""}보내고 나면 Gmail 의 이 초안은 지워집니다. <button class="btn sm" style="margin:3px 0" type="button" id="rpOff">이 초안 쓰지 않기</button>${d.at < leadIO(L).in ? "<br><b>이 초안을 쓴 뒤에 손님이 메일을 더 보냈어요. 내용을 확인해 주세요.</b>" : ""}${d.inl ? `<br><b>본문 속 그림 ${d.inl}개는 함께 나가지 않아요. 필요하면 파일로 붙여 주세요.</b>` : ""}${d.rich ? "<br>표와 링크 모양은 빠지고 글만 나갑니다." : ""}${g.id && g.mid !== d.mid ? '<br><b>Gmail 에서 이 초안이 바뀌었어요.</b> <button class="btn sm" style="margin:3px 0" type="button" id="rpUse">바뀐 초안 불러오기</button>' : !g.id && L.gdAt ? "<br><b>Gmail 에서 이 초안이 없어졌거나 더 불러올 수 없어요. '이 초안 쓰지 않기'를 누르면 글은 남습니다.</b>" : ""}`;
+  else if (LGM2 && g.id) h += `Gmail 에 이 손님께 쓰던 초안이 있어요 (${tKST(g.at)}). <button class="btn sm" style="margin:3px 0" type="button" id="rpUse">초안 불러오기</button>${k.touched ? " 지금 고치던 글은 그 초안으로 바뀝니다." : ""}`;
+  else if (g.many) h += `Gmail 에 이 손님께 쓰던 초안이 ${g.many}개 있어 불러오지 않았어요. Gmail 에서 확인해 주세요.`;
+  else if (g.cc) h += "Gmail 초안에 받는 사람이나 참조가 더 있어 불러오지 않았어요. Gmail 에서 보내 주세요.";
+  else if (g.long) h += "Gmail 초안이 너무 길어 불러오지 않았어요. Gmail 에서 보내 주세요.";
+  else if (g.old) h += `Gmail 에 남은 초안(${tKST(g.old)})은 마지막 답장보다 먼저 쓴 글이라 불러오지 않았어요.`;
+  return `${h ? `<p class="muted" style="margin:6px 0 0">${h}</p>` : ""}${fs.length ? `<ul style="margin:6px 0 0;padding-left:18px">${fs.join("")}</ul>` : ""}${rpSize(k) > RP_MAX ? '<p class="bad" style="margin:6px 0 0"><b>붙인 파일이 모두 합쳐 18MB 를 넘어 메일로 보낼 수 없어요. 큰 파일은 빼고 링크로 보내 주세요.</b></p>' : ""}`;
+}
+function rpNoteDraw() { const k = cur && RPK[cur.id], el = $("#rpNote"); if (k && el) el.innerHTML = rpNote(cur, k); }
+function rpFill(k) { const L = cur; if (!L || RPK[L.id] !== k || !$("#rpT")) return; $("#rpT").value = k.t; if ($("#rpSubj")) $("#rpSubj").value = k.s; rpNoteDraw(); }
+document.addEventListener("input", (e) => { if ((e.target.id !== "rpT" && e.target.id !== "rpSubj") || !cur || !RPK[cur.id]) return; const k = RPK[cur.id]; k.t = $("#rpT").value; if ($("#rpSubj")) k.s = $("#rpSubj").value; k.touched = true; rpKeep(cur.id); });
+document.addEventListener("click", (e) => { const k = cur && RPK[cur.id]; if (!k) return;
+  if (e.target.id === "rpOff") { Object.assign(k, k.touched ? { draft: null, off: true } : { t: k.auto, s: k.subj, draft: null, off: true }); rpFill(k); rpKeep(cur.id); } // 고치던 글은 남기고 Gmail 초안과의 연결만 끊는다
+  if (e.target.id === "rpUse" && cur.gd && cur.gd.id) { if (k.touched && !confirm("고치던 글을 Gmail 초안으로 바꿀까요?")) return; Object.assign(k, { t: cur.gd.t, s: cur.gd.s || k.subj, draft: cur.gd, touched: false, off: false }); rpFill(k); rpKeep(cur.id); }
+  if (e.target.dataset.rpdel) { k.files.splice(+e.target.dataset.rpdel, 1); rpNoteDraw(); rpKeep(cur.id); } });
+document.addEventListener("change", async (e) => { if (e.target.id !== "rpF" || !cur) return; const L = cur, k = RPK[L.id], list = [...e.target.files]; e.target.value = ""; // 고른 파일을 올려 둔다 (보내기를 누를 때까지 나가지 않음)
+  for (const f of list) { const x = { name: f.name, size: f.size }; k.files.push(x);
+    if (k.files.length > 10) x.err = "파일은 10개까지 붙일 수 있어요"; else if (RP_BAD.test(f.name)) x.err = "Gmail 이 막는 파일이라 보낼 수 없어요"; else if (!f.size) x.err = "빈 파일이에요"; else if (rpSize(k) > RP_MAX) x.err = "모두 합쳐 18MB 까지만 보낼 수 있어요";
+    if (cur === L) rpNoteDraw(); if (x.err) { x.size = 0; continue; }
+    const j = await fetch(`/api/admin/leadmailfile?id=${encodeURIComponent(L.id)}&name=${encodeURIComponent(f.name)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/octet-stream" }, body: f }).then((r) => r.json()).catch(() => ({}));
+    if (j.ok) Object.assign(x, { f: j.f, name: j.name, up: Date.now() }); else { x.err = { type: "보낼 수 없는 종류의 파일이에요", big: "파일이 너무 커요", day: "오늘 올릴 수 있는 양을 다 썼어요" }[j.error] || "올리지 못했어요. 빼고 다시 골라 주세요"; x.size = 0; }
+    rpKeep(L.id); if (cur === L) rpNoteDraw(); } });
 function replyBox(L) {
   const d = L.draft; if (!d || (!L.phone && !L.email)) return "";
-  const sent = (L.replies || []).map((r) => `<p class="muted" style="margin:6px 0 0">${new Date(r.at).toLocaleString("ko-KR")} 문자로 보냄 — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("") + (L.mails || []).map((r) => `<p class="muted" style="margin:6px 0 0">${tKST(r.at)} 메일 ${MST(r)} — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("");
+  const sent = (L.replies || []).map((r) => `<p class="muted" style="margin:6px 0 0">${new Date(r.at).toLocaleString("ko-KR")} 문자로 보냄 — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("") + (L.mails || []).map((r) => `<p class="muted" style="margin:6px 0 0">${tKST(r.at)} 메일 ${MST(r)} — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}${(r.files || []).length ? ` · 파일 ${r.files.length}개 (${esc(r.files.join(", "))})` : ""}</p>`).join("");
   const subj = L.funnel === "mail" ? "Re: " + ((L.message || "").split("\n")[0].replace("[메일 문의] ", "") || "문의") : rvAsk(L) ? "유어팀입니다. 맡겨 주신 작업은 잘 받으셨나요?" : "유어팀입니다. 문의 주신 내용 답변드립니다";
-  const ch = chase(L), rv = rvAsk(L);
-  return `<div class="note" style="margin-top:10px"><b>답장 초안</b> ${ch ? '<span class="muted">(견적을 받고 결제하지 않은 손님께 보낼 글이에요. 고쳐서 보내세요)</span>' : rv ? '<span class="muted">(작업을 마친 손님께 후기를 부탁하는 글이에요. 고쳐서 보내세요)</span>' : d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
-    <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(lateDraft(L) || d.t)}</textarea>
-    ${L.email && LGM ? `<label style="display:block;margin-top:6px">메일 제목${L.funnel === "mail" ? ' <span class="muted">(손님 메일에 이어서 답장하면 원래 제목으로 나갑니다)</span>' : ""}<input id="rpSubj" maxlength="150" value="${esc(subj)}" style="width:100%"></label>` : ""}
+  const ch = chase(L), rv = rvAsk(L), k = rpState(L, lateDraft(L) || d.t, subj);
+  return `<div class="note" style="margin-top:10px"><b>답장 초안</b> ${k.draft ? "" : ch ? '<span class="muted">(견적을 받고 결제하지 않은 손님께 보낼 글이에요. 고쳐서 보내세요)</span>' : rv ? '<span class="muted">(작업을 마친 손님께 후기를 부탁하는 글이에요. 고쳐서 보내세요)</span>' : d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
+    <div id="rpNote">${rpNote(L, k)}</div>
+    <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(k.t)}</textarea>
+    ${L.email && LGM ? `<label style="display:block;margin-top:6px">메일 제목${L.funnel === "mail" ? ' <span class="muted">(손님 메일에 이어서 답장하면 원래 제목으로 나갑니다)</span>' : ""}<input id="rpSubj" maxlength="150" value="${esc(k.s)}" style="width:100%"></label>${LGM2 ? '<label style="display:block;margin-top:6px">파일 붙이기 <span class="muted">(메일에만, 모두 합쳐 18MB 까지)</span><input id="rpF" type="file" multiple style="width:100%"></label>' : '<p class="muted" style="margin:6px 0 0">설정 · 백업의 메일 스크립트를 새 글로 바꾸면 Gmail 초안 불러오기와 파일 붙이기를 쓸 수 있어요.</p>'}` : ""}
     <div class="row" style="margin-top:6px">${L.email && LGM ? '<button class="btn sm pri" type="button" id="rpMail">메일로 보내기</button> ' : ""}<button class="btn sm" type="button" id="rpCopy">복사</button>${L.phone && LSMS ? ` <button class="btn sm pri" type="button" id="rpSend">문자로 보내기</button>` : ""} <span class="muted" id="rpMsg" role="status">${L.phone && !LSMS ? "문자 열쇠(네이버 SENS 또는 알리고)를 넣으면 문자로도 보낼 수 있어요." : ""}${L.email && !LGM ? " 설정 · 백업에서 '메일 문의 자동 등록'을 연결하면 여기서 메일로 바로 보낼 수 있어요." : ""}</span></div>${sent}</div>`;
 }
 document.addEventListener("click", async (e) => {
   if (e.target.id === "rpCopy") { try { await navigator.clipboard.writeText($("#rpT").value); e.target.textContent = "복사됨"; } catch { $("#rpT").select(); } return; }
   if (e.target.id === "rpMail" && cur) { const t = $("#rpT").value.trim(), s = $("#rpSubj").value.trim(), L = cur, say = (m) => { if (cur === L && $("#rpMsg")) $("#rpMsg").textContent = m; };
     const bl = (s + "\n" + t).match(/\[[^\]\n]*\/[^\]\n]*\]/); if (bl) return say(`아직 고르지 않은 빈칸이 있습니다: ${bl[0]} — 고쳐서 보내 주세요.`);
-    if (t.length < 5) return say("보낼 글을 적어 주세요."); if (!confirm(`${L.name || "손님"}님(${L.email})께 회사 Gmail 로 이 글을 보낼까요?\n\n${t.slice(0, 300)}${t.length > 300 ? "…" : ""}`)) return;
+    if (t.length < 5) return say("보낼 글을 적어 주세요."); const k = RPK[L.id], bad = k.files.find((f) => f.err);
+    if (bad) return say(`보낼 수 없는 파일이 있습니다: ${bad.name} (${bad.err}). '빼기'를 누른 뒤 보내 주세요.`); if (k.files.some((f) => !f.f)) return say("파일을 올리는 중입니다. 다 올라간 뒤 보내 주세요."); if (rpSize(k) > RP_MAX) return say("붙인 파일이 18MB 를 넘어 보낼 수 없습니다.");
+    const names = [...((k.draft && k.draft.files) || []), ...k.files].map((f) => f.name), io = leadIO(L), pre = Math.max(io.said, L.ansAt || 0), warn = (at) => `이미 답한 손님입니다 (${tKST(at)}). 그 뒤로 손님이 새로 보낸 말은 없습니다.\n\n한 번 더 보낼까요?`; let again = 0;
+    if (pre > io.in) { if (!confirm(warn(pre))) return; again = pre; }
+    if (!confirm(`${L.name || "손님"}님(${L.email})께 회사 Gmail 로 이 글을 보낼까요?${names.length ? `\n\n붙인 파일 ${names.length}개: ${names.join(", ")}` : ""}\n\n${t.slice(0, 300)}${t.length > 300 ? "…" : ""}`)) return;
     e.target.disabled = true; say("보내는 중…");
-    const j = await (await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: L.id, mail: { subject: s, body: t } }) })).json().catch(() => ({}));
-    if (!j.ok) { e.target.disabled = false; return say({ nolink: "Gmail 연결이 끊겨 있습니다. 설정 · 백업에서 다시 연결해 주세요.", email: "손님 이메일 주소를 확인해 주세요.", blank: "아직 고르지 않은 빈칸이 있습니다. 고쳐서 보내 주세요.", wait: "앞서 보낸 메일이 아직 나가는 중입니다. 잠시 뒤 다시 보내 주세요." }[j.error] || "보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); }
+    const put = async () => (await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: L.id, mail: { subject: s, body: t, again, files: k.files.map((f) => f.f), draft: k.draft ? { id: k.draft.id, mid: k.draft.mid } : undefined } }) })).json().catch(() => ({}));
+    let j = await put(); if (j.error === "again") { if (!confirm(warn(j.at))) { e.target.disabled = false; return say("보내지 않았습니다."); } again = j.at; j = await put(); }
+    if (!j.ok) { e.target.disabled = false; return say({ draft: "불러온 Gmail 초안이 그사이 바뀌었거나 없어졌습니다. '이 초안 쓰지 않기'를 누르거나 문의를 다시 열어 주세요.", file: "붙인 파일을 찾지 못했습니다. 빼고 다시 붙여 주세요.", big: "붙인 파일이 18MB 를 넘어 보낼 수 없습니다.", oldscript: "메일 스크립트가 옛 글이라 파일과 초안을 보낼 수 없습니다. 설정 · 백업에서 새 글로 바꿔 주세요.", nolink: "Gmail 연결이 끊겨 있습니다. 설정 · 백업에서 다시 연결해 주세요.", email: "손님 이메일 주소를 확인해 주세요.", blank: "아직 고르지 않은 빈칸이 있습니다. 고쳐서 보내 주세요.", wait: "앞서 보낸 메일이 아직 나가는 중입니다. 잠시 뒤 다시 보내 주세요." }[j.error] || "보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); }
     Object.assign(L, j.lead); say("보내기를 눌렀습니다. 1분 안에 나가고, 결과를 여기에 알려 드립니다."); const oid = L.mails[L.mails.length - 1].id;
     for (const ms of [45e3, 45e3, 90e3, 180e3]) { await new Promise((r) => setTimeout(r, ms)); const g = await fetch("/api/admin/leads", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})), n = (g.rows || []).find((l) => l.id === L.id), h = n && (n.mails || []).find((x) => x.id === oid);
-      if (h && h.st !== "wait") { Object.assign(L, { mails: n.mails, mail: n.mail }); drawInbox(); if (cur === L) $("#idAns").hidden = !needAns(L); say(h.st === "sent" ? "메일이 나갔습니다." : "나가지 않았습니다: " + (h.err || "")); if (h.st !== "sent") e.target.disabled = false; return; } }
+      if (h && h.st !== "wait") { Object.assign(L, { mails: n.mails, mail: n.mail, gd: n.gd }); if (h.st === "sent") { delete RPK[L.id]; rpKeep(L.id); } drawInbox(); if (cur === L) $("#idAns").hidden = !needAns(L); if (h.st === "sent" && cur === L && $("#rpNote")) { $("#rpNote").innerHTML = ""; $("#rpF")?.closest("label").remove(); } say(h.st === "sent" ? "메일이 나갔습니다." : "나가지 않았습니다: " + (h.err || "")); if (h.st !== "sent") e.target.disabled = false; return; } }
     return say("아직 나가지 않았습니다. 설정 · 백업에서 Gmail 연결을 확인해 주세요."); }
   if (e.target.id !== "rpSend" || !cur) return; const t = $("#rpT").value.trim(); if (t.length < 5) return;
   if (!confirm(`${cur.name || "손님"}님(${cur.phone})께 이 글을 문자로 보낼까요?`)) return; e.target.disabled = true; $("#rpMsg").textContent = "보내는 중…";
@@ -2138,10 +2191,13 @@ const rvAsk = (l) => ["shipped", "done"].includes(l.status) && !!l.qdoc && leadC
 const reviewDraft = (l) => `안녕하세요, 유어팀입니다. ${l.name ? l.name + "님, " : ""}맡겨 주신 3D프린팅 결과물은 잘 받으셨나요?\n\n쓰시면서 불편한 점이 있으면 편하게 말씀해 주세요. 괜찮으셨다면 짧은 후기를 부탁드려도 될까요? 1분이면 되고, 사진은 선택입니다.\n\n후기 남기기: https://ur-team.com/order/${l.q && l.q.no ? "?no=" + l.q.no : ""}#review\n${l.q && l.q.no ? `견적 번호 ${l.q.no} 와 연락처` : "견적 번호와 연락처"} 뒷자리 4자리로 들어가실 수 있어요.\n\n${KTAIL}`;
 const lateDraft = (l) => (chase(l) ? quoteDraft(l) : rvAsk(l) ? reviewDraft(l) : "");
 async function quoteLoad(l) { // 견적서 상태를 받아 맨 위 문장과 초안을 새로 그린다 (고치던 글은 지킨다)
-  const was = $("#rpT") ? $("#rpT").value : "", first = lateDraft(l);
+  const was = $("#rpT") ? $("#rpT").value : "", first = lateDraft(l), k0 = RPK[l.id];
   const j = await fetch("/api/admin/leads?q=" + encodeURIComponent(l.id), { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
-  if (!j.q) return; l.q = j.q; if (cur !== l) return; sayBox();
-  const t = $("#rpT"); if (t && first && t.value === first && was === first) t.value = lateDraft(l) || l.draft.t;
+  if ("mails" in j || "mail" in j) Object.assign(l, { mail: j.mail, mails: j.mails }); if (l.email && LGM2 && !j.error) { l.gd = j.gd; l.gdAt = Date.now(); const k = RPK[l.id]; // 그사이 새로 쓴 Gmail 초안: 고치지 않은 칸에만 넣고, 고치던 글은 지킨다
+    if (k && k === k0 && !k.touched && !k.files.length && !k.off && (j.gd && j.gd.id ? !k.draft || k.draft.mid !== j.gd.mid : k.draft)) { const g = j.gd && j.gd.id ? j.gd : null; Object.assign(k, { t: g ? g.t : k.auto, s: (g && g.s) || k.subj, draft: g }); if (cur === l) rpFill(k); }
+    if (cur === l) { rpNoteDraw(); $("#idAns").hidden = !needAns(l); } }
+  if (!j.q) return; l.q = j.q; if (cur !== l) return; sayBox(); if (k0 && (k0.draft || k0.touched)) return;
+  const t = $("#rpT"); if (t && first && t.value === first && was === first) { t.value = lateDraft(l) || l.draft.t; if (k0) k0.t = k0.auto = t.value; }
 }
 function sayBox() { // 문의 상세 맨 위 한 문장 (저장하면 다시 그린다)
   const l = cur, S = leadSay(l), el = $("#idSay"); if (!el) return; if (!S) { el.innerHTML = ""; return; }
@@ -2188,7 +2244,7 @@ function openLead(id) {
   const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xKrw").value = x.krw || ""; $("#xV").value = x.v || ""; $("#xDom").checked = !!x.dom; $("#xEv").value = x.ev || "tax_invoice"; xDomUI(); $("#xDuty").value = x.duty || ""; $("#xCvat").value = x.cvat || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; $("#xJst").textContent = x.jst ? `자동 추적: ${x.jst}${x.jstAt ? " · " + new Date(x.jstAt).toLocaleDateString("ko-KR") : ""}${x.auto ? " · 금액은 JLC 실제 값" : ""}` : (x.no ? "JLC 번호를 넣으면 몇 시간 안에 금액 · 진행 · 국제 송장이 저절로 채워져요" : ""); xCalc();
   { const q = cur.status === "quoted";
     $("#idFollow").hidden = !q; $("#idAns").hidden = !needAns(cur);
-    $("#idBody").insertAdjacentHTML("afterbegin", '<div id="idSay"></div>'); sayBox(); if (cur.qdoc) quoteLoad(cur); }
+    $("#idBody").insertAdjacentHTML("afterbegin", '<div id="idSay"></div>'); sayBox(); if (cur.qdoc || (cur.email && LGM2)) quoteLoad(cur); }
   $("#idet").scrollTop = 0;
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });

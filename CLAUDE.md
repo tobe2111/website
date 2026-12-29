@@ -473,4 +473,8 @@ node --experimental-sqlite cloudflare/scripts/a11y.mjs        # 접근성 실측
   무엇을 문의로 볼지는 서버 `MAIL_RULES`(고치면 스크립트를 다시 붙여넣지 않아도 됨), 못 알아본 것은 Gmail 라벨 '문의'. 메일로 답장 · 손님 재답장은 `lead.mail.out · in` 에 반영. 스팸함의 formsubmit.co 메일은 받은편지함으로 꺼냄.
   '답장 필요' = `needAns`(마지막 손님 말 ≥ 마지막 우리 답, `leadIO`) — 서버 · 관리자 화면 두 곳에 같은 식. `unansAlert` 가 24시간 · 3일 · 7일에 사장님 알림(2시간마다 `/api/shop/track`, 8~22시, KV `alert:unans`). 카톡 · 전화로 답했으면 '답장했어요'(`ansAt`).
   KV 앞머리 `lead:` 에 설정값을 넣으면 문의 목록에 섞인다(`lead:kakao` 는 `listJson` 이 거름) — 새 설정은 다른 앞머리로. 시험: `node --test ur-team-site/tools/lead-mail.test.mjs`.
-  **문의함에서 메일 보내기**(사장님 12-22): `PUT /api/admin/leads {id, mail:{subject, body}}` → `leadMailQueue` 가 KV `mailead:o:<번호>` 에 넣고, 같은 스크립트의 `outbox`(1분마다)가 회사 Gmail 로 보낸 뒤 결과를 `lead.mails` 에 남긴다. 사람이 누른 것만 나간다. 두 번 발송 막기는 스크립트의 `s:<번호>` 표시, 하루 넘게 못 보낸 글은 실패 처리, `[별도/포함]` 같은 빈칸이 남으면 막음. 첨부 파일은 아직 못 보냄.
+  **문의함에서 메일 보내기**(사장님 12-22): `PUT /api/admin/leads {id, mail:{subject, body}}` → `leadMailQueue` 가 KV `mailead:o:<번호>` 에 넣고, 같은 스크립트의 `outbox`(1분마다)가 회사 Gmail 로 보낸 뒤 결과를 `lead.mails` 에 남긴다. 사람이 누른 것만 나간다. 두 번 발송 막기는 스크립트의 `s:<번호>` 표시, 하루 넘게 못 보낸 글은 실패 처리, `[별도/포함]` 같은 빈칸이 남으면 막음.
+  **2026-12-29 메일 2판**(사장님 5가지): 스크립트 `VER` = 서버 `MAIL_V`(다르면 관리자에 '새 스크립트' 안내, 붙여넣고 저장만 하면 됨 · setup 다시 안 함 · 열쇠 그대로).
+  ① Gmail 초안 → 답장 칸(`mailDrafts` · `mailDraftOf`, KV `mailead:drafts`): 같은 대화 또는 받는 주소의 문의가 딱 하나일 때만, 참조 · 여러 개 · 답장보다 옛 초안은 안내만. 고치던 글은 덮어쓰지 않고 새로 고침 뒤에도 남음(화면 `RPK`, 이 기기 localStorage `ur-rp:`), 보내기는 고친 글 기준. 문의가 아닌 초안의 글은 서버로 보내지 않음.
+  ② 보낸 메일이 Gmail 에 보일 때만 그 초안 하나를 지움(`clean_`), 바뀌었거나 확인 못 하면 남김. ③ 거르기 `MAIL_RULES` 의 keep · ask · need · bill · tax · pitch(영업은 두 가지 이상 겹칠 때만) → 라벨 '문의-걸러짐' + 설정 카드 '거른 메일'(KV `mailead:drop`) '되살리기'.
+  ④ 이미 답한 손님은 `error:"again"` → 그 답의 때(`again`)를 다시 보내야 나감, 보내기 직전 스크립트가 Gmail 보낸 메일도 확인(`answered_`). ⑤ 파일 `/api/admin/leadmailfile` → KV `mailead:f:` 이틀, 합계 18MB(Gmail 25MB 한도), 실행 파일은 막음, 하나라도 빠지면 보내지 않음.
