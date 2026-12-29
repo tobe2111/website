@@ -77,7 +77,7 @@ export function brandLogo(assoc, { wide = false, cls = "", w = 0, h = 0, lazy = 
   return "";
 }
 
-export function layout({ title, assoc, base = "", user = null, body, activeNav = "", description = "", scripts = "", csrf = "", ogImage = "", preloadImage = "", jsonLd = null, product = null, console: consoleKind = "", noIndex = false, authScreen = false, head = "" }) {
+export function layout({ title, assoc, base = "", user = null, body, activeNav = "", description = "", scripts = "", csrf = "", ogImage = "", preloadImage = "", jsonLd = null, product = null, console: consoleKind = "", noIndex = false, authScreen = false, head = "", classic = false }) {
   // 업무 화면(콘솔)에는 손님용 메뉴를 걸지 않는다.
   //
   // 예전에는 관리자 화면 맨 위에 공개 홈 메뉴(소개·가입 점포·점포 지도·게시판·투표)가,
@@ -86,6 +86,8 @@ export function layout({ title, assoc, base = "", user = null, body, activeNav =
   // 업무용 콘솔에 회사 소개 푸터를 다는 서비스는 없다.
   const workScreen = isConsole(body);
   // 운영사 콘솔은 이미 자기 머리글을 갖고 있다, 거기까지 바꾸지 않는다.
+  // classic: 메타 앱 검수 영상을 찍는 화면 하나만 예전 모습 그대로 둔다(metaPages.js 캠페인).
+  const nx = consoleKind === "super" && !classic;
   const nav = consoleKind === "super" ? superNav()
     : workScreen ? consoleNav(assoc, base, user)
     : assoc ? navHtml(base, user, activeNav, assoc.kind, assoc.preset)
@@ -138,7 +140,7 @@ ${ogImgAbs ? `<meta property="og:image" content="${esc(ogImgAbs)}" />` : ""}
   // (`:has()` 를 쓰지 않는 이유는 위 sticky 와 같다, 파이어폭스 ESR 에서 안 돈다.)
   const isAuth = /<div class="auth-card"/.test(String(body));
   const bodyClass = [bnav ? "has-bnav" : "", isDone ? "is-done" : "", workScreen ? "is-console" : "",
-    sticky ? "has-sticky" : "", isAuth ? "is-auth" : ""].filter(Boolean).join(" ");
+    sticky ? "has-sticky" : "", isAuth ? "is-auth" : "", nx ? "nx" : ""].filter(Boolean).join(" ");
   // 모든 POST 폼에 CSRF 히든 필드 주입, 본문뿐 아니라 **머리말·바닥글까지** 포함한 문서 전체에.
   // 예전에는 본문(body)에만 넣었는데, 로그아웃 단추는 머리말 안에서 따로 만들어지는 폼이라
   // 토큰이 붙지 않았다. 그래서 로그아웃을 누르면 어느 화면에서든 '403 잘못된 요청(CSRF)' 이 떴다.
@@ -157,7 +159,7 @@ ${noIndex ? '<meta name="robots" content="noindex, nofollow" />' : ""}
 ${preloadImage ? `<link rel="preload" as="image" fetchpriority="high" href="${esc(preloadImage)}" />` : ""}
 <style>:root{--brand:${brandColor};--on-brand:${onBrand};--brand-text:${brandText}}</style>
 ${head /* 화면 전용 스타일시트 등, 부르는 쪽이 만든 고정 문자열만 넘긴다 */}
-${consoleKind === "super" ? `<link rel="stylesheet" href="${assetUrl("/css/admin.css")}" />` /* 유어팀 어드민 한 벌 디자인, 화면 전용 스타일 뒤에 */ : ""}
+${consoleKind === "super" ? `<link rel="stylesheet" href="${assetUrl("/css/admin.css")}" />` /* 유어팀 어드민 한 벌 디자인, 화면 전용 스타일 뒤에 */ : ""}${nx ? `<link rel="stylesheet" href="${assetUrl("/css/console.css")}" />` : ""}
 ${assoc && assoc.naver_verification ? `<meta name="naver-site-verification" content="${esc(assoc.naver_verification)}" />` : ""}
 ${assoc && assoc.google_verification ? `<meta name="google-site-verification" content="${esc(assoc.google_verification)}" />` : ""}
 ${gaId ? `<link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
@@ -203,7 +205,7 @@ ${workScreen ? "" : `<footer class="site-footer"><div class="container">
   // 전화번호 칸이 있는 화면에서만 싣는다, 없는 화면에 받게 하지 않는다.
   // 칸이 열다섯 군데에 흩어져 있어 화면마다 손으로 붙이면 반드시 빠뜨린다.
   /type="tel"/.test(body) ? `<script src="${assetUrl("/js/phone.js")}" defer></script>` : ""
-}${scripts}
+}${nx ? `<script src="${assetUrl("/js/console.js")}" defer></script>` : ""}${scripts}
 </body></html>`;
   return csrf
     ? page.replace(/(<form\b[^>]*\bmethod\s*=\s*["']post["'][^>]*>)/gi, `$1<input type="hidden" name="_csrf" value="${csrf}">`)

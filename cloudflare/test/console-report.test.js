@@ -1,0 +1,70 @@
+// 새 콘솔 틀과 고객 보고서 첫 장(한 쪽 요약)이 실제 화면에 실리는지, 바꾸지 않기로 한 화면은 그대로인지
+// 실행: node --experimental-sqlite --test cloudflare/test/console-report.test.js
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import worker from "../src/index.js";
+import { makeEnv } from "./shim.js";
+import * as D from "../src/db.js";
+import * as A from "../src/ads.js";
+import * as M from "../src/metaAds.js";
+import { hashPassword } from "../src/crypto.js";
+
+const BASE = "http://localhost";
+let env, jar;
+const f = (p, init = {}) => worker.fetch(new Request(BASE + p, { redirect: "manual", ...init }), env, { waitUntil() {}, passThroughOnException() {} });
+const jarOf = (r) => (r.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
+const csrfIn = (h) => (/name="_csrf" value="([^"]+)"/.exec(h) || [])[1];
+const page = async (p) => (await f(p, { headers: { cookie: jar } })).text();
+const src = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+
+before(async () => {
+  env = makeEnv();
+  const pw = await hashPassword("pass1234");
+  await D.createUser(env.DB, { email: "super@p.kr", passwordHash: pw.hash, salt: pw.salt, name: "운영자", role: "SUPERADMIN", associationId: null });
+  const g = await f("/login"), seed = jarOf(g);
+  const r = await f("/login", { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(await g.text()), email: "super@p.kr", password: "pass1234" }) });
+  jar = [seed, jarOf(r)].filter(Boolean).join("; ");
+  await A.syncClients(env.DB, [{ id: "3131", name: "가나 꽃집" }]);
+  await M.saveAccount(env.DB, M.normalizeAccount((k) => ({ account_id: "7654321", name: "가나 꽃집", margin: "30", managed: "1" })[k]).value);
+});
+
+test("콘솔 화면은 모두 새 틀을 쓰고, 메타 캠페인 만들기 화면만 예전 모습을 지킨다", async () => {
+  for (const p of ["/super", "/super/channels", "/super/ads", "/super/gads", "/super/meta", "/super/track", "/super/powerlink"]) {
+    const h = await page(p);
+    assert.match(h, /css\/console\.css/, p); assert.match(h, /js\/console\.js/, p); assert.match(h, /<body[^>]*class="[^"]*\bnx\b/, p);
+  }
+  const old = await page("/super/meta/7654321/campaigns");
+  assert.match(old, /Meta Ads/);
+  assert.doesNotMatch(old, /console\.css|console\.js/);
+});
+
+test("빠른 찾기 목록은 운영사만 받고, 열쇠 값은 싣지 않는다", async () => {
+  assert.notEqual((await f("/super/find")).status, 200);
+  const r = await f("/super/find", { headers: { cookie: jar } });
+  assert.equal(r.status, 200);
+  const t = await r.text();
+  assert.match(t, /가나 꽃집/);
+  assert.doesNotMatch(t, /key_|SECRET|TOKEN/);
+});
+
+test("고객 보고서와 예시에는 종이 모양과 한 쪽 요약이 실리고, 소개 화면에는 실리지 않는다", async () => {
+  const h = await (await f("/ads/demo")).text();
+  assert.match(h, /css\/report\.css/);
+  assert.ok(h.indexOf("/js/ads-report.js") < h.indexOf("/js/ads-brief.js"), "자세한 보고서가 먼저 그려져야 요약이 얹힌다");
+  assert.doesNotMatch(await (await f("/ads")).text(), /report\.css|ads-brief/);
+});
+
+test("예시 보고서의 날짜별 숫자는 28일 합계와 맞는다", async () => {
+  const { DEMO_REPORT, demoDaily } = await import("../src/adsDemo.js");
+  const d = demoDaily(DEMO_REPORT.totals, DEMO_REPORT.period.until);
+  assert.equal(d.length, 56); assert.equal(d[55].date, DEMO_REPORT.period.until); assert.equal(d[28].date, DEMO_REPORT.period.since);
+  for (const k of ["cost", "sales", "clk", "conv"]) assert.ok(Math.abs(d.slice(28).reduce((s, x) => s + x[k], 0) - DEMO_REPORT.totals[k]) < 30, k);
+});
+
+test("한 쪽 요약도 자세한 보고서와 같은 때에만 이익을 말한다", () => {
+  const brief = src("../public/js/ads-brief.js"), full = src("../public/js/ads-report.js");
+  assert.match(brief, /R\.mode === "profit" && !!S\.marginConfirmed && n\(ST\.margin\) === n\(S\.margin\)/);
+  for (const k of ["fewConv", "noBaseline", "noValue"]) { assert.ok(brief.includes(`${k}: 1`), k); assert.ok(full.includes(`${k}: "`), k); }
+});

@@ -1,0 +1,283 @@
+/* 운영사 콘솔 새 모습 (2026-12-30, 대표님이 고른 '대담하게')
+   app.css · ads.css · chat.css · admin.css 뒤에 붙는다. body.nx 에서만 듣는다.
+   메타 캠페인 화면은 검수 영상을 찍는 동안 예전 모습이라 nx 가 붙지 않는다(render.js classic). */
+.nx[data-console]{
+  --a-bg:#eaeff8;--a-card:#fff;--a-line:#dfe5ef;--a-line-2:#eef1f6;--a-ink:#161c2a;--a-sub:#525d70;
+  --a-accent:#1f5fe0;--a-accent-bg:#eaf1ff;--a-danger:#c22f28;--a-danger-bg:#fdecea;--a-warn:#8a5200;--a-warn-bg:#fff3d9;
+  --a-ok:#0a7a4c;--a-ok-bg:#e6f6ee;--a-r:20px;--nx-navy:#0f1a33;--nx-n:#1f8a66;--nx-g:#d99a1e;--nx-m:#4f7fe0;
+  font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:break-word
+}
+.nx[data-console] :focus-visible{outline:2px solid var(--a-accent);outline-offset:2px}
+
+/* 왼쪽 메뉴 */
+.nx[data-console] .console-side .nx-logo{display:block;padding:0 10px 16px;min-height:0;background:none;color:#fff;font:800 22px/1.1 "Nanum Myeongjo",AppleMyungjo,Batang,serif;letter-spacing:-.02em}
+.nx[data-console] .console-side .nx-logo:hover,.nx[data-console] .console-side .nx-logo.on{background:none;color:#fff}
+.nx-find{display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 10px;margin:0 0 10px;border:1px solid #2f3f63;border-radius:12px;background:none;color:#a9b7d2;font:inherit;font-size:13.5px;cursor:pointer}
+.nx-find[hidden]{display:none}
+.nx-find:hover{border-color:#5a72a8;color:#fff}
+.nx-find kbd{margin-left:auto;min-width:20px;height:20px;border:1px solid #3b4c73;border-radius:5px;font:600 11.5px/18px inherit;text-align:center}
+.nx-main{display:flex;flex-direction:column;gap:2px}
+.nx-more{display:flex;flex-direction:column;gap:0;margin-top:12px;padding-top:10px;border-top:1px solid #26365a}
+.nx-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin-top:14px;padding-top:10px;border-top:1px solid #26365a}
+.nx-foot form{margin:0}
+.nx-out{min-height:32px;padding:4px 10px;border:0;background:none;color:#8fa0c2;font:inherit;font-size:12.5px;cursor:pointer}
+.nx-out:hover{color:#fff}
+
+@media (min-width:861px){
+  .nx[data-console]{--header-h:0px}
+  .nx[data-console] .site-header{display:none}
+  .nx[data-console] .dash.dash-shell{min-height:100dvh}
+  .nx[data-console] .dash.dash-shell > .container{grid-template-columns:212px minmax(0,1fr);min-height:100dvh;background:linear-gradient(90deg,var(--nx-navy) 0,var(--nx-navy) 212px,var(--a-bg) 212px)}
+  .nx[data-console] .dash-shell .console-side{top:0;height:100dvh;max-height:none;padding:22px 12px 14px;background:var(--nx-navy);border:0;scrollbar-width:thin;scrollbar-color:#33466f transparent}
+  .nx[data-console] .dash-shell .console-side nav{min-height:100%}
+  .nx[data-console] .dash-shell .console-side a{min-height:33px;padding:5px 10px;border-radius:10px;color:#b4c0d8;font-size:13.5px;font-weight:500}
+  .nx[data-console] .dash-shell .console-side a:hover{background:#1a2848;color:#fff}
+  .nx[data-console] .dash-shell .console-side .nx-main a{min-height:42px;padding:8px 12px;border-radius:12px;font-size:14.5px}
+  .nx[data-console] .dash-shell .console-side a svg{width:20px;height:20px;color:inherit}
+  .nx[data-console] .dash-shell .console-side .nx-more a.on,
+  .nx[data-console] .dash-shell .console-side .nx-more a[aria-current]{background:#1a2848;color:#fff;box-shadow:none;font-weight:700}
+  .nx[data-console] .dash-shell .console-side .nx-main a.on,
+  .nx[data-console] .dash-shell .console-side .nx-main a[aria-current]{background:var(--a-accent);color:#fff;box-shadow:none;font-weight:700}
+  .nx[data-console] .dash-shell .console-side .side-label{margin:2px 10px 4px;color:#8595b5;font-size:12px;font-weight:600;letter-spacing:0}
+  .nx[data-console] .dash-shell .console-side .side-sep{margin:10px 0;background:#26365a}
+  .nx[data-console] .dash-shell .console-side .side-ext{color:#8fa0c2;font-size:12.5px;margin:0}
+  .nx[data-console] .dash-shell .console-side .side-badge{min-width:20px;padding:4px 6px;border-radius:10px;background:#d9433b;color:#fff;text-align:center}
+  .nx[data-console] .dash-shell .console-side .nx-foot{margin-top:auto}
+  .nx[data-console] .dash-shell .console-side .nx-foot a{padding:4px 10px;min-height:32px;font-size:12.5px;gap:7px}
+  .nx[data-console] .dash-shell .console-side .nx-foot a:first-child{width:100%;color:#fff;font-size:13px}
+  .nx[data-console] .dash-shell > .container > .dash-head{padding:24px 28px 0;margin:0}
+  .nx[data-console] .dash-shell > .container > .flash{margin:14px 28px 0}
+  .nx[data-console] .dash-shell .console-main{display:block;min-height:0;padding:22px 28px 40px;max-width:1500px}
+  .nx[data-console] .dash-shell .console-main > .sgroup.on{display:block}
+}
+
+/* 제목 줄 */
+.nx[data-console] .dash-title,.nx[data-console] .dash-shell .dash-title{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.3}
+.nx[data-console] .dash-sub,.nx[data-console] .dash-shell .dash-sub{font-size:14px;color:var(--a-sub)}
+.nx-hd{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;margin:0 0 14px}
+.nx-hd h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.03em}
+.nx-hd p{margin:0;color:var(--a-sub);font-size:14px}
+.nx-hd .btn{margin-left:auto;align-self:center}
+
+/* 판 · 숫자 · 표 */
+.nx[data-console] .panel,.nx[data-console] .ads .ads-panel,.nx[data-console] .ads .ads-client{border:0;border-radius:20px;box-shadow:none;padding:19px 22px;margin:0 0 14px}
+.nx[data-console] .panel .panel{padding:14px 16px;border-radius:14px;background:#f5f7fb}
+.nx[data-console] .panel-accent{padding-left:22px}
+.nx[data-console] .panel-title{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:16.5px;margin-bottom:10px}
+.nx[data-console] .panel-warn{box-shadow:inset 4px 0 0 #e0a32b}
+.nx[data-console] .kpi-grid,.nx[data-console] .ads-kpis{gap:14px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.nx[data-console] .kpi,.nx[data-console] .ads-kpi,.nx[data-console] .ads-kpi:nth-child(n){border:0;border-radius:20px;padding:17px 20px}
+.nx[data-console] .panel .kpi,.nx[data-console] .panel .ads-kpi,.nx[data-console] .panel .stat-card{background:#f3f6fb;border:0;border-radius:14px;padding:13px 16px}
+.nx[data-console] .stat-cards{gap:14px;border:0}
+.nx[data-console] .stat-card{background:#fff;border:0;border-radius:20px;padding:17px 20px;box-shadow:none}
+.nx[data-console] .kpi-v,.nx[data-console] .ads-kpi-v{font-size:27px;letter-spacing:-.035em}
+.nx[data-console] .panel .kpi-v,.nx[data-console] .panel .ads-kpi-v,.nx[data-console] .panel .stat-card .stat-num{font-size:22px}
+.nx[data-console] thead th{background:none;color:#667085;font-weight:500;border-bottom:1px solid var(--a-line)}
+.nx[data-console] tbody td,.nx[data-console] tbody th{border-bottom:1px solid #f0f2f6}
+.nx[data-console] tbody tr:last-child td,.nx[data-console] tbody tr:last-child th{border-bottom:0}
+.nx[data-console] tbody tr:hover td{background:#f6f8fc}
+.nx[data-console] .flash,.nx[data-console] .ads-alert{border:0;border-radius:14px;background:var(--a-accent-bg);padding:12px 16px}
+.nx[data-console] .flash-ok{background:var(--a-ok-bg)}
+.nx[data-console] .flash-err,.nx[data-console] .ads-alert{background:var(--a-danger-bg)}
+.nx[data-console] .flash-warn{background:var(--a-warn-bg);color:#5e3b00}
+.nx[data-console] .badge{border-radius:11px;padding:2px 9px;font-size:12px}
+.nx[data-console] .honest-line{font-size:12.5px;color:#5b6579}
+
+/* 단추 · 입력칸 */
+.nx[data-console] .console-main .btn,.nx[data-console] .dash-head .btn{border-radius:12px;font-weight:600}
+.nx[data-console] .console-main .btn-xs{border-radius:10px}
+.nx[data-console] .console-main .btn-ghost,.nx[data-console] .dash-head .btn-ghost{border-color:#d3d9e3}
+.nx[data-console] .console-main input:not([type=checkbox]):not([type=radio]):not([type=color]),
+.nx[data-console] .console-main select,.nx[data-console] .console-main textarea{border-color:#cbd3e0;border-radius:12px}
+.nx-tag{display:inline-block;flex:none;height:22px;padding:0 9px;border-radius:11px;background:#edf0f5;color:var(--a-sub);font-size:12px;font-weight:600;line-height:22px;white-space:nowrap}
+.nx-tag.is-ok{background:var(--a-ok-bg);color:var(--a-ok)}
+.nx-tag.is-warn{background:var(--a-warn-bg);color:var(--a-warn)}
+.nx-tag.is-bad{background:var(--a-danger-bg);color:var(--a-danger)}
+.nx-sub{margin:0;color:var(--a-sub);font-size:14px}
+.nx-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:46px;padding:0 22px;border-radius:14px;background:var(--a-accent);color:#fff;font-size:15px;font-weight:700;text-decoration:none;white-space:nowrap}
+.nx-btn.is-white{background:#fff;color:var(--a-accent)}
+.nx-btn.is-white:hover{background:#eaf1ff}
+
+/* 오늘 */
+.nx-now{display:flex;align-items:center;gap:20px;margin:0 0 14px;padding:26px 28px 26px 30px;border-radius:20px;background:var(--a-accent);color:#fff}
+.nx-now-tx{flex:1 1 0;min-width:0}
+.nx-now small{display:block;color:#dbe7ff;font-size:13.5px;font-weight:700}
+.nx-now h2{margin:2px 0 0;color:#fff;font-size:30px;font-weight:700;letter-spacing:-.035em;line-height:1.3}
+.nx-now p{margin:4px 0 0;color:#e4edff;font-size:15px;line-height:1.55}
+.nx-now.is-calm{background:var(--a-ok)}
+.nx-now.is-calm small,.nx-now.is-calm p{color:#e0f7ec}
+.nx-now.is-calm .nx-btn{color:var(--a-ok)}
+.nx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 14px}
+.nx-kpi{padding:18px 22px;border-radius:20px;background:#fff}
+.nx-kpi dt{color:var(--a-sub);font-size:13.5px}
+.nx-kpi dd{margin:2px 0 0;font-size:28px;font-weight:700;letter-spacing:-.035em;line-height:1.3;white-space:nowrap}
+.nx-kpi dd.nx-kpi-s{font-size:13px;font-weight:400;letter-spacing:0;color:#667085;white-space:normal}
+.nx-kpi.is-dark{background:var(--nx-navy);color:#fff}
+.nx-kpi.is-dark dt,.nx-kpi.is-dark dd.nx-kpi-s{color:#a9b7d2}
+.nx-kpi.is-dark dd{color:#7be3b5}
+.nx-g21{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px;align-items:stretch;margin:0 0 14px}
+.nx[data-console] .nx-g21 .panel{margin:0}
+.nx-lk{margin-left:auto;color:var(--a-accent);font-size:13px;font-weight:600;text-decoration:none}
+.nx-lk:hover{text-decoration:underline}
+.nx-cnt{color:var(--a-accent)}
+.nx-ch{position:relative;margin:8px 0 0 46px}
+.nx-gl{position:absolute;left:0;right:0;height:1px;background:#e9edf4}
+.nx-gl em{position:absolute;left:-46px;top:-9px;width:40px;text-align:right;font-style:normal;font-size:11.5px;line-height:18px;color:#667085;white-space:nowrap}
+.nx-cols{position:absolute;top:0;right:0;bottom:0;left:0;display:flex}
+.nx-cols>div{position:relative;flex:1 1 0;height:100%}
+.nx-cols>div:hover{background:rgba(31,95,224,.08)}
+.nx-cols i{position:absolute;left:12%;right:12%;display:block}
+.nx-cols i:last-child{border-radius:4px 4px 0 0}
+.nx-s-n{background:var(--nx-n)}.nx-s-g{background:var(--nx-g)}.nx-s-m{background:var(--nx-m)}
+.nx-ax{display:flex;justify-content:space-between;margin:6px 0 0 46px;color:#667085;font-size:12px}
+.nx-leg{display:flex;gap:14px;margin:8px 0 0 46px;color:var(--a-sub);font-size:13px}
+.nx-leg span{display:flex;align-items:center;gap:6px}
+.nx-leg i{width:9px;height:9px;border-radius:3px}
+.nx[data-console] .super-todo{display:block;margin:0 -8px}
+.nx[data-console] .super-todo-item,.nx[data-console] .super-todo-item+.super-todo-item{display:flex;align-items:center;gap:11px;min-height:46px;padding:6px 8px;border:0;border-radius:12px;background:none;font-size:14.5px;font-weight:600}
+.nx[data-console] .super-todo-item:hover{background:#f3f6fb}
+.nx[data-console] .super-todo-item b{flex:none;min-width:32px;height:32px;padding:0 6px;border-radius:11px;background:var(--a-warn-bg);color:var(--a-warn);font-size:15px;line-height:32px;text-align:center}
+.nx[data-console] .super-todo-item::after{content:"";width:7px;height:7px;margin:0 4px 0 auto;border:solid #98a2b3;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.nx-auto{margin-top:10px;padding-top:12px;border-top:1px solid var(--a-line);font-size:13px;color:var(--a-sub)}
+.nx-auto b{display:block;margin-bottom:4px;color:#667085;font-weight:600}
+.nx-auto div{display:flex;align-items:center;gap:7px;min-height:26px}
+.nx-auto svg{flex:none;color:var(--a-ok)}
+.nx-auto time{margin-left:auto;color:#667085}
+.nx-tb{width:100%;border-collapse:collapse}
+.nx[data-console] .nx-tb th{padding:0 8px 8px;font-size:12.5px;text-align:right;white-space:nowrap}
+.nx[data-console] .nx-tb td{height:44px;padding:5px 8px;font-size:14px;text-align:right}
+.nx[data-console] .nx-tb th:first-child,.nx[data-console] .nx-tb td:first-child,.nx[data-console] .nx-tb .l{text-align:left}
+.nx-tb td a{white-space:nowrap;color:var(--a-ink);font-weight:600;text-decoration:none}
+.nx-tb td a:hover{color:var(--a-accent);text-decoration:underline}
+.nx-tb .n{font-weight:700;white-space:nowrap}
+.nx-tb .n.nx-sub{font-weight:400}
+.nx-tb .is-plus{color:var(--a-ok)}.nx-tb .is-minus{color:var(--a-danger)}
+.nx-conn{margin:0 -8px;padding:0;list-style:none}
+.nx-conn a{display:flex;align-items:center;gap:11px;padding:8px;border-radius:12px;color:inherit;text-decoration:none}
+.nx-conn a:hover{background:#f3f6fb}
+.nx-conn a>span:nth-child(2){flex:1 1 0;min-width:0}
+.nx-conn b{display:block;font-size:14px;font-weight:600}
+.nx-conn small{display:block;overflow:hidden;color:var(--a-sub);font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.nx-mk{display:block;flex:none;width:32px;height:32px;border-radius:11px;background:#161c2a;color:#fff;font-size:14px;font-weight:700;line-height:32px;text-align:center}
+.nx-mk-N{background:#0a7d47}.nx-mk-G{background:#e9a21b;color:#3a2700}.nx-mk-M{background:#2a6fe0}.nx-mk-K{background:#ffe14a;color:#3a2d00}.nx-mk-T{background:#0b3fb3}.nx-mk-A{background:#7a4bc2}
+
+/* 키와 연결 */
+.nx-keys{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px;align-items:start}
+.nx-keylist{position:sticky;top:14px;margin:0;padding:10px;list-style:none;border-radius:20px;background:#fff}
+.nx-keylist a{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 8px;border-radius:12px;color:inherit;font-size:14px;text-decoration:none}
+.nx-keylist a:hover{background:#f3f6fb}
+.nx-keylist a.on{background:var(--a-accent-bg)}
+.nx-keylist b{flex:1 1 0;font-weight:600}
+.nx-keylist .nx-mk{width:28px;height:28px;border-radius:9px;font-size:13px;line-height:28px}
+.nx-keys.is-one .nx-key{display:none}
+.nx-keys.is-one .nx-key.on{display:block}
+.nx[data-console] .panel.nx-key{padding:0;overflow:hidden}
+.nx-key-h{display:flex;align-items:center;gap:12px;margin:0;padding:16px 22px;border-bottom:1px solid var(--a-line);font-size:16.5px}
+.nx-key-h>span:nth-child(2){flex:1 1 0;min-width:0}
+.nx-key-h b{display:block;font-weight:700}
+.nx-key-h small{display:block;color:var(--a-sub);font-size:13.5px;font-weight:400}
+.nx-key-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.nx-key-b h3{margin:0 0 10px;font-size:14px;font-weight:700}
+.nx-how{padding:20px 22px 24px;background:#f5f7fb}
+.nx-how ol{margin:0 0 14px;padding:0;list-style:none;counter-reset:s}
+.nx-how li{position:relative;padding:5px 0 9px 32px;font-size:14.5px;line-height:1.55;counter-increment:s}
+.nx-how li::before{content:counter(s);position:absolute;left:0;top:5px;width:22px;height:22px;border-radius:11px;background:var(--a-accent);color:#fff;font-size:12.5px;font-weight:700;line-height:22px;text-align:center}
+.nx-shape{margin-top:18px}
+.nx-shape p{margin:0 0 6px;font-size:13px;color:var(--a-sub)}
+.nx-shape div{margin-top:6px;padding:8px 12px;border:1px solid var(--a-line);border-radius:12px;background:#fff}
+.nx-shape small{display:block;font-size:12.5px;color:var(--a-sub)}
+.nx-shape code{padding:0;background:none;color:#667085;font-size:13px}
+.nx-shape .is-on{border:2px solid var(--a-accent);background:#f2f6ff}
+.nx-shape .is-on b{color:var(--a-accent)}
+.nx[data-console] .nx-key .key-form{display:block;padding:20px 22px 24px;margin:0}
+.nx-fd{margin-bottom:16px}
+.nx-fd label{display:inline-block;margin:0 6px 5px 0;font-size:14px;font-weight:600}
+.nx[data-console] .nx-fd input[type=text]{display:block;width:100%;min-height:46px;padding:0 14px;font-size:14.5px}
+.nx[data-console] .nx-fd input.is-good{border-color:var(--a-ok);box-shadow:0 0 0 1px var(--a-ok)}
+.nx[data-console] .nx-fd input.is-wrong{border-color:var(--a-danger);box-shadow:0 0 0 1px var(--a-danger)}
+.nx-fd small{display:block;margin-top:5px;color:#667085;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.nx-say{margin:6px 0 0;padding:8px 12px;border-radius:10px;font-size:13.5px;font-weight:600;background:var(--a-ok-bg);color:var(--a-ok)}
+.nx-say[hidden]{display:none}
+.nx-say.is-bad{background:var(--a-danger-bg);color:var(--a-danger)}
+.nx-act{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.nx-act small{color:var(--a-sub);font-size:13px}
+.nx-key-f{display:flex;align-items:flex-start;gap:14px;padding:14px 22px;border-top:1px solid var(--a-line)}
+.nx-key-f form{margin:0}
+.nx-key-f details{flex:1 1 0;font-size:13.5px}
+.nx-key-f summary{min-height:34px;line-height:34px;color:var(--a-sub);cursor:pointer}
+.nx-key-f details p{margin:0 0 8px;color:var(--a-sub)}
+.nx-box{margin:16px 22px 0;padding:12px 16px;border-radius:14px;background:var(--a-accent-bg);font-size:14px}
+.nx-box b{display:block}.nx-box p{margin:2px 0 0;overflow-wrap:anywhere}
+.nx-box.is-bad{margin-bottom:16px;background:var(--a-danger-bg)}
+
+/* 빠른 찾기 */
+.nx-pal{position:fixed;z-index:200;top:0;right:0;bottom:0;left:0;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;background:rgba(15,22,38,.5)}
+.nx-pal>div{width:560px;max-width:100%;overflow:hidden;border-radius:20px;background:#fff;box-shadow:0 24px 60px rgba(15,22,38,.3)}
+.nx-pal label{display:flex;align-items:center;gap:10px;min-height:58px;padding:0 20px;border-bottom:1px solid var(--a-line);color:#667085}
+.nx-pal input{flex:1 1 0;min-width:0;height:56px;border:0;outline:0;background:none;color:var(--a-ink);font:inherit;font-size:16.5px}
+.nx-pal ul{max-height:52vh;margin:0;padding:8px;overflow:auto;list-style:none}
+.nx-pal li a{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 12px;border-radius:12px;color:var(--a-ink);font-size:14.5px;font-weight:600;text-decoration:none}
+.nx-pal li a small{margin-left:auto;color:#667085;font-size:12.5px;font-weight:400}
+.nx-pal li a.on,.nx-pal li a:hover{background:var(--a-accent-bg);color:var(--a-accent)}
+.nx-pal p{margin:0;padding:10px 20px;border-top:1px solid var(--a-line);color:#667085;font-size:12.5px}
+
+/* 고객사 한 곳: 넓은 화면에서는 두 줄로 세워 빈자리를 줄인다 */
+@media (min-width:1280px){
+  .nx-org{column-count:2;column-gap:14px}
+  .nx-org>.stat-cards{column-span:all;margin:0 0 14px}
+  .nx[data-console] .nx-org>.panel{break-inside:avoid}
+}
+
+/* 좁은 화면: 큰 메뉴는 아래 줄, 나머지는 위에서 옆으로 */
+@media (max-width:1180px){
+  .nx-g21,.nx-key-b{grid-template-columns:minmax(0,1fr)}
+  .nx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:860px){
+  .nx[data-console] .site-header{background:var(--nx-navy)}
+  .nx[data-console] .dash{padding-bottom:86px}
+  .nx[data-console] .console-side,.nx[data-console] .console-side nav{position:static}
+  .nx[data-console] .console-side nav{display:block;overflow:visible;padding:0;border:0;background:none;-webkit-mask:none;mask:none}
+  .nx[data-console] .console-side .nx-logo,.nx[data-console] .nx-foot,.nx[data-console] .nx-more .side-ext{display:none}
+  .nx[data-console] .nx-find{margin:0 0 8px;height:44px;border-color:#cbd3e0;background:#fff;color:#667085}
+  .nx-find kbd{display:none}
+  .nx[data-console] .nx-more{flex-direction:row;gap:6px;margin:0;padding:0 0 4px;border:0;overflow-x:auto;scrollbar-width:none}
+  .nx[data-console] .nx-more a{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:#fff;color:#374151;font-size:13.5px;white-space:nowrap}
+  .nx[data-console] .nx-more a.on{background:var(--nx-navy);color:#fff;box-shadow:none}
+  .nx[data-console] .nx-main{position:fixed;z-index:60;right:0;bottom:0;left:0;flex-direction:row;gap:0;padding:0 4px env(safe-area-inset-bottom);border-top:1px solid var(--a-line);background:#fff}
+  .nx[data-console] .nx-main a{position:relative;flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;min-height:62px;padding:0;border:0;border-radius:0;background:none;color:var(--a-sub);font-size:11.5px;font-weight:600;box-shadow:none}
+  .nx[data-console] .nx-main a.on{background:none;color:var(--a-accent);box-shadow:none}
+  .nx[data-console] .nx-main a svg{width:21px;height:21px}
+  .nx[data-console] .nx-main .side-badge{position:absolute;top:6px;left:50%;min-width:18px;margin:0 0 0 8px;padding:3px 5px;border-radius:9px;background:#d9433b;color:#fff;font-size:11px;line-height:1;text-align:center}
+  .nx[data-console] .console-main{padding-top:10px}
+  .nx-now{display:block;padding:20px}
+  .nx-now h2{font-size:23px}
+  .nx-now .nx-btn{width:100%;margin-top:14px}
+  .nx-kpis{gap:10px}
+  .nx[data-console] .kpi-grid,.nx[data-console] .ads-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .nx[data-console] .kpi:last-child:nth-child(odd){grid-column:span 2}
+  .nx-kpi{padding:14px 15px;border-radius:16px}
+  .nx-kpi dd{font-size:20px}
+  .nx-g21{gap:10px;margin-bottom:10px}
+  .nx[data-console] .panel{padding:16px;border-radius:16px}
+  .nx-wide{display:none}
+  .nx-keys{grid-template-columns:minmax(0,1fr)}
+  .nx-keylist{position:static;display:flex;gap:6px;padding:8px;overflow-x:auto}
+  .nx-keylist b{white-space:nowrap}
+  .nx-keylist .nx-tag{display:none}
+}
+
+/* ur-team.com 관리자 화면 안에 끼워 보일 때: 바깥에 이미 메뉴가 있으니 여기 메뉴는 위쪽 한 줄로 */
+html.in-frame .nx[data-console] .nx-logo,html.in-frame .nx[data-console] .nx-foot{display:none}
+@media (min-width:861px){
+  html.in-frame .nx[data-console] .dash.dash-shell > .container{grid-template-columns:minmax(0,1fr);background:var(--a-bg)}
+  html.in-frame .nx[data-console] .dash-shell > .container > *,html.in-frame .nx[data-console] .dash-shell .console-main{grid-column:1}
+  html.in-frame .nx[data-console] .dash-shell .console-side{grid-column:1;grid-row:1;z-index:20;height:auto;padding:8px 20px;overflow:visible}
+  html.in-frame .nx[data-console] .dash-shell .console-side nav{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:0}
+  html.in-frame .nx[data-console] .nx-find{order:3;width:150px;height:36px;margin:0 0 0 auto}
+  html.in-frame .nx[data-console] .nx-main{flex-direction:row}
+  html.in-frame .nx[data-console] .dash-shell .console-side .nx-main a{min-height:38px}
+  html.in-frame .nx[data-console] .nx-more{flex-direction:row;flex-wrap:wrap;gap:0 2px;margin:0;padding:0;border:0}
+  html.in-frame .nx[data-console] .dash-shell .console-side .side-label,html.in-frame .nx[data-console] .dash-shell .console-side .side-sep{display:none}
+}
+@media (prefers-reduced-motion:no-preference){.nx-btn,.nx-conn a,.nx-keylist a{transition:background .12s}}

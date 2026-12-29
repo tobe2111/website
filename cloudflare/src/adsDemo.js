@@ -857,3 +857,18 @@ export const DEMO_REPORT = {
 },
 "aiComment": "최근 28일 광고비 421,500원으로 전환매출 1,300,000원(ROAS 308%)이 났습니다. 마진 30% 기준 손익분기 ROAS는 333%라, 광고로 실제 3만 1,500원을 손해 보고 있습니다.\n\n손해의 원인은 한 키워드입니다. '텀블러'에 20만 원이 나갔는데 클릭 300번 동안 구매가 한 건도 없었습니다. 이 키워드를 끄면 바로 흑자로 돌아섭니다.\n반대로 '유어팀 텀블러'는 광고로 17만 원이 남는 키워드입니다.\n\n이번 주 가장 중요한 할 일: '텀블러' 키워드 끄기"
 };
+
+// 예시의 날짜별 숫자: 28일 합계에 맞춰 56일치로 편다. 성과 흐름에서 '앞 28일과 견주기'까지 보여 주려고
+export function demoDaily(t, until) {
+  const N = 56, end = Date.parse(until + "T00:00:00Z"), day = (i) => new Date(end - (N - 1 - i) * 86400000).toISOString().slice(0, 10);
+  const wave = Array.from({ length: N }, (_, i) => 1 + 0.16 * Math.sin(i * 2 * Math.PI / 7) + 0.07 * Math.sin(i * 1.9)), sell = Array.from({ length: N }, (_, i) => 1 + 0.3 * Math.sin(i * 2 * Math.PI / 7 + 0.8) + 0.16 * Math.sin(i * 2.6));
+  const sum = (a, from) => a.slice(from, from + 28).reduce((s, v) => s + v, 0);
+  return wave.map((w, i) => {
+    const from = i < 28 ? 0 : 28, g = i < 28 ? { cost: 1.07, sales: 0.78, clk: 0.94, conv: 0.77 } : { cost: 1, sales: 1, clk: 1, conv: 1 };
+    const a = w / sum(wave, from), b = sell[i] / sum(sell, from), cost = Math.round(t.cost * g.cost * a), sales = Math.round(t.sales * g.sales * b);
+    return { date: day(i), cost, sales, clk: Math.round(t.clk * g.clk * a), conv: +(t.conv * g.conv * b).toFixed(2), profit: Math.round(sales * 0.3 - cost) };
+  });
+}
+// 요일 표도 날마다 조금씩 다르게(비율은 그대로)
+export const demoWeek = (rows) => rows.map((r, i) => { const f = [1.12, 1.18, 1.06, 0.98, 1.02, 0.84, 0.8][i % 7];
+  return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, ["cost", "sales", "real", "profit", "clk", "imp", "conv"].includes(k) && typeof v === "number" ? Math.round(v * f) : v])); });

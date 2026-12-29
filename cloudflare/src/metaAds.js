@@ -168,7 +168,7 @@ async function graphWith(env, token, method, path, params = {}, opts = {}) {
 }
 // 토큰이 볼 수 있는 광고 계정 (읽기만, 100개까지)
 export async function discoverAccounts(env, opts = {}) {
-  if (missingKeys(env).length) return { error: "메타 토큰이 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
+  if (missingKeys(env).length) return { error: "메타 토큰이 없습니다. 운영사 콘솔의 키와 연결에 넣어 주세요." };
   let j;
   try { j = await graph(env, "GET", "me/adaccounts", { fields: "account_id,name,account_status,currency", limit: "100" }, opts); }
   catch (e) { return { error: hintOf(e) }; }
@@ -182,7 +182,7 @@ const CHECK_MAX = 20;
 export async function checkConnection(env, db, opts = {}, now = Date.now()) {
   const steps = [];
   const fail = (text) => { steps.push({ ok: false, text }); return { ok: false, steps }; };
-  if (missingKeys(env).length) return fail("메타 토큰이 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 META_ACCESS_TOKEN 을 넣어 주세요.");
+  if (missingKeys(env).length) return fail("메타 토큰이 없습니다. 운영사 콘솔의 키와 연결에 META_ACCESS_TOKEN 을 넣어 주세요.");
   try {
     const me = await graph(env, "GET", "me", { fields: "id,name" }, opts);
     steps.push({ ok: true, text: `토큰 정상${me.name ? ` (${str(me.name).slice(0, 60)})` : ""}` });
@@ -225,7 +225,7 @@ async function alreadyDone(db, id, proposalId) {
 }
 // 미리보기(preview) 또는 적용. expected = 미리보기에서 본 '후' 값 (그 사이 계획이 바뀌었으면 멈춤)
 export async function applyItem(env, db, account, report, { id, preview, expected, by }, opts = {}) {
-  if (missingKeys(env).length) return { error: "메타 토큰이 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
+  if (missingKeys(env).length) return { error: "메타 토큰이 없습니다. 운영사 콘솔의 키와 연결에 넣어 주세요." };
   if (!report) return { error: "리포트가 없습니다." };
   if (report.account && report.account.demo) return { error: "연습용 가상 데이터 리포트라 메타에 반영하지 않습니다." };
   if (report.generatedAt && Date.now() - Date.parse(report.generatedAt) > 3 * DAY) return { error: "리포트가 사흘 넘게 지났습니다. 다음 자동 실행 뒤 새 리포트로 다시 판단해 주세요." };
@@ -436,7 +436,7 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
   if (accounts.length) {
     const { withStoredKeys } = await import("./keys.js");
     const env2 = await withStoredKeys(env, db, db).catch(() => env);
-    if (missingKeys(env2).length) out.problems.push("메타 토큰이 없어 매일 아침 분석이 멈춰 있습니다. 설정 · 보안 → 열쇠 칸에 META_ACCESS_TOKEN 을 넣어 주세요.");
+    if (missingKeys(env2).length) out.problems.push("메타 토큰이 없어 매일 아침 분석이 멈춰 있습니다. 키와 연결에 META_ACCESS_TOKEN 을 넣어 주세요.");
     else {
       try { await graph(env2, "GET", "me", { fields: "id" }, opts); }
       catch (e) { out.problems.push(`메타 연결이 끊겼습니다: ${hintOf(e)}`); }

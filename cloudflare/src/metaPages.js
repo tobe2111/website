@@ -7,9 +7,9 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
-import { svgDaily, delta } from "./adsPages.js";
+import { svgDaily, delta, REPORT_CSS } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
-import { prepList, prepBadge } from "./adsNav.js";
+import { prepList, prepBadge, classicSide } from "./adsNav.js";
 
 const HERE = "/super/meta";
 const NOSTORE = { "cache-control": "no-store" };
@@ -225,7 +225,7 @@ export async function superMeta(ctx) {
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
       <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button></div></form></section>` : "";
   const prep = [
-    [!missing.length, "메타 토큰 넣기", `<a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣습니다. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`],
+    [!missing.length, "메타 토큰 넣기", `<a href="/super#s-keys">키와 연결</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣습니다. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`],
     [accounts.length > 0, "광고 계정 추가", found.length ? "아래 '아직 추가하지 않은 광고 계정'에서 고릅니다. 마진율은 나중에 넣어도 됩니다." : missing.length ? "토큰을 넣으면 볼 수 있는 계정을 불러와 골라서 추가합니다." : `<a href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a>에서 골라서 추가합니다.`],
     [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동으로 돌고, 바로 보려면 아래 <b>지금 분석</b>을 누릅니다."],
   ];
@@ -398,7 +398,7 @@ export async function superMetaMonth(ctx) {
   if (!m) return back(`${HERE}#m-${a.account_id}`, "그 달 보고서가 아직 없습니다.", true);
   const acts = await M.monthActions(ctx.db, a.account_id, ym);
   const name = a.name || `act_${a.account_id}`, title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 메타 광고 결산`;
-  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true, head: CSS(),
+  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true, head: REPORT_CSS(),
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, NOSTORE);
 }
 export function monthBody(a, m, acts, title) {
@@ -474,7 +474,7 @@ export async function superMetaCampaigns(ctx) {
     <div class="dash-head"><div><h1 class="dash-title">Meta Ads · Campaigns</h1>
       <p class="dash-sub">${esc(a.name || "Ad account")} · act_${esc(a.account_id)} · 캠페인 목록과 꺼진 캠페인 만들기</p></div></div>
     ${flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok")}
-    <div class="console-grid">${side("meta")}<div class="console-main">
+    <div class="console-grid">${classicSide("meta")}<div class="console-main">
       <section class="panel"><h2 class="panel-title">Create a paused campaign</h2>
         <p class="panel-hint">The new campaign is always created in the <b>PAUSED</b> state, with no budget, ad sets or ads, so it cannot spend money. A person reviews it and turns it on in Ads Manager. 언제나 꺼진 상태로 만들어 돈이 나가지 않습니다.</p>
         <form method="post" action="${base}" class="ads-form">${hidden(ctx.csrf)}
@@ -487,7 +487,7 @@ export async function superMetaCampaigns(ctx) {
         <p class="ads-small ads-muted">Read live from the Meta Marketing API just now. Delete is shown only for paused campaigns created in this console.</p>
         <a class="btn btn-ghost btn-sm" href="${HERE}#m-${esc(a.account_id)}">Back · 돌아가기</a></section>
     </div></div></div></section>`;
-  return html(layout({ title: "Meta Ads · Campaigns", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
+  return html(layout({ title: "Meta Ads · Campaigns", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS(), classic: true }), 200, NOSTORE);
 }
 export async function superMetaCampaignCreate(ctx) {
   const a = await M.getAccount(ctx.db, ctx.params.id);
