@@ -1352,6 +1352,29 @@ test("예산 옮기기(매일 · 총액 그대로): 손해 캠페인 예산을 �
   const r2 = await runAP(envKeys, env.DB, await A.getClient(env.DB, "5212"), "shift", { fetchImpl: naverMock(st2).fn });
   assert.equal(r2.done.length, 2, JSON.stringify(r2));
   assert.deepEqual([st2["cmp-loss"].dailyBudget, st2["cmp-win"].dailyBudget], [15000, 23000]);
+  // 줄인 뒤 올리기 직전에 네이버 읽기가 한 번 실패: 반만 옮기지 않고 다시 해서 합계 그대로. 올리기를 보낸 뒤 결과를 모르면 다시 올리지 않음
+  A.setReadbackRetryMs(0);
+  for (const [id, how] of [["5213", "read"], ["5214", "put"]]) {
+    await A.syncClients(env.DB, [{ id, name: "끊김" + id }]);
+    await D.run(env.DB, "UPDATE ads_clients SET enabled=0, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id=?", id);
+    await A.saveReport(env.DB, id, rep, JSON.stringify(rep));
+    const s3 = { "cmp-loss": { nccCampaignId: "cmp-loss", dailyBudget: 20000, useDailyBudget: true }, "cmp-win": { nccCampaignId: "cmp-win", dailyBudget: 20000, useDailyBudget: true } };
+    const m3 = naverMock(s3);
+    let failed = 0, ups = 0;
+    const r3 = await runAP(envKeys, env.DB, await A.getClient(env.DB, id), "shift", { fetchImpl: async (u, init) => {
+      const win = String(u).includes("cmp-win"), put = init && init.method === "PUT";
+      if (win && put) ups++;
+      if (!failed && win && s3["cmp-loss"].dailyBudget === 17000 && put === (how === "put")) {
+        failed = 1;
+        if (put) await m3.fn(u, init);
+        return new Response("{}", { status: 500 });
+      }
+      return m3.fn(u, init);
+    } });
+    assert.equal(failed, 1);
+    assert.deepEqual([s3["cmp-loss"].dailyBudget, s3["cmp-win"].dailyBudget], [17000, 23000], JSON.stringify(r3));
+    assert.equal(ups, 1, "예산 올리기는 한 번만 보냄");
+  }
 });
 
 test("바꾼 뒤 다시 읽기: 네이버가 '성공'이라 했는데 값이 그대로면 실패로 · 그 종류 자동 조치 7일 쉼 / 아침 점검: 기록과 다른 값 알림", async () => {
