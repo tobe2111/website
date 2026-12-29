@@ -1438,7 +1438,7 @@ MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad ·
   bad: "비트코인|코인|가상\\s*(화폐|자산)|대출|카지노|토토|당첨|상금|비밀번호|계정[^\\n]{0,15}(정지|잠|만료|확인)|본인\\s*확인|미납|연체|압류|소환|벌금|과태료|환급|결제\\s*(실패|오류)|송금|링크를\\s*(클릭|눌러)|첨부\\s*파일을\\s*(열|실행)|성인|bitcoin|crypto|wallet|password|verify|account\\s*(suspend|lock)|lottery|inheritance|loan|wire\\s*transfer|click\\s*here|payment\\s*(overdue|failed)|remittance",
   files: "\\.(html?|shtml|svg|js|jar|exe|scr|bat|cmd|com|pif|lnk|iso|img|vhd|vbs?|wsf|hta|ps1|msi|docm|xlsm|pptm|xlam|one|rar|7z|ace|gz|apk|url)$",
 };
-const MAIL_V = 5; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
+const MAIL_V = 6; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
 const MAIL_V2 = 2;
 // 스팸함 의심 목록(4판부터) KV mailead:spam: 제목 · 보낸 사람 · 받은 때만. 문의가 아니라서 알림 · 답장 필요 수에 들어가지 않는다. Gmail 이 스팸을 30일 뒤 지우므로 목록도 30일까지만
 const SPAM_MS = 30 * 864e5, mailSpam = async (kv, now) => ((await kv.get("mailead:spam", "json").catch(() => null)) || []).filter((x) => now - x.at < SPAM_MS);
@@ -1625,26 +1625,37 @@ async function leadMail(req, env, now = Date.now()) {
   if (b.op === "outbox" || b.op === "outdone" || b.op === "mfile") return mailOut(env, kv, b, now);
   if (b.op === "drafts" || b.op === "draftput") return mailDrafts(kv, b);
   if (b.op === "fix") return mailFix(kv, b.rows, now);
-  if (b.op !== "sync") return QJ({ error: "op" }, 400);
+  if (b.op !== "sync" && b.op !== "outs") return QJ({ error: "op" }, 400);
   const S = (v, n) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, n), T = (v) => { const t = Math.round(+v || 0); return t > 0 && t <= now + 6e5 ? Math.min(t, now) : 0; };
   const hideL = (v) => v.replace(/(?:https?:\/\/|www\.)([^\s\/<>"')]+)[^\s<>"')]*/gi, (_, h) => `[링크 숨김: ${h.replace(/\./g, "(.)")}]`);
   const tidOk = (t) => /^[\w-]{6,40}$/.test(t), link = (u) => (/^https:\/\/mail\.google\.com\//.test(u || "") ? S(u, 300) : ""), save = (id, L) => kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
   const mapPut = (tid, m) => kv.put("mailead:t:" + tid, JSON.stringify(m), { expirationTtl: LEAD_TTL });
+  // Gmail 에서 직접 보낸 답장의 글(6판부터) → L.mail.outs [{id, at, t, f}] 최근 10통. 손님이 시작한 대화(base)이거나 받는 사람에 손님 주소가 있는 것만 받는다.
+  // 문의함에서 보낸 글(mails)과 겹치는 것은 화면(gmOuts)이 뺀다
+  const outsOf = (r) => (Array.isArray(r && r.outs) ? r.outs : []).slice(-10).map((o) => ({ id: S(o && o.id, 40), at: T(o && o.at), t: unGoogle(S(o && o.t, 4100)), f: (Array.isArray(o && o.files) ? o.files : []).slice(0, 10).map((f) => S(f, 120)).filter(Boolean), to: (Array.isArray(o && o.to) ? o.to : []).map((a) => S(a, 120).toLowerCase()) })).filter((o) => /^[\w-]{4,40}$/.test(o.id) && o.at && (o.t || o.f.length));
+  const outsAt = (r) => Math.max(0, ...outsOf(r).map((o) => o.at));
+  const outsPut = (L, r) => { const em = String(L.email || "").trim().toLowerCase(), all = em && Array.isArray(r && r.base) && r.base.some((a) => S(a, 120).toLowerCase() === em), ok = outsOf(r).filter((o) => em && (all || o.to.includes(em))); if (!ok.length) return false;
+    const by = new Map(((L.mail && L.mail.outs) || []).map((o) => [o.id, o])); for (const { id, at, t, f } of ok) by.set(id, { id, at, t, ...(f.length ? { f } : {}) });
+    L.mail = { ...(L.mail || {}), outs: [...by.values()].sort((a, z) => a.at - z.at).slice(-10) }; return true; };
+  if (b.op === "outs") { let n = 0; // 이미 문의와 이어진 대화의 답장 글만 채운다. 때 · 상태 · 고친 때는 건드리지 않는다
+    for (const r of (Array.isArray(b.rows) ? b.rows : []).slice(0, 40)) { const tid = S(r && r.tid, 60), at = outsAt(r), m = at && tidOk(tid) && (await kv.get("mailead:t:" + tid, "json")); if (!m || at <= (m.t || 0)) continue;
+      const L = await kv.get("lead:" + m.id, "json"); if (L && outsPut(L, r)) { await save(m.id, L); n++; } await mapPut(tid, { ...m, t: at }); }
+    return QJ({ ok: true, n }); }
   let open; // 같은 이메일의 진행 중 문의 (홈페이지로 먼저 문의한 손님) — 필요할 때 한 번만 읽는다
   const find = async (mails, before) => { open = open || (await listJson(kv, "lead:", 200)).filter((l) => l.email && ["new", "quoted"].includes(l.status) && !NO_ANS(l) && now - l.at < 60 * 864e5);
     return open.find((l) => mails.includes(l.email.toLowerCase()) && l.at <= before); };
   const touch = (L, tid, x, more) => { const m = L.mail || {}; L.mail = { ...m, tid, url: x.url || m.url || "", in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out), ...more }; L.updatedAt = now; };
   const ids = [], fresh = [], known = async (tid, x) => { // 이미 아는 대화 → 달라진 때만 고친다. 관리자가 지운 문의는 다시 만들지 않는다
     const m = await kv.get("mailead:t:" + tid, "json"); if (!m) return false; ids.push(tid);
-    if (x.in <= (m.in || 0) && x.out <= (m.out || 0)) return true;
-    const L = await kv.get("lead:" + m.id, "json"); if (L) { touch(L, tid, x, x.more); await save(m.id, L); }
-    await mapPut(tid, { id: m.id, in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out) }); return true; };
-  const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); Object.assign(l, L); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); };
+    const t = outsAt(x.r), moved = x.in > (m.in || 0) || x.out > (m.out || 0), said = t > (m.t || 0); if (!moved && !said) return true;
+    const L = await kv.get("lead:" + m.id, "json"); if (L) { if (moved) touch(L, tid, x, x.more); if (said) outsPut(L, x.r); await save(m.id, L); }
+    await mapPut(tid, { id: m.id, in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out), t: Math.max(m.t || 0, t) }); return true; };
+  const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); outsPut(L, x.r); Object.assign(l, L); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); };
   for (const r of (Array.isArray(b.threads) ? b.threads : []).slice(0, 20)) {
     const tid = S(r && r.tid, 60); if (!tidOk(tid)) continue;
     const spam = r.spam === true, off = (v) => (spam ? hideL(v) : v); // 스팸함 메일의 주소는 눌러도 열리지 않게 바꾼다
     const email = S(r.email, 120).toLowerCase(), text = off(S(r.text, 3500)), subject = off(S(r.subject, 200)), at = T(r.at) || now, last = off(S(r.last, 300));
-    const x = { in: T(r.in), out: T(r.out), url: link(r.url), more: last ? { last } : {} };
+    const x = { in: T(r.in), out: T(r.out), url: link(r.url), more: last ? { last } : {}, r };
     if (await known(tid, x)) continue;
     const same1 = email && !spam && (await find([email], at)); /* 스팸함 메일은 남의 주소를 흉내 냈을 수 있어 다른 문의에 섞지 않는다 */ if (same1) { await join(same1, tid, x, { last: last || S(subject + " — " + text, 300) }); continue; }
     const files = (Array.isArray(r.files) ? r.files : []).slice(0, 10).map((f) => S(f, 120)).filter(Boolean);
@@ -1655,7 +1666,7 @@ async function leadMail(req, env, now = Date.now()) {
     const first = await leadNo(kv, now, fresh.length), [d, n0] = first.split("-");
     for (let i = 0; i < fresh.length; i++) { const { tid, x, L } = fresh[i]; L.no = `${d}-${String(+n0 + i).padStart(4, "0")}`;
       const id = new Date(L.at + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
-      fresh[i].id = id; await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); if (open) open.push({ id, ...L }); }
+      fresh[i].id = id; outsPut(L, x.r); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); if (open) open.push({ id, ...L }); }
     c.n = (c.n || 0) + fresh.length; c.last = now; c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)).catch(() => {});
     const rv = new Set((await mailSpam(kv, now)).filter((s) => s.rv).map((s) => s.tid)); // 스팸함 의심 목록에서 직접 되살린 것은 이미 아시니 알리지 않는다
     const tell = b.backfill ? [] : fresh.filter(({ tid, x, L }) => !rv.has(tid) && !x.out && now - L.at < 6 * 3600e3);
