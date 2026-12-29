@@ -2717,6 +2717,9 @@ a.prod:hover b { color: var(--accent); }
 .tl__steps-bar li { padding: 10px 6px 8px; border-top: 4px solid var(--line-2); font-size: 13.5px; color: var(--muted); text-align: center; }
 .tl__steps-bar li.is-done { border-color: var(--accent); color: var(--ink); font-weight: 600; }
 .tl__steps-bar li[aria-current] { color: var(--accent); }
+.tl__steps-bar--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 560px) { .tl__steps-bar--6 { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; } } /* 해외 제작 6단계: 휴대폰은 세 칸씩 두 줄 */
+.tl__btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .tl__busy { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 20px; text-align: center; background: rgba(244, 246, 249, .86); }
 .tl__busy[hidden] { display: none; }
 .tl__busy b { font-size: 17px; letter-spacing: -.02em; max-width: 34em; overflow-wrap: anywhere; }
