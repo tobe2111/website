@@ -1,5 +1,8 @@
 {
  "targets": [
+  {"kw": "마그넷 제작", "url": "/blog/2026-12-29-custom-3d-magnet-making/"},
+  {"kw": "입체 마그넷 제작", "url": "/blog/2026-12-29-custom-3d-magnet-making/"},
+  {"kw": "냉장고 자석 제작", "url": "/blog/2026-12-29-custom-3d-magnet-making/"},
   {"kw": "stl step 변환", "url": "/blog/2026-12-29-stl-to-step-conversion/"},
   {"kw": "3d 파일 변환", "url": "/3d-converter/"},
   {"kw": "커스텀 피규어", "url": "/blog/2026-12-29-custom-figure-making/", "vol": 170},
