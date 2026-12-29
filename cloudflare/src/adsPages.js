@@ -1428,8 +1428,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
     const top = (v, k) => its.filter((i) => i.verdict === v).sort((x, y) => (Number(y[k]) || 0) - (Number(x[k]) || 0))[0];
     const hi = (Array.isArray(r.alerts) ? r.alerts : []).find((x) => x && x.level === "높음" && !contact.has(c.customer_id));
     const stop = top("중단 검토", "cost"), shift = Array.isArray(r.budgetShift) ? r.budgetShift[0] : null, up = top("증액", "profit");
-    const what = hi ? ["경고", hi.title] : stop ? ["끄기", `'${stop.name}' 광고 끄기 검토, 광고비 ${won(stop.cost)}`]
-      : shift ? ["예산", `'${shift.from}' → '${shift.to}' 하루 ${won(shift.amount)}`] : up ? ["올리기", `'${up.name}' 입찰가 올리기`] : null;
+    const what = hi ? ["경고", hi.title] : stop ? ["끄기", `'${stop.name || "이름 없는 항목"}' 광고 끄기 검토, 광고비 ${won(stop.cost)}`]
+      : shift ? ["예산", `'${shift.from || "캠페인"}' → '${shift.to || "캠페인"}' 하루 ${won(shift.amount)}`] : up ? ["올리기", `'${up.name || "이름 없는 항목"}' 입찰가 올리기`] : null;
     if (what) todoRows.push({ c, k: what[0], t: what[1] });
   }
   const todoPanel = todoRows.length ? `<section class="panel" id="today-todo">

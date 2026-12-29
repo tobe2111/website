@@ -3211,7 +3211,14 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       const d = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", expected: String(pvD.after) }, report, soD);
       if (!(d && d.ok)) { skipped.push({ name: s.from, reason: (d && d.error) || "예산 줄이기 실패" }); continue; }
       done.push({ name: s.from, op: "budget_down", before: pvD.before, after: pvD.after });
-      const u = await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", expected: String(pvU.after) }, report, so2);
+      const raise = () => applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", expected: String(pvU.after) }, report, so2);
+      let u = await raise();
+      // 줄이기는 됐는데 올리기 직전에 네이버가 잠깐 응답하지 않으면 반만 옮겨진 채 끝났음 (12-30, 응답이 끊기는 시험). 잠깐 뒤 한 번만 더.
+      // 올리기를 보낸 뒤 결과를 모르는 것(uncertain) · 값이 다른 것(mismatch)은 두 번 올릴 수 있어 다시 하지 않음
+      if (!(u && u.ok) && !(u && (u.uncertain || u.mismatch))) {
+        await new Promise((res) => setTimeout(res, READBACK_RETRY_MS));
+        u = await raise();
+      }
       if (u && u.ok) done.push({ name: s.to, op: "budget_up", before: pvU.before, after: pvU.after, shift: true });
       else skipped.push({ name: s.to, reason: `예산 올리기 실패, 줄인 쪽은 그대로 둠: ${(u && u.error) || ""}` });
     }
