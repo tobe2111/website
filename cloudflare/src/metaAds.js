@@ -129,13 +129,13 @@ async function hmacHex(secret, data) {
 }
 export const missingKeys = (env) => (str(env.META_ACCESS_TOKEN) ? [] : ["META_ACCESS_TOKEN"]);
 export class MetaError extends Error {
-  constructor(code, message) { super(message); this.code = code; }
+  constructor(code, message, subcode) { super(message); this.code = code; this.subcode = subcode; }
 }
 export function hintOf(e) {
   const c = Number(e && e.code);
   if (c === 190) return `메타 토큰이 만료됐거나 잘못됐습니다. 열쇠 칸의 메타 토큰을 새로 넣어 주세요.${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
   if (c === 200 || c === 10 || c === 294) return "이 토큰에 광고 관리(ads_management) 권한이 없습니다.";
-  if (c === 100) return "메타에서 이 광고세트 · 소재를 찾지 못했습니다 (지워졌을 수 있음).";
+  if (c === 100) return `메타에서 이 광고세트 · 소재를 찾지 못했습니다 (지워졌을 수 있음).${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
   if (c === 17 || c === 4 || c === 613 || c === 80004) return "메타 요청 한도에 걸렸습니다. 잠시 뒤 다시 눌러 주세요.";
   return `메타가 거절했습니다${e && e.message ? `: ${String(e.message).slice(0, 160)}` : ""}`;
 }
@@ -145,7 +145,9 @@ export async function graph(env, method, path, params = {}, opts = {}) {
   try { return await graphWith(env, str(env.META_ACCESS_TOKEN), method, path, params, opts); }
   catch (e) {
     const sb = str(env.META_SANDBOX_TOKEN);
-    if (!sb || !(e instanceof MetaError) || ![200, 10, 294].includes(Number(e.code))) throw e;
+    // 100/33: "그 객체가 없거나 권한이 없어 못 엶" (권한 없는 계정에 쓰기를 하면 이렇게 옴)
+    const denied = [200, 10, 294].includes(Number(e && e.code)) || (Number(e && e.code) === 100 && Number(e && e.subcode) === 33);
+    if (!sb || !(e instanceof MetaError) || !denied) throw e;
     return graphWith(env, sb, method, path, params, opts);
   }
 }
@@ -161,7 +163,7 @@ async function graphWith(env, token, method, path, params = {}, opts = {}) {
     : await fx(url, { method, headers: { ...auth, "content-type": "application/x-www-form-urlencoded" }, body: p.toString() });
   let j = {};
   try { j = await r.json(); } catch { j = {}; }
-  if (!r.ok || j.error) throw new MetaError((j.error && j.error.code) || r.status, (j.error && (j.error.error_user_msg || j.error.message)) || `HTTP ${r.status}`);
+  if (!r.ok || j.error) throw new MetaError((j.error && j.error.code) || r.status, (j.error && (j.error.error_user_msg || j.error.message)) || `HTTP ${r.status}`, j.error && j.error.error_subcode);
   return j;
 }
 // 토큰이 볼 수 있는 광고 계정 (읽기만, 100개까지)
