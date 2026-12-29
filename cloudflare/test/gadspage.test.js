@@ -342,6 +342,11 @@ test("구글 월간 보고서: 올리기 → 콘솔 단추 → 인쇄 화면, �
   assert.equal(await have(), "");
   assert.equal((await putM(ID, "2026-11", m)).status, 200);
   assert.equal(await have(), "2026-11");
+  // 여러 달이면 가장 새 달의 할 일을 알림 (8일에 다시 맞출 때 그대로 두게)
+  await G.saveMonth(db, ID, "2026-10", { next: [{ title: "지난 할 일" }] });
+  const acc = (await (await f("/ads/api/gads/accounts", { headers: { authorization: `Bearer ${token}` } })).json()).accounts.find((a) => a.customerId === "555-000-1111");
+  assert.equal(acc.month, "2026-11"); assert.deepEqual(acc.monthNext, m.next || []);
+  await D.run(db, "DELETE FROM gads_monthly WHERE month='2026-10'");
   assert.match(await (await f("/super/gads", { headers: { cookie: jar } })).text(), new RegExp(`/super/gads/${ID}/month/2026-11`));
   const act = (name, at, status = "applied") => D.run(db, "INSERT INTO gads_actions (customer_id, proposal_id, op, name, before_v, after_v, by_name, status, done_at) VALUES (?,?,?,?,?,?,?,?,?)", ID, name, "budget_up", name, "10000", "12000", "운영", status, at);
   await act("11월캠페인", "2026-11-10T01:00:00.000Z"); await act("12월캠페인", "2026-11-30T16:00:00.000Z"); await act("되돌린것", "2026-11-11T01:00:00.000Z", "undone");
@@ -351,6 +356,9 @@ test("구글 월간 보고서: 올리기 → 콘솔 단추 → 인쇄 화면, �
   for (const re of [/2026년 11월 구글 광고 결산/, /부가세 포함/, /180,000원/, /24건/, /다른 전환이 7건/, /&lt;b&gt;텀블러/, /아쉬운말/, /보온 텀블러/, /11월캠페인/, /중고 텀블러(&#39;|') 검색에는/, /태그 달기/]) assert.match(page, re);
   assert.doesNotMatch(page, /12월캠페인|되돌린것|<b>텀블러/, "다음 달에 바꾼 것 · 되돌린 것은 빠짐");
   assert.doesNotMatch(page, /마진율?\s*40|40%|\u2014/);
+  await G.saveMonth(db, ID, "2026-11", { ...m, settledOn: "2026-12-08" });
+  assert.match(await get(), /12월 8일에 숫자를 다시 맞췄습니다/); assert.doesNotMatch(await get(), /바뀔 수 있습니다/);
+  await G.saveMonth(db, ID, "2026-11", m);
   assert.match(page, /지난달과 같음/, "하루 평균이 같으면 일수가 달라도 같음");
   assert.notEqual((await f(`/super/gads/${ID}/month/2026-11`)).status, 200, "로그인 없이는 못 봄");
   await D.run(db, "UPDATE gads_accounts SET margin_confirmed=0 WHERE customer_id=?", ID);

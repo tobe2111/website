@@ -58,7 +58,7 @@ export function monthBox({ ym, rows }, origin, csrf, now = Date.now()) {
   // 월초이고 아직 안 보낸 곳이 있을 때만 펼쳐 둔다
   return `<section class="panel" id="month"><details class="ads-diag"${left && day <= 15 ? " open" : ""}><summary><b>${mo}월 보고서 보내기</b> <span class="badge badge-muted">${left ? `${left}곳 남음` : "모두 보냄"}</span></summary>
     <p class="panel-hint">지난달 결산이 만들어진 고객 ${rows.length}곳입니다. 문구를 복사해 카톡으로 보내고 '보냄 표시'를 누르면 아래로 내려갑니다.${
-      day < 8 ? ` 늦게 잡히는 구매가 있어 8일까지 숫자가 조금 바뀔 수 있습니다. 급하지 않으면 8일 뒤에 보내는 편이 정확합니다.` : ""}</p>
+      day < 8 ? ` 늦게 잡히는 구매가 있어 8일 아침에 숫자를 한 번 더 맞춥니다. 급하지 않으면 그 뒤에 보내는 편이 정확합니다.` : ""}</p>
     <ul class="ads-todo">${rows.map(li).join("")}</ul></details></section>`;
 }
 
