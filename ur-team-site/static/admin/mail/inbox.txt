@@ -8,11 +8,11 @@
 //   4) 관리자 문의함에서 '메일로 보내기'를 누른 답장을 1분 안에 이 계정으로 보냅니다. 그 밖의 메일은 보내지 않습니다.
 // 메일을 지우지 않습니다. 광고 · 자동 메일의 내용은 홈페이지로 보내지 않습니다.
 //
-// 처음 한 번: 위쪽 함수 고르기에서 setup 을 고르고 '실행'을 누릅니다. 멈추려면 stop 을 실행합니다.
-// ※ KEY 는 비밀번호와 같습니다. 이 코드를 다른 사람에게 보내지 마세요.
+// 처음 한 번: 위쪽 함수 고르기에서 setup 을 고르고 '실행'을 누릅니다. 실행 기록에 나온 6자리 확인 번호가
+// 관리자 > 설정 · 백업 '메일 문의 자동 등록'에 보이는 번호와 같으면 '연결 허용'을 누릅니다. 멈추려면 stop 을 실행합니다.
+// 이 글에는 비밀값이 없습니다. 연결 열쇠는 setup 이 만들어 이 프로젝트의 스크립트 속성에만 저장하고, 실행 기록에는 남기지 않습니다.
 
 const SITE = "https://ur-team.com/api/lead/mail";
-const KEY = "__KEY__";
 const LABEL_ASK = "문의", LABEL_DONE = "문의-등록됨";
 const FIRST_DAYS = 14;
 
@@ -21,13 +21,46 @@ function setup() {
   GmailApp.getUserLabelByName(LABEL_ASK) || GmailApp.createLabel(LABEL_ASK);
   GmailApp.getUserLabelByName(LABEL_DONE) || GmailApp.createLabel(LABEL_DONE);
   const props = PropertiesService.getScriptProperties();
+  let st = props.getProperty("key") ? state_() : "gone"; // 이미 허용된 연결이면 열쇠를 그대로 쓴다
+  props.deleteProperty("linked");
+  if (st === "gone") props.setProperty("key", (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ""));
   props.setProperty("cursor", String(Date.now() - FIRST_DAYS * 864e5));
   props.setProperty("backfillUntil", String(Date.now()));
-  call_({ op: "hello" }); // 연결 코드가 맞는지 먼저 확인
+  let r = null;
+  if (st !== "on") {
+    r = post_({ op: "pair" });
+    if (r.c === 429) throw new Error("기다리는 연결 요청이 너무 많습니다. 관리자 화면에서 '모두 거절'을 누르고 1분 뒤 setup 을 다시 실행해 주세요.");
+    if (r.c !== 200 || !r.j.code) throw new Error("연결 요청을 보내지 못했습니다 (응답 " + r.c + "). 잠시 뒤 setup 을 다시 실행해 주세요.");
+    props.setProperty("pairAt", String(Date.now()));
+  }
   ScriptApp.newTrigger("scan").timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger("outbox").timeBased().everyMinutes(1).create();
+  if (r) {
+    Logger.log("확인 번호: " + r.j.code.slice(0, 3) + " " + r.j.code.slice(3) + "\n관리자 > 설정 · 백업 '메일 문의 자동 등록'에 같은 번호가 보이면 " + r.j.min + "분 안에 '연결 허용'을 눌러 주세요. 허용하면 2~3분 안에 지난 " + FIRST_DAYS + "일 문의부터 저절로 들어갑니다.");
+    return;
+  }
+  props.setProperty("linked", "1");
   const n = scan();
-  Logger.log("연결됐습니다. 지난 " + FIRST_DAYS + "일 메일에서 문의 " + n + "건을 문의함과 맞췄습니다. 이제 10분마다 저절로 돕니다.");
+  Logger.log("이미 허용된 연결입니다. 지난 " + FIRST_DAYS + "일 메일에서 문의 " + n + "건을 문의함과 맞췄습니다. 이제 10분마다 저절로 돕니다.");
+}
+
+// 연결 상태: on = 허용됨 · wait = 허용을 기다리는 중 · gone = 요청이 만료됐거나 끊김
+function state_() {
+  const r = post_({ op: "hello" });
+  if (r.c === 200) return "on";
+  if (r.c === 403) return "wait";
+  if (r.c === 401) return Date.now() - (Number(PropertiesService.getScriptProperties().getProperty("pairAt")) || 0) < 40 * 60e3 ? "wait" : "gone"; // 홈페이지 저장소가 1분쯤 늦게 보일 수 있어 바로 포기하지 않는다
+  throw new Error("홈페이지 응답 오류 " + r.c + " (다음에 다시 시도합니다)");
+}
+
+// 허용되기 전에는 메일을 읽지 않고 조용히 기다린다. 끝내 허용되지 않으면 스스로 멈춘다
+function ready_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty("linked")) return true;
+  const st = state_();
+  if (st === "on") { props.setProperty("linked", "1"); return true; }
+  if (st === "gone") { stop(); props.deleteProperty("key"); Logger.log("연결이 허용되지 않아 멈췄습니다. 연결하려면 setup 을 다시 실행해 주세요."); }
+  return false;
 }
 
 function stop() {
@@ -37,7 +70,10 @@ function stop() {
 function scan() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return 0;
-  try { return scan_(); } finally { lock.releaseLock(); }
+  try {
+    if (!ready_()) return 0;
+    return scan_();
+  } finally { lock.releaseLock(); }
 }
 
 // 관리자 문의함에서 보내기를 누른 답장 발송. 같은 답장은 절대 두 번 보내지 않는다:
@@ -45,7 +81,12 @@ function scan() {
 function outbox() {
   const lock = LockService.getUserLock();
   if (!lock.tryLock(1000)) return 0;
-  try { return outbox_(); } finally { lock.releaseLock(); }
+  try {
+    const first = !PropertiesService.getScriptProperties().getProperty("linked");
+    if (!ready_()) return 0;
+    if (first) scan(); // 방금 허용됐으면 10분을 기다리지 않고 지난 메일부터 맞춘다
+    return outbox_();
+  } finally { lock.releaseLock(); }
 }
 
 function outbox_() {
@@ -164,10 +205,15 @@ function body_(m) { // 아래에 붙은 예전 메일(인용)은 뺀다
   const i = s.search(/\n(>|-{3,} ?(Original|원본)|On .{5,120}wrote:|.{5,100}님이 작성|보낸 ?사람 ?:)/);
   return (i > 20 ? s.slice(0, i) : s).replace(/\n{3,}/g, "\n\n").trim();
 }
+function post_(o) {
+  const key = PropertiesService.getScriptProperties().getProperty("key") || "";
+  const r = UrlFetchApp.fetch(SITE, { method: "post", contentType: "application/json", headers: { Authorization: "Bearer " + key }, payload: JSON.stringify(o), muteHttpExceptions: true });
+  let j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) { j = {}; }
+  return { c: r.getResponseCode(), j: j };
+}
 function call_(o) {
-  const r = UrlFetchApp.fetch(SITE, { method: "post", contentType: "application/json", headers: { Authorization: "Bearer " + KEY }, payload: JSON.stringify(o), muteHttpExceptions: true });
-  const c = r.getResponseCode();
-  if (c === 401) throw new Error("연결 코드가 맞지 않습니다. 관리자 화면에서 코드를 새로 만들어 이 내용을 통째로 바꿔 주세요.");
-  if (c !== 200) throw new Error("홈페이지 응답 오류 " + c + " (다음 10분에 다시 시도합니다)");
-  return JSON.parse(r.getContentText());
+  const r = post_(o);
+  if (r.c === 401 || r.c === 403) throw new Error("홈페이지와 연결이 끊겼습니다. 다시 연결하려면 setup 을, 그만 쓰려면 stop 을 실행해 주세요.");
+  if (r.c !== 200) throw new Error("홈페이지 응답 오류 " + r.c + " (다음에 다시 시도합니다)");
+  return r.j;
 }
