@@ -235,8 +235,8 @@
 /* 누르는 자리만 44px 이상으로 넓힌다 (보이는 크기는 그대로) */
 .axsw__o::before, .ax3dsw button::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 .ax3dsw button { position: relative; }
-.axlink { position: relative; }
-.axlink::after { content: ""; position: absolute; inset: -12px -6px; }
+.axlink, .axa-row__h a { position: relative; }
+.axlink::after, .axa-row__h a::after { content: ""; position: absolute; inset: -12px -6px; }
 /* 휴대폰: 구역 사이 빈칸 줄이기 */
 @media (max-width: 760px) {
   .ax .axmore { padding-bottom: 32px; }

@@ -6,10 +6,10 @@ const s = readFileSync(new URL("../static/_worker.js", import.meta.url), "utf8")
 const cut = (a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 const src = cut("const tossKeyBad =", "const TG_ERR = {") + cut("async function tgCharge(", "const tgLog =") + cut("async function tgRenewOne(", "// ── 구글");
 function make(status, body) {
-  const calls = [], saved = [], alerts = [];
+  const calls = [], saved = [], alerts = [], mem = {}, kv = { get: async (k) => mem[k] || null, put: async (k, v) => { mem[k] = v; } };
   const fetch = async (u, o) => { calls.push({ u, m: o.method || "GET" }); return { ok: status < 300, status, json: async () => body }; };
-  const f = new Function("fetch", "TG_TOSS", "TG", "ownerAlert", "tgToday", "tgOpen", "tgSave", "tgLog", "tgWhy", "tgMD", "tgAddDays", "tgNextMonth", src + "\nreturn { tossKeyCheck, tossKeyDaily, tgToss, tgRenewOne };")(
-    fetch, "https://toss.test", { PREFIX: "tg-", PRICE: 5900, ITEM: "구독", MAX_TRIES: 3, RETRY_DAYS: 3 }, async (e, m) => alerts.push(m), () => "2026-12-30", async () => "billing", async (e, a) => saved.push(a), () => {}, (r) => r.message, (d) => d, (d) => d, () => "2027-01-30");
+  const f = new Function("fetch", "TG_TOSS", "TG", "ownerAlert", "tgToday", "tgOpen", "tgSave", "tgLog", "tgWhy", "tgMD", "tgAddDays", "tgNextMonth", "store", src + "\nreturn { tossKeyCheck, tossKeyDaily, tgToss, tgRenewOne };")(
+    fetch, "https://toss.test", { PREFIX: "tg-", PRICE: 5900, ITEM: "구독", MAX_TRIES: 3, RETRY_DAYS: 3 }, async (e, m) => alerts.push(m), () => "2026-12-30", async () => "billing", async (e, a) => saved.push(a), () => {}, (r) => r.message, (d) => d, (d) => d, () => "2027-01-30", () => kv);
   return { ...f, calls, saved, alerts };
 }
 const env = { TOSS_SECRET_KEY: "live_sk_abcdefghijklmnop1234", SHOP_TOSS_WIDGET_SECRET_KEY: "live_gsk_abcdefghijklmnop5678" };
@@ -28,4 +28,10 @@ test("자동결제: 키가 틀리면 손님 구독은 그대로, 카드 거절�
   let a = sub(), t = make(401, { code: "UNAUTHORIZED_KEY" }); assert.equal(await t.tgRenewOne(env, a, 0), "unknown"); assert.deepEqual(a, sub()); assert.equal(t.saved.length, 0);
   a = sub(); t = make(400, { code: "REJECT_CARD_PAYMENT", message: "거절" }); assert.equal(await t.tgRenewOne(env, a, 0), "failed"); assert.equal(a.sub.tries, 1); assert.equal(a.sub.status, "past_due");
   a = sub(); t = make(200, { status: "DONE", paymentKey: "p" }); assert.equal(await t.tgRenewOne(env, a, 0), "charged");
+});
+test("결제 · 환불 도중 키가 거절되면 바로 한 번만 알리고, 카드 거절에는 알리지 않는다", async () => {
+  let t = make(401, { code: "UNAUTHORIZED_KEY" });
+  for (let i = 0; i < 3; i++) assert.equal((await t.tgToss(env, "/v1/payments/confirm", {}, "x")).keyBad, true);
+  assert.equal(t.alerts.length, 1); assert.ok(!t.alerts[0].includes("live_"));
+  t = make(400, { code: "REJECT_CARD_PAYMENT" }); assert.equal((await t.tgToss(env, "/v1/payments/confirm", {}, "x")).keyBad, undefined); assert.equal(t.alerts.length, 0);
 });
