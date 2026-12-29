@@ -4,6 +4,7 @@
 //   1) 새 메일 중 '문의'로 보이는 것만 ur-team.com 관리자 문의함에 넣고, 메일에 '문의-등록됨' 라벨을 붙입니다.
 //   2) 내가 메일로 답장했거나 손님이 다시 답하면 문의함에도 반영합니다 (24시간 미답변 알림이 정확해집니다).
 //      받는 사람에 손님 주소가 있는 메일만 답장으로 셉니다. 하청 업체처럼 다른 분께 전달만 한 것은 답장이 아닙니다.
+//      문의와 이어진 대화는 Gmail 에서 직접 보낸 답장의 글도 문의함 대화에 보여 줍니다. 다른 분께 보낸 메일과 문의와 이어지지 않은 메일의 글은 보내지 않습니다.
 //   3) 스팸함에 들어간 홈페이지 상담 신청 메일(formsubmit.co)을 받은편지함으로 꺼냅니다. 그 밖의 스팸함 메일은 더 엄격한 기준으로
 //      진짜 문의로 보이는 것만 문의함에 '스팸함에서 찾음'으로 올립니다. 나머지 스팸은 제목 · 보낸 사람 · 받은 때만 관리자 '스팸함 의심' 목록에 보입니다.
 //      메일은 스팸함에 그대로 두고, 첨부는 열지도 옮기지도 않습니다.
@@ -18,7 +19,7 @@
 // 이 글에는 비밀값이 없습니다. 연결 열쇠는 setup 이 만들어 이 프로젝트의 스크립트 속성에만 저장하고, 실행 기록에는 남기지 않습니다.
 
 const SITE = "https://ur-team.com/api/lead/mail";
-const VER = 5; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
+const VER = 6; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
 const LABEL_ASK = "문의", LABEL_DONE = "문의-등록됨", LABEL_CUT = "문의-걸러짐";
 const FIRST_DAYS = 14, SPAM_DAYS = 30;
 
@@ -192,7 +193,8 @@ function scan_() {
   const cutLabel = GmailApp.getUserLabelByName(LABEL_CUT) || GmailApp.createLabel(LABEL_CUT);
 
   clean_(R.own);
-  try { fix_(R, done, started); } catch (e) { Logger.log("지난 문의 바로잡기 실패(다음에 다시): " + e); }
+  try { fix_(R, done, started, "outFix"); } catch (e) { Logger.log("지난 문의 바로잡기 실패(다음에 다시): " + e); }
+  try { fix_(R, done, started, "outText"); } catch (e) { Logger.log("지난 답장 글 채우기 실패(다음에 다시): " + e); }
   try { GmailApp.search("in:spam from:formsubmit.co newer_than:30d", 0, 50).forEach((t) => t.moveToInbox()); }
   catch (e) { Logger.log("스팸함 정리 실패(다음에 다시): " + e); }
 
@@ -222,6 +224,8 @@ function scan_() {
   const flush = () => {
     if (!batch.length && !sent.length && !drop.length && !susp.length && !gone.length) return;
     const j = call_({ op: "sync", backfill: backfill, threads: batch, sent: sent, drop: drop, susp: susp, gone: gone });
+    const linked = sent.filter((x) => (j.ids || []).includes(x.tid)); // 홈페이지 문의와 이어졌다고 답이 온 대화만 답장 글을 이어서 보낸다
+    texts_(linked.map((x) => pack_(GmailApp.getThreadById(x.tid), R)));
     (j.ids || []).forEach((id) => { const t = GmailApp.getThreadById(id); if (t && !has_(t, LABEL_DONE)) t.addLabel(done); if (t && has_(t, LABEL_CUT)) t.removeLabel(cutLabel); });
     drop.forEach((x) => { const t = GmailApp.getThreadById(x.tid); if (t) t.addLabel(cutLabel); });
     total += (j.ids || []).length; batch = []; sent = []; drop = []; susp = []; gone = [];
@@ -251,7 +255,7 @@ function read_(t, forced, R, spam) {
   if (!ms.length) return null;
   const at = (m) => m.getDate().getTime(), mine = (m) => R.own.test(addr_(m.getFrom()));
   const ins = ms.filter((m) => !mine(m)), outs = ms.filter(mine);
-  const lastIn = ins.length ? Math.max.apply(null, ins.map(at)) : 0, lastOut = replied_(ms, R).at; // 손님께 보낸 것만
+  const lastIn = ins.length ? Math.max.apply(null, ins.map(at)) : 0, rep = replied_(ms, R), lastOut = rep.at; // 손님께 보낸 것만
   const known = has_(t, LABEL_DONE), first = ins[0];
   const start = !mine(ms[0]); // 손님이 먼저 보낸 대화 (우리가 먼저 보낸 영업 메일의 답장은 라벨을 붙여야 등록)
   const want = !known && !forced && start && first && (spam ? spamOk_(first, R) : wanted_(first, R));
@@ -263,7 +267,7 @@ function read_(t, forced, R, spam) {
   if (known || forced || want) {
     const src = first || ms[0], who = first ? first.getFrom() : ms[0].getTo().split(",")[0];
     const last = ins.length ? ins[ins.length - 1] : null;
-    return { lead: { spam: !!spam, tid: t.getId(), url: t.getPermalink(), subject: src.getSubject(), name: name_(who), email: addr_(who), at: at(src), in: lastIn, out: lastOut, n: ins.length,
+    return { lead: { spam: !!spam, tid: t.getId(), url: t.getPermalink(), subject: src.getSubject(), name: name_(who), email: addr_(who), at: at(src), in: lastIn, out: lastOut, n: ins.length, base: rep.base, outs: outs_(rep.mine),
       text: body_(src).slice(0, 3500), last: last && last !== first ? body_(last).slice(0, 300) : "",
       files: first ? first.getAttachments({ includeInlineImages: false }).slice(0, 10).map((f) => f.getName()) : [] } };
   }
@@ -275,7 +279,7 @@ function read_(t, forced, R, spam) {
   return null;
 }
 
-// 이 대화에서 손님께 마지막으로 답한 때(at)와 손님 주소(who). 하청 업체 등 다른 분께 전달만 한 메일은 답장으로 세지 않는다.
+// 이 대화에서 손님께 마지막으로 답한 때(at)와 손님 주소(who), 처음 문의한 주소(base), 손님께 보낸 메일(mine). 하청 업체 등 다른 분께 전달만 한 메일은 답장으로 세지 않는다.
 // 손님 = 처음 문의한 메일의 보낸 사람과 답장 받을 주소(Reply-To). 손님이 다른 주소로 이어 쓰거나, 참조에 넣거나, 글에 적은 주소도 손님으로 본다.
 // 우리가 전달한 뒤에 그 주소가 보낸 메일, 전달한 메일에 이어 쓴 메일은 손님이 아니다 (손님과 이름이 같으면 손님의 다른 주소로 본다).
 function replied_(list, R) {
@@ -296,26 +300,59 @@ function replied_(list, R) {
     if (n !== a) names[n] = 1;
     [a, addr_(m.getReplyTo())].concat(to(m), (body_(m, true).match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []).map((v) => v.toLowerCase())).forEach(add);
   });
-  const at = ms.filter((m) => ours(m) && to(m).some((a) => cust[a])).map((m) => m.getDate().getTime());
-  return { at: at.length ? Math.max.apply(null, at) : 0, who: Object.keys(cust).slice(0, 20) };
+  const mine = ms.filter((m) => ours(m) && to(m).some((a) => cust[a])), f = ms[0];
+  return { at: mine.length ? mine[mine.length - 1].getDate().getTime() : 0, who: Object.keys(cust).slice(0, 20), mine: mine,
+    base: !f ? [] : (ours(f) ? to(f) : [addr_(f.getFrom()), addr_(f.getReplyTo())]).filter((a) => a).slice(0, 10) };
 }
 
-// 5판으로 바꾼 뒤 한 번: 이미 등록된 대화를 다시 읽어, 전달만 한 것을 답장으로 센 때를 바로잡는다. 많으면 다음 번에 이어서 한다
-function fix_(R, done, started) {
-  const props = PropertiesService.getScriptProperties(), was = props.getProperty("outFix");
+// 손님께 직접 보낸 답장의 글 (새것부터 8통, 모두 합쳐 12,000자까지). 아래에 붙은 예전 메일과 전달한 메일의 글은 뺀다
+function outs_(mine) {
+  const r = []; let n = 0;
+  for (const m of mine.slice(-8).reverse()) {
+    let s = reply_(m); const f = m.getAttachments({ includeInlineImages: false }).slice(0, 10).map((x) => x.getName());
+    if (!s && !f.length) continue;
+    if (s.length > 4000) s = s.slice(0, 4000) + "\n(뒤는 Gmail 에서 볼 수 있어요)";
+    n += s.length; if (n > 12000) break;
+    r.push({ id: m.getId(), at: m.getDate().getTime(), to: tos_(m).slice(0, 10), t: s, files: f });
+  }
+  return r.reverse();
+}
+function reply_(m) {
+  return ("\n" + body_(m, true)).replace(/\n-{5,} ?(Forwarded|전달)[\s\S]*$/i, "")
+    .replace(/\n(\d{4}년 |On )[^\n]*(\n[^\n]+){0,2}(님이\s+작성|wrote) ?:\s*$/, "").trim(); // 두 줄로 나뉜 인용 머리말
+}
+function pack_(t, R) {
+  const v = replied_(t.getMessages().filter((m) => !m.isDraft() && !m.isInTrash()), R);
+  return { tid: t.getId(), base: v.base, outs: outs_(v.mine) };
+}
+function texts_(rows) { // 한 번에 너무 많이 보내지 않게 나눈다
+  let b = [], n = 0;
+  for (const r of rows.filter((x) => x.outs.length)) {
+    b.push(r); n += JSON.stringify(r).length;
+    if (n > 2e5 || b.length >= 30) { call_({ op: "outs", rows: b }); b = []; n = 0; }
+  }
+  if (b.length) call_({ op: "outs", rows: b });
+}
+
+// 이미 등록된 대화를 한 번씩 다시 읽는다. 많으면 다음 번에 이어서 한다
+// k = outFix (5판): 전달만 한 것을 답장으로 센 때를 바로잡는다 · outText (6판): 그동안 Gmail 에서 보낸 답장의 글을 채운다
+function fix_(R, done, started, k) {
+  const props = PropertiesService.getScriptProperties(), was = props.getProperty(k), text = k === "outText";
   if (was === "done") return;
   const rows = []; let i = Number(was) || 0, end = false;
   while (!end && rows.length < 200 && Date.now() - started < 2 * 60e3) {
     const pg = done.getThreads(i, 50);
     for (const t of pg) {
       if (Date.now() - started > 2 * 60e3) break;
+      if (text) { rows.push(pack_(t, R)); i++; continue; }
       const v = replied_(t.getMessages().filter((m) => !m.isDraft() && !m.isInTrash()), R);
       rows.push({ tid: t.getId(), out: v.at, who: v.who }); i++;
     }
     end = pg.length < 50 && Date.now() - started <= 2 * 60e3;
   }
-  if (rows.length) call_({ op: "fix", rows: rows });
-  props.setProperty("outFix", end ? "done" : String(i));
+  if (text) texts_(rows);
+  else if (rows.length) call_({ op: "fix", rows: rows });
+  props.setProperty(k, end ? "done" : String(i));
 }
 
 function wanted_(m, R) {

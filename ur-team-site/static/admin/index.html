@@ -2412,6 +2412,8 @@ const iwhen = (ms) => { const t = tKST(ms), d = t.slice(0, 10), n = tKST(Date.no
 const ibub = (out, who, at, text, foot) => { const long = text.length > 900 || text.split("\n").length > 22; return `<div class="mg${out ? " out" : ""}"><small>${who}, ${iwhen(at)}</small><p${long ? ' class="cut"' : ""}>${esc(text)}</p>${long ? '<button class="lkb" type="button" data-cut>모두 보기</button>' : ""}${foot || ""}</div>`; };
 document.addEventListener("click", (e) => { if (!("cut" in (e.target.dataset || {}))) return; e.target.previousElementSibling.classList.remove("cut"); e.target.remove(); });
 const quotedHtml = (l) => (l.qdoc ? `<div class="fi"><div><b>보낸 견적서${l.amount ? ` ${won(l.amount)}원` : ""}</b><span>${l.q && l.q.paidAt ? "결제 끝" : l.q && l.q.viewedAt ? `손님이 ${leadMD(l.q.viewedAt)}에 봤어요` : "손님에게 보낸 주소"}</span></div><a class="btn sm" target="_blank" href="${"/q/" + esc(l.qdoc)}">열어 보기</a></div>` : "");
+// Gmail 에서 직접 보낸 답장. 문의함에서 보낸 메일도 Gmail 보낸편지함에 남으니, 같은 글(1시간 안) 또는 거의 같은 때(2분 안)의 것은 빼서 두 번 보이지 않게 한다
+const gmOuts = (l) => { const k = (t) => String(t || "").replace(/\s+/g, "").slice(0, 80), sent = (l.mails || []).filter((r) => r.st === "sent"); return ((l.mail && l.mail.outs) || []).filter((o) => !sent.some((r) => { const d = Math.abs((r.sentAt || r.at) - o.at); return d < 12e4 || (d < 36e5 && k(r.t) === k(o.t)); })); };
 function talkHtml(l) { // 손님 말은 왼쪽, 우리 답은 오른쪽, 오래된 것부터
   const url = (n) => "/api/admin/lead-file?id=" + encodeURIComponent(l.id) + (n ? "&n=" + n : ""), mb = (n) => (n / 1048576).toFixed(n < 104858 ? 2 : 1) + " MB";
   const card = (f, n) => `<div class="fi"><div><b>${esc(f.name)}</b><span>${mb(f.size || 0)}</span></div><a class="btn sm" href="${url(n)}">받기</a>${MESH.test(f.name || "") ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(url(n))}&name=${encodeURIComponent(f.name)}">3D로 보기</a>` : ""}</div>`;
@@ -2423,7 +2425,8 @@ function talkHtml(l) { // 손님 말은 왼쪽, 우리 답은 오른쪽, 오래�
   if (l.mail && l.mail.last && l.mail.in) ev.push([l.mail.in, ibub(0, "손님 메일", l.mail.in, itidy(l.mail.last))]);
   (l.replies || []).forEach((r) => ev.push([r.at, ibub(1, "문자로 보냄", r.at, r.t || "")]));
   mails.forEach((r) => ev.push([r.at, ibub(1, `메일 ${MST(r)}`, r.at, r.t || "", (r.files || []).length ? `<small>붙인 파일: ${esc(r.files.join(", "))}</small>` : "")]));
-  if (l.mail && l.mail.out && !mails.some((r) => r.st === "sent" && Math.abs((r.sentAt || r.at) - l.mail.out) < 36e5)) ev.push([l.mail.out, `<p class="ln">${iwhen(l.mail.out)}, Gmail 에서 답장했어요</p>`]);
+  const gm = gmOuts(l); gm.forEach((o) => ev.push([o.at, ibub(1, "Gmail 에서 보냄", o.at, itidy(o.t) || "(글 없이 파일만 보냈어요)", (o.f || []).length ? `<small>붙인 파일: ${esc(o.f.join(", "))}</small>` : "")]));
+  if (l.mail && l.mail.out && !gm.some((o) => Math.abs(o.at - l.mail.out) < 6e4) && !mails.some((r) => r.st === "sent" && Math.abs((r.sentAt || r.at) - l.mail.out) < 36e5)) ev.push([l.mail.out, `<p class="ln">${iwhen(l.mail.out)}, Gmail 에서 답장했어요</p>`]);
   if (l.qdoc) ev.push([l.quotedAt || l.at + 1, `<p class="ln">${l.quotedAt ? iwhen(l.quotedAt) + ", " : ""}견적서${l.amount ? ` ${won(l.amount)}원` : ""} <a target="_blank" href="${"/q/" + esc(l.qdoc)}">열어 보기</a></p>`]);
   return ev.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join("") + ((l.asks || []).length ? '<p class="ln">금액이 바뀌면 견적서를 새로 만들어 보내 주세요. 이 문의에는 결제 안내 문자가 저절로 가지 않아요.</p>' : "")
     + (l.mail && /^https:\/\/mail\.google\.com\//.test(l.mail.url || "") ? `<p class="ln"><a target="_blank" rel="noopener" href="${esc(l.mail.url)}">${l.mail.spam ? "Gmail 스팸함에서 확인" : "Gmail 에서 전체 메일 보기"}</a></p>` : "");
