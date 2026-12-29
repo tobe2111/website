@@ -471,7 +471,7 @@
     co.addEventListener("submit", function (e) {
       e.preventDefault();
       var m = $(".co__msg"), btn = $("[data-pay]"), f = co, intl = !!(f.isIntl && f.isIntl.checked && !$("[data-intlbox]").hidden), ipm = intl && f.ipm.value === "PAYPAL" ? "PAYPAL" : "CARD";
-      if (!intl && (!f.zip.value || !f.addr1.value)) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; var ka = $("[data-kraddr]"); if (ka) ka.scrollIntoView({ block: "center" }); return; }
+      if (!intl && (!f.zip.value || !f.addr1.value)) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; var ka = $("[data-kraddr]"); if (ka) ka.scrollIntoView({ block: "center" }); var pb = $("[data-postcode]"); if (pb) pb.focus({ preventScroll: true }); return; }
       if (intl && !f.icountry.value) { m.textContent = "Please choose your country."; return; }
       btn.disabled = true; m.textContent = intl ? "Preparing your order…" : "주문서를 만드는 중…";
       fetch("/api/shop/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
