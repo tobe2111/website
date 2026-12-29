@@ -149,6 +149,7 @@ export const GLOBAL = [
   ["GET", "/ads/guide/tracking", adsPages.adsTrackingGuide],
   ["GET", "/ads/r/:token", adsPages.adsDashboard],
   ["GET", "/ads/r/:token/m/:ym", adsPages.adsMonthly],
+  ["GET", "/ads/r/:token/m/:ym/:ch", adsPages.adsMonthlyMedia],
   ["GET", "/ads/r/:token/setup", adsPages.adsSetupPage],
   ["POST", "/ads/r/:token/setup", adsPages.adsSetupSave],
   ["GET", "/ads/r/:token/mail", adsPages.adsMailStopPage],

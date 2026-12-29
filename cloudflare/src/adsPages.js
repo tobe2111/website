@@ -958,6 +958,15 @@ export function delta(cur, prev, neutral = false) {
   const p = Math.round(d * 100);
   return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${neutral ? "ads-delta-flat" : p > 0 ? "ads-delta-up" : "ads-delta-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
 }
+// 남은 돈의 변화: 손해가 낀 달은 몇 % 가 뜻이 없어(손해인데 ▲ 3%) 말로 적는다. 두 값은 견줄 수 있게 맞춘 것(하루 평균 등)
+export function profitDelta(cur, prev) {
+  const a = Number(cur) || 0, b = Number(prev) || 0;
+  if (!b || (a > 0 && b > 0)) return delta(a, b);
+  const w = (up, t) => `<span class="${up ? "ads-delta-up" : "ads-delta-down"}">${t}</span>`;
+  if (b < 0 && a >= 0) return w(true, "지난달은 손해");
+  if (b > 0) return w(false, a < 0 ? "지난달은 이익" : "지난달보다 줄어듦");
+  return Math.abs(a - b) < Math.abs(b) * 0.05 ? `<span class="ads-muted">지난달과 비슷한 손해</span>` : a > b ? w(true, "지난달보다 손해 줄어듦") : w(false, "지난달보다 손해 늘어남");
+}
 export const lastMonthKst = (now = Date.now()) => { const d = new Date(now + 9 * 3600e3); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7); };
 // 월간 보고서의 '다음 달에 먼저 할 일' (앞의 4가지)
 export function nextTodos(list, autopilot) {
@@ -972,6 +981,30 @@ export function settleLine(m) {
   const on = d(m && m.settleOn), done = d(m && m.settledOn);
   return done ? `<p class="ads-muted ads-small">늦게 잡힌 구매까지 넣어 ${done}에 숫자를 다시 맞췄습니다.</p>`
     : on ? `<p class="ads-muted ads-small">월말에 광고를 누른 손님의 구매는 며칠 뒤에도 잡힙니다. ${on}에 숫자를 한 번 더 맞춥니다.</p>` : "";
+}
+// 그 고객에게 묶어 둔 구글 · 메타 계정의 월간 보고서 (/ads/r/:token/m/:ym/google · meta). 묶지 않은 계정은 열리지 않는다
+async function mediaMonth(db, c, ym, ch) {
+  if (ch === "google") {
+    const G = await import("./googleAds.js"), id = G.digits(c.google_customer_id || "");
+    const a = id ? await G.getAccount(db, id) : null, m = a ? await G.getMonth(db, id, ym) : null;
+    return m ? { a, m, X: G, id, body: (await import("./gadsMonth.js")).monthBody, label: "구글" } : null;
+  }
+  if (ch === "meta") {
+    const M = await import("./metaAds.js"), id = M.digits(c.meta_account_id || "");
+    const a = id ? await M.getAccount(db, id) : null, m = a ? await M.getMonth(db, id, ym) : null;
+    return m ? { a, m, X: M, id, body: (await import("./metaPages.js")).monthBody, label: "메타" } : null;
+  }
+  return null;
+}
+export async function adsMonthlyMedia(ctx) {
+  const c = await clientFromToken(ctx), ym = String((ctx.params && ctx.params.ym) || "");
+  const r = c && A.validMonth(ym) ? await mediaMonth(ctx.db, c, ym, String(ctx.params.ch || "")) : null;
+  if (!r) return adsDashboard({ ...ctx, params: { token: "-" } });
+  const title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 ${r.label} 광고 결산`;
+  // 제목의 이름은 운영사가 붙인 광고 계정 이름이 아니라 고객 이름으로
+  const body = r.body({ ...r.a, name: c.name || c.naver_name || r.a.name }, r.m, await r.X.monthActions(ctx.db, r.id, ym), title, { back: `/ads/r/${c.token}` });
+  return html(layout({ title: `${c.name || "광고"} ${title}`, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+    scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, PRIVATE_HEADERS);
 }
 export async function adsMonthly(ctx) {
   const c = await clientFromToken(ctx);
@@ -990,6 +1023,7 @@ export async function adsMonthly(ctx) {
   const t = m.totals || {}, pv = m.prevMonth || {};
   const times = (s, k) => (num0(k) ? `${(num0(s) / num0(k)).toFixed(1)}배` : "-");
   const [yy, mo] = ym.split("-");
+  const media = (await Promise.all(["google", "meta"].map(async (k) => { const r = await mediaMonth(ctx.db, c, ym, k).catch(() => null); return r ? [k, r.label] : null; }))).filter(Boolean);
   const kpi = (k, v, d, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${d}${s ? ` ${esc(s)}` : ""}</span></div>`;
   const pct = (v) => `${Math.round(num0(v) * 100).toLocaleString("ko-KR")}%`;
   // 문의 추적, 그 달 광고로 온 문의 · 문의당 비용 · 계약 (서버 기록에서 바로)
@@ -1022,7 +1056,7 @@ export async function adsMonthly(ctx) {
     ${eff && !leadsMode && !A.effTracked(m) ? kpi("클릭 1번 비용", num0(t.clk) ? won(num0(t.cost) / num0(t.clk)) : "-", num0(t.clk) && num0(pv.clk) ? delta(num0(t.cost) / num0(t.clk), num0(pv.cost) / num0(pv.clk), true) : "")
       : eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
       : noMargin ? kpi("매출 ÷ 광고비", times(t.sales, t.cost), "", "마진율을 주시면 남은 돈까지 계산")
-      : kpi("광고로 실제 남은 돈", won(t.profit), dl("profit"))}
+      : kpi("광고로 실제 남은 돈", won(t.profit), profitDelta(pd(t.profit, dThis), pd(pv.profit, dPrev)))}
   </div>`;
   // 견줄 전달 숫자가 없으면(전달에 쉼) 화살표도 없으니 설명도 뺌
   const kpiBlock = `${kpis}${leadKpis}${pv.month && /[▲▼]|지난달과 같음/.test(kpis) ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다${dThis && dPrev && dThis !== dPrev ? ` (두 달 일수가 달라 하루 평균으로 견줌: ${dThis}일 · ${dPrev}일)` : ""}.</p>` : ""}`;
@@ -1066,6 +1100,7 @@ export async function adsMonthly(ctx) {
     <p class="ads-noprint ads-print-bar"><a href="/ads/r/${esc(c.token)}" class="btn btn-ghost btn-sm">← 대시보드</a>
       <button type="button" class="btn btn-primary btn-sm" data-print>PDF로 저장 · 인쇄</button>
       <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.</span></p>
+    ${media.length ? `<p class="ads-noprint ads-print-bar"><span class="ads-small">같은 달 다른 광고 결산</span> ${media.map(([k, l]) => `<a class="btn btn-ghost btn-sm" href="/ads/r/${esc(c.token)}/m/${esc(ym)}/${k}">${l} 광고</a>`).join(" ")}</p>` : ""}
     <section class="ads-print-cover">
       <p class="ads-eyebrow">유어팀 광고 리포트</p>
       <h1 class="ads-h1">${esc(c.name)} 님</h1>
