@@ -33,7 +33,7 @@ test("지난달 보고서가 있는 고객만, 묶은 구글은 한 줄로", asy
 
 test("보낼 글: 네이버는 주소, 구글 · 메타는 PDF 안내, 카카오 채팅은 늘", async () => {
   const { ym, rows } = await rowsNow(), t = (k) => monthText(rows.find((r) => r.key === k), ym, O);
-  assert.match(t("n111"), /12월 광고 결산/); assert.match(t("n111"), /https:\/\/ads\.example\.test\/ads\/r\/tokA\/m\/2026-12/); assert.match(t("n111"), /구글 광고 결산은 .*PDF/);
+  assert.match(t("n111"), /12월 광고 결산/); assert.match(t("n111"), /https:\/\/ads\.example\.test\/ads\/r\/tokA\/m\/2026-12/); assert.match(t("n111"), /구글: https:\/\/ads\.example\.test\/ads\/r\/tokA\/m\/2026-12\/google/); assert.doesNotMatch(t("n111"), /PDF/); assert.match(t("m777777"), /PDF/);
   assert.doesNotMatch(t("m777777"), /ads\/r\//); assert.match(t("m777777"), /메타\(인스타그램/);
   for (const k of ["n111", "m777777", "g2223334444"]) { assert.match(t(k), /pf\.kakao\.com\/_AITdn\/chat/); assert.doesNotMatch(t(k), /\u2014|\/super\//); }
   assert.doesNotMatch(monthText({ ...rows[0], google: "", meta: "" }, ym, O), /PDF/);
@@ -53,4 +53,34 @@ test("보냄 표시 → 아래로 내려가고, 취소하면 돌아옴", async (
   m = await rowsNow();
   assert.ok(m.rows.every((r) => !r.sent));
   assert.equal(monthBox({ ym: "2026-12", rows: [] }, O, "c", now), "");
+});
+
+test("고객이 자기 주소로 구글 · 메타 결산을 연다: 묶인 계정만, 운영사 길 · 계정 이름 없이", async () => {
+  const worker = (await import("../src/index.js")).default, env = { ...makeEnv(), DB: db };
+  const f = (p) => worker.fetch(new Request("http://localhost" + p, { redirect: "manual" }), env, { waitUntil() {}, passThroughOnException() {} });
+  await D.createUser(db, { email: "s@example.test", passwordHash: "x", salt: "x", name: "운영", role: "SUPERADMIN", associationId: null });      // 운영자가 없으면 첫 설정 화면으로 넘김
+  const T = "A".repeat(24), U = "B".repeat(24);
+  await D.run(db, "UPDATE ads_clients SET token=?, meta_account_id='act_777777' WHERE customer_id='111'", T);
+  await D.run(db, "UPDATE ads_clients SET token=? WHERE customer_id='222'", U);
+  const base = { month: "2026-12", mode: "profit", basis: "purchase", period: { since: "2026-12-01", until: "2026-12-31", days: 31 }, settings: { marginConfirmed: false },
+    totals: { cost: 310000, clk: 900, conv: 20, sales: 900000 }, summary: ["지어낸 요약"], next: [], daily: [] };
+  await G.saveMonth(db, "1234567890", "2026-12", base); await M.saveMonth(db, "777777", "2026-12", { ...base, channel: "meta" });
+  for (const [k, re] of [["google", /2026년 12월 구글 광고 결산/], ["meta", /2026년 12월 메타 광고 결산/]]) {
+    const r = await f(`/ads/r/${T}/m/2026-12/${k}`), h = await r.text();
+    assert.equal(r.status, 200, r.headers.get("location") || ""); assert.match(h, re); assert.match(h, /310,000원/); assert.match(h, /가게&lt;b&gt;A 님/);
+    assert.doesNotMatch(h, /\/super\/|운영사|묶어 두면|구글1|메타만/); assert.match(h, /noindex/); assert.match(r.headers.get("cache-control"), /no-store/);
+    assert.equal((await f(`/ads/r/${U}/m/2026-12/${k}`)).status, 404, "묶이지 않은 고객은 못 봄");
+    assert.equal((await f(`/ads/r/${"Q".repeat(24)}/m/2026-12/${k}`)).status, 404);
+  }
+  for (const p of ["2026-11/google", "2026-13/google", "2026-12/naver", "2026-12/__proto__"]) assert.equal((await f(`/ads/r/${T}/m/${p}`)).status, 404);
+  await D.run(db, "UPDATE ads_monthly SET json=? WHERE customer_id='111'", JSON.stringify({ ...base, items: [], campaigns: [] }));
+  const n = await (await f(`/ads/r/${T}/m/2026-12`)).text();
+  assert.match(n, new RegExp(`/ads/r/${T}/m/2026-12/google`)); assert.match(n, new RegExp(`/ads/r/${T}/m/2026-12/meta`));
+});
+
+test("남은 돈의 변화: 손해인데 좋아진 것처럼 % 로 말하지 않는다", async () => {
+  const { profitDelta: d } = await import("../src/adsPages.js"), t = (a, b) => d(a, b).replace(/<[^>]+>/g, "");
+  assert.equal(t(120, 100), "▲ 20%"); assert.equal(t(80, 100), "▼ 20%"); assert.equal(t(100, 0), "");
+  assert.equal(t(-97, -100), "지난달과 비슷한 손해"); assert.equal(t(-50, -100), "지난달보다 손해 줄어듦"); assert.equal(t(-150, -100), "지난달보다 손해 늘어남");
+  assert.equal(t(50, -100), "지난달은 손해"); assert.equal(t(-50, 100), "지난달은 이익");
 });

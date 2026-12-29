@@ -1,5 +1,5 @@
 // 지난달 보고서 모아 보기 (모든 매체 화면): 고객 한 줄에 네이버 · 구글 · 메타의 지난달 결산과 보낼 글, '보냄' 표시.
-// 네이버는 고객이 여는 주소, 구글 · 메타는 운영사만 여는 화면이라 PDF 로 저장해 붙여 보낸다.
+// 네이버 고객(과 거기에 묶인 구글 · 메타)은 고객이 여는 주소로, 묶이지 않은 구글 · 메타 계정은 PDF 로 저장해 붙여 보낸다.
 import { esc, KAKAO_CHAT, callName } from "./util.js";
 import { back } from "./http.js";
 import * as D from "./db.js";
@@ -36,11 +36,11 @@ export async function monthRows(db, clients, now = Date.now()) {
 }
 
 export function monthText(r, ym, origin) {
-  const mo = `${Number(ym.slice(5))}월`, pdf = ["google", "meta"].filter((k) => r[k]).map((k) => NAME[k]);
-  const link = r.naver && r.token && origin ? `${origin}/ads/r/${r.token}/m/${ym}` : "";
-  const parts = [`[유어팀 광고 리포트] ${callName(r.name)}, ${mo} 광고 결산이 나왔습니다.`];
-  if (link) parts.push(`${pdf.length ? "네이버 광고는 " : ""}아래 주소를 누르시면 바로 보입니다. 로그인은 필요 없습니다.\n${link}`);
-  if (pdf.length) parts.push(`${pdf.join(" · ")} 광고 결산은 함께 보내 드리는 PDF 파일에 있습니다.`);
+  const kinds = ["naver", "google", "meta"].filter((k) => r[k]), open = r.token && origin;      // 네이버 고객에 묶인 매체는 고객이 자기 주소로 열고, 아니면 PDF 로
+  const links = open ? kinds.map((k) => [k, `${origin}/ads/r/${r.token}/m/${ym}${k === "naver" ? "" : `/${k}`}`]) : [];
+  const parts = [`[유어팀 광고 리포트] ${callName(r.name)}, ${Number(ym.slice(5))}월 광고 결산이 나왔습니다.`];
+  if (links.length) parts.push(`아래 주소를 누르시면 바로 보입니다. 로그인은 필요 없습니다.\n${links.map(([k, u]) => (links.length > 1 || k !== "naver" ? `${NAME[k]}: ` : "") + u).join("\n")}`);
+  else parts.push(`${kinds.map((k) => NAME[k]).join(" · ")} 광고 결산은 함께 보내 드리는 PDF 파일에 있습니다.`);
   parts.push(`한 달 동안의 광고비와 성과, 다음 달에 먼저 할 일을 정리했습니다. 궁금한 점은 여기로 편하게 물어봐 주세요.\n${KAKAO_CHAT}`);
   return parts.join("\n\n");
 }
@@ -50,8 +50,8 @@ export function monthBox({ ym, rows }, origin, csrf, now = Date.now()) {
   const left = rows.filter((r) => !r.sent).length, day = new Date(now + 9 * 3600e3).getUTCDate(), mo = Number(ym.slice(5));
   const btn = (href, k) => `<a class="btn btn-ghost btn-xs" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${SHORT[k]} ↗</a>`;
   const li = (r) => `<li><div><b>${esc(r.name)}</b> ${r.sent ? `<span class="badge badge-ok">${esc(`${Number(r.sent.slice(5, 7))}월 ${Number(r.sent.slice(8, 10))}일 보냄`)}</span>` : ""}
-      <span class="ads-sub2">${[r.google || r.meta ? `${["google", "meta"].filter((k) => r[k]).map((k) => SHORT[k]).join(" · ")} 결산은 열어서 PDF 로 저장해 붙여 주세요` : "", r.email ? "이메일 등록됨" : ""].filter(Boolean).join(" · ")}</span>
-      <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${r.naver && r.token ? btn(`${origin}/ads/r/${r.token}/m/${ym}`, "naver") : ""}${r.google ? btn(`/super/gads/${r.google}/month/${ym}`, "google") : ""}${r.meta ? btn(`/super/meta/${r.meta}/month/${ym}`, "meta") : ""}</span></div>
+      <span class="ads-sub2">${[!r.token ? "고객이 여는 주소가 없어 PDF 로 저장해 붙여 주세요. 네이버 고객과 한 줄로 묶으면 주소가 생깁니다" : "", r.email ? "이메일 등록됨" : ""].filter(Boolean).join(" · ")}</span>
+      <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${r.naver && r.token ? btn(`${origin}/ads/r/${r.token}/m/${ym}`, "naver") : ""}${r.google ? btn(r.token ? `${origin}/ads/r/${r.token}/m/${ym}/google` : `/super/gads/${r.google}/month/${ym}`, "google") : ""}${r.meta ? btn(r.token ? `${origin}/ads/r/${r.token}/m/${ym}/meta` : `/super/meta/${r.meta}/month/${ym}`, "meta") : ""}</span></div>
       <span style="display:flex;flex-wrap:wrap;gap:6px;margin-left:auto"><button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(monthText(r, ym, origin))}">카톡 문구 복사</button>
       <form method="post" action="/super/channels/month-sent" class="inline-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="ym" value="${esc(ym)}" /><input type="hidden" name="key" value="${esc(r.key)}" />${
         r.sent ? `<input type="hidden" name="undo" value="1" /><button class="btn btn-ghost btn-xs">보냄 취소</button>` : `<button class="btn btn-primary btn-xs">보냄 표시</button>`}</form></span></li>`;
