@@ -90,3 +90,15 @@ test("날마다 쓴 돈 그래프: 휴대폰에서는 최근 14일만 보이게 
   assert.match(h, /nx-ax-s"><span>12월 15일<\/span>/);
   assert.doesNotMatch(dayChart(days.slice(0, 10)), /nx-old|nx-ax-s/);
 });
+
+test("네이버 연결 표시: 대행사 키가 비어 있어도 매일 분석이 돌고 있으면 '안 넣음'이라고 하지 않는다", async () => {
+  const { connections } = await import("../src/consoleHome.js");
+  const now = Date.parse("2026-12-30T00:00:00Z"), get = (raw) => connections({}, raw, now).find((c) => c.id === "nads").label;
+  assert.equal(get({ naverRun: "2026-12-29T17:10:00Z" }), "잘 돌아요");
+  assert.equal(get({ naverRun: "2026-12-20T17:10:00Z" }), "안 넣음");
+  assert.equal(get({}), "안 넣음");
+});
+
+test("눈에 보이면 안 되는 글자를 숨기는 규칙이 콘솔 스타일에 있다 (첫 화면 위에 제목이 떠 있던 일)", () => {
+  assert.match(src("../public/css/console.css"), /\.nx\[data-console\] \.sr-only\{position:absolute/);
+});
