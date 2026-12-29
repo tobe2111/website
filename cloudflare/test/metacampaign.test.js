@@ -148,3 +148,46 @@ test("상담 신청자: 페이지 → 신청서 → 최근 신청을 페이지 �
     assert.ok(none.error);
   } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
 });
+
+test("꺼진 광고: 이 계정의 광고세트 · 광고할 수 있는 페이지에만, 페이지 광고 소재 → 꺼진 광고로 만든다", async () => {
+  env.META_ACCESS_TOKEN = "EAAB" + "a".repeat(60);
+  const real = globalThis.fetch; const writes = [];
+  const ads = [];
+  globalThis.fetch = async (u, init = {}) => {
+    const s = String(u);
+    if (!s.startsWith("https://graph.facebook.com/")) return real(u, init);
+    const path = s.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+\//, "").split("?")[0];
+    if ((init.method || "GET") === "GET") {
+      if (path === "act_1234567/campaigns") return Response.json({ data: [] });
+      if (path === "act_1234567/adsets") return Response.json({ data: [{ id: "230001", name: "Set A", effective_status: "PAUSED", campaign_id: "1" }] });
+      if (path === "act_1234567/ads") return Response.json({ data: ads });
+      if (path === "act_1234567/promote_pages") return Response.json({ data: [{ id: "555000111", name: "Test Page" }] });
+      return Response.json({ error: { code: 100, message: "no" } }, { status: 400 });
+    }
+    const body = Object.fromEntries(new URLSearchParams(init.body));
+    writes.push({ path, body });
+    if (path === "act_1234567/adcreatives") return Response.json({ id: "880001" });
+    if (path === "act_1234567/ads") { ads.unshift({ id: "990001", name: body.name, effective_status: body.status, adset_id: body.adset_id }); return Response.json({ id: "990001" }); }
+    return Response.json({ error: { code: 100, message: "no" } }, { status: 400 });
+  };
+  const good = { adset: "230001", page: "555000111", name: "Winter ad", headline: "Winter sale", message: "Up to 30% off",
+    link: "https://ur-team.com", image: "https://ur-team.com/assets/img/og/home.jpg", cta: "LEARN_MORE" };
+  try {
+    const page = await (await f("/super/meta/1234567/campaigns", { headers: { cookie: jar } })).text();
+    assert.match(page, /Create a paused ad for a Page/);
+    assert.match(page, /Set A/);
+    assert.ok(M.adDraft((k) => ({ ...good, link: "http://x.kr" })[k]).error, "https 링크만");
+    assert.match(loc(await post("/super/meta/1234567/campaigns/ads", { ...good, adset: "999999" })), /err=1/);
+    assert.match(loc(await post("/super/meta/1234567/campaigns/ads", { ...good, page: "777777" })), /err=1/);
+    assert.equal(writes.length, 0, "남의 광고세트 · 페이지면 메타에 쓰지 않음");
+    const r = await post("/super/meta/1234567/campaigns/ads", good);
+    assert.match(loc(r), /ad=990001/);
+    assert.equal(writes[0].path, "act_1234567/adcreatives");
+    const spec = JSON.parse(writes[0].body.object_story_spec);
+    assert.equal(spec.page_id, "555000111");
+    assert.equal(spec.link_data.call_to_action.type, "LEARN_MORE");
+    assert.deepEqual(writes[1], { path: "act_1234567/ads", body: { name: "Winter ad", adset_id: "230001", creative: JSON.stringify({ creative_id: "880001" }), status: "PAUSED" } });
+    const after = await (await f("/super/meta/1234567/campaigns?ad=990001", { headers: { cookie: jar } })).text();
+    assert.match(after, /Winter ad<\/b> <span class="badge badge-ok">New/);
+  } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
+});

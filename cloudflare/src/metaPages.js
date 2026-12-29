@@ -460,7 +460,9 @@ export async function superMetaCampaigns(ctx) {
   const a = await M.getAccount(ctx.db, ctx.params.id);
   if (!a) return back(HERE, "없는 계정입니다.", true);
   const env = await envOf(ctx);
-  const [r, created] = await Promise.all([M.listCampaigns(env, a.account_id, { fetchImpl: ctx.fetchImpl }), M.createdList(ctx.db)]);
+  const [r, created, setup] = await Promise.all([M.listCampaigns(env, a.account_id, { fetchImpl: ctx.fetchImpl }), M.createdList(ctx.db),
+    M.adSetup(env, a.account_id, { fetchImpl: ctx.fetchImpl })]);
+  const freshAd = String(ctx.query.get("ad") || "");
   const mine = new Map(created.filter((c) => c.account === a.account_id && !c.deleted).map((c) => [c.id, c]));
   const fresh = String(ctx.query.get("new") || "");
   const base = `${HERE}/${esc(a.account_id)}/campaigns`;
@@ -486,9 +488,51 @@ export async function superMetaCampaigns(ctx) {
         ${r.error ? `<p class="empty">${esc(r.error)}</p>` : rows ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">Campaign</th><th>Status</th><th>Objective</th><th>Created</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
           : `<p class="empty">No campaigns yet. 아직 캠페인이 없습니다.</p>`}
         <p class="ads-small ads-muted">Read live from the Meta Marketing API just now. Delete is shown only for paused campaigns created in this console.</p>
-        <a class="btn btn-ghost btn-sm" href="${HERE}#m-${esc(a.account_id)}">Back · 돌아가기</a></section>
+      </section>
+      ${adPanels(a, setup, freshAd, base, ctx.csrf)}
+      <a class="btn btn-ghost btn-sm" href="${HERE}#m-${esc(a.account_id)}">Back · 돌아가기</a>
     </div></div></div></section>`;
   return html(layout({ title: "Meta Ads · Campaigns", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
+}
+function adPanels(a, setup, fresh, base, csrf) {
+  if (setup.error) return `<section class="panel"><h2 class="panel-title">Ads</h2><p class="empty">${esc(setup.error)}</p></section>`;
+  const sets = setup.adsets.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.status || "-")})</option>`).join("");
+  const pages = setup.pages.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.id)})</option>`).join("");
+  const ctas = Object.entries(M.CTAS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+  const name = new Map(setup.adsets.map((x) => [x.id, x.name]));
+  const rows = setup.ads.map((x) => `<tr${x.id === fresh ? ' class="ads-new" style="background:#eef7ee"' : ""}>
+      <td class="ads-l"><b>${esc(x.name)}</b>${x.id === fresh ? ' <span class="badge badge-ok">New</span>' : ""}<span class="ads-sub2">ID ${esc(x.id)}</span></td>
+      <td data-l="Status"><span class="badge ${ST_CLASS[x.status] || "badge-muted"}">${esc(x.status || "-")}</span></td>
+      <td data-l="Ad set">${esc(name.get(x.adset) || x.adset || "-")}</td>
+      <td data-l="Created">${esc(x.created ? stamp(x.created) : "-")}</td></tr>`).join("");
+  const form = sets && pages ? `<form method="post" action="${base}/ads" class="ads-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
+          <label>Ad set <select name="adset">${sets}</select></label>
+          <label>Facebook Page <select name="page">${pages}</select></label>
+          <label>Ad name <input name="name" maxlength="100" required placeholder="e.g. Winter sale - ad 1" /></label>
+          <label>Headline <input name="headline" maxlength="100" required /></label>
+          <label>Primary text <textarea name="message" maxlength="500" rows="3" required></textarea></label>
+          <label>Landing URL <input name="link" type="url" required placeholder="https://" /></label>
+          <label>Image URL <input name="image" type="url" required placeholder="https://" /></label>
+          <label>Button <select name="cta">${ctas}</select></label>
+          <div class="ads-row"><button class="btn btn-primary btn-sm">Create paused ad</button></div></form>`
+    : `<p class="empty">${sets ? "No Page this ad account can promote. 광고할 수 있는 페이지가 없습니다." : "No ad sets in this ad account yet. 광고세트가 없습니다."}</p>`;
+  return `<section class="panel"><h2 class="panel-title">Create a paused ad for a Page</h2>
+        <p class="panel-hint">Creates a Page ad creative (an ad post that runs under the Page name; nothing is posted on the Page timeline) and a new ad in the <b>PAUSED</b> state inside an existing ad set. A person reviews it and turns it on in Ads Manager. 꺼진 상태로 만들어 돈이 나가지 않습니다.</p>
+        ${form}</section>
+      <section class="panel"><h2 class="panel-title">Ads in this ad account <span class="badge badge-muted">${setup.ads.length}</span></h2>
+        ${rows ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">Ad</th><th>Status</th><th>Ad set</th><th>Created</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="empty">No ads yet. 아직 광고가 없습니다.</p>`}
+        <p class="ads-small ads-muted">Read live from the Meta Marketing API just now.</p></section>`;
+}
+export async function superMetaAdCreate(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const at = `${HERE}/${a.account_id}/campaigns`;
+  const d = M.adDraft((k) => ctx.form.get(k));
+  if (d.error) return back(at, d.error, true);
+  const r = await M.createAd(await envOf(ctx), ctx.db, a, d.value, ctx.user.name, { fetchImpl: ctx.fetchImpl });
+  if (r.error) return back(at, r.error, true);
+  await audit(ctx, "meta.ad.create", `메타 꺼진 광고 만듦 act_${a.account_id}: ${r.name}`);
+  return back(`${at}?ad=${encodeURIComponent(r.id)}`, `Created paused ad "${r.name}" (ID ${r.id}) with a Page ad creative (ID ${r.creative}). It is listed below. 꺼진 광고를 만들었습니다.`);
 }
 export async function superMetaCampaignCreate(ctx) {
   const a = await M.getAccount(ctx.db, ctx.params.id);
