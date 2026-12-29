@@ -177,7 +177,7 @@ async function admin(req, env, url) {
   const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
-    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/p3board": ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/leadmailfile": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
+    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/p3board": ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/leadmailfile": ["inbox", "p3"], "/api/admin/leadmailatt": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
       "/api/admin/jlc": "owner", "/api/admin/tosskey": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
@@ -293,7 +293,7 @@ async function admin(req, env, url) {
     if (!kv) return J({ kv: false });
     if (req.method === "GET" && url.searchParams.get("q")) { // 문의 하나의 견적서 상태 (문의 상세를 열 때)
       const id = url.searchParams.get("q"), l = /^[\w-]{6,40}$/.test(id) ? await kv.get("lead:" + id, "json") : null; if (l && only3d && !is3dLead(l)) return NOPERM();
-      const q = l && l.qdoc ? await kv.get("qdoc:" + l.qdoc, "json") : null; return J({ q: q ? qInfo(q) : null, mail: l ? l.mail : undefined, mails: l ? l.mails : undefined, gd: l ? mailDraftOf(await kv.get("mailead:drafts", "json").catch(() => null), l, id) : undefined }); }
+      const q = l && l.qdoc ? await kv.get("qdoc:" + l.qdoc, "json") : null; return J({ q: q ? qInfo(q) : null, mail: l ? l.mail : undefined, mails: l ? l.mails : undefined, gd: l ? mailDraftOf(await kv.get("mailead:drafts", "json").catch(() => null), l, id) : undefined, att: l && l.mail && (l.mail.att || []).length ? await mailAttSt(kv, id) : undefined }); }
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500), cfg = (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg; // 답장 초안은 볼 때마다 지금 설정으로 만든다
       const scans = (await kv.get("p3scan:all", "json").catch(() => null)) || {}, mc = await kv.get("mailead:cfg", "json").catch(() => null), gd = await kv.get("mailead:drafts", "json").catch(() => null), board = url.searchParams.get("board") === "1" ? await p3bInfo(env, kv, rows, owner || perms.includes("quote")) : undefined; return J({ board, kv: true, sms: custSmsOn(env), gmail: mailOn(mc), gmail2: mailOn(mc) && (mc.v || 1) >= MAIL_V2, rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, scan: scans[r.id], draft: replyDraft(r, cfg), gd: gd ? mailDraftOf(gd, r, r.id) : undefined })) }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
@@ -312,7 +312,7 @@ async function admin(req, env, url) {
     if (!/^[\w-]{6,40}$/.test(id)) return J({ error: "id" });
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     if (req.method === "DELETE") { const old = await kv.get("lead:" + id, "json").catch(() => null); await kv.delete("lead:" + id); await vfDel(env, kv, "leadfile:" + id);
-      for (const x of (old && old.files) || []) await vfDel(env, kv, "leadfile:" + id + "-" + x.n).catch(() => {}); return J({ ok: true }); }
+      for (const x of [...((old && old.files) || []), ...((old && old.mail && old.mail.att) || [])]) await vfDel(env, kv, "leadfile:" + id + "-" + x.n).catch(() => {}); await kv.delete("mailead:a:" + id).catch(() => {}); await kv.delete("mailead:g:" + id).catch(() => {}); return J({ ok: true }); }
     if (b.scan) { const r = await p3ScanPut(kv, id, b.scan); return J(r ? { ok: true, scan: r } : { error: "bad" }); } // 접수 파일 자동 검사 결과 (문의 기록은 건드리지 않는다)
     const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
     if (b.reply) { // 답장을 문자로 보내기 (사람이 확인하고 누른 것만)
@@ -337,6 +337,7 @@ async function admin(req, env, url) {
       L.sub = v ? { v, st, at: o.v === v && o.st === st ? o.at : Date.now(), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || "") ? x.due : "", ...subCost("cost" in x ? x : o.v === v ? o : {}) } : null;
       if (L.sub && st !== "send" && L.status === "paid") L.status = "making";
       if (o.cost || (L.sub && L.sub.cost)) await subBook(kv, id, L); }
+    if ("cat" in b && !only3d) { if (LEAD_CATS.includes(b.cat)) L.cat = b.cat; else delete L.cat; } // 문의 종류를 사장님이 직접 고른 것 (화면이 글로 짐작한 것보다 먼저)
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
     if ("ansAt" in b) L.ansAt = Math.min(Date.now(), Math.max(0, +b.ansAt || 0)) || null; // '답장했어요' (카톡 · 전화로 답한 것)
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 장부 매입 · JLC 외주 합계에 쓴다
@@ -354,13 +355,20 @@ async function admin(req, env, url) {
   }
   if (p === "/api/admin/p3board" && req.method === "POST") return J(await p3Board(env, kv, await req.json().catch(() => ({})), only3d, Date.now(), owner || perms.includes("quote"))); // 3D 업무 현황: JLC · 택배 새로 확인 · 입금 확인
   if (p === "/api/admin/leadmailfile" && req.method === "POST") return kv ? leadMailFile(req, kv, url, only3d) : J({ kv: false }); // 답장에 붙일 파일 올리기 [mail]
+  if (p === "/api/admin/leadmailatt" && req.method === "POST") { // 메일에 붙어 온 파일을 Gmail 에서 가져와 달라고 부탁 (스크립트가 1분마다 본다) [mail]
+    const b = await req.json().catch(() => ({})), id = String(b.id || ""), L = kv && /^[\w-]{6,40}$/.test(id) ? await kv.get("lead:" + id, "json") : null; if (!L) return J({ error: "none" }); if (only3d && !is3dLead(L)) return NOPERM();
+    const c = await kv.get("mailead:cfg", "json"); if (!mailOn(c)) return J({ error: "nolink" }); if ((c.v || 1) < MAIL_V7) return J({ error: "oldscript" }); if (L.mail && L.mail.spam) return J({ error: "spam" }); if (!((L.mail && L.mail.att) || []).length) return J({ error: "none" });
+    await kv.put("mailead:g:" + id, JSON.stringify({ at: Date.now(), all: 1 }), { expirationTtl: 86400 }); await kv.put("mailead:oflag", String(Date.now())); return J({ ok: true });
+  }
   if (p === "/api/admin/lead-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
-    const fn = Math.max(1, Math.min(10, Math.round(+url.searchParams.get("n") || 1)));
+    const fn = Math.max(1, Math.min(99, Math.round(+url.searchParams.get("n") || 1))); // 51부터는 메일에 붙어 온 파일
     const r = await vfGet(env, kv, "leadfile:" + id + (fn > 1 ? "-" + fn : "")); if (!r) return new Response("", { status: 404 });
     const name = (r.metadata && r.metadata.name) || "file";
-    if (url.searchParams.get("show") === "1" && r.metadata && r.metadata.type === "image/jpeg") return new Response(r.body, { headers: { "content-type": "image/jpeg", "cache-control": "no-store", "x-content-type-options": "nosniff" } }); // 문의 상세에 바로 보이는 표시 그림
+    if (url.searchParams.get("show") === "1") { // 사진 · PDF · 글은 화면에서 바로 연다. 이름이 아니라 파일 속을 보고 정하고, 그 밖의 것(웹 페이지, SVG 등)은 늘 내려받기만 된다
+      const buf = r.value || (await new Response(r.body).arrayBuffer()), v = fileView(buf, name);
+      return new Response(v ? v.body : buf, { headers: { "content-type": v ? v.type : "application/octet-stream", "content-disposition": `${v ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-content-type-options": "nosniff", ...(v && v.type !== "application/pdf" ? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}) } }); }
     return new Response(r.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
   }
   if (p === "/api/admin/qdocs") { // 견적서
@@ -1176,9 +1184,11 @@ async function p3ScanPut(kv, id, x) {
 }
 const ORG = { name: "유어팀", ceo: "정지원", biz: "479-09-02930", addr: "서울특별시 강남구 남부순환로359길 14, 3F", phone: "0503-7151-4726", email: "jiwon@ur-team.com", kakao: "https://pf.kakao.com/_AITdn/chat" };
 // 3D프린팅 문의인지: 문의를 남긴 페이지 · 내용 · 첨부 파일 · 외주(JLC) 기록으로 가른다
+const LEAD_CATS = ["3d", "dist", "mkt", "shop", "etc"];
 function is3dLead(L) {
   if (!L) return false;
   if (L.ext) return true;
+  if (L.cat) return L.cat === "3d"; // 관리자에서 직접 고른 종류
   if (L.file && /\.(stl|step|stp|iges|igs|3mf|obj|glb|gltf|ply|amf|zip)$/i.test(L.file.name || "")) return true;
   return /\/3d-|3D ?프린팅|3D ?출력|3D ?모델링|STL|STEP|IGES|필라멘트|레진/i.test((L.page || "") + " " + (L.message || ""));
 }
@@ -1438,8 +1448,8 @@ MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad ·
   bad: "비트코인|코인|가상\\s*(화폐|자산)|대출|카지노|토토|당첨|상금|비밀번호|계정[^\\n]{0,15}(정지|잠|만료|확인)|본인\\s*확인|미납|연체|압류|소환|벌금|과태료|환급|결제\\s*(실패|오류)|송금|링크를\\s*(클릭|눌러)|첨부\\s*파일을\\s*(열|실행)|성인|bitcoin|crypto|wallet|password|verify|account\\s*(suspend|lock)|lottery|inheritance|loan|wire\\s*transfer|click\\s*here|payment\\s*(overdue|failed)|remittance",
   files: "\\.(html?|shtml|svg|js|jar|exe|scr|bat|cmd|com|pif|lnk|iso|img|vhd|vbs?|wsf|hta|ps1|msi|docm|xlsm|pptm|xlam|one|rar|7z|ace|gz|apk|url)$",
 };
-const MAIL_V = 6; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
-const MAIL_V2 = 2;
+const MAIL_V = 7; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
+const MAIL_V2 = 2, MAIL_V7 = 7; // 7판부터: 손님이 메일에 붙인 파일도 문의함에서 연다
 // 스팸함 의심 목록(4판부터) KV mailead:spam: 제목 · 보낸 사람 · 받은 때만. 문의가 아니라서 알림 · 답장 필요 수에 들어가지 않는다. Gmail 이 스팸을 30일 뒤 지우므로 목록도 30일까지만
 const SPAM_MS = 30 * 864e5, mailSpam = async (kv, now) => ((await kv.get("mailead:spam", "json").catch(() => null)) || []).filter((x) => now - x.at < SPAM_MS);
 const spamPut = (kv, d) => kv.put("mailead:spam", JSON.stringify(d), { expirationTtl: SPAM_MS / 1000 });
@@ -1495,6 +1505,44 @@ async function leadMailFile(req, kv, url, only3d) { // 관리자에서 고른 �
   const f = rid(16), meta = { lead: id, name, size: buf.byteLength }; await kv.put(dk, String(sum), { expirationTtl: 2 * 86400 });
   await kv.put("mailead:f:" + f, buf, { expirationTtl: 2 * 86400 }); await kv.put("mailead:fm:" + f, JSON.stringify(meta), { expirationTtl: 2 * 86400 });
   return J({ ok: true, f, name, size: meta.size });
+}
+// ── 손님이 메일에 붙인 파일(7판부터) ── 스크립트가 이름 · 크기를 알려 주면 lead.mail.att [{n(51~90), k(메일 번호.차례), t(대화), name, size, at}] 에 적고, 파일은 가져온 뒤 leadfile:<문의>-<n> 에 90일 둔다 (원본은 Gmail 에 그대로).
+// 가져오기 부탁 KV mailead:g:<문의> → outbox 답의 get 으로 스크립트에 건넨다. 가져온 결과 KV mailead:a:<문의> {f: {n: 때}, e: {n: 까닭}}. 스팸함 메일의 파일은 가져오지 않는다.
+const ATT_MAX = 20 * 1048576, ATT_TTL = 90 * 86400, ATT_DAY = 200 * 1048576;
+const attBad = (a) => (MAIL_FBAD.test(a.name) ? "type" : a.size > ATT_MAX ? "big" : "");
+async function mailAttSt(kv, id) { const [a, g] = await Promise.all([kv.get("mailead:a:" + id, "json").catch(() => null), kv.get("mailead:g:" + id).catch(() => null)]); return { f: (a && a.f) || {}, e: (a && a.e) || {}, wait: !!g }; }
+function mailAttPut(L, tid, list) { // 새로 알게 된 파일만 더한다. 달라졌으면 true
+  if (!Array.isArray(list) || (L.mail && L.mail.spam)) return false;
+  const old = (L.mail && L.mail.att) || [], out = old.slice(); let n = Math.max(50, ...old.map((a) => a.n));
+  for (const x of list.slice(0, 20)) { const k = String((x && x.k) || ""), name = String((x && x.name) || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 150) || "이름 없는 파일";
+    if (!/^[\w-]{4,40}\.\d{1,2}$/.test(k) || out.length >= 30 || n >= 90 || out.some((a) => a.k === k)) continue; out.push({ n: ++n, k, t: tid, name, size: Math.max(0, Math.round(+x.size || 0)), at: Math.max(0, Math.round(+x.at || 0)) }); }
+  if (out.length === old.length) return false; L.mail = { ...(L.mail || {}), att: out }; return true;
+}
+async function mailAttAsk(kv, ids, now) { for (const id of new Set(ids)) await kv.put("mailead:g:" + id, JSON.stringify({ at: now }), { expirationTtl: 86400 }); if (ids.length) await kv.put("mailead:oflag", String(now)); }
+async function mailAttWant(kv) { // 스크립트에 건넬 '가져올 파일' (한 번에 문의 5건)
+  const all = await listJson(kv, "mailead:g:", 100), get = [];
+  for (const g of all.slice(0, 5)) { const L = await kv.get("lead:" + g.id, "json"), st = await mailAttSt(kv, g.id), files = ((L && L.mail && !L.mail.spam && L.mail.att) || []).filter((a) => !st.f[a.n] && (g.all || !st.e[a.n]) && !attBad(a)).map(({ n, k, t, name, size }) => ({ n, k, t, name, size }));
+    if (files.length) get.push({ id: g.id, files }); else await kv.delete("mailead:g:" + g.id); }
+  return { get, more: all.length > 5 };
+}
+async function mailAttIn(req, env, kv, now) { // 스크립트가 보낸 파일 하나: 문의에 적힌 그 파일일 때만 받는다
+  const q = new URL(req.url).searchParams, id = q.get("id") || "", n = +q.get("n"), L = /^[\w-]{6,40}$/.test(id) ? await kv.get("lead:" + id, "json") : null, a = L && L.mail && !L.mail.spam && (L.mail.att || []).find((x) => x.n === n && x.k === q.get("k"));
+  if (!a || attBad(a)) return QJ({ error: "none" }, 404); if (+(req.headers.get("content-length") || 0) > ATT_MAX) return QJ({ error: "big" }, 413);
+  const buf = await req.arrayBuffer(); if (!buf.byteLength || buf.byteLength > ATT_MAX) return QJ({ error: "size" }, 413);
+  const dk = "mailead:aday:" + new Date(now + 9 * 3600e3).toISOString().slice(0, 10), sum = (parseInt(await kv.get(dk), 10) || 0) + buf.byteLength; if (sum > ATT_DAY) return QJ({ error: "day" }, 429);
+  await vfPut(env, kv, "leadfile:" + id + "-" + n, buf, { name: a.name, size: buf.byteLength, type: "" }, { expirationTtl: ATT_TTL }); await kv.put(dk, String(sum), { expirationTtl: 2 * 86400 }).catch(() => {});
+  return QJ({ ok: true });
+}
+async function mailAttDone(kv, b, now) { const id = String(b.id || ""); if (!/^[\w-]{6,40}$/.test(id) || !(await kv.get("lead:" + id))) return QJ({ ok: true });
+  const st = await mailAttSt(kv, id), N = (v) => (Array.isArray(v) ? v : []).map(Number).filter((n) => n > 50 && n <= 90); for (const n of N(b.ok)) { st.f[n] = now; delete st.e[n]; } for (const n of N(b.bad)) if (!st.f[n]) st.e[n] = 1;
+  await kv.put("mailead:a:" + id, JSON.stringify({ f: st.f, e: st.e }), { expirationTtl: ATT_TTL }); if (!b.part) await kv.delete("mailead:g:" + id); return QJ({ ok: true }); }
+// 화면에서 바로 열어도 되는 파일인지 파일 속을 보고 정한다: 사진(JPG · PNG · GIF · WEBP), PDF, 글(TXT · CSV)
+function fileView(buf, name) {
+  const h = new Uint8Array(buf.slice(0, 16)), t = String.fromCharCode(...h);
+  if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) return { type: "image/jpeg", body: buf }; if (t.startsWith("\x89PNG")) return { type: "image/png", body: buf }; if (t.startsWith("GIF8")) return { type: "image/gif", body: buf };
+  if (t.startsWith("RIFF") && t.slice(8, 12) === "WEBP") return { type: "image/webp", body: buf }; if (t.startsWith("%PDF-")) return { type: "application/pdf", body: buf };
+  if (!/\.(txt|csv)$/i.test(name) || buf.byteLength > 3e6) return null;
+  let s; try { s = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { s = new TextDecoder("euc-kr").decode(buf); } return { type: "text/plain; charset=utf-8", body: s };
 }
 // Gmail 초안: 스크립트가 10분마다 알려 주는 초안 가운데 문의와 확실히 짝이 맞는 것만 KV mailead:drafts {<초안 번호>: {lead, mid, at, cc?, subject, body, files, inl, rich}} 에 둔다.
 // 짝: 답장 초안은 같은 대화 + 받는 사람이 그 손님 한 명, 새 메일 초안은 받는 주소의 문의가 딱 하나일 때. 참조 · 받는 사람이 더 있으면 내용을 받지 않고 표시만(cc).
@@ -1570,7 +1618,7 @@ async function mailOut(env, kv, b, now) {
   if (b.op === "outbox") {
     const flag = (await kv.get("mailead:oflag")) || ""; if (!flag || (flag === String(b.seen || "") && now - +flag > 5 * 6e4 && Math.floor(now / 6e4) % 30)) return QJ({ ok: true, flag, items: [] }); // 새로 보낼 게 없으면 목록을 읽지 않는다 (KV 목록 읽기 한도). 5분은 KV 가 늦게 보일 때를 위한 여유, 30분마다 한 번은 놓친 것이 없는지 다시 본다
     const items = []; for (const { id, ...x } of await listJson(kv, "mailead:o:", 20)) { if (now - x.at > 864e5) await mailDone(env, kv, id, x, false, "하루 넘게 Gmail 연결이 멈춰 보내지 못했습니다.", now); else if (!((x.files || x.draft) && (+b.v || 1) < MAIL_V2)) items.push({ id, to: x.to, subject: x.subject, body: x.body, tid: x.tid, base: x.base || 0, files: x.files || [], draft: x.draft || null }); }
-    return QJ({ ok: true, flag, items, own: MAIL_RULES.own });
+    return QJ({ ok: true, flag, items, own: MAIL_RULES.own, ...((+b.v || 1) >= MAIL_V7 ? await mailAttWant(kv) : {}) });
   }
   const id = String(b.id || ""), x = /^\w{16}$/.test(id) && (await kv.get("mailead:o:" + id, "json"));
   if (b.op === "mfile") { const f = x && (x.files || []).find((v) => v.f === b.f), v = f && (await kv.get("mailead:f:" + f.f, "arrayBuffer")); // 보낼 글에 붙은 파일만 내준다
@@ -1617,6 +1665,7 @@ async function leadMail(req, env, now = Date.now()) {
     if (q && q.op === "pair" && /^[0-9a-f]{64}$/.test(key)) return mailPair(kv, hash, now);
     return (await mailReqs(kv, now)).some((r) => r.hash === hash) ? QJ({ error: "wait" }, 403) : QJ({ error: "key" }, 401);
   }
+  if (new URL(req.url).pathname.endsWith("/file")) return mailAttIn(req, env, kv, now);
   const raw = await req.text(); if (raw.length > 5e5) return QJ({ error: "big" }, 413);
   let b; try { b = JSON.parse(raw); } catch { return QJ({ error: "json" }, 400); }
   if (!b || typeof b !== "object") return QJ({ error: "json" }, 400);
@@ -1625,7 +1674,8 @@ async function leadMail(req, env, now = Date.now()) {
   if (b.op === "outbox" || b.op === "outdone" || b.op === "mfile") return mailOut(env, kv, b, now);
   if (b.op === "drafts" || b.op === "draftput") return mailDrafts(kv, b);
   if (b.op === "fix") return mailFix(kv, b.rows, now);
-  if (b.op !== "sync" && b.op !== "outs") return QJ({ error: "op" }, 400);
+  if (b.op === "attdone") return mailAttDone(kv, b, now);
+  if (!["sync", "outs", "atts"].includes(b.op)) return QJ({ error: "op" }, 400);
   const S = (v, n) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, n), T = (v) => { const t = Math.round(+v || 0); return t > 0 && t <= now + 6e5 ? Math.min(t, now) : 0; };
   const hideL = (v) => v.replace(/(?:https?:\/\/|www\.)([^\s\/<>"')]+)[^\s<>"')]*/gi, (_, h) => `[링크 숨김: ${h.replace(/\./g, "(.)")}]`);
   const tidOk = (t) => /^[\w-]{6,40}$/.test(t), link = (u) => (/^https:\/\/mail\.google\.com\//.test(u || "") ? S(u, 300) : ""), save = (id, L) => kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
@@ -1641,6 +1691,11 @@ async function leadMail(req, env, now = Date.now()) {
     for (const r of (Array.isArray(b.rows) ? b.rows : []).slice(0, 40)) { const tid = S(r && r.tid, 60), at = outsAt(r), m = at && tidOk(tid) && (await kv.get("mailead:t:" + tid, "json")); if (!m || at <= (m.t || 0)) continue;
       const L = await kv.get("lead:" + m.id, "json"); if (L && outsPut(L, r)) { await save(m.id, L); n++; } await mapPut(tid, { ...m, t: at }); }
     return QJ({ ok: true, n }); }
+  const want = []; // 새로 알게 된 첨부가 있어 파일을 가져올 문의
+  if (b.op === "atts") { // 이미 등록된 문의의 첨부 이름을 한 번 채운다. 진행 중이고 30일 안의 문의만 파일도 바로 가져온다 (나머지는 관리자에서 누를 때)
+    for (const r of (Array.isArray(b.rows) ? b.rows : []).slice(0, 40)) { const tid = S(r && r.tid, 60), m = tidOk(tid) && (await kv.get("mailead:t:" + tid, "json")), L = m && (await kv.get("lead:" + m.id, "json")); if (!L || !mailAttPut(L, tid, r.atts)) continue;
+      await save(m.id, L); if (!["done", "lost"].includes(L.status) && now - Math.max(L.at || 0, (L.mail && L.mail.in) || 0) < 30 * 864e5) want.push(m.id); }
+    await mailAttAsk(kv, want, now); return QJ({ ok: true, n: want.length }); }
   let open; // 같은 이메일의 진행 중 문의 (홈페이지로 먼저 문의한 손님) — 필요할 때 한 번만 읽는다
   const find = async (mails, before) => { open = open || (await listJson(kv, "lead:", 200)).filter((l) => l.email && ["new", "quoted"].includes(l.status) && !NO_ANS(l) && now - l.at < 60 * 864e5);
     return open.find((l) => mails.includes(l.email.toLowerCase()) && l.at <= before); };
@@ -1648,9 +1703,9 @@ async function leadMail(req, env, now = Date.now()) {
   const ids = [], fresh = [], known = async (tid, x) => { // 이미 아는 대화 → 달라진 때만 고친다. 관리자가 지운 문의는 다시 만들지 않는다
     const m = await kv.get("mailead:t:" + tid, "json"); if (!m) return false; ids.push(tid);
     const t = outsAt(x.r), moved = x.in > (m.in || 0) || x.out > (m.out || 0), said = t > (m.t || 0); if (!moved && !said) return true;
-    const L = await kv.get("lead:" + m.id, "json"); if (L) { if (moved) touch(L, tid, x, x.more); if (said) outsPut(L, x.r); await save(m.id, L); }
+    const L = await kv.get("lead:" + m.id, "json"); if (L) { if (moved) touch(L, tid, x, x.more); if (said) outsPut(L, x.r); if (mailAttPut(L, tid, x.r && x.r.atts)) want.push(m.id); await save(m.id, L); }
     await mapPut(tid, { id: m.id, in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out), t: Math.max(m.t || 0, t) }); return true; };
-  const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); outsPut(L, x.r); Object.assign(l, L); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); };
+  const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); outsPut(L, x.r); if (mailAttPut(L, tid, x.r && x.r.atts)) want.push(id); Object.assign(l, L); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); };
   for (const r of (Array.isArray(b.threads) ? b.threads : []).slice(0, 20)) {
     const tid = S(r && r.tid, 60); if (!tidOk(tid)) continue;
     const spam = r.spam === true, off = (v) => (spam ? hideL(v) : v); // 스팸함 메일의 주소는 눌러도 열리지 않게 바꾼다
@@ -1666,7 +1721,7 @@ async function leadMail(req, env, now = Date.now()) {
     const first = await leadNo(kv, now, fresh.length), [d, n0] = first.split("-");
     for (let i = 0; i < fresh.length; i++) { const { tid, x, L } = fresh[i]; L.no = `${d}-${String(+n0 + i).padStart(4, "0")}`;
       const id = new Date(L.at + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
-      fresh[i].id = id; outsPut(L, x.r); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); if (open) open.push({ id, ...L }); }
+      fresh[i].id = id; outsPut(L, x.r); if (mailAttPut(L, tid, x.r && x.r.atts)) want.push(id); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); if (open) open.push({ id, ...L }); }
     c.n = (c.n || 0) + fresh.length; c.last = now; c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)).catch(() => {});
     const rv = new Set((await mailSpam(kv, now)).filter((s) => s.rv).map((s) => s.tid)); // 스팸함 의심 목록에서 직접 되살린 것은 이미 아시니 알리지 않는다
     const tell = b.backfill ? [] : fresh.filter(({ tid, x, L }) => !rv.has(tid) && !x.out && now - L.at < 6 * 3600e3);
@@ -1686,7 +1741,7 @@ async function leadMail(req, env, now = Date.now()) {
     for (const r of susp) { const tid = S(r && r.tid, 60), at = T(r && r.at) || now; if (!tidOk(tid) || now - at >= SPAM_MS || d.some((x) => x.tid === tid)) continue;
       const nm = S(r.name, 80), em = S(r.email, 120).toLowerCase(); d.push({ tid, from: hideL(nm && nm.toLowerCase() !== em ? `${nm} (${em})` : em), subject: hideL(S(r.subject, 120)), at }); }
     d = d.sort((a, z) => z.at - a.at).slice(0, 200); if (JSON.stringify(d) !== JSON.stringify(old)) await spamPut(kv, d); }
-  return QJ({ ok: true, ids, made: fresh.length });
+  await mailAttAsk(kv, want, now); return QJ({ ok: true, ids, made: fresh.length });
 }
 // ── 문의 답장 초안: 자주 묻는 질문을 찾아 사장님이 확인 · 고쳐서 보낼 글을 만든다 (저절로 보내지 않음) ──
 // 답은 쇼핑몰 설정 · 정해진 규칙(반품 7일 · 파손 90일 등)에서만 가져온다 — 모르는 것은 '확인 후 연락'으로 둔다.
@@ -6843,7 +6898,7 @@ export default {
     if (url.pathname === "/api/models" && req.method === "GET") { try { const r = await modelMall(req, env, url), qq = url.searchParams.get("q");
       if (qq && !+url.searchParams.get("page") && ctx && ctx.waitUntil) ctx.waitUntil(r.clone().json().then((j) => mmQLog(env, qq, j && j.items && j.items.length)).catch(() => {})); return r; } catch { return J({ ok: false, items: [] }); } }
     if (url.pathname === "/api/lq") { try { return await leadQuick(req, env, url); } catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 500 }); } }
-    if (url.pathname === "/api/lead/mail" && req.method === "POST") { try { return await leadMail(req, env); } catch { return new Response(null, { status: 500 }); } } // Gmail 스크립트 [mail]
+    if ((url.pathname === "/api/lead/mail" || url.pathname === "/api/lead/mail/file") && req.method === "POST") { try { return await leadMail(req, env); } catch { return new Response(null, { status: 500 }); } } // Gmail 스크립트 [mail]
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
     if (url.pathname.startsWith("/rfq/")) { try { return await rfqPublic(req, env, url); } catch { return new Response("잠시 뒤 다시 시도해 주세요.", { status: 500 }); } } // 출력소 견적 비교 [ven]

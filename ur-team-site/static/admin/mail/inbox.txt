@@ -10,6 +10,7 @@
 //      메일은 스팸함에 그대로 두고, 첨부는 열지도 옮기지도 않습니다.
 // 자동으로 못 알아본 문의는 메일에 '문의' 라벨을 붙이면 10분 안에 등록됩니다.
 //   4) 관리자 문의함에서 '메일로 보내기'를 누른 답장을 1분 안에 이 계정으로 보냅니다. 그 밖의 메일은 보내지 않습니다.
+//      문의로 등록된 대화에서 손님이 붙인 파일(하나에 20MB 까지)은 관리자 문의함에서 열 수 있게 옮겨 둡니다. 스팸함 메일, 실행 파일, 다른 메일의 파일은 옮기지 않습니다.
 //   5) 문의한 손님께 쓰던 Gmail 초안을 문의함의 '답장 초안' 칸에 보여 줍니다. 문의와 짝이 맞지 않는 초안은 받는 주소만 견주고 글은 보내지 않습니다.
 //   6) 세금계산서 · 거래명세서 · 영업 제안 메일은 등록하지 않고 '문의-걸러짐' 라벨을 붙입니다. 잘못 걸러졌으면 '문의' 라벨을 붙이거나 관리자에서 '되살리기'를 누르면 됩니다.
 // 받은 메일과 보낸 메일은 지우지 않습니다. 관리자에서 불러와 실제로 보낸 것이 확인된 그 초안 하나만 지웁니다. 광고 · 자동 메일의 내용은 홈페이지로 보내지 않습니다.
@@ -19,7 +20,7 @@
 // 이 글에는 비밀값이 없습니다. 연결 열쇠는 setup 이 만들어 이 프로젝트의 스크립트 속성에만 저장하고, 실행 기록에는 남기지 않습니다.
 
 const SITE = "https://ur-team.com/api/lead/mail";
-const VER = 6; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
+const VER = 7; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
 const LABEL_ASK = "문의", LABEL_DONE = "문의-등록됨", LABEL_CUT = "문의-걸러짐";
 const FIRST_DAYS = 14, SPAM_DAYS = 30;
 
@@ -120,12 +121,47 @@ function outbox_() {
     }
     call_({ op: "outdone", id: x.id, ok: ok, err: err, said: said });
   }
-  if ((j.flag || "") !== (props.getProperty("outSeen") || "")) {
+  try { files_(j.get || []); } catch (e) { Logger.log("첨부 옮기기 실패(다음에 다시): " + e); return n; }
+  if (!j.more && (j.flag || "") !== (props.getProperty("outSeen") || "")) {
     props.setProperty("outSeen", j.flag || "");
     const all = props.getProperties(); // 한 달 지난 표시는 지운다
     for (const k in all) if (k.indexOf("s:") === 0 && Date.now() - Number(all[k].split(" ")[1]) > 30 * 864e5) props.deleteProperty(k);
   }
   return n;
+}
+
+// 손님이 메일에 붙인 파일을 문의함으로 옮긴다: 문의로 등록된 대화(라벨 있음)의, 손님이 보낸 메일에 붙은 그 파일일 때만
+function files_(list) {
+  const started = Date.now();
+  for (const x of list) {
+    const ok = [], bad = []; let part = false;
+    for (const f of x.files || []) {
+      if (Date.now() - started > 3 * 60e3) { part = true; break; } // 시간이 모자라면 옮긴 것까지만 알리고 다음 번에 이어서
+      let done = false;
+      try {
+        const t = GmailApp.getThreadById(f.t), a = t && has_(t, LABEL_DONE) && !t.isInSpam() ? att_(t, f.k) : null;
+        if (a && a.getSize() <= 20 * 1048576) done = put_(x.id, f, a.getBytes());
+      } catch (e) { Logger.log("첨부 하나 실패: " + e); }
+      (done ? ok : bad).push(f.n);
+    }
+    call_({ op: "attdone", id: x.id, ok: ok, bad: bad, part: part });
+    if (part) throw new Error("시간이 모자람");
+  }
+}
+function att_(t, k) {
+  const i = Number(k.split(".")[1]), m = t.getMessages().filter((v) => v.getId() === k.split(".")[0] && !v.isDraft() && !v.isInTrash())[0];
+  return (m && m.getAttachments({ includeInlineImages: false })[i]) || null;
+}
+function put_(id, f, bytes) {
+  const key = PropertiesService.getScriptProperties().getProperty("key") || "";
+  const r = UrlFetchApp.fetch(SITE + "/file?id=" + encodeURIComponent(id) + "&n=" + f.n + "&k=" + encodeURIComponent(f.k), { method: "post", contentType: "application/octet-stream", headers: { Authorization: "Bearer " + key }, payload: bytes, muteHttpExceptions: true });
+  return r.getResponseCode() === 200;
+}
+// 손님이 붙인 파일의 이름과 크기 (메일 서명 속 그림은 빼고 20개까지). 전달받은 업체가 보낸 파일은 넣지 않는다
+function atts_(ms, who) {
+  const r = [];
+  ms.filter((m) => who.includes(addr_(m.getFrom()))).forEach((m) => m.getAttachments({ includeInlineImages: false }).forEach((a, i) => r.push({ k: m.getId() + "." + i, name: a.getName(), size: a.getSize(), at: m.getDate().getTime() })));
+  return r.slice(-20);
 }
 
 // 이 손님께 우리가 보낸 메일 중 since 뒤의 가장 최근 때 (없으면 0). 같은 대화와 받는 주소를 모두 본다
@@ -195,6 +231,7 @@ function scan_() {
   clean_(R.own);
   try { fix_(R, done, started, "outFix"); } catch (e) { Logger.log("지난 문의 바로잡기 실패(다음에 다시): " + e); }
   try { fix_(R, done, started, "outText"); } catch (e) { Logger.log("지난 답장 글 채우기 실패(다음에 다시): " + e); }
+  try { fix_(R, done, started, "outAtt"); } catch (e) { Logger.log("지난 문의 첨부 채우기 실패(다음에 다시): " + e); }
   try { GmailApp.search("in:spam from:formsubmit.co newer_than:30d", 0, 50).forEach((t) => t.moveToInbox()); }
   catch (e) { Logger.log("스팸함 정리 실패(다음에 다시): " + e); }
 
@@ -267,7 +304,7 @@ function read_(t, forced, R, spam) {
   if (known || forced || want) {
     const src = first || ms[0], who = first ? first.getFrom() : ms[0].getTo().split(",")[0];
     const last = ins.length ? ins[ins.length - 1] : null;
-    return { lead: { spam: !!spam, tid: t.getId(), url: t.getPermalink(), subject: src.getSubject(), name: name_(who), email: addr_(who), at: at(src), in: lastIn, out: lastOut, n: ins.length, base: rep.base, outs: outs_(rep.mine),
+    return { lead: { spam: !!spam, tid: t.getId(), url: t.getPermalink(), subject: src.getSubject(), name: name_(who), email: addr_(who), at: at(src), in: lastIn, out: lastOut, n: ins.length, base: rep.base, outs: outs_(rep.mine), atts: spam ? [] : atts_(ins, rep.who),
       text: body_(src).slice(0, 3500), last: last && last !== first ? body_(last).slice(0, 300) : "",
       files: first ? first.getAttachments({ includeInlineImages: false }).slice(0, 10).map((f) => f.getName()) : [] } };
   }
@@ -335,7 +372,7 @@ function texts_(rows) { // 한 번에 너무 많이 보내지 않게 나눈다
 }
 
 // 이미 등록된 대화를 한 번씩 다시 읽는다. 많으면 다음 번에 이어서 한다
-// k = outFix (5판): 전달만 한 것을 답장으로 센 때를 바로잡는다 · outText (6판): 그동안 Gmail 에서 보낸 답장의 글을 채운다
+// k = outFix (5판): 전달만 한 것을 답장으로 센 때를 바로잡는다 · outText (6판): 그동안 Gmail 에서 보낸 답장의 글을 채운다 · outAtt (7판): 손님이 붙인 파일의 이름을 채운다
 function fix_(R, done, started, k) {
   const props = PropertiesService.getScriptProperties(), was = props.getProperty(k), text = k === "outText";
   if (was === "done") return;
@@ -345,12 +382,14 @@ function fix_(R, done, started, k) {
     for (const t of pg) {
       if (Date.now() - started > 2 * 60e3) break;
       if (text) { rows.push(pack_(t, R)); i++; continue; }
-      const v = replied_(t.getMessages().filter((m) => !m.isDraft() && !m.isInTrash()), R);
+      const ms = t.getMessages().filter((m) => !m.isDraft() && !m.isInTrash()), v = replied_(ms, R);
+      if (k === "outAtt") { const a = t.isInSpam() ? [] : atts_(ms, v.who); if (a.length) rows.push({ tid: t.getId(), atts: a }); i++; continue; }
       rows.push({ tid: t.getId(), out: v.at, who: v.who }); i++;
     }
     end = pg.length < 50 && Date.now() - started <= 2 * 60e3;
   }
   if (text) texts_(rows);
+  else if (k === "outAtt") for (let n = 0; n < rows.length; n += 30) call_({ op: "atts", rows: rows.slice(n, n + 30) });
   else if (rows.length) call_({ op: "fix", rows: rows });
   props.setProperty(k, end ? "done" : String(i));
 }
