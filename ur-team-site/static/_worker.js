@@ -173,7 +173,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/p3board": ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/tosskey": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -507,6 +507,7 @@ async function admin(req, env, url) {
     if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
     try { return J(await jlc(env, b.path, b.body ?? {}, b.method === "GET" ? "GET" : "POST")); } catch (e) { return J({ error: String(e && e.message || e) }); }
   }
+  if (p === "/api/admin/tosskey") return J({ keys: await tossKeyCheck(env) }); // 토스 시크릿 키 확인 (사장님만)
   if (p === "/api/admin/jlcorder") return jlcOrderApi(req, env, store(env));
   if (p === "/api/admin/vendors") return venAdmin(req, env); // 출력소 입점 목록 · 멈추기 · 알림톡 코드 [ven]
   if (p === "/api/admin/rfq" && req.method === "POST") { // 문의를 입점 출력소들에 견적 요청으로 보내기 (손님 동의를 받은 문의만)
@@ -2713,6 +2714,26 @@ async function tgOpen(env, sealed) {
 }
 
 // ── 토스 API: { ok, data } | { ok:false, code, message, unknown } — unknown 은 '결과를 모름'(실패로 치지 않는다) ──
+// 손님 카드가 아니라 우리 시크릿 키가 틀렸을 때의 답 (키를 새로 발급받고 서버 값을 안 바꾼 경우)
+const tossKeyBad = (status, code) => status === 401 || /^(INVALID_API_KEY|UNAUTHORIZED_KEY|INCORRECT_BASIC_AUTH_FORMAT)$/.test(String(code || ""));
+// 서버에 들어 있는 토스 시크릿 키를 토스가 받아 주는지: 없는 주문 번호를 조회만 한다(돈 · 주문 기록 없음). 키 값은 뒤 4글자만 돌려준다.
+const TOSS_KEYS = [["TOSS_SECRET_KEY", "견적서 결제 · 구독 · 정산"], ["SHOP_TOSS_WIDGET_SECRET_KEY", "쇼핑몰 결제 · 환불"], ["SHOP_TOSS_SECRET_KEY", "쇼핑몰 환불 (선택)"]];
+async function tossKeyCheck(env) {
+  return Promise.all(TOSS_KEYS.map(async ([name, use]) => {
+    const k = String(env[name] || "").trim(), o = { name, use }; if (!k) return { ...o, st: "none" };
+    o.tail = k.length > 16 ? k.slice(-4) : ""; o.test = k.startsWith("test_");
+    try {
+      const r = await fetch(TG_TOSS + "/v1/payments/orders/keycheck-" + crypto.randomUUID(), { headers: { authorization: "Basic " + btoa(k + ":") }, signal: AbortSignal.timeout(8000) });
+      const d = await r.json().catch(() => ({})), code = String((d && d.code) || "");
+      if (r.ok || /^NOT_FOUND/.test(code)) return { ...o, st: "ok" }; // 키는 맞고 그런 주문이 없다는 답
+      return { ...o, st: tossKeyBad(r.status, code) ? "bad" : "unknown", code: code || "HTTP_" + r.status };
+    } catch { return { ...o, st: "unknown", code: "NETWORK" }; }
+  }));
+}
+async function tossKeyDaily(env) { // 매일 정기 작업: 안 맞는 키가 있으면 사장님께
+  const bad = (await tossKeyCheck(env)).filter((x) => x.st === "bad"); if (!bad.length) return "ok";
+  await ownerAlert(env, `토스 시크릿 키를 토스가 받아 주지 않아요: ${bad.map((x) => x.name).join(", ")}. 결제 · 환불이 안 될 수 있으니 관리자 설정의 '토스 키 확인'을 봐 주세요.`).catch(() => {}); return "bad";
+}
 async function tgToss(env, path, body, idem) {
   const sk = String(env.TOSS_SECRET_KEY || "").trim();
   if (!sk) return { ok: false, code: "NO_KEY", message: "결제 준비 중입니다." };
@@ -2723,7 +2744,7 @@ async function tgToss(env, path, body, idem) {
     let data = null; try { data = await r.json(); } catch {}
     if (r.ok && data) return { ok: true, data };
     if (r.status >= 500 || !data) return { ok: false, unknown: true, code: "HTTP_" + r.status, message: "토스 서버가 응답하지 않았습니다." };
-    return { ok: false, code: String(data.code || "HTTP_" + r.status), message: String(data.message || "결제가 거절되었습니다.").slice(0, 200) };
+    return { ok: false, code: String(data.code || "HTTP_" + r.status), message: String(data.message || "결제가 거절되었습니다.").slice(0, 200), ...(tossKeyBad(r.status, data.code) ? { keyBad: true } : {}) };
   } catch { return { ok: false, unknown: true, code: "NETWORK", message: "토스에 닿지 못했습니다." }; } finally { clearTimeout(t); }
 }
 const TG_ERR = {
@@ -2738,6 +2759,7 @@ async function tgCharge(env, a, billingKey, orderId, label, amount = TG.PRICE, i
   if (a.email) body.customerEmail = a.email;
   if (a.name) body.customerName = String(a.name).slice(0, 100);
   const r = await tgToss(env, "/v1/billing/" + encodeURIComponent(billingKey), body, orderId);
+  if (r.keyBad) return { ...r, unknown: true }; // 우리 키 문제: 손님 카드 실패로 세지 않는다 (키를 고치면 다음 날 저절로 다시 결제)
   if (r.ok && r.data.status !== "DONE") return { ok: false, code: String(r.data.status || "NOT_DONE"), message: "결제가 완료 상태가 아닙니다." };
   return r.ok ? { ok: true, receipt: String((r.data.receipt && r.data.receipt.url) || ""), paymentKey: String(r.data.paymentKey || "") } : r;
 }
@@ -2968,6 +2990,7 @@ async function toolGate(req, env, url) {
         }
         cursor = pg.list_complete ? null : pg.cursor;
       } while (cursor);
+      try { out.tossKey = await tossKeyDaily(env); } catch { out.tossKey = "error"; }
       try { out.ven = await venRenewAll(env, now); } catch { out.ven = "error"; }
       try { out.mkpay = await mkPayRemind(env, now); } catch { out.mkpay = "error"; } // 작가 정산 알림 [mk] // 출력소 입점 월 이용료 [ven]
       try { out.ai3d = await ai3dRenewAll(env, now); } catch { out.ai3d = "error"; } // AI 3D 만들기 월 구독 [ai3d]
