@@ -228,6 +228,13 @@ export async function checkConnection(env, db, opts = {}, now = Date.now()) {
     else if (granted.has("ads_read")) steps.push({ ok: false, text: "광고 읽기 권한만 있습니다. 분석은 되지만 적용은 안 됩니다. 토큰을 만들 때 ads_management 를 체크해 주세요." });
     else steps.push({ ok: false, text: "광고 권한이 없습니다. 토큰을 만들 때 ads_management · ads_read 를 체크해 주세요." });
   } catch (e) { steps.push({ ok: true, warn: true, text: `권한 목록은 읽지 못했습니다 (시스템 사용자 토큰은 그럴 수 있음): ${hintOf(e)}` }); }
+  if (str(env.META_SANDBOX_TOKEN)) {
+    try {
+      const j = await graphWith(env, str(env.META_SANDBOX_TOKEN), "GET", "me/permissions", {}, opts);
+      const g = (Array.isArray(j.data) ? j.data : []).filter((x) => x && x.status === "granted").map((x) => str(x.permission)).filter((x) => /^[a-z_]{2,60}$/.test(x));
+      steps.push({ ok: true, warn: !g.includes("pages_manage_ads"), text: `연습용 토큰 권한: ${g.join(", ") || "없음"}${g.includes("pages_manage_ads") ? "" : " (페이지 광고를 만들려면 pages_manage_ads · pages_show_list 가 필요)"}` });
+    } catch (e) { steps.push({ ok: false, text: `연습용 토큰으로 메타에 들어가지 못했습니다: ${hintOf(e)}` }); }
+  }
   const accounts = (await listAccounts(db)).filter((a) => a.managed);
   if (!accounts.length) steps.push({ ok: true, warn: true, text: "분석 중인 메타 계정이 아직 없습니다. '토큰으로 볼 수 있는 계정 불러오기'로 추가해 주세요." });
   for (const a of accounts.slice(0, CHECK_MAX)) {
@@ -740,10 +747,10 @@ export async function createAd(env, db, account, d, by, opts = {}) {
   try {
     cr = await graph(env, "POST", `${act}/adcreatives`, { name: `${d.name} - creative`, object_story_spec: JSON.stringify({ page_id: d.page,
       link_data: { link: d.link, message: d.message, name: d.headline, picture: d.image, call_to_action: { type: d.cta, value: { link: d.link } } } }) }, opts);
-  } catch (e) { return { error: hintOf(e) }; }
+  } catch (e) { return { error: `Step 1 (Page ad creative) failed. 소재 만들기에서 막힘: ${hintOf(e)}` }; }
   if (!/^\d{5,25}$/.test(str(cr.id))) return { error: "Meta did not return a creative ID. 메타가 소재 번호를 주지 않았습니다." };
   try { ad = await graph(env, "POST", `${act}/ads`, { name: d.name, adset_id: d.adset, creative: JSON.stringify({ creative_id: str(cr.id) }), status: "PAUSED" }, opts); }
-  catch (e) { return { error: hintOf(e) }; }
+  catch (e) { return { error: `Step 2 (paused ad) failed; creative ${str(cr.id)} was made. 광고 넣기에서 막힘: ${hintOf(e)}` }; }
   const id = str(ad.id);
   if (!/^\d{5,25}$/.test(id)) return { error: "Meta did not return an ad ID. 메타가 광고 번호를 주지 않았습니다." };
   const list = await createdList(db);
