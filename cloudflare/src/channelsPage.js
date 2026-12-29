@@ -92,7 +92,8 @@ export async function channelRows(db, now = Date.now()) {
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     if (!naver && !google && !meta) return null;
     return { name: c.name || c.naver_name || c.customer_id, naver, google, meta, client: c.customer_id,
-      linked: { google: gLinked ? gid : "", meta: mLinked ? mid : "" } };
+      linked: { google: gLinked ? gid : "", meta: mLinked ? mid : "" },
+      linkedName: { google: gLinked ? gById.get(gid).name : "", meta: mLinked ? mById.get(mid).name : "" } };
   }));
   for (const r of perClient) if (r) rows.push(r);
   const gRest = gAccounts.filter((a) => !used.has(G.digits(a.customer_id)));
@@ -218,20 +219,34 @@ export function homeSummary(rows) {
     look: list.filter((x) => x.tone !== "ok").length, list: list.slice(0, HOME_MAX), days: [...by.values()].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-28) };
 }
 
+// 이름으로 같은 업체 찾기: 광고 매체 이름 · 회사 꼴 · '계정 B' 같은 꼬리를 떼고 견준다. 여럿이 맞으면 고르지 않는다(잘못 묶으면 남의 보고서가 보임)
+const plain = (v) => String(v || "").toLowerCase().normalize("NFC").replace(/\s*계정\s*[a-z0-9]*\s*$/, "")
+  .replace(/주식회사|유한회사|\(주\)|㈜|구글|네이버|메타|인스타그램|페이스북|google|naver|meta|ads|광고|공식/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+export function guessClient(name, clients, kind) {
+  const n = plain(name), free = clients.filter((c) => !c[LINK_COL[kind]]);
+  if (n.length < 2) return null;
+  const keys = (c) => [c.name, c.naver_name].map(plain).filter((x) => x.length >= 2);
+  const same = free.filter((c) => keys(c).includes(n));
+  if (same.length) return same.length === 1 ? same[0] : null;
+  const near = free.filter((c) => keys(c).some((x) => Math.min(x.length, n.length) >= 3 && (x.includes(n) || n.includes(x))));
+  return near.length === 1 ? near[0] : null;
+}
+
 const hiddenCsrf = (csrf) => `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
 function linkForm(r, clients, csrf) {
   if (r.unlinked) {
     if (!clients.length) return `<span class="ads-sub2">네이버 고객이 없어 따로 보입니다</span>`;
-    const opts = clients.map((c) => `<option value="${esc(c.customer_id)}">${esc(c.name || c.naver_name || c.customer_id)}</option>`).join("");
-    return `<form method="post" action="/super/channels/link" class="ch-link">${hiddenCsrf(csrf)}
+    const g = guessClient(r.name, clients, r.unlinked.kind);
+    const opts = clients.map((c) => `<option value="${esc(c.customer_id)}"${g === c ? " selected" : ""}>${esc(c.name || c.naver_name || c.customer_id)}</option>`).join("");
+    return `<form method="post" action="/super/channels/link" class="ch-link" data-confirm="묶으면 고른 고객이 자기 리포트 주소에서 이 ${LINK_NAME[r.unlinked.kind]} 계정(${esc(r.name)})의 월간 보고서를 볼 수 있습니다. 같은 업체가 맞나요?">${hiddenCsrf(csrf)}
       <input type="hidden" name="kind" value="${r.unlinked.kind}" /><input type="hidden" name="id" value="${esc(r.unlinked.id)}" />
       <label class="sr-only" for="lk-${r.unlinked.kind}-${esc(r.unlinked.id)}">묶을 네이버 고객</label>
       <select id="lk-${r.unlinked.kind}-${esc(r.unlinked.id)}" name="client"><option value="">같은 업체(네이버) 고르기</option>${opts}</select>
-      <button class="btn btn-ghost btn-xs">한 줄로 묶기</button></form>`;
+      <button class="btn btn-ghost btn-xs">한 줄로 묶기</button></form>${g ? `<span class="ads-sub2">이름이 비슷한 고객을 골라 두었습니다. 맞는지 보고 눌러 주세요</span>` : ""}`;
   }
   const kinds = Object.keys(LINK_COL).filter((k) => r.linked && r.linked[k]);
   if (!kinds.length) return "";
-  return `<span class="ads-sub2">묶음: 네이버${kinds.map((k) => ` · ${LINK_NAME[k]}`).join("")}${kinds.map((k) => ` <form method="post" action="/super/channels/link" class="inline-form" data-confirm="${LINK_NAME[k]} 계정 묶음을 풀까요? 따로 한 줄로 보입니다.">${hiddenCsrf(csrf)}<input type="hidden" name="kind" value="${k}" /><input type="hidden" name="id" value="${esc(r.linked[k])}" /><input type="hidden" name="unlink" value="1" /><button class="btn-linkish">${LINK_NAME[k]} 풀기</button></form>`).join("")}</span>`;
+  return `<span class="ads-sub2">묶음: 네이버${kinds.map((k) => ` · ${LINK_NAME[k]}${r.linkedName && r.linkedName[k] ? ` (${esc(r.linkedName[k])})` : ""}`).join("")}${kinds.map((k) => ` <form method="post" action="/super/channels/link" class="inline-form" data-confirm="${LINK_NAME[k]} 계정 묶음을 풀까요? 따로 한 줄로 보입니다.">${hiddenCsrf(csrf)}<input type="hidden" name="kind" value="${k}" /><input type="hidden" name="id" value="${esc(r.linked[k])}" /><input type="hidden" name="unlink" value="1" /><button class="btn-linkish">${LINK_NAME[k]} 풀기</button></form>`).join("")}</span>`;
 }
 
 export async function superChannels(ctx) {
@@ -263,7 +278,7 @@ export async function superChannels(ctx) {
       <p class="dash-sub">광고주마다 네이버 · 구글 · 메타 광고비와 광고로 남은 돈을 한 줄에. 숫자를 누르면 그 매체 화면으로 갑니다</p></div></div>
     ${flash(query ? query.get("msg") || "" : "", query && query.get("err") ? "err" : "ok")}
     <div class="console-grid">${SIDE}<div class="console-main">
-      ${unlinkedN ? `<p class="honest-line">따로 떨어진 계정 ${unlinkedN}개: 같은 업체의 네이버 고객에 <b>한 줄로 묶기</b>를 하면 세 매체 광고비 · 남은 돈이 한 줄에 합쳐집니다.</p>` : ""}
+      ${unlinkedN ? `<p class="honest-line">따로 떨어진 계정 ${unlinkedN}개: 같은 업체의 네이버 고객에 <b>한 줄로 묶기</b>를 하면 세 매체 광고비 · 남은 돈이 한 줄에 합쳐지고, 고객도 자기 주소에서 구글 · 메타 월간 보고서를 봅니다.</p>` : ""}
       <section class="panel"><div class="kpi-grid">
         <div class="kpi"><span class="kpi-k">광고주</span><b class="kpi-v">${rows.length}곳</b></div>
         <div class="kpi"><span class="kpi-k">전체 광고비</span><b class="kpi-v">${won(cost)}</b></div>

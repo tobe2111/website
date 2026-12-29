@@ -272,3 +272,19 @@ test("전화 · 예약 건수 묻기: 점검 화면에서 문구 복사 · 답�
   assert.match(ask, /pf\.kakao\.com\/_AITdn\/chat/);
   assert.ok(!ask.includes("\u2014"));
 });
+
+test("묶을 고객 추천: 이름이 하나만 맞을 때만, 이미 묶인 고객 · 애매하면 고르지 않음", async () => {
+  const { guessClient: g, superChannels } = await import("../src/channelsPage.js");
+  const cs = [{ customer_id: "1", name: "가상꽃집", naver_name: "flower01" }, { customer_id: "2", name: "가상 분식 본점" }, { customer_id: "3", name: "가상 분식 역삼점" }, { customer_id: "4", name: "지은학원", google_customer_id: "123-456-7890" }];
+  const id = (n, k = "google") => (g(n, cs, k) || {}).customer_id;
+  assert.equal(id("(주)가상 꽃집 구글 광고"), "1"); assert.equal(id("가상꽃집 계정 B"), "1"); assert.equal(id("Flower01"), "1");
+  assert.equal(id("가상분식"), undefined, "두 곳이 비슷하면 고르지 않음"); assert.equal(id("가상분식 본점"), "2");
+  assert.equal(id("지은학원"), undefined, "이미 구글이 묶임"); assert.equal(id("지은학원", "meta"), "4");
+  for (const n of ["", "구글 광고", "가", "딴가게", "가상"]) assert.equal(id(n), undefined);
+  await D.run(env.DB, "INSERT INTO ads_clients (customer_id, name, added_at, token) VALUES ('444', '구글만(주)', '2026-12-01', 'tokD')");
+  await G.saveAccount(env.DB, "8889990000", G.normalizeAccount((k) => ({ name: "새봄<b>공방" })[k]));
+  await G.saveReport(env.DB, "8889990000", { generatedAt: at, mode: "profit", totals: { cost: 5, sales: 0, profit: 0 } });
+  await D.run(env.DB, "INSERT INTO ads_clients (customer_id, name, added_at, token) VALUES ('555', '새봄b공방', '2026-12-01', 'tokE')");
+  const h = await (await superChannels({ db: env.DB, user: { name: "운영" }, csrf: "c", query: new URLSearchParams() })).text();
+  assert.match(h, /value="555" selected/); assert.match(h, /같은 업체가 맞나요/); assert.match(h, /이름이 비슷한 고객/); assert.doesNotMatch(h, /새봄<b>/);
+});
