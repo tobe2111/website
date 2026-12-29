@@ -17,6 +17,8 @@ import { resolveSessionSecret } from "./secrets.js";
 import * as ads from "./ads.js";
 import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
+import * as gadsMonth from "./gadsMonth.js";
+import { superMonthSent } from "./monthBox.js";
 import * as metaPages from "./metaPages.js";
 import * as channelsPage from "./channelsPage.js";
 import * as contactPlan from "./contactPlan.js";
@@ -218,6 +220,7 @@ export const GLOBAL = [
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   // 구글 광고: AI 제안을 운영사가 미리보기 → 적용 (googleAds.js)
   ["GET", "/super/channels", channelsPage.superChannels, "SUPERADMIN"],
+  ["POST", "/super/channels/month-sent", superMonthSent, "SUPERADMIN"],
   ["POST", "/super/channels/link", channelsPage.superChannelsLink, "SUPERADMIN"],
   ["POST", "/super/channels/answer", contactPlan.superContactAnswer, "SUPERADMIN"],
   ["GET", "/super/gads", gadsPages.superGads, "SUPERADMIN"],
@@ -234,8 +237,11 @@ export const GLOBAL = [
   ["GET", "/super/meta/check", metaPages.superMetaCheck, "SUPERADMIN"],
   ["GET", "/super/meta/:id/weekly", metaPages.superMetaWeekly, "SUPERADMIN"],
   ["GET", "/super/meta/:id/month/:ym", metaPages.superMetaMonth, "SUPERADMIN"],
+  ["GET", "/super/gads/:id/month/:ym", gadsMonth.superGadsMonth, "SUPERADMIN"],
+  ["GET", "/super/meta/leads", metaPages.superMetaLeads, "SUPERADMIN"],
   ["GET", "/super/meta/:id/campaigns", metaPages.superMetaCampaigns, "SUPERADMIN"],
   ["POST", "/super/meta/:id/campaigns", metaPages.superMetaCampaignCreate, "SUPERADMIN"],
+  ["POST", "/super/meta/:id/campaigns/ads", metaPages.superMetaAdCreate, "SUPERADMIN"],
   ["POST", "/super/meta/:id/campaigns/:cid/delete", metaPages.superMetaCampaignDelete, "SUPERADMIN"],
   ["POST", "/super/gads/account", gadsPages.superGadsAdd, "SUPERADMIN"],
   ["POST", "/super/gads/run", gadsPages.superGadsRun, "SUPERADMIN"],

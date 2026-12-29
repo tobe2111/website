@@ -317,7 +317,7 @@ export async function superGads(ctx) {
   const blocks = [];
   let anyReport = false;
   for (const a of accounts) {
-    const [report, actions] = await Promise.all([G.getReport(db, a.customer_id), G.listActions(db, a.customer_id)]);
+    const [report, actions, months] = await Promise.all([G.getReport(db, a.customer_id), G.listActions(db, a.customer_id), G.listMonths(db, a.customer_id)]);
     if (report) anyReport = true;
     const applied = await G.appliedProposalIds(db, a.customer_id, report && report.generatedAt
       ? new Date(Date.parse(report.generatedAt) - 86400000).toISOString() : "");
@@ -326,6 +326,7 @@ export async function superGads(ctx) {
         ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
       ${linkHelp(links, a, csrf)}
       ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions })}
+      <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(G.digits(a.customer_id))}/month/${esc(m)}" target="_blank" rel="noopener">${esc(m.replace("-", "년 "))}월 ↗</a>`).join(" ") : `<span class="ads-muted">매달 1일 아침에 지난달 것이 만들어집니다 (그달에 광고비를 쓴 계정만).</span>`}</p>
       <p class="ads-small"><a href="/super/track?gads=${esc(G.digits(a.customer_id))}">구매 추적 점검표 열기</a>, 홈페이지 태그와 구매 전환이 제대로 붙었는지 봅니다.</p>
       ${historyRows(a, actions, csrf)}
       <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}

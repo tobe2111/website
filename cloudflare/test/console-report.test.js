@@ -30,14 +30,16 @@ before(async () => {
   await M.saveAccount(env.DB, M.normalizeAccount((k) => ({ account_id: "7654321", name: "가나 꽃집", margin: "30", managed: "1" })[k]).value);
 });
 
-test("콘솔 화면은 모두 새 틀을 쓰고, 메타 캠페인 만들기 화면만 예전 모습을 지킨다", async () => {
+test("콘솔 화면은 모두 새 틀을 쓰고, 메타 검수에 쓰는 화면만 예전 모습을 지킨다", async () => {
   for (const p of ["/super", "/super/channels", "/super/ads", "/super/gads", "/super/meta", "/super/track", "/super/powerlink"]) {
     const h = await page(p);
     assert.match(h, /css\/console\.css/, p); assert.match(h, /js\/console\.js/, p); assert.match(h, /<body[^>]*class="[^"]*\bnx\b/, p);
   }
-  const old = await page("/super/meta/7654321/campaigns");
-  assert.match(old, /Meta Ads/);
-  assert.doesNotMatch(old, /console\.css|console\.js/);
+  // 메타 검수 영상에 나오는 두 화면
+  for (const p of ["/super/meta/7654321/campaigns", "/super/meta/leads"]) {
+    const old = await page(p);
+    assert.match(old, /Meta Ads/, p); assert.doesNotMatch(old, /console\.css|console\.js/, p);
+  }
 });
 
 test("빠른 찾기 목록은 운영사만 받고, 열쇠 값은 싣지 않는다", async () => {

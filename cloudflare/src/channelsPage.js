@@ -13,6 +13,7 @@ import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { contactList, contactPanel } from "./contactPlan.js";
 import { publicOrigin } from "./adsPages.js";
+import { monthRows, monthBox } from "./monthBox.js";
 
 const NOSTORE = { "cache-control": "no-store" };
 const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
@@ -237,7 +238,7 @@ export async function superChannels(ctx) {
   const { db, user, csrf, query } = ctx;
   const [rows, allClients] = await Promise.all([channelRows(db), A.listClients(db)]);
   const clients = allClients.slice(0, 300);
-  const [contacts, origin] = await Promise.all([contactList(db, clients, Date.now(), rows).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
+  const [contacts, origin, months] = await Promise.all([contactList(db, clients, Date.now(), rows).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : "", monthRows(db, clients).catch(() => ({ rows: [] }))]);
   const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const cost = sum("cost"), tCost = sum("trackedCost"), tSales = sum("trackedSales"), trackedN = rows.filter((r) => r.trackedCost > 0).length;
@@ -271,6 +272,7 @@ export async function superChannels(ctx) {
       </div></section>
       ${(() => { const t = todoItems(rows); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
         : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 멈춘 광고 · 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
+      ${monthBox(months, origin, csrf)}
       <section class="panel">${table}
         ${quiet.length ? `<p class="ads-small ads-muted">최근 광고비가 없는 광고주 ${quiet.length}곳: ${quiet.map((r) => `<a href="${esc(firstLink(r))}">${esc(r.name)}</a>`).join(", ")}</p>` : ""}
         ${rows.length && missing.length ? `<p class="ads-small ads-muted">${missing.join(" · ")} 칸은 첫 분석 결과가 들어오면 생깁니다.</p>` : ""}</section>

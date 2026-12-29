@@ -10,7 +10,7 @@ import * as A from "../src/ads.js";
 const DAY = 86400000, TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const kst = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 
-export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false, slots = 0, onAds = null, junk = 0 } = {}) {
+export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], start = Date.parse("2027-04-05T23:10:00Z"), sells = new Set(["후보2", "후보7"]), candidates = 25, mode: modeIn = "efficiency", halt = null, copy = false, garble = false, flaky = 0, seed = 7, missing = [], twice = false, broken = null, human = null, spike = null, reject = null, camps = false, groupBid = false, slots = 0, onAds = null, junk = 0 } = {}) {
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
     const env = makeEnv();
@@ -45,10 +45,11 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
       const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
       const id = path.split("/").pop();
       // 네이버가 가끔 오류: 아예 안 됨(503) · 바뀌었는데 응답만 못 받음(시간 초과)
-      const bad = flaky && rnd() < flaky ? (rnd() < 0.5 ? "refuse" : "lost") : "";
+      const bad = flaky && rnd() < flaky ? (garble ? "garble" : rnd() < 0.5 ? "refuse" : "lost") : "";
       if (bad) faults.push({ day: day0(Date.now()), m, path, bad });
       if (bad === "refuse" || (bad && m === "GET")) return j(503, { title: "Service Unavailable" });
       const done = await answer(m, path, id, body, j);
+      if (bad === "garble") return j(200, [null, {}, []][Math.floor(rnd() * 3)]);      // 됐는데 답이 비어 있음 · 읽기는 빈 답
       if (bad === "lost") throw new Error("The operation was aborted due to timeout");
       return done;
     };
@@ -150,7 +151,7 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
       simDay(Date.now());
       log.push(day);
     }
-    return { log, kw, total, calls, env, ads, faults, budget, blocked };
+    return { log, kw, total, calls, env, ads, faults, budget, blocked, start0: start };
   } finally { mock.timers.reset(); }
 }
 
@@ -208,18 +209,52 @@ test("명절을 지나도 다시 움직임: 쉬는 동안은 바꾸지 않고, �
 });
 
 // 네이버의 실제 값과 우리 기록이 같은가: 어긋난 것들의 목록
-async function mismatches({ env, kw }, skipAfter) {
+async function mismatches({ env, kw, ads, start0 }, skipAfter) {
   const out = [], acts = await D.all(env.DB, "SELECT * FROM ads_actions WHERE customer_id='9001' AND applied=1 ORDER BY id");
-  const known = new Set(), last = new Map();
+  const known = new Set(), knownAds = new Set(), last = new Map();
   for (const a of acts) {
     const ap = JSON.parse(a.apply_json || "{}");
     if (a.op === "add_keyword") known.add(ap.objId);
+    if (a.op === "add_ad") knownAds.add(ap.objId);
     if (/^bid_/.test(a.op) && !a.undone_at) last.set(ap.objId || a.item_id, { v: Number(ap.afterValue), at: a.done_at });
   }
   for (const k of kw.values()) if (k.id.startsWith("nkw-n") && !known.has(k.id) && k.born < skipAfter) out.push(`기록에 없는 새 키워드 ${k.name}`);
+  for (const x of ads) if (!knownAds.has(x.nccAdId) && start0 + x.at * DAY < skipAfter) out.push(`기록에 없는 새 문구 ${x.nccAdId}`);
   for (const [id, x] of last) { const k = kw.get(id); if (k && k.bid !== x.v && Date.parse(x.at) < skipAfter) out.push(`${k.name} 입찰가 기록 ${x.v} · 실제 ${k.bid}`); }
   return out;
 }
+
+test("등록은 됐는데 답이 비어 오거나 끊김: 새 키워드 · 새 문구 · 제외 키워드가 모두 기록에 남고, 두 번 등록하지 않음", async () => {
+  A.setReadbackRetryMs(0);
+  const start = Date.parse("2027-04-05T23:10:00Z");
+  for (const [garble, seed, mode] of [[true, 592, "profit"], [true, 666, "efficiency"], [false, 407, "leads"]]) {
+    const r = await runWeeks({ days: 60, start, flaky: 0.12, garble, seed, copy: true, mode, junk: 3 });
+    assert.ok(r.faults.some((f) => f.m === "POST"), "등록 중에 끊긴 적이 없음");
+    assert.ok(r.ads.length && [...r.kw.keys()].some((k) => k.startsWith("nkw-n")), "새로 만든 것이 없음");
+    assert.deepEqual(await mismatches(r, start + 55 * DAY), [], `우연 ${seed}`);
+    const neg = r.blocked.filter((x) => x !== A.NEG_CANARY);
+    assert.equal(new Set(neg).size, neg.length, "제외 키워드를 두 번 등록");
+    for (const day of r.log) for (const [t, o] of Object.entries(day.out)) assert.ok(!o.error && !o.fault, `${day.d}일째 ${t}: ${o.error}`);
+  }
+});
+
+test("등록 확인: 사람이 먼저 만들어 둔 같은 제목의 문구를 AI 것으로 적지 않음 · 빈 목록이면 기록을 지우지 않음", async () => {
+  const env = makeEnv();
+  await ensureSchema(env.DB);
+  const keys = { ...env, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
+  await A.syncClients(env.DB, [{ id: "9101", name: "지어낸 가게" }]);
+  const c = await A.getClient(env.DB, "9101"), at = Date.now() - DAY;
+  await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, op, done_at, by_who, applied, undone_at, apply_json)
+    VALUES ('9101','naver','copy:nad-1|0','새 제목','문구','add_ad',?,'auto',1,'',?)`, new Date(at).toISOString(),
+    JSON.stringify({ level: "ad", field: "userLock", objId: "", adgroupId: "grp-1", created: true, afterValue: "새 제목", status: "uncertain" }));
+  const settle = (list) => A.settleUncertain(keys, env.DB, c, { fetchImpl: async () => ({ ok: true, status: 200, json: async () => list }) });
+  const row = () => D.all(env.DB, "SELECT apply_json FROM ads_actions WHERE customer_id='9101'");
+  await settle([]); await settle([null, {}]);
+  assert.equal((await row()).length, 1);
+  const human = { nccAdId: "nad-human", ad: { headline: "새 제목" }, regTm: new Date(at - 30 * DAY).toISOString() };
+  await settle([human, { nccAdId: "nad-ai", ad: { headline: "새 제목" }, regTm: new Date(at + 1000).toISOString() }]);
+  assert.equal(JSON.parse((await row())[0].apply_json).objId, "nad-ai");
+});
 
 test("네이버가 가끔 오류 · 응답 끊김: 다음 날이면 기록이 실제와 맞고, 총 광고비는 늘지 않음", async () => {
   for (const seed of [7, 21, 99]) {

@@ -615,3 +615,94 @@ export async function deleteCampaign(env, db, account, id, by, opts = {}) {
   await saveCreated(db, list);
   return { ok: true, name: x.name };
 }
+
+// ---------- 상담 신청(잠재 고객) 읽기: leads_retrieval ----------
+// 토큰이 관리하는 페이지 → 그 페이지의 상담 신청서 → 최근 신청 10건을 화면에만 보여 준다.
+// 페이지 토큰과 신청자 정보는 어디에도 저장 · 기록하지 않는다 (이 요청 동안 메모리에만).
+const LEAD_MAX = 10;
+const pageList = (j) => (Array.isArray(j && j.data) ? j.data : [])
+  .map((p) => ({ id: str(p.id), name: str(p.name).slice(0, 100), token: str(p.access_token) }))
+  .filter((p) => /^\d{5,25}$/.test(p.id));
+export async function leadsView(env, { page = "", form = "" } = {}, opts = {}) {
+  if (missingKeys(env).length) return { error: "No Meta token. 메타 토큰이 없습니다." };
+  let pages;
+  try { pages = pageList(await graph(env, "GET", "me/accounts", { fields: "id,name,access_token", limit: "50" }, opts)); }
+  catch (e) { return { error: hintOf(e) }; }
+  const out = { pages: pages.map(({ id, name }) => ({ id, name })), page: "", forms: [], form: "", leads: [] };
+  const p = pages.find((x) => x.id === digits(page)) || (pages.length === 1 ? pages[0] : null);
+  if (!p) return out;
+  out.page = p.id;
+  if (!p.token) return { ...out, error: "Meta did not return a Page token. 페이지 토큰을 받지 못했습니다." };
+  try {
+    const fj = await graphWith(env, p.token, "GET", `${p.id}/leadgen_forms`, { fields: "id,name,status,leads_count,created_time", limit: "25" }, opts);
+    out.forms = (Array.isArray(fj.data) ? fj.data : []).map((x) => ({ id: str(x.id), name: str(x.name).slice(0, 200), status: str(x.status),
+      count: Number(x.leads_count) || 0, created: str(x.created_time) })).filter((x) => /^\d{5,25}$/.test(x.id));
+  } catch (e) { return { ...out, error: hintOf(e) }; }
+  const fm = out.forms.find((x) => x.id === digits(form)) || (out.forms.length === 1 ? out.forms[0] : null);
+  if (!fm) return out;
+  out.form = fm.id;
+  try {
+    const lj = await graphWith(env, p.token, "GET", `${fm.id}/leads`, { fields: "id,created_time,ad_name,field_data", limit: String(LEAD_MAX) }, opts);
+    out.leads = (Array.isArray(lj.data) ? lj.data : []).slice(0, LEAD_MAX).map((l) => ({ id: str(l.id), created: str(l.created_time), ad: str(l.ad_name).slice(0, 200),
+      fields: (Array.isArray(l.field_data) ? l.field_data : []).slice(0, 20).map((d) => ({ name: str(d.name).slice(0, 60),
+        value: (Array.isArray(d.values) ? d.values : []).map(str).join(", ").slice(0, 200) })) }));
+  } catch (e) { return { ...out, error: hintOf(e) }; }
+  return out;
+}
+
+// ---------- 꺼진 광고 만들기: pages_manage_ads ----------
+// 이미 있는 광고세트에, 그 계정이 광고하는 페이지 이름의 광고 게시물(object_story_spec)로 꺼진(PAUSED) 새 광고를 넣는다.
+// 페이지 담벼락에는 글을 올리지 않는다. 켜는 것은 사람이 광고 관리자에서.
+export const CTAS = { LEARN_MORE: "Learn more", CONTACT_US: "Contact us", SIGN_UP: "Sign up", SHOP_NOW: "Shop now", BOOK_TRAVEL: "Book now" };
+export async function adSetup(env, accountId, opts = {}) {
+  if (missingKeys(env).length) return { error: "No Meta token. 메타 토큰이 없습니다." };
+  const act = `act_${digits(accountId)}`;
+  try {
+    const [s, a] = await Promise.all([
+      graph(env, "GET", `${act}/adsets`, { fields: "id,name,status,effective_status,campaign_id", limit: "25" }, opts),
+      graph(env, "GET", `${act}/ads`, { fields: "id,name,status,effective_status,adset_id,created_time", limit: "25" }, opts)]);
+    let pages = [];
+    try { pages = pageList(await graph(env, "GET", `${act}/promote_pages`, { fields: "id,name", limit: "25" }, opts)); } catch { pages = []; }
+    if (!pages.length) { try { pages = pageList(await graph(env, "GET", "me/accounts", { fields: "id,name", limit: "50" }, opts)); } catch { pages = []; } }
+    const row = (x) => ({ id: str(x.id), name: str(x.name).slice(0, 200), status: str(x.effective_status || x.status), adset: str(x.adset_id), created: str(x.created_time) });
+    return { adsets: (Array.isArray(s.data) ? s.data : []).map(row).filter((x) => /^\d{5,25}$/.test(x.id)),
+      ads: (Array.isArray(a.data) ? a.data : []).map(row).filter((x) => /^\d{5,25}$/.test(x.id)),
+      pages: pages.map(({ id, name }) => ({ id, name })) };
+  } catch (e) { return { error: hintOf(e) }; }
+}
+const httpsUrl = (v) => { try { const u = new URL(str(v).trim()); return u.protocol === "https:" ? u.toString() : ""; } catch { return ""; } };
+export function adDraft(get) {
+  const v = (k) => str(get(k)).replace(/\s+/g, " ").trim();
+  const d = { adset: digits(get("adset")), page: digits(get("page")), name: v("name"), headline: v("headline"), message: str(get("message")).trim(),
+    link: httpsUrl(get("link")), image: httpsUrl(get("image")), cta: v("cta").toUpperCase() };
+  if (!d.adset) return { error: "Choose an ad set. 광고세트를 골라 주세요." };
+  if (!d.page) return { error: "Choose a Page. 페이지를 골라 주세요." };
+  if (!d.name || d.name.length > 100) return { error: "Enter an ad name (up to 100 characters). 광고 이름을 넣어 주세요." };
+  if (!d.headline || d.headline.length > 100) return { error: "Enter a headline (up to 100 characters). 제목을 넣어 주세요." };
+  if (!d.message || d.message.length > 500) return { error: "Enter primary text (up to 500 characters). 본문을 넣어 주세요." };
+  if (!d.link) return { error: "Enter an https landing URL. https 링크를 넣어 주세요." };
+  if (!d.image) return { error: "Enter an https image URL. https 이미지 주소를 넣어 주세요." };
+  if (!CTAS[d.cta]) return { error: "Choose a button. 버튼을 골라 주세요." };
+  return { value: d };
+}
+export async function createAd(env, db, account, d, by, opts = {}) {
+  const s = await adSetup(env, account.account_id, opts);
+  if (s.error) return { error: s.error };
+  if (!s.adsets.some((x) => x.id === d.adset)) return { error: "That ad set is not in this ad account. 이 광고 계정의 광고세트가 아닙니다." };
+  if (!s.pages.some((x) => x.id === d.page)) return { error: "That Page cannot be used by this ad account. 이 계정이 광고할 수 없는 페이지입니다." };
+  const act = `act_${digits(account.account_id)}`;
+  let cr, ad;
+  try {
+    cr = await graph(env, "POST", `${act}/adcreatives`, { name: `${d.name} - creative`, object_story_spec: JSON.stringify({ page_id: d.page,
+      link_data: { link: d.link, message: d.message, name: d.headline, picture: d.image, call_to_action: { type: d.cta, value: { link: d.link } } } }) }, opts);
+  } catch (e) { return { error: hintOf(e) }; }
+  if (!/^\d{5,25}$/.test(str(cr.id))) return { error: "Meta did not return a creative ID. 메타가 소재 번호를 주지 않았습니다." };
+  try { ad = await graph(env, "POST", `${act}/ads`, { name: d.name, adset_id: d.adset, creative: JSON.stringify({ creative_id: str(cr.id) }), status: "PAUSED" }, opts); }
+  catch (e) { return { error: hintOf(e) }; }
+  const id = str(ad.id);
+  if (!/^\d{5,25}$/.test(id)) return { error: "Meta did not return an ad ID. 메타가 광고 번호를 주지 않았습니다." };
+  const list = await createdList(db);
+  list.push({ id, kind: "ad", creative: str(cr.id), account: digits(account.account_id), name: d.name, at: new Date().toISOString(), by: str(by).slice(0, 40), deleted: "" });
+  await saveCreated(db, list);
+  return { ok: true, id, creative: str(cr.id), name: d.name };
+}
