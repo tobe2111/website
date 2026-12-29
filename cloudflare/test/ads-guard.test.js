@@ -100,6 +100,11 @@ test("바로 적용할 수 있는 것: 안전한 일만 모으고, 이미 했거
   assert.deepEqual(x.items.map((i) => [i.op, i.itemId]), [["bid_down", "nkw-1"], ["off", "nad-2"], ["add_keyword", "pos:grp-1|다"]]);
   assert.equal(x.save, 3000);
   assert.equal(x.items[1].title, "문구 끄기: '나 전문'");
+  // 우리 이름 등록: 검색수를 알고 흔한 말이 아닐 때만 모아 줌
+  for (const [monthly, n] of [[250, 1], [3010, 0], [undefined, 0]]) {
+    await D.run(env.DB, "UPDATE ads_reports SET json=? WHERE customer_id='5901'", JSON.stringify({ ...rep, brandKeyword: { term: "가나래빗", adgroupId: "grp-9", monthly } }));
+    assert.equal((await run()).items.filter((i) => i.itemId === "pos:grp-9|가나래빗").length, n, String(monthly));
+  }
   await D.run(env.DB, "INSERT INTO ads_actions (customer_id, item_id, done_at, op, applied) VALUES ('5901','nkw-1',?,'bid_down',1)", new Date().toISOString());
   assert.equal((await run()).items.length, 2);
   assert.equal(await run(Date.now() + 3 * 86400000), undefined, "오래된 리포트로는 바꾸지 않음");
