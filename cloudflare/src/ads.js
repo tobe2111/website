@@ -491,6 +491,7 @@ export async function saveReport(db, id, report, text) {
   const lost = trackLost(prevRow && prevRow.json, report);
   const kept = keepPlanSeen(prevRow && prevRow.json, report);
   if (carryWeekly(prevRow && prevRow.json, report) || carried || lost || kept) text = JSON.stringify(report);
+  if (prevRow && report) await spotHands(db, id, prevRow.json, report).catch((e) => console.error("ads hands:", e && e.message));
   const t = (report && report.totals) || {};
   const at = cap(String((report && report.generatedAt) || new Date().toISOString()), 40);
   await D.run(db, `INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
@@ -1818,6 +1819,44 @@ async function runningAgo(db, cid, n) {
   for (const d of halted) { if (d < kstToday(from)) break; from -= DAY; }
   return new Date(from).toISOString();
 }
+// 사람이 네이버에서 직접 바꾼 항목 {번호: 알아챈 때}: 자동 운영은 28일 동안 그대로 둠.
+// 어제 리포트의 입찰가와 오늘 것이 다른데 그 사이 우리 조치 기록이 없으면 사람이 바꾼 것. driftCheck 는 AI 가 값을 바꾼 항목만 봐서,
+// AI 가 새로 넣은 키워드 · 한 번도 안 건드린 키워드를 사람이 고치면 며칠 뒤 덮어썼음 (12-29, 사람 손을 섞은 이어 돌리기 시험에서 발견)
+const HANDS = "ads_hands:", HANDS_MAX = 2000;
+export async function handsOf(db, cid) {
+  let m = {};
+  try { m = JSON.parse((await D.getSetting(db, HANDS + cid)) || "{}") || {}; } catch {}
+  const from = Date.now() - UNDO_COOLDOWN_DAYS * DAY;
+  return new Map(Object.entries(m).filter(([, t]) => Number(t) > from));
+}
+async function addHands(db, cid, ids) {
+  if (!ids.length) return;
+  const m = await handsOf(db, cid);
+  for (const id of ids) { m.delete(id); m.set(id, Date.now()); }
+  await D.setSetting(db, HANDS + cid, JSON.stringify(Object.fromEntries([...m].slice(-HANDS_MAX))));
+}
+export async function spotHands(db, cid, prevJson, report) {
+  let prev = null;
+  try { prev = JSON.parse(prevJson || "null"); } catch {}
+  const at = Date.parse((prev && prev.generatedAt) || ""), list = (x) => (Array.isArray(x && x.items) ? x.items : []).filter((i) => i && i.id && Number(i.bid) > 0);
+  if (!(at > 0)) return [];
+  const was = new Map(list(prev).map((i) => [String(i.id), i]));
+  const diff = list(report).filter((i) => {
+    const o = was.get(String(i.id));
+    // 광고그룹 입찰가를 따르는 키워드는 그룹 값이 바뀐 것일 수 있어, 따르기 자체를 바꿨을 때만
+    return o && (!!o.useGroupBid !== !!i.useGroupBid || (!i.useGroupBid && Number(o.bid) !== Number(i.bid)));
+  }).map((i) => String(i.id));
+  if (!diff.length) return [];
+  // 리포트를 만드는 동안(입찰가를 읽은 뒤) 한 조치도 설명되게 한 시간 앞부터
+  const since = new Date(at - 3600000).toISOString(), ours = new Set();
+  for (const a of await D.all(db, "SELECT item_id, apply_json FROM ads_actions WHERE customer_id=? AND applied=1 AND (done_at > ? OR undone_at > ?)", String(cid), since, since)) {
+    ours.add(String(a.item_id));
+    try { ours.add(String((JSON.parse(a.apply_json || "{}") || {}).objId || "")); } catch {}
+  }
+  const by = diff.filter((id) => !ours.has(id));
+  await addHands(db, String(cid), by);
+  return by;
+}
 async function recentlyApplied(db, cid, itemId, auto = false) {
   // 네이버 검수에서 반려돼 끈 문구는 '되돌림'이 아님: 28일을 기다리지 않고 7일 뒤 다른 문구로 다시
   // '돈 새는 키워드'로 그날만 낮춘 것 · 그 되돌림은 잠금에서 뺌, 다음 날 평소 판단이 이어지게 (예전엔 28일 동안 그 키워드를 못 건드렸음)
@@ -1826,6 +1865,7 @@ async function recentlyApplied(db, cid, itemId, auto = false) {
     String(cid), String(itemId), auto ? await runningAgo(db, cid, APPLY_GAP_DAYS) : new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString())) return true;
   // 자동 운영이 바꾼 뒤 사람이 네이버에서 직접 다른 값으로 바꾼 항목은 28일 동안 그대로 둠 (driftCheck 가 찾아 driftAt 을 남김).
   // 예전엔 사람이 올린 입찰가를 며칠 뒤 다시 내리고, 다시 켠 키워드를 다음 월요일에 또 껐음 (12-28, 이어 돌리기 시험에서 발견)
+  if (auto && (await handsOf(db, cid)).has(String(itemId))) return true;
   if (auto && await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND json_valid(apply_json) AND json_extract(apply_json, '$.driftAt') > ?",
     String(cid), String(itemId), new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString())) return true;
   return auto && !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at != '' AND undone_at > ? AND apply_json NOT LIKE '%\"rejected\":true%'" + notRunaway,
@@ -2417,6 +2457,8 @@ async function sweepRejected(env, db, client, opts, ops) {
   for (const a of rows) {
     const ap = parse(a);
     if (ap.rejected || ap.byHuman) { for (const t of [ap.afterValue, ...(Array.isArray(ap.fresh) ? ap.fresh : [])]) texts.add(String(t || "")); continue; }
+    // 한 번 시험한 키워드(끈 것 · 아직 켜진 것 모두)는 다시 등록하지 않음: 사람이 지우면 '새 후보'로 또 올라와 같은 시험을 되풀이했음 (12-29)
+    if (ap.level === "keyword") texts.add(String(ap.afterValue || ""));
     if (a.undone_at || !ap.objId || Date.now() - Date.parse(a.done_at) > 30 * DAY) continue;     // 네이버에 묻는 것은 최근 30일 것만
     const got = await getObject(env, client.customer_id, ap.level, ap.objId, opts).catch(() => null);
     // 사람이 네이버에서 지웠거나(404) 끈 시험 키워드: 시험이 끝난 것으로 적어 자리와 돈을 비우고, 같은 말을 다시 등록하지 않음.
@@ -2720,6 +2762,8 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   let restored = [];
   if (task === "undo" && client && client.autopilot && isManaged(client) && (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) !== "1") {
     const ro = await withCreds(env, client, opts);
+    // 읽어서 확인만 하는 일이라 판단을 쉬는 날에도 함: 전환 추적이 오래 끊겨 쉬는 동안 확인도 쉬어, 등록된 새 키워드의 번호를 영영 못 적었음 (12-29)
+    if (naverAdsReady(env, ro.creds)) await settleUncertain(env, db, client, ro).catch(() => {});
     if (naverAdsReady(env, ro.creds)) restored = await runawayRestore(env, db, client, { ...ro, by: "auto" }, today).catch(() => []);
   }
   const r0 = await autopilotRunInner(env, db, client, task, opts, today);
@@ -2873,7 +2917,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     if (rest && !tried) skipped.push({ name: "오늘", reason: `후보 ${rest}개 모두 최근에 바꿨거나 사람이 직접 바꿔 쉬는 중` });
   };
   if (task === "undo") {
-    await settleUncertain(env, db, client, o).catch(() => {});
+    await reopenedTrials(env, db, client, o).catch(() => {});      // AI 가 끈 시험 키워드를 사람이 다시 켰으면 28일 그대로 둠
     for (const d of await driftCheck(env, db, client, o))
       skipped.push({ name: d.name, reason: `네이버의 지금 값(${d.live})이 자동 운영이 바꾼 값(${d.expected})과 다름, 사람이 직접 바꿨거나 적용이 안 된 것 (그대로 두고 알림)`, drift: true });
     if (holdSales) return { ok: true, done, skipped: [...skipped, { name: "되돌리기", reason: holdSales }] };
@@ -3061,10 +3105,12 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const unseen = (a) => { const from = kstToday(Date.parse(a.done_at)); return [...dark.days].filter((d) => d >= from).length; };
     const cantTell = (a) => !!dark.hold || a.age - unseen(a) <= TRIAL_DAYS;
     let waitSold = false;
+    const hands = await handsOf(db, client.customer_id);
     for (const a of trials) {
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
       const it0 = itemOf.get(String(ap.objId || ""));
+      if (hands.has(String(ap.objId || ""))) continue;      // 사람이 최근 4주 안에 직접 바꾼 시험 키워드는 끄지 않음
       if (holTail ? !(failed(it0) && plainFail(a, it0)) : !failed(it0) && !stale(a, it0)) continue;
       if (dark.days.size && cantTell(a) && !stale(a, it0)) { waitSold = true; continue; }
       if (isControl(report, { id: ap.objId, experiment: (itemOf.get(String(ap.objId || "")) || {}).experiment })
@@ -3648,7 +3694,7 @@ const LOST_NOTE = "(등록됐을 수 있어 다음 실행이 네이버에서 확
 export async function settleUncertain(env, db, client, opts = {}) {
   const rows = await D.all(db, `SELECT id, item_id, op, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at=''
     AND (apply_json LIKE '%"status":"uncertain"%' OR (apply_json LIKE '%"status":"pending"%' AND done_at < ?)) AND done_at > ? ORDER BY id LIMIT 30`,
-    client.customer_id, new Date(Date.now() - 3600000).toISOString(), new Date(Date.now() - 28 * DAY).toISOString()).catch(() => []);
+    client.customer_id, new Date(Date.now() - 3600000).toISOString(), new Date(Date.now() - 60 * DAY).toISOString()).catch(() => []);
   const out = { yes: 0, no: 0 };
   const settle = async (id, ap) => {      // ap 가 없으면 안 된 것
     if (ap) await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, status: "settled" }), id);
@@ -3680,6 +3726,19 @@ export async function settleUncertain(env, db, client, opts = {}) {
 // 매일 아침: 최근 28일 자동 조치(항목마다 마지막 것, 최대 40개)의 네이버 지금 값이 기록(바꾼 값)과 같은지, 조용한 실패 · 사람이 직접 바꾼 것을 찾음.
 // 다르면 한 번만 알림(drift 표시). 그 항목은 되돌리기가 이미 '지금 값이 다르면 안 되돌림'으로 막혀 있음
 const DRIFT_READS = 40;
+async function reopenedTrials(env, db, client, opts) {
+  const rows = await D.all(db, `SELECT apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op='add_keyword' AND applied=1 AND undone_at > ? ORDER BY undone_at DESC LIMIT 20`,
+    client.customer_id, new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString()).catch(() => []);
+  const hands = await handsOf(db, client.customer_id), on = [];
+  for (const a of rows) {
+    let ap = {};
+    try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch { continue; }
+    if (!ap.objId || hands.has(String(ap.objId))) continue;
+    const got = await getObject(env, client.customer_id, "keyword", ap.objId, opts).catch(() => null);
+    if (got && got.ok && got.data && fieldValue(got.data, "userLock") === 0) on.push(String(ap.objId));
+  }
+  await addHands(db, client.customer_id, on);
+}
 export async function driftCheck(env, db, client, opts = {}) {
   const rows = await D.all(db, `SELECT id, item_id, item_name, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at=''
     AND done_at > ? ORDER BY done_at DESC LIMIT 200`,
