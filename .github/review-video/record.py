@@ -1,4 +1,4 @@
-# Run: 2026-12-30 second run (branch output).
+# Run: 2026-12-30 third run (open the target page right after sign-in).
 # Records the Meta App Review screencasts as real, continuous browser video.
 #
 # Why: Meta rejects "a montage of static screenshots". Playwright records every frame
@@ -10,6 +10,7 @@
 # masked on screen and the password field is a normal password box.
 # Videos are encrypted before they leave the runner (see the workflow).
 import os, sys, time
+from urllib.parse import quote
 from playwright.sync_api import sync_playwright
 
 BASE = "https://app.ur-team.com"
@@ -64,8 +65,10 @@ def type_in(page, loc, text):
     page.wait_for_timeout(500)
 
 
-def sign_in(page, intro):
-    page.goto(BASE + "/login")
+def sign_in(page, intro, dest):
+    # next= sends staff straight to the page being shown, so no other console page
+    # (with client data) ever appears in the video.
+    page.goto(BASE + "/login?next=" + quote(dest, safe=""))
     cap(page, intro, 4)
     cap(page, "UR-TEAM staff sign in to our own console with their UR-TEAM account. There is no Facebook Login.", 3)
     type_in(page, page.locator("input[name=login]"), EMAIL)
@@ -84,8 +87,7 @@ def sign_out(page):
 
 
 def ads_management(page):
-    sign_in(page, "ads_management: create a new campaign from the connected ad account (Meta sandbox ad account, no real ads run).")
-    page.goto(f"{BASE}/super/meta/{SANDBOX}/campaigns")
+    sign_in(page, "ads_management: create a new campaign from the connected ad account (Meta sandbox ad account, no real ads run).", f"/super/meta/{SANDBOX}/campaigns")
     page.wait_for_load_state("networkidle")
     cap(page, "Meta Ads > Campaigns for the connected ad account act_" + SANDBOX + ". The list is read live from GET /act_{id}/campaigns.", 4)
     name = page.locator("form.ads-form input[name=name]").first
@@ -98,18 +100,17 @@ def ads_management(page):
     cap(page, "Pressing \"Create paused campaign\" calls POST /act_{id}/campaigns with status PAUSED and no budget.", 2.5)
     move_click(page, page.get_by_role("button", name="Create paused campaign"))
     page.wait_for_load_state("networkidle")
-    cap(page, "Success: Meta returned the new campaign ID, shown in the message at the top.", 4)
+    cap(page, "Success: Meta returned the new campaign ID, shown in the message at the bottom.", 4)
     row = page.locator("tr", has_text=f"Spring promo - traffic {STAMP}").first
     if row.count():
         row.scroll_into_view_if_needed()
         box = row.bounding_box()
         page.mouse.move(box["x"] + 120, box["y"] + box["height"] / 2, steps=30)
     cap(page, "The new campaign is listed in our UI as PAUSED, read back live from the Marketing API. A person turns it on later in Ads Manager.", 6)
-    sign_out(page)
 
 
 def pages_manage_ads(page):
-    sign_in(page, "pages_manage_ads: create a lead form (Instant Form) on a Page for the client's lead ads. This is our own test Page, UrTeam.")
+    sign_in(page, "pages_manage_ads: create a lead form (Instant Form) on a Page for the client's lead ads. This is our own test Page, UrTeam.", f"/super/meta/{SANDBOX}/campaigns")
     page.goto(f"{BASE}/super/meta/leads?page={PAGE_ID}")
     page.wait_for_load_state("networkidle")
     cap(page, "Meta Ads > Leads. The Page and its lead forms are read live with GET /{page-id}/leadgen_forms.", 4)
@@ -126,11 +127,10 @@ def pages_manage_ads(page):
         box = row.bounding_box()
         page.mouse.move(box["x"] + 150, box["y"] + box["height"] / 2, steps=30)
     cap(page, "The form stays unseen by anyone until staff attach it to a lead ad. Nothing is posted to the Page feed.", 6)
-    sign_out(page)
 
 
 def leads_retrieval(page):
-    sign_in(page, "leads_retrieval: read the leads sent to a Page lead form so the client can call people back. Test lead from Meta's Lead Ads Testing Tool.")
+    sign_in(page, "leads_retrieval: read the leads sent to a Page lead form so the client can call people back. Test lead from Meta's Lead Ads Testing Tool.", f"/super/meta/{SANDBOX}/campaigns")
     page.goto(f"{BASE}/super/meta/leads?page={PAGE_ID}")
     page.wait_for_load_state("networkidle")
     cap(page, "Meta Ads > Leads. Staff press \"View leads\" for the form that received the test lead.", 3)
@@ -144,7 +144,6 @@ def leads_retrieval(page):
         box = tbl.bounding_box()
         page.mouse.move(box["x"] + 200, box["y"] + 80, steps=30)
     cap(page, "Lead details are shown on screen only for the client's staff. The console does not store, sell or reuse them.", 6)
-    sign_out(page)
 
 
 with sync_playwright() as p:
