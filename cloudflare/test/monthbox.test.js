@@ -143,6 +143,30 @@ test("고객에게 보일 이름: 콘솔 이름의 '계정 B' 꼬리는 안 보�
   await post("superPubName", { key, name: "" }); assert.match(await home(), /콘솔이름 님/);
 });
 
+test("광고비를 썼는데 결산이 없는 고객은 드러나고, 분석 쪽에 다시 만들라고 알린다", async () => {
+  const e = makeEnv(), d = e.DB; await ensureSchema(d);
+  const add = async (id, name, added, day, cost) => { await D.run(d, "INSERT INTO ads_clients (customer_id, name, added_at, token, enabled, managed) VALUES (?,?,?,?,0,1)", id, name, added, `tok${id}`); await D.run(d, "INSERT INTO ads_history (customer_id, date, cost) VALUES (?,?,?)", id, day, cost); };
+  await add("1", "빠진<b>가게", "2026-11-01", "2026-12-20", 5000); await add("2", "쉰가게", "2026-11-01", "2026-12-20", 0); await add("3", "새가게", "2027-01-02T01:00:00Z", "2026-12-20", 5000); await add("4", "된가게", "2026-11-01", "2026-12-20", 5000);
+  await D.run(d, "INSERT INTO ads_monthly (customer_id, month, json) VALUES ('4','2026-12',?)", JSON.stringify({ totals: { cost: 5000 } }));
+  for (const [id, cost] of [["1111111111", 900], ["2222222222", 0]]) { await G.saveAccount(d, id, G.normalizeAccount((k) => ({ name: `구글${id[0]}`, managed: "1" })[k])); await D.run(d, "UPDATE gads_accounts SET managed=1, created_at='2026-11-01 00:00:00' WHERE customer_id=?", id);
+    await D.run(d, "INSERT INTO gads_reports (customer_id, json, updated_at) VALUES (?,?,'x')", id, JSON.stringify({ daily: [{ date: "2026-12-30", cost }] })); }
+  await add("5", "안맡은가게", "2026-11-01", "2026-12-20", 5000); await D.run(d, "UPDATE ads_clients SET managed=0 WHERE customer_id='5'");      // 메일을 끈 고객(enabled=0)은 넣고, 관리하지 않는 고객은 뺌
+  const at = (s) => Date.parse(s), rowsAt = async (t) => monthRows(d, await A.listClients(d), t), day2 = at("2027-01-02T03:00:00Z");
+  const r = await rowsAt(day2); assert.deepEqual(r.missing, [{ name: "빠진<b>가게", k: "naver" }, { name: "구글1", k: "google" }]);
+  assert.deepEqual((await rowsAt(at("2026-12-31T23:30:00Z"))).missing, [], "1일 오전에는 아직 만드는 중");
+  const h = monthBox(r, O, "c", day2); assert.match(h, /만들어지지 않은 고객 2곳/); assert.match(h, /빠진&lt;b&gt;가게 \(네이버\), 구글1 \(구글\)/); assert.match(h, /저절로 다시/); assert.match(h, / open>/);
+  assert.match(monthBox({ ...r, rows: [] }, O, "c", at("2027-01-20T03:00:00Z")), /기간\(7일\)이 지났습니다/);
+  assert.deepEqual([...(await A.missingMonth(d, day2)).ids], ["1"]);
+  // 분석 쪽에 가는 설정 (지금 시각 기준이라 지난달로 다시 심음)
+  const ym = new Date(Date.UTC(new Date(Date.now() + 9 * 3600e3).getUTCFullYear(), new Date(Date.now() + 9 * 3600e3).getUTCMonth(), 0)).toISOString().slice(0, 7);
+  await D.run(d, "DELETE FROM ads_monthly"); await D.run(d, "UPDATE ads_history SET date=?", `${ym}-20`); await D.run(d, "UPDATE ads_clients SET added_at='2026-01-01'");
+  await D.run(d, "INSERT INTO ads_monthly (customer_id, month, json) VALUES ('4',?,'{}')", ym);
+  await D.createUser(d, { email: "s2@example.test", passwordHash: "x", salt: "x", name: "운영", role: "SUPERADMIN", associationId: null });
+  const worker = (await import("../src/index.js")).default, key = await A.issueSyncToken(d);
+  const c = (await (await worker.fetch(new Request("http://localhost/ads/api/configs", { headers: { authorization: `Bearer ${key}` } }), e, { waitUntil() {}, passThroughOnException() {} })).json()).clients;
+  assert.equal(c["1"].noMonth, ym); assert.equal(c["2"].noMonth, undefined); assert.equal(c["4"].noMonth, undefined);
+});
+
 test("남은 돈의 변화: 손해인데 좋아진 것처럼 % 로 말하지 않는다", async () => {
   const { profitDelta: d } = await import("../src/adsPages.js"), t = (a, b) => d(a, b).replace(/<[^>]+>/g, "");
   assert.equal(t(120, 100), "▲ 20%"); assert.equal(t(80, 100), "▼ 20%"); assert.equal(t(100, 0), "");

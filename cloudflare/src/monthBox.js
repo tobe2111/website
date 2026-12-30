@@ -34,9 +34,21 @@ export async function monthRows(db, clients, now = Date.now()) {
   for (const a of gAcc) { const id = G.digits(a.customer_id); if (g.has(id) && !gUsed.has(id)) rows.push({ key: `g${id}`, name: a.name || G.dashed(id), pub: clientName(a), google: id, email: !!a.report_email }); }
   for (const a of mAcc) if (m.has(a.account_id) && !mUsed.has(a.account_id)) rows.push({ key: `m${a.account_id}`, name: a.name || `act_${a.account_id}`, pub: clientName(a), meta: a.account_id, email: !!a.report_email });
   for (const r of rows) { r.sent = String(sent[r.key] || ""); if (!r.token) r.share = share.get(r.key) || ""; }
-  return { ym, rested, rows: rows.sort((a, b) => Number(!!a.sent) - Number(!!b.sent)) };
+  return { ym, rested, missing: await missingOf(db, clients, ym, { gAcc, mAcc, g, m }, now).catch(() => []), rows: rows.sort((a, b) => Number(!!a.sent) - Number(!!b.sent)) };
 }
 
+// 지난달에 광고비를 썼는데 결산이 없는 고객 [{name, k}]. 1일 오전 10시부터 봄 (그 전에는 만드는 중)
+async function missingOf(db, clients, ym, { gAcc, mAcc, g, m }, now) {
+  const kst = new Date(now + 9 * 3600e3), start = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), 1) - 9 * 3600e3).toISOString();
+  if (kst.getUTCDate() === 1 && kst.getUTCHours() < 10) return [];
+  const { ids } = await A.missingMonth(db, now);
+  const out = clients.filter((c) => ids.has(String(c.customer_id))).map((c) => ({ name: c.name || c.naver_name || String(c.customer_id), k: "naver" }));
+  const old = (a) => a.managed && String(a.created_at || "").replace(" ", "T") < start.slice(0, 19);
+  const spent = (r) => !!r && !(r.account && r.account.demo) && (Array.isArray(r.daily) ? r.daily : []).some((d) => d && Number(d.cost) > 0 && String(d.date || "").startsWith(ym));
+  const more = [...gAcc.filter((a) => old(a) && !g.has(G.digits(a.customer_id))).map(async (a) => (spent(await G.getReport(db, a.customer_id)) ? { name: a.name || G.dashed(a.customer_id), k: "google" } : null)),
+    ...mAcc.filter((a) => old(a) && !m.has(a.account_id)).map(async (a) => (spent(await M.getReport(db, a.account_id)) ? { name: a.name || `act_${a.account_id}`, k: "meta" } : null))];
+  return [...out, ...(await Promise.all(more)).filter(Boolean)];
+}
 export function monthText(r, ym, origin) {
   if (r.share && origin) return [`[유어팀 광고 리포트] ${callName(r.pub || r.name)}, ${Number(ym.slice(5))}월 광고 결산이 나왔습니다.`,
     `아래 주소를 누르시면 바로 보입니다. 로그인은 필요 없습니다.\n${origin}/ads/v/${r.share}/m/${ym}`,
@@ -51,8 +63,8 @@ export function monthText(r, ym, origin) {
   return parts.join("\n\n");
 }
 
-export function monthBox({ ym, rows, rested = [] }, origin, csrf, now = Date.now()) {
-  if (!rows.length) return "";
+export function monthBox({ ym, rows, rested = [], missing = [] }, origin, csrf, now = Date.now()) {
+  if (!rows.length && !missing.length) return "";
   const left = rows.filter((r) => !r.sent).length, day = new Date(now + 9 * 3600e3).getUTCDate(), mo = Number(ym.slice(5));
   const btn = (href, k) => `<a class="btn btn-ghost btn-xs" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${SHORT[k]} ↗</a>`;
   const shareForm = (r) => `${r.share ? `<a class="btn btn-ghost btn-xs" href="/ads/v/${esc(r.share)}" target="_blank" rel="noopener noreferrer">고객 화면 ↗</a>` : ""}<form method="post" action="/super/channels/share" class="inline-form"${r.share ? ` data-confirm="고객에게 이미 보낸 주소가 더는 열리지 않습니다. 없앨까요?"` : ""}><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="key" value="${esc(r.key)}" />${
@@ -64,7 +76,9 @@ export function monthBox({ ym, rows, rested = [] }, origin, csrf, now = Date.now
       <form method="post" action="/super/channels/month-sent" class="inline-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="ym" value="${esc(ym)}" /><input type="hidden" name="key" value="${esc(r.key)}" />${
         r.sent ? `<input type="hidden" name="undo" value="1" /><button class="btn btn-ghost btn-xs">보냄 취소</button>` : `<button class="btn btn-primary btn-xs">보냄 표시</button>`}</form>${r.token ? "" : shareForm(r)}</span></li>`;
   // 월초이고 아직 안 보낸 곳이 있을 때만 펼쳐 둔다
-  return `<section class="panel" id="month"><details class="ads-diag"${left && day <= 15 ? " open" : ""}><summary><b>${mo}월 보고서 보내기</b> <span class="badge badge-muted">${left ? `${left}곳 남음` : "모두 보냄"}</span></summary>
+  return `<section class="panel" id="month"><details class="ads-diag"${(left && day <= 15) || missing.length ? " open" : ""}><summary><b>${mo}월 보고서 보내기</b> <span class="badge badge-muted">${left ? `${left}곳 남음` : "모두 보냄"}</span></summary>
+    ${missing.length ? `<p class="ads-small" id="month-missing"><b class="ch-loss">결산이 아직 만들어지지 않은 고객 ${missing.length}곳</b>: ${esc(missing.map((x) => `${x.name} (${SHORT[x.k]})`).join(", "))}. ${
+      day <= 7 ? "광고비는 썼는데 결산이 없습니다. 다음 날 아침 분석 때 저절로 다시 만듭니다." : "저절로 다시 만드는 기간(7일)이 지났습니다. 이 고객의 연결이 끊기지 않았는지 확인해 주세요."}</p>` : ""}
     <p class="panel-hint">지난달 결산이 만들어진 고객 ${rows.length}곳입니다. 문구를 복사해 카톡으로 보내고 '보냄 표시'를 누르면 아래로 내려갑니다.${
       day < 8 ? ` 늦게 잡히는 구매가 있어 8일 아침에 숫자를 한 번 더 맞춥니다. 급하지 않으면 그 뒤에 보내는 편이 정확합니다.` : ""}</p>
     <ul class="ads-todo">${rows.map(li).join("")}</ul>${rested.length ? `<p class="ads-small ads-muted">${mo}월에 광고비가 없어 뺀 고객 ${rested.length}곳: ${esc(rested.join(", "))}</p>` : ""}</details></section>`;
