@@ -437,7 +437,7 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
   let n = 0;
   const rep = (plan, more = {}) => ({ ...REPORT(), generatedAt: new Date(Date.now() - ++n).toISOString(), plan, ...more });
   let writes = [], budgets = {}, active = ["70001", "70002", "70009"];
-  const fetchImpl = async (u, init = {}) => {
+  let fetchImpl = async (u, init = {}) => {
     const url = new URL(String(u)), last = url.pathname.split("/").pop();
     if (init.method === "GET") {
       if (last === "adsets" || last === "ads") return new Response(JSON.stringify({ data: active.map((id) => ({ id })) }));
@@ -475,6 +475,10 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
   r = await go(rep(plan), "2027-02-07"); assert.match(r.stop, /설날 앞뒤라/); assert.equal(writes.length, 0);
   r = await go(rep([off("70001", "손해"), bud("70003", "덜됨", 30000, 24000)]), "2027-02-20");
   assert.equal(r.stop, ""); assert.deepEqual(writes, [["70003", { daily_budget: "24000" }]]); assert.match(r.held[0].why, /설날 뒤 4주/);
+  // 사람이 메타에서 직접 바꾼 광고는 7일 동안 건드리지 않음
+  await reset();
+  const plain = fetchImpl; fetchImpl = async (u, i) => (/activities/.test(String(u)) ? Response.json({ data: [{ event_type: "update_ad_set_target_spec", event_time: new Date(Date.now() - 2 * 86400000).toISOString().replace(/\.\d+Z/, "+0000"), extra_data: "{}", object_id: "70001", object_name: "손해" }] }) : plain(u, i));
+  r = await go(rep(plan)); assert.deepEqual(writes, []); assert.match(r.held[0].why, /사람이 직접 바꾼 지 7일/); fetchImpl = plain;
   // 이번 달 예산을 넘길 속도면 늘리지 않음 (줄이기 · 끄기는 계속). 저장 화면에 없던 칸은 그대로 둠
   await reset();
   await post("/super/meta/account", { ...form, auto_level: "2", month_budget: "1,000,000" }); await post("/super/meta/account", { ...form, auto_level: "2" });

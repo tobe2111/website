@@ -6,6 +6,7 @@ import { makeEnv } from "./shim.js";
 import * as D from "../src/db.js";
 import * as M from "../src/metaAds.js";
 import { pulseMeta, pulseState, judge, localNow } from "../src/metaPulse.js";
+import { changeOf, readChanges, causeText, restless, touchedByHand } from "../src/metaChanges.js";
 import { pace, saveBudget, getBudget, getPace } from "../src/metaPace.js";
 
 const HOUR = "hourly_stats_aggregated_by_advertiser_time_zone", DATE = "2026-12-16";
@@ -16,6 +17,7 @@ const kinds = (today, hour, before = past()) => judge([...before, ...rowsOf(DATE
 let env, db, sent;
 const send = async (m) => { sent.push(m); return { sent: true }; };
 const api = (info, rows, calls = []) => ({ fetchImpl: async (u, i) => { calls.push([i.method, String(u)]);
+  if (/activities/.test(String(u))) return Response.json(info.acts ? { data: info.acts } : { error: { code: 10, message: "권한" } }, { status: info.acts ? 200 : 400 });
   if (info.error) return Response.json({ error: info.error }, { status: 400 });
   return Response.json(/insights/.test(String(u)) ? { data: rows } : { account_status: 1, currency: "KRW", timezone_name: "Asia/Seoul", ...info }); } });
 beforeEach(async () => {
@@ -42,7 +44,7 @@ test("새 일은 한 번만 메일로, 밤에는 쉬고, 읽기만 함", async (
   assert.equal((await pulseMeta(env, at(3), send, api({}, stop))).skipped, "night");
   const r = await pulseMeta(env, at(14), send, api({}, stop, calls));
   assert.deepEqual([r.items, r.fresh, r.mailed], [1, 1, 1]); assert.match(sent[0].subject, /광고 멈춤/); assert.match(sent[0].html, /가게&lt;b&gt;/); assert.doesNotMatch(sent[0].html, /undefined|—|가게<b>/);
-  assert.ok(calls.length === 2 && calls.every(([m, u]) => m === "GET" && !/EAAB/.test(u)));
+  assert.ok(calls.length === 3 && calls.every(([m, u]) => m === "GET" && !/EAAB/.test(u)));
   assert.equal((await pulseMeta(env, at(15), send, api({}, stop))).skipped, "done");
   assert.equal((await pulseMeta(env, at(16), send, api({}, stop))).mailed, 0, "이어지는 일로 다시 보내지 않음");
   assert.equal((await pulseState(db, at(17))).items.length, 1);
@@ -82,7 +84,7 @@ test("한 달 예산: 넘길 속도 · 다 씀 · 남을 속도를 가르고, �
 
 test("한 달 예산: 넣은 계정만 한 번 더 묻고, 한 달에 한 번만 메일", async () => {
   const day = (d) => [...Array.from({ length: 7 }, (_, i) => rowsOf(new Date(Date.parse(d) - (i + 1) * 86400000).toISOString().slice(0, 10), () => 10000)).flat(), ...rowsOf(d, (h) => (h < 18 ? 10000 : 0))];
-  const run = (d, h, spent, calls = []) => pulseMeta(env, at(h, 10, d), send, { fetchImpl: async (u, i) => { u = String(u); calls.push(i.method); if (/insights/.test(u) && !/breakdowns/.test(u)) assert.match(decodeURIComponent(u), new RegExp(`"since":"${d.slice(0, 7)}-01"`));
+  const run = (d, h, spent, calls = []) => pulseMeta(env, at(h, 10, d), send, { fetchImpl: async (u, i) => { u = String(u); if (/activities/.test(u)) return Response.json({ data: [] }); calls.push(i.method); if (/insights/.test(u) && !/breakdowns/.test(u)) assert.match(decodeURIComponent(u), new RegExp(`"since":"${d.slice(0, 7)}-01"`));
     return Response.json(!/insights/.test(u) ? { account_status: 1, currency: "KRW", timezone_name: "Asia/Seoul" } : { data: /breakdowns/.test(u) ? day(d) : [{ spend: String(spent) }] }); } });
   const c0 = []; await run(DATE, 14, 1, c0); assert.equal(c0.length, 2, "예산을 안 넣으면 묻지 않음");
   assert.equal(await saveBudget(db, "7771111", "4,000,000원"), 4000000);
@@ -95,4 +97,30 @@ test("한 달 예산: 넣은 계정만 한 번 더 묻고, 한 달에 한 번만
   assert.match(h, /다 씀/); assert.doesNotMatch(h, /undefined|NaN|—/); assert.doesNotMatch(paceBlock(4000000, null), /undefined|NaN/);
   await saveBudget(db, "7771111", "5000000"); assert.equal(await getPace(db, "7771111", at(14, 30, "2026-12-20")), null, "예산을 바꾸면 다시 셈할 때까지 비움");
   await M.deleteAccount(db, "7771111"); assert.equal(await getBudget(db, "7771111"), 0);
+});
+
+const act = (event_type, h, extra, o = {}) => ({ event_type, event_time: new Date(at(h)).toISOString().replace(".000Z", "+0000"), extra_data: JSON.stringify(extra || {}), object_id: "9001", object_name: "봄세트<i>", ...o });
+const won = (a, b) => ({ old_value: { type: "payment_amount", currency: "KRW", old_value: a }, new_value: { type: "payment_amount", currency: "KRW", new_value: b } });
+const run = (a, b) => ({ run_status: { old_value: a, new_value: b } });
+
+test("메타 변경 기록: 예산 · 켜고 끔 · 결제 실패를 사람 말로, 이름 없는 잡음은 뺌", () => {
+  const f = (...a) => { const x = changeOf(act(...a)); return x && [x.level, x.type, x.text]; };
+  assert.deepEqual(f("update_ad_set_budget", 9, won(24000, 240000)), ["광고세트", "budget", "예산 24,000원 → 240,000원"]);
+  assert.deepEqual(f("update_campaign_budget", 9, { old_value: { currency: "USD", old_value: 1000 }, new_value: { currency: "USD", new_value: 500 } }), ["캠페인", "budget", "예산 50% 줄임"]);
+  assert.deepEqual(f("update_ad_set_run_status", 9, run(1, 7)), ["광고세트", "status", "끔"]); assert.equal(f("update_ad_run_status", 9, run(7, 9)), null);
+  assert.deepEqual(f("ad_account_billing_charge_failed", 9), ["", "pay", "결제 실패"]); assert.equal(f("ad_account_billing_charge", 9), null);
+  assert.equal(f("update_ad_run_status_to_be_set_after_review", 9, run(7, 1)), null); assert.equal(f("first_delivery_event", 9), null); assert.equal(changeOf({ event_type: "update_ad_set_budget", event_time: "x" }), null);
+  assert.deepEqual(f("update_ad_set_target_spec", 9), ["광고세트", "edit", "타겟 바꿈"]); assert.equal(changeOf({ ...act("update_ad_set_budget", 9), extra_data: "{깨짐" }), null);
+});
+
+test("알림에 원인을 붙이고, 사람이 직접 손댄 것과 콘솔에서 바꾼 것을 가름", async () => {
+  const acts = [act("update_ad_set_run_status", 9, run(1, 7)), act("update_ad_set_budget", 8, won(10000, 90000), { object_id: "9002", object_name: "여름" }), act("create_ad_set", 1, {}, { object_id: "9003" }), act("ad_account_billing_decline", 0)];
+  await pulseMeta(env, at(14), send, api({ acts }, [...past(), ...rowsOf(DATE, (h) => (h < 9 ? 1000 : 0))]));
+  assert.match(sent[0].html, /그 무렵 메타 기록에 있는 것: 오늘 09:10 광고세트 &#39;봄세트&lt;i&gt;&#39; 끔, 오늘 00:10 결제 실패\./); assert.doesNotMatch(sent[0].html, /여름/);
+  const items = acts.map(changeOf); assert.match(causeText("surge", items, "Asia/Seoul", at(14)), /여름' 예산 10,000원 → 90,000원/); assert.equal(causeText("stopped", [], "", at(14)), "");
+  await D.run(db, "INSERT INTO meta_actions (account_id, level, obj_id, name, kind, before_v, after_v, by_name, done_at) VALUES ('7771111','adset','9002','여름','budget','10000','90000','운영자',?)", new Date(at(8, 12)).toISOString());
+  const st = await readChanges(env, db, { account_id: "7771111" }, api({ acts }, []), at(15));
+  assert.equal(touchedByHand(st.items, "9002"), undefined, "콘솔에서 바꾼 것"); assert.equal(touchedByHand(st.items, "9001").text, "끔");
+  assert.deepEqual(restless([1, 2, 3].map((h) => changeOf(act("update_ad_set_budget", h, won(h, h + 1))))).map((x) => x.n), [3]);
+  const { changesBlock } = await import("../src/metaPages.js"), h = changesBlock(st, at(15)); assert.match(h, /4건 · 메타에서 직접 2건/); assert.match(h, /봄세트&lt;i&gt;/); assert.doesNotMatch(h, /undefined|Invalid|—/); assert.equal(changesBlock(null), "");
 });
