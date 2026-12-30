@@ -296,7 +296,8 @@ export async function checkConnection(env, db, opts = {}, now = Date.now()) {
     const name = a.name || `act_${a.account_id}`;
     try {
       const x = await graph(env, "GET", `act_${a.account_id}`, { fields: "name,account_status" }, opts);
-      const st = Number(x.account_status) || 0;
+      const st = Number(x.account_status) || 0, cuts = await metaCuts(db);
+      if (cuts[digits(a.account_id)]) { delete cuts[digits(a.account_id)]; await saveCuts(db, cuts); }      // 다시 읽히면 '오늘 할 일'에서도 바로 지움
       const rep = await getReport(db, a.account_id);
       const gen = Date.parse((rep && rep.generatedAt) || "");
       const fresh = Number.isFinite(gen) && now - gen < STALE_HOURS * 3600 * 1000;
@@ -592,6 +593,24 @@ export async function watchNews(db, accounts, since, now = Date.now()) {
   }
   return { did, todo: todo.slice(0, 30) };
 }
+// 접근 권한이 풀린 계정과 그렇게 된 날 {번호: {at}}. 예전엔 '분석이 안 올라옴, 실행 기록을 보라'고만 날마다 나와 까닭을 알 수 없었다
+const CUTS_KEY = "meta_cuts";
+export async function metaCuts(db) {
+  try { const v = JSON.parse((await D.getSetting(db, CUTS_KEY)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+export async function saveCuts(db, next) {
+  if (JSON.stringify(next) !== JSON.stringify(await metaCuts(db))) await D.setSetting(db, CUTS_KEY, JSON.stringify(next));
+}
+// 이 계정을 읽을 수 있는지 (읽기만): true · false(권한이 풀림) · null(요청 한도 · 인터넷 문제라 모름)
+const denied = (e) => e instanceof MetaError && ([200, 10, 294, 803].includes(Number(e.code)) || (Number(e.code) === 100 && Number(e.subcode) === 33));
+export async function canRead(env, id, opts = {}) {
+  let no = false;
+  for (const t of [str(env.META_ACCESS_TOKEN), str(env.META_SANDBOX_TOKEN)].filter(Boolean)) {
+    try { await graphWith(env, t, "GET", `act_${digits(id)}`, { fields: "account_id" }, opts); return true; }
+    catch (e) { if (!no && !denied(e)) return null; no = true; }      // 진짜 토큰이 막혔으면 연습용 토큰의 다른 오류는 보지 않는다
+  }
+  return no ? false : null;
+}
 export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
   const db = env.DB;
   const t = new Date(now + 9 * 3600 * 1000), today = t.toISOString().slice(0, 10);
@@ -604,14 +623,17 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
   if (accounts.length) {
     const { withStoredKeys } = await import("./keys.js");
     const env2 = await withStoredKeys(env, db, db).catch(() => env);
+    let linked = false;      // 토큰이 살아 있고 광고를 읽을 권한도 있을 때만 계정마다 묻는다
     if (missingKeys(env2).length) out.problems.push("메타 토큰이 없어 매일 아침 분석이 멈춰 있습니다. 키와 연결에 META_ACCESS_TOKEN 을 넣어 주세요.");
     else {
       try {
         await graph(env2, "GET", "me", { fields: "id" }, opts);
+        linked = true;
         const soon = expiryWarning(await tokenExpiry(env2, opts), now);
         if (soon) out.problems.push(soon);
         const perms = await grantedPerms(env2, opts).catch(() => null);       // 못 읽으면 지난 결과를 그대로 둠
         if (perms) {
+          if (!perms.has("ads_management") && !perms.has("ads_read")) linked = false;
           const ok = perms.has("ads_management"), on = accounts.filter((a) => Number(a.auto_level) > 0).length;
           await saveWrite(db, ok, now);
           if (!ok && on) out.problems.push(`자동 운영을 켠 계정 ${on}곳이 있지만 메타 토큰에 광고를 바꿀 권한(ads_management)이 없습니다. 지금은 분석과 제안만 합니다.`);
@@ -622,15 +644,25 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
       if (!out.problems.some((p) => /연결이 끊겼/.test(p))) for (const a of accounts.slice(0, 20))
         if (!(await idleAt(db, a.account_id, now))) await checkLinks(env2, db, a, opts, now).catch(() => null);
     }
-    const stale = [];
+    const stale = [], old = await metaCuts(db), cuts = {}, lost = [];
+    let asked = 0;
     for (const a of accounts) {
       const added = Date.parse(String(a.created_at || "").replace(" ", "T") + "Z");
       if (Number.isFinite(added) && now - added < STALE_HOURS * 3600 * 1000) continue;   // 어제 넣은 계정은 내일부터
       if (await idleAt(db, a.account_id, now)) continue;                                  // 광고를 쉬는 계정은 고장이 아님
       const rep = await getReport(db, a.account_id);
       const gen = Date.parse((rep && rep.generatedAt) || "");
-      if (!Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) stale.push(a.name || `act_${a.account_id}`);
+      if (!Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) {
+        const id = digits(a.account_id), name = a.name || `act_${id}`, read = linked && asked++ < 20 ? await canRead(env2, id, opts) : null;
+        if (read === false || (read === null && old[id])) {
+          cuts[id] = old[id] || { at: new Date(now).toISOString() };
+          if (!old[id]) lost.push(name);
+        } else stale.push(name);
+      }
     }
+    await saveCuts(db, cuts);
+    // 끊긴 날 한 번만 알림. 그 뒤로는 '오늘 할 일'에 남는다
+    if (lost.length) out.problems.push(`메타 광고 계정에 들어갈 권한이 풀린 곳 ${lost.length}곳: ${lost.slice(0, 10).join(", ")}${lost.length > 10 ? " 외" : ""}. 우리 비즈니스 설정에서 시스템 사용자 배정이 빠졌는지 먼저 보고, 그대로라면 광고주에게 연결을 끊었는지 물어봐 주세요.`);
     if (stale.length) out.problems.push(`오늘 아침 분석이 안 올라온 계정 ${stale.length}곳: ${stale.slice(0, 10).join(", ")}${stale.length > 10 ? " 외" : ""}. GitHub → Actions → 메타 광고 AI 리포트의 실행 기록을 확인해 주세요.`);
   }
   const last = Date.parse((prev && (prev.newsAt || prev.at)) || ""), since = Number.isFinite(last) && last < now && now - last < 3 * DAY ? last : now - DAY;

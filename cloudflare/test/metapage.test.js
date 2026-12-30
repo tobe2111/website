@@ -207,6 +207,29 @@ test("적용 효과: 자동 실행이 반영 기록을 읽고, 잰 결과를 올
   assert.match(msgOf(await post("/super/meta/account/7654321/delete", {})), /뺐습니다/);
 });
 
+test("메타 접근 권한이 풀린 계정: 끊긴 날 한 번 알리고 할 일에 남기며, 모르겠으면 끊겼다고 하지 않는다", async () => {
+  const { makeEnv: mk } = await import("./shim.js"), { ensureSchema: es } = await import("../src/schema.js"), { linkTodo } = await import("../src/adsFound.js"), P = await import("../src/metaPages.js");
+  const e = { ...mk(), META_ACCESS_TOKEN: "EAAB" + "x".repeat(60) }, db = e.DB; await es(db);
+  for (const [id, name] of [["7000001", "끊긴<b>"], ["7000002", "멀쩡"]]) await M.saveAccount(db, M.normalizeAccount((k) => ({ account_id: id, name, margin: "30", managed: "1" })[k]).value);
+  await db.prepare("UPDATE meta_accounts SET created_at='2026-01-01 00:00:00'").run();
+  const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
+  let mode = "cut";
+  const fetchImpl = async (u) => { u = String(u);
+    if (u.includes("/me/permissions")) return J({ data: [{ permission: mode === "noperm" ? "email" : "ads_read", status: "granted" }] });
+    if (u.includes("act_7000001") && mode !== "ok") return mode === "limit" ? J({ error: { code: 17, message: "limit" } }, 400) : J({ error: { code: 100, error_subcode: 33, message: "x" } }, 400);
+    return J({ id: "1", data: [] }); };
+  const send = async () => ({ sent: true }), day = (n) => Date.parse(`2026-12-${n}T01:00:00Z`), run = async (n) => (await M.watchMeta(e, day(n), send, { fetchImpl })).problems.join("|");
+  mode = "noperm"; assert.doesNotMatch(await run(10), /권한이 풀린/, "토큰에 권한이 없으면 고객 탓으로 돌리지 않음");
+  mode = "limit"; assert.match(await run(11), /안 올라온 계정 2곳/); assert.deepEqual(await M.metaCuts(db), {});
+  mode = "cut"; const p = await run(12); assert.match(p, /권한이 풀린 곳 1곳: 끊긴/); assert.match(p, /안 올라온 계정 1곳: 멀쩡/);
+  const p2 = await run(13); assert.doesNotMatch(p2, /끊긴/, "이튿날 또 알리지 않음");
+  mode = "limit"; await run(14); assert.equal(Object.keys(await M.metaCuts(db)).length, 1, "모르는 날은 그대로 둠");
+  const todo = (await linkTodo(db, day(15))).join(""); assert.match(todo, /풀린 광고주 1곳.*끊긴&lt;b&gt;<\/a> \(3일째\)/);
+  const page = await (await P.superMeta({ db, env: e, user: { name: "운영" }, csrf: "c", query: new URLSearchParams() })).text(); assert.equal(page.split("메타 접근 권한이 풀려").length, 2);
+  mode = "ok"; await M.checkConnection(e, db, { fetchImpl }, day(15)); assert.deepEqual(await linkTodo(db, day(15)), []);
+  assert.match(P.cutAsk("꽃집"), /pf\.kakao\.com\/_AITdn\/chat/); assert.doesNotMatch(P.cutAsk("꽃집"), /\u2014/);
+});
+
 test("메타 아침 분석 지킴이: 09:30 전엔 쉼 · 하루 한 번 · 토큰 끊김과 리포트 안 온 계정 · 화면 맨 위", async () => {
   const { getSetting, setSetting } = await import("../src/db.js");
   assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_7654321", name: "지킴가게", margin: "30", managed: "1" })), /err=1/);

@@ -8,9 +8,9 @@ import * as L from "./metaLinks.js";
 import { pulseState, moneyOf } from "./metaPulse.js";
 import { getBudget, saveBudget, getPace } from "./metaPace.js";
 import { shareState, shareLine } from "./mediaShare.js";
-import { sentMap } from "./contactSent.js";
+import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList } from "./adsFound.js";
-import { esc, kstStamp, periodKo, clientName } from "./util.js";
+import { esc, kstStamp, periodKo, clientName, callName, KAKAO_CHAT } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
@@ -360,6 +360,19 @@ export async function superMetaRun(ctx) {
   return back(HERE, `${r.text}${soon ? ` ${soon}` : ""}`, !r.ok);
 }
 
+// 접근 권한이 풀린 계정: 우리 쪽 배정부터 보고, 아니면 고객에게 물어볼 문구
+const CUT_K = "메타 연결 확인";
+export function cutAsk(name) {
+  return `[유어팀 광고 리포트] ${callName(name, "담당자님")}, 메타(인스타그램 · 페이스북) 광고 계정에 저희가 들어갈 수 없게 되어 매일 하던 분석이 멈췄습니다. 광고 자체를 저희가 끄거나 바꾼 것은 아닙니다.\n\n혹시 메타 비즈니스 설정에서 유어팀 연결을 끊으셨거나 광고 계정을 바꾸셨나요?\n\n계속 봐 드려도 괜찮으시면 답장 주세요. 다시 연결하는 방법을 안내해 드리겠습니다. 일부러 끊으신 거라면 그렇다고만 알려 주셔도 됩니다.\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
+}
+function cutBlock(a, cut, csrf, sent) {
+  if (!cut || !a.managed) return "";
+  const key = `m${M.digits(a.account_id)}`;
+  return `<div class="ads-alerts" role="alert"><div class="ads-alert"><b>메타 접근 권한이 풀려 분석이 멈췄습니다</b>
+    <p>${esc(kstStamp(cut.at, { year: false }))}에 확인했습니다. 메타 비즈니스 설정에서 우리 시스템 사용자에게 이 광고 계정이 배정되어 있는지 먼저 보세요. 배정이 그대로면 광고주가 연결을 끊은 것일 수 있습니다. 아래 숫자는 끊기기 전 것입니다. 고친 뒤 위의 '연결 확인'을 누르면 이 안내가 사라집니다.</p>
+    ${sentLine(sent, key, CUT_K, false)}<button type="button" class="btn btn-ghost btn-xs" ${sentAttrs(key, CUT_K, csrf)} data-copy="${esc(cutAsk(clientName(a)))}">고객에게 물어볼 문구 복사</button></div></div>`;
+}
+
 export async function superMeta(ctx) {
   const { db, user, csrf, query } = ctx;
   const env = await envOf(ctx);
@@ -369,7 +382,7 @@ export async function superMeta(ctx) {
   let anyReport = false;
   const { AUTOPILOT_PAUSE_KEY } = await import("./ads.js");
   const [write, paused] = await Promise.all([M.writeState(db), D.getSetting(db, AUTOPILOT_PAUSE_KEY).then((v) => v === "1")]);
-  const [rests, sent, share, origin] = await Promise.all([restMap(db), sentMap(db), shareState(db), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
+  const [cuts, rests, sent, share, origin] = await Promise.all([M.metaCuts(db), restMap(db), sentMap(db), shareState(db), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
   for (const a of accounts) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
@@ -380,6 +393,7 @@ export async function superMeta(ctx) {
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
       ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
+      ${cutBlock(a, cuts[M.digits(a.account_id)], csrf, sent[`m${M.digits(a.account_id)}`])}
       ${mb && a.managed ? paceBlock(mb, mp) : ""}
       ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}
       ${autoBlock(a, auto)}
