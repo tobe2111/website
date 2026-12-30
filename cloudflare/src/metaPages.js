@@ -449,7 +449,7 @@ export async function superMetaMonth(ctx) {
   return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true, head: REPORT_CSS(),
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, NOSTORE);
 }
-// pub: 고객이 자기 링크로 여는 화면 {back}. 운영사 콘솔로 가는 길과 운영사용 안내를 뺀다
+// pub: 고객이 자기 링크로 여는 화면 {back, others: [[주소, 매체]]}. 운영사 콘솔로 가는 길과 운영사용 안내를 뺀다
 export function monthBody(a, m, acts, title, pub = null) {
   const t = m.totals || {}, p = m.prevMonth || null, all = a.basis === "all", prof = m.mode === "profit";
   const known = prof && !!(m.settings && m.settings.marginConfirmed) && Number(a.margin_confirmed) === 1 && t.profit != null;
@@ -476,6 +476,7 @@ export function monthBody(a, m, acts, title, pub = null) {
     <p class="ads-noprint ads-print-bar"><a href="${pub ? esc(pub.back) : `${HERE}#m-${esc(a.account_id)}`}" class="btn btn-ghost btn-sm">${pub ? "← 대시보드" : "메타 광고로"}</a>
       <button type="button" class="btn btn-primary btn-sm" data-print>PDF로 저장 · 인쇄</button>
       <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.${pub ? "" : " 네이버 고객과 한 줄로 묶어 두면 광고주도 자기 주소로 볼 수 있고, 아니면 PDF 를 보내 주세요."}</span></p>
+    ${pub && pub.others && pub.others.length ? `<p class="ads-noprint ads-print-bar"><span class="ads-small">같은 달 다른 광고 결산</span> ${pub.others.map(([u, l]) => `<a class="btn btn-ghost btn-sm" href="${esc(u)}">${esc(l)} 광고</a>`).join(" ")}</p>` : ""}
     <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(a.name || `act_${a.account_id}`)} 님</h1>
       <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc((m.period || {}).since || "")} ~ ${esc((m.period || {}).until || "")} · 인스타그램 · 페이스북</p></section>
     <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${Number(p.days) !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}${settleLine(m)}</section>

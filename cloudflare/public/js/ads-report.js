@@ -832,13 +832,6 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
       '<div class="table-scroll"><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">조치 전 → 후 (하루 평균)</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
       '<p class="ads-muted ads-small">조치한 날부터 리포트 한 기간(보통 28일)이 다 지나야 효과를 잽니다. 아낀 광고비 ≈ (조치 전 하루 광고비 − 조치 후 하루 광고비) × 조치 뒤 지난 날수.</p>');
   }
-  function monthsPanel() {
-    var ms = arr0(data.months);
-    if (!ms.length || !BASE) return "";
-    return panel('<h2 class="ads-h3">월간 보고서</h2><div class="ads-months">' + ms.map(function (m) {
-      return '<a class="btn btn-ghost btn-xs" href="' + esc(BASE + "/m/" + m) + '">' + esc(m.slice(0, 4)) + "년 " + Number(m.slice(5)) + "월</a>";
-    }).join("") + '</div><p class="ads-muted ads-small">열어서 \'PDF로 저장\' 을 누르면 파일로 받을 수 있습니다.</p>');
-  }
   function askPanel() {
     if (!data.canAsk || !BASE) return "";
     return panel('<h2 class="ads-h3">궁금한 걸 물어보세요</h2><p class="ads-muted ads-small">이 리포트의 숫자를 바탕으로 AI 가 답합니다. 광고 설정을 바꾸지는 않습니다. 하루 20번까지.</p>' +
@@ -1044,7 +1037,7 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     (data.settings && data.settings.noMail && !data.operator ? '</p><p class="ads-small">아침 메일을 받을 주소가 아직 없습니다. <a class="btn btn-ghost btn-sm" href="' + esc(data.base) + '/setup#mail">받을 메일 적기</a>' : "") + "</p>" : "";
   app.innerHTML = demoBar + setupLink + alertBox + guide + tabs + panes.map(function (p, i) {
     return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
-  }).join("") + leadListPanel() + weeklyPanel() + askPanel() + actionsPanel() + monthsPanel() + uploadPanel();
+  }).join("") + leadListPanel() + weeklyPanel() + askPanel() + actionsPanel() + uploadPanel();
   after.forEach(function (fn) { try { fn(); } catch (e) { /* 한 칸이 실패해도 나머지는 보인다 */ } });
   var gOk = app.querySelector("[data-guide-ok]");
   if (gOk) gOk.addEventListener("click", function () {

@@ -31,10 +31,10 @@
 /* 보기 바꾸기 */
 .rp-sw{display:flex;align-items:center;gap:14px}
 .rp-sw .btn{margin-left:auto}
-.rp-set{display:inline-flex;align-items:center;margin-left:auto;padding:6px 10px;color:#525d70;font-size:13.5px}
+.rp-set{display:inline-flex;align-items:center;margin-left:auto;padding:6px 10px;color:#525d70;font-size:13.5px;white-space:nowrap}
 .rp-set+.btn{margin-left:0}
 .rp-seg{display:inline-flex;padding:2px;border-radius:8px;background:#e4e8ef}
-.rp-seg button{min-height:28px;padding:0 11px;border:0;border-radius:6px;background:none;color:#525d70;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.rp-seg button{min-height:28px;padding:0 11px;border:0;border-radius:6px;background:none;color:#525d70;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .rp-seg button[aria-pressed="true"]{background:#fff;color:var(--rp-ink)}
 .rp-seg.is-big{padding:3px;border-radius:10px}
 .rp-seg.is-big button{min-height:36px;padding:0 18px;border-radius:8px;font-size:14px}
@@ -164,6 +164,7 @@
   .rp-gb{padding:12px 10px}
   .rp-seg button,.rp-seg.is-big button{min-width:46px;min-height:44px}
   .rp-set{min-width:46px;min-height:44px;justify-content:center}
+  .rp-seg.is-big button{padding:0 12px}
   .rp-c2,.rp-basis dl{grid-template-columns:minmax(0,1fr);gap:18px}
   .rp-basis dl{gap:8px}
   .rp-w{display:none}

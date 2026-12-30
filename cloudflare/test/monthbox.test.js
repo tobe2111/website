@@ -75,6 +75,15 @@ test("고객이 자기 주소로 구글 · 메타 결산을 연다: 묶인 계�
   for (const p of ["2026-11/google", "2026-13/google", "2026-12/naver", "2026-12/__proto__"]) assert.equal((await f(`/ads/r/${T}/m/${p}`)).status, 404);
   await D.run(db, "UPDATE ads_monthly SET json=? WHERE customer_id='111'", JSON.stringify({ ...base, items: [], campaigns: [] }));
   const n = await (await f(`/ads/r/${T}/m/2026-12`)).text();
+  const g = await (await f(`/ads/r/${T}/m/2026-12/google`)).text();
+  assert.match(g, new RegExp(`/m/2026-12">네이버 광고`)); assert.match(g, /2026-12\/meta">메타 광고/); assert.doesNotMatch(g, />구글 광고<\/a>/);
+  // 대시보드 맨 위: 새 달은 세 매체, 지난달(메타만 있는 달도)은 펼쳐서
+  await M.saveMonth(db, "777777", "2026-11", base);
+  const d = await (await f(`/ads/r/${T}`)).text(), bar = d.slice(d.indexOf("ads-monthbar"), d.indexOf("</section>", d.indexOf("ads-monthbar")));
+  assert.match(bar, /12월 결산 보고서/); for (const k of ["2026-12\"", "2026-12/google\"", "2026-12/meta\"", "2026-11/meta\""]) assert.ok(bar.includes(`/m/${k}`), k);
+  assert.match(bar, /지난 보고서 1개월/); assert.ok(!bar.includes("/m/2026-11\""));
+  const u = await (await f(`/ads/r/${U}`)).text();
+  assert.match(u, /11월 결산 보고서/); assert.doesNotMatch(u, /m\/2026-1\d\/(google|meta)/, "묶지 않은 매체는 없음");
   assert.match(n, new RegExp(`/ads/r/${T}/m/2026-12/google`)); assert.match(n, new RegExp(`/ads/r/${T}/m/2026-12/meta`));
 });
 

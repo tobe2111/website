@@ -191,7 +191,12 @@
 .ads-dialog select,.ads-dialog input{font:inherit;min-height:40px;padding:7px 10px;border:1px solid var(--line,#cfd5d0);border-radius:var(--r-md,6px)}
 .ads-dialog-acts{display:flex;gap:8px;justify-content:flex-end}
 .ads-saved-total{font-size:1.4rem;font-weight:800;color:#15803d}
-.ads-months{display:flex;flex-wrap:wrap;gap:8px}
+.ads-months{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ads-monthbar{margin:0 0 14px;padding:12px 16px;border:1px solid var(--line,#e2e5ea);border-radius:10px;background:#fff;font-size:14px}
+.ads-monthbar details{margin-top:8px}
+.ads-monthbar summary{cursor:pointer;font-size:13px}
+.ads-monthbar details .ads-months{margin-top:8px}
+.ads-monthbar .ads-months span{min-width:88px}
 .ads-delta-up{color:#15803d;font-weight:700}
 .ads-delta-down{color:#b91c1c;font-weight:700}
 

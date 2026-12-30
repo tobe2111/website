@@ -342,7 +342,7 @@ export async function adsDashboard(ctx) {
     A.costWindows(ctx.db, undefined, c.customer_id).catch(() => new Map()), getLive(ctx.db).catch(() => ({}))]);
   const now1 = liveReport(saved, live[String(c.customer_id)]), report = now1.report;
   if (now1.resumed) wins.clear();
-  const title = `${c.name} 광고 리포트`;
+  const title = `${c.name} 광고 리포트`, monthBar = monthsBar(c, await reportMonths(ctx.db, c, months));
   if (viewP) await viewP;
   // 멈춘 고객에게: 멈추기 전에 하루 몇 번 눌렸는지 · 7일치 충전액 (리포트에는 14일치 날짜뿐이라 쌓아 둔 광고비 기록으로)
   const rt = (report && report.totals) || {}, haltLine = haltWords(A.haltFacts(wins.get(String(c.customer_id)), ((report && report.alerts) || []).find((a) => a && a.type === "stopped"), Number(rt.clk) > 0 ? Number(rt.cost) / Number(rt.clk) : 0));
@@ -355,7 +355,7 @@ export async function adsDashboard(ctx) {
     const marginSet = !!(c.margin_confirmed || c.margin_unknown);
     const step = (done, now, h, p) => `<li class="ads-start-step${done ? " is-done" : now ? " is-now" : ""}"><span class="ads-start-dot" aria-hidden="true">${done ? "✓" : ""}</span>
       <div><b>${h}</b> <span class="ads-start-tag">${done ? "완료" : now ? "지금" : "다음"}</span><p>${p}</p></div></li>`;
-    const body = `<div class="ads"><section class="section"><div class="container narrow">${note}
+    const body = `<div class="ads"><section class="section"><div class="container narrow">${note}${monthBar}
       <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p>
         <h1 class="ads-h2">${esc(c.name)} 님, 반갑습니다</h1>
         <p>${keyed ? "<b>첫 리포트를 만들고 있습니다.</b> 보통 5~15분 걸리고, 다 되면 이 화면이 저절로 바뀝니다."
@@ -377,7 +377,7 @@ export async function adsDashboard(ctx) {
     return html(layout({ title, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
-  const body = `<div class="ads ads-app"><div class="container">${note}
+  const body = `<div class="ads ads-app"><div class="container">${note}${monthBar}
     <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), calls, experiment: experiment ? A.experimentLine(experiment) : "",
       ...leadData(c, leads, weekly), haltLine, resumed: now1.resumed })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
@@ -1009,13 +1009,32 @@ async function mediaMonth(db, c, ym, ch) {
   }
   return null;
 }
+// 고객이 볼 수 있는 월간 보고서: 새 달부터 [{ym, k: ["naver", "google", "meta"]}]. 묶어 두지 않은 매체는 빠진다
+const CH_LABEL = { naver: "네이버", google: "구글", meta: "메타" };
+async function reportMonths(db, c, naver) {
+  const of = async (mod, col) => { const X = await import(mod), id = X.digits(c[col] || ""); return id && (await X.getAccount(db, id)) ? X.listMonths(db, id) : []; };
+  const [google, meta] = await Promise.all([of("./googleAds.js", "google_customer_id").catch(() => []), of("./metaAds.js", "meta_account_id").catch(() => [])]);
+  const by = { naver, google, meta };
+  return [...new Set([...naver, ...google, ...meta])].sort().reverse().map((ym) => ({ ym, k: Object.keys(by).filter((k) => by[k].includes(ym)) }));
+}
+const monthUrl = (c, ym, k) => `/ads/r/${c.token}/m/${ym}${k === "naver" ? "" : `/${k}`}`;
+// 대시보드 맨 위 한 줄: 가장 새 결산은 바로 누르고, 지난 것은 펼쳐서
+function monthsBar(c, list) {
+  if (!list.length) return "";
+  const links = (x) => x.k.map((k) => `<a class="btn btn-ghost btn-xs" href="${esc(monthUrl(c, x.ym, k))}" aria-label="${esc(`${Number(x.ym.slice(0, 4))}년 ${Number(x.ym.slice(5))}월 ${CH_LABEL[k]} 광고 결산`)}">${CH_LABEL[k]}</a>`).join("");
+  const old = list.slice(1);
+  return `<section class="ads-monthbar ads-noprint" aria-label="월간 보고서"><div class="ads-months"><b>${Number(list[0].ym.slice(5))}월 결산 보고서</b>${links(list[0])}</div>
+    ${old.length ? `<details><summary>지난 보고서 ${old.length}개월</summary>${old.map((x) => `<div class="ads-months"><span>${Number(x.ym.slice(0, 4))}년 ${Number(x.ym.slice(5))}월</span>${links(x)}</div>`).join("")}</details>` : ""}</section>`;
+}
 export async function adsMonthlyMedia(ctx) {
   const c = await clientFromToken(ctx), ym = String((ctx.params && ctx.params.ym) || "");
   const r = c && A.validMonth(ym) ? await mediaMonth(ctx.db, c, ym, String(ctx.params.ch || "")) : null;
   if (!r) return adsDashboard({ ...ctx, params: { token: "-" } });
   const title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 ${r.label} 광고 결산`;
+  const x = (await reportMonths(ctx.db, c, await A.listMonths(ctx.db, c.customer_id))).find((v) => v.ym === ym) || { k: [] };
   // 제목의 이름은 운영사가 붙인 광고 계정 이름이 아니라 고객 이름으로
-  const body = r.body({ ...r.a, name: c.name || c.naver_name || r.a.name }, r.m, await r.X.monthActions(ctx.db, r.id, ym), title, { back: `/ads/r/${c.token}` });
+  const body = r.body({ ...r.a, name: c.name || c.naver_name || r.a.name }, r.m, await r.X.monthActions(ctx.db, r.id, ym), title, { back: `/ads/r/${c.token}`,
+    others: x.k.filter((k) => k !== ctx.params.ch).map((k) => [monthUrl(c, ym, k), CH_LABEL[k]]) });
   return html(layout({ title: `${c.name || "광고"} ${title}`, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: REPORT_CSS() + PRIVATE_HEAD,
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, PRIVATE_HEADERS);
 }
