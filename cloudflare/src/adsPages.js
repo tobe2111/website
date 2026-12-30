@@ -8,7 +8,7 @@
 //   남의 서버 스크립트가 돌지 않는다는 것 자체가 장점이기도 하다.
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
-import { restMap, dropRest, restForm } from "./adsRest.js";
+import { restMap, dropRest, restForm, quietNaver } from "./adsRest.js";
 import { machineOpen } from "./traffic.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
@@ -341,15 +341,18 @@ export async function adsDashboard(ctx) {
     c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => []),
     A.clientPlatform(c) ? A.callMonths(ctx.db, c.customer_id).catch(() => null) : null,
     A.costWindows(ctx.db, undefined, c.customer_id).catch(() => new Map()), getLive(ctx.db).catch(() => ({}))]);
-  const now1 = liveReport(saved, live[String(c.customer_id)]), report = now1.report;
+  const now1 = liveReport(saved, live[String(c.customer_id)]);
   if (now1.resumed) wins.clear();
+  const resting = dropRest(await restMap(ctx.db), wins, new Map([[String(c.customer_id), { resumed: now1.resumed }]])).size > 0;
+  const report = resting ? quietNaver(now1.report) : now1.report;
   const title = `${c.name} 광고 리포트`, monthBar = monthsBar(c, await reportMonths(ctx.db, c, months));
   if (viewP) await viewP;
   // 멈춘 고객에게: 멈추기 전에 하루 몇 번 눌렸는지 · 7일치 충전액 (리포트에는 14일치 날짜뿐이라 쌓아 둔 광고비 기록으로)
   const rt = (report && report.totals) || {}, haltLine = haltWords(A.haltFacts(wins.get(String(c.customer_id)), ((report && report.alerts) || []).find((a) => a && a.type === "stopped"), Number(rt.clk) > 0 ? Number(rt.cost) / Number(rt.clk) : 0));
   if (report) { delete report.diagnostics; report.tracking = A.honestTracking(report.tracking); } // 운영사용 점검 메모는 고객에게 보내지 않는다
   const note = flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok")
-    + (now1.resumed ? flash(`오늘 광고가 다시 나가기 시작했습니다 (${stamp(now1.at)} 확인).`, "ok") : now1.charged ? flash(`충전하신 것을 확인했습니다 (${stamp(now1.at)} 확인).`, "ok") : "");
+    + (now1.resumed ? flash(`오늘 광고가 다시 나가기 시작했습니다 (${stamp(now1.at)} 확인).`, "ok") : now1.charged ? flash(`충전하신 것을 확인했습니다 (${stamp(now1.at)} 확인).`, "ok") : "")
+    + (resting && report ? flash("지금은 광고를 쉬는 중으로 알고 있어 멈춤 · 충전 알림을 띄우지 않습니다. 광고가 다시 나가면 저절로 바뀝니다.", "ok") : "");
   if (!report && !coupang) {
     // 처음 링크를 연 사장님이 '무엇을 하면 언제 무엇이 오는지'를 한눈에 보게: 3단계와 지금 어디인지
     const keyed = !!c.naver_creds;

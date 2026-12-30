@@ -7,7 +7,7 @@ import * as A from "../src/ads.js";
 import * as G from "../src/googleAds.js";
 import * as M from "../src/metaAds.js";
 import { ensureSchema } from "../src/schema.js";
-import { restMap, restingOf, quietReport, dropRest, kstDay } from "../src/adsRest.js";
+import { restMap, setRest, restingOf, quietReport, dropRest, kstDay } from "../src/adsRest.js";
 import { superMetaFound } from "../src/metaPages.js";
 import { superGadsFound } from "../src/gadsPages.js";
 import { restPanel } from "../src/contactPlan.js";
@@ -91,4 +91,23 @@ test("분석하지 않는 계정: 할 일에 뜨고, 빼면 사라지고, 되돌
   assert.match(await msg(superMetaFound, [["id", "888881"], ["skip", "0"]]), /다시 넣었습니다/);
   assert.match(await page(superChannels), /분석하지 않는 광고 계정 1곳/);
   assert.match(await msg(superGadsFound, [["id", "2223334444"]]), /1곳을 추가/);
+});
+test("매시간 점검 · 고객 리포트 · 이상 신호 메일도 쉬는 중을 안다", async () => {
+  const worker = (await import("../src/index.js")).default, T = "T".repeat(24);
+  await D.run(db, "UPDATE ads_clients SET token=? WHERE customer_id='1'", T);
+  await D.createUser(db, { email: "op@example.com", passwordHash: "x", salt: "x", name: "운영", role: "SUPERADMIN", associationId: null });   // 없으면 모든 주소가 /setup 으로
+  const key = await A.issueSyncToken(db), conf = async () => (await (await worker.fetch(new Request("https://app.ur-team.com/ads/api/configs", { headers: { authorization: `Bearer ${key}` } }), env, { waitUntil() {}, passThroughOnException() {} })).json()).clients["1"];
+  const open = async () => (await (await worker.fetch(new Request(`https://app.ur-team.com/ads/r/${T}`, { headers: { "user-agent": "facebookexternalhit/1.1" } }), env, { waitUntil() {}, passThroughOnException() {} })).text());
+  const has = (h) => JSON.parse(h.split('id="adsData">')[1].split("</script>")[0]);
+  await setRest(db, "n1", true);
+  assert.equal((await conf()).resting, true);
+  const h = await open(); assert.match(h, /쉬는 중으로 알고/); assert.ok(!JSON.stringify(has(h)).includes("5일째 나가지"));
+  await setRest(db, "n1", false);
+  assert.equal((await conf()).resting, undefined);
+  const n = await open(); assert.doesNotMatch(n, /쉬는 중으로 알고/); assert.ok(JSON.stringify(has(n)).includes("5일째 나가지"));
+  let sent = 0; const send = async () => { sent++; return { sent: true }; }, rep = { generatedAt: new Date(now).toISOString(), daily: daily(5), alerts: [{ ...stop, date: day(5) }] };
+  await setRest(db, "g77", true);
+  assert.equal(await G.sendAlertMail(env, db, { customer_id: "77", managed: 1, report_email: "a@example.com" }, rep, send), false); assert.equal(sent, 0);
+  await setRest(db, "g77", false);
+  assert.equal(await G.sendAlertMail(env, db, { customer_id: "77", managed: 1, report_email: "a@example.com" }, rep, send), true); assert.equal(sent, 1);
 });

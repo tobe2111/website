@@ -27,6 +27,11 @@ export function quietReport(map, key, report) {
   const no = (l, f) => (Array.isArray(l) ? l.filter((x) => !(x && f(x))) : l);
   return { ...report, resting: true, alerts: no(report.alerts, (x) => x.type === "stopped"), plan: no(report.plan, (x) => x.id === "stopped") };
 }
+// 네이버 고객이 여는 리포트: 쉬기로 한 광고에 멈춤 · 충전 이야기를 되풀이하지 않게
+export function quietNaver(report) {
+  const no = (l, f) => (Array.isArray(l) ? l.filter((x) => !(x && f(x))) : l);
+  return report && { ...report, alerts: no(report.alerts, (x) => x.type === "stopped" || x.type === "balance"), plan: no(report.plan, (x) => x.id === "money:bizmoney" || x.id === "resume:account") };
+}
 // 네이버: costWindows(wins) · urgentOf(urgent) 에서 쉬는 고객의 멈춤 · 충전 · 심사 알림을 거둔다 → 쉬는 고객번호
 export function dropRest(map, wins, urgent) {
   const out = new Set();
