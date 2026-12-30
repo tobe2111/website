@@ -97,10 +97,11 @@ test("구글 · 메타만 하는 고객: 주소를 만들면 결산과 지금 �
   await set({ key: `g${id}` }); const t = await tok(); await set({ key: `g${id}` }); assert.equal(await tok(), t, "두 번 눌러도 주소는 그대로"); assert.match(t, A.TOKEN_RE);
   const base = { month: "2026-12", mode: "profit", basis: "purchase", period: { since: "2026-12-01", until: "2026-12-31", days: 31 }, settings: { marginConfirmed: false }, totals: { cost: 420000, clk: 70, conv: 2, sales: 500000 }, summary: [], next: [], daily: [] };
   await G.saveMonth(db, id, "2026-12", base);
-  await D.run(db, "INSERT INTO gads_reports (customer_id, json, updated_at) VALUES (?,?,?)", id, JSON.stringify({ generatedAt: "2026-12-31T22:40:00Z", mode: "profit", period: { days: 28 }, totals: { cost: 380000, clk: 61, conv: 2, sales: 450000, profit: -123456 }, alerts: [{ type: "stopped" }] }), "2026-12-31T22:40:00Z");
+  const made = new Date(Date.now() - 36e5).toISOString(), md = new Date(Date.parse(made) + 9 * 36e5);      // 방금 만든 리포트 (날짜를 박아 두면 사흘 뒤 '오래된 숫자'가 되어 시험이 깨짐)
+  await D.run(db, "INSERT INTO gads_reports (customer_id, json, updated_at) VALUES (?,?,?)", id, JSON.stringify({ generatedAt: made, mode: "profit", period: { days: 28 }, totals: { cost: 380000, clk: 61, conv: 2, sales: 450000, profit: -123456 }, alerts: [{ type: "stopped" }] }), made);
   const m = await f(`/ads/v/${t}/m/2026-12`), mh = await m.text(), hr = await f(`/ads/v/${t}`), h = await hr.text();
   assert.equal(m.status, 200); assert.match(mh, /420,000원/); assert.match(mh, new RegExp(`href="/ads/v/${t}"`));
-  assert.equal(hr.status, 200); assert.match(h, /380,000원/); assert.match(h, /1월 1일에 정리한/); assert.match(h, /광고가 나가지 않고/); assert.match(h, new RegExp(`/ads/v/${t}/m/2026-12"`));
+  assert.equal(hr.status, 200); assert.match(h, /380,000원/); assert.match(h, new RegExp(`${md.getUTCMonth() + 1}월 ${md.getUTCDate()}일에 정리한`)); assert.match(h, /광고가 나가지 않고/); assert.match(h, new RegExp(`/ads/v/${t}/m/2026-12"`));
   assert.doesNotMatch(h, /123,456/, "마진율을 모르면 남은 돈을 말하지 않음");
   for (const [r, b] of [[m, mh], [hr, h]]) { assert.doesNotMatch(b, /\/super\/|운영사|\u2014/); assert.match(b, /noindex/); assert.match(r.headers.get("cache-control"), /no-store/); assert.equal(r.headers.get("referrer-policy"), "no-referrer"); }
   await D.setSetting(db, "ads_rest", JSON.stringify({ [`g${id}`]: new Date().toISOString().slice(0, 10) }));
