@@ -1,3 +1,4 @@
+# Run: 2026-12-30 secrets added.
 # Records the Meta App Review screencasts as real, continuous browser video.
 #
 # Why: Meta rejects "a montage of static screenshots". Playwright records every frame
