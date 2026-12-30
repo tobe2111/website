@@ -1417,7 +1417,7 @@ async function orderMail(env, kind, id, o, amt = 0) {
 }
 // 알림 끝에 붙는 관리자 주소. to = "화면" 또는 "화면/자세히" (예: inbox/문의 번호, shop/주문 번호, set/mail, mk = 작가 입점 화면). 자세히에 쓸 수 있는 말은 admin/index.html 의 GO_SUB.
 // 화면 이름과 번호만 넣는다: 열쇠 · 서명 · 로그인 값은 넣지 않는다 (로그인은 그 화면이 따로 확인)
-const admUrl = (to) => "https://ur-team.com/admin/" + (to === "mk" ? "mk/" : to ? "#" + String(to).replace(/[^\w/-]/g, "").replace(/\/+$/, "") : "");
+const admUrl = (to) => /^gm\/[\w-]{6,40}$/.test(to || "") ? `https://mail.google.com/mail/?authuser=jiwon@ur-team.com#all/${to.slice(3)}` : "https://ur-team.com/admin/" + (to === "mk" ? "mk/" : to ? "#" + String(to).replace(/[^\w/-]/g, "").replace(/\/+$/, "") : "");
 const ADM_TAIL = /[\s·—]*(?:(?:문의함|자세히|신고 자료): )?(?:https:\/\/)?ur-team\.com\/admin\/(?:#([\w/-]+))?\s*$/; // 글 끝에 이미 적힌 관리자 주소 → 떼어서 맨 아랫줄 하나로
 function cutText(s, n) { // 글만 자른다. 글 속 주소가 중간에서 잘리면 그 주소는 통째로 뺀다
   if (s.length <= n) return s; let c = s.slice(0, n - 1); if (/\S/.test(s[n - 1])) c = c.replace(/https?:\/\/\S*$/, "");
@@ -1526,6 +1526,12 @@ const MAIL_RULES = {
   tax: "세금\\s*계산서|거래\\s*명세|계산서\\s*(발행|발급|도착|승인)|현금\\s*영수증|입금\\s*확인증|tax\\s*invoice",
   pitch: ["무료\\s*(진단|컨설팅|체험|상담|분석)", "(광고|마케팅|홍보|상위\\s*노출|블로그|체험단|인플루언서|SEO|보험|대출|채용|정책\\s*자금|지원금).{0,25}(제안|소개|안내|서비스|상품|대행)", "(저희|당사)[^\\n]{0,60}(전문|대행|솔루션|플랫폼|서비스)", "(소개서|제안서)[^\\n]{0,20}(첨부|송부|보내|드립)", "(매출|방문자|유입|예약)[^\\n]{0,15}(상승|증대|올려|늘려|증가)", "(프로모션|특가|할인\\s*혜택|선착순)", "(미팅|통화|화상)[^\\n]{0,20}(제안|요청|가능하신|일정)", "보낸\\s*\\[\\s*전자\\s*\\(?\\s*세금\\s*\\)?\\s*계산서\\s*\\]", "이카운트에서\\s*보낸\\s*메일", "guest\\s*post|backlink|SEO\\s*(service|agency|package)|(increase|boost)[^\\n]{0,30}(traffic|sales|ranking)"], // 영업 제안: 두 가지 이상 겹칠 때만. 이카운트 계산서도 여기서 거른다: 제목이 회사 이름뿐이라 tax 로는 못 잡고, 주소로 막으면(bill) 같은 주소로 오는 발주서 · 견적서까지 사라진다
 };
+MAIL_RULES.back = { // 우리가 먼저 보낸 메일에 온 답장 중 사람이 쓴 것만 알린다 (스크립트 9판 human_). bot 보낸 주소 · auto 제목 · robo 본문의 자동 메일 안내 · bye 200자 안의 수신거부(발송 쪽 revate/outreach 가 따로 모아 다시 보내지 않는다)
+  bot: "^(no-?reply|do-?not-?reply|noti(fication|ce|fy)?s?|mailer-daemon|postmaster|bounces?|newsletters?|auto-?(reply|response|responder)?)([.+_-][^@]*)?@|[._-]no-?reply@",
+  auto: "자동\\s*(응답|회신|답장|발송)|부재\\s*중|out\\s*of\\s*(the\\s*)?office|auto(matic|mated)?[\\s-]*(reply|response|respond)|delivery\\s*status|undeliver|반송|전송\\s*실패|접수\\s*(되었|됐|완료)",
+  robo: "자동\\s*(응답|회신|답장|발송)\\s*(된\\s*)?(메일|메시지|이메일|되)|발신\\s*전용|회신(이|은)?\\s*(되지\\s*않|불가)|정상적으로\\s*접수|automat(ic|ically|ed)\\s*(reply|response|generated)|out\\s*of\\s*(the\\s*)?office",
+  bye: "수신\\s*거부|거부\\s*합니다|(보내|발송하|연락하)지\\s*(마|말)|unsubscribe|remove\\s*me|stop\\s*(sending|emailing)",
+};
 const MAIL_TELL_MS = 6 * 3600e3; // 이보다 오래된 메일은 휴대폰으로 알리지 않는다 (지난 메일을 한꺼번에 볼 때 쏟아지지 않게)
 MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad · files 가 없을 때만 (그 밖의 확인은 스크립트 spamOk_)
   topic: "3D|프린팅|출력물|시제품|피규어|모형|모델링|도면|STL|STEP|키링|목업|흉상|금형|부품|prototype",
@@ -1533,7 +1539,7 @@ MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad ·
   bad: "비트코인|코인|가상\\s*(화폐|자산)|대출|카지노|토토|당첨|상금|비밀번호|계정[^\\n]{0,15}(정지|잠|만료|확인)|본인\\s*확인|미납|연체|압류|소환|벌금|과태료|환급|결제\\s*(실패|오류)|송금|링크를\\s*(클릭|눌러)|첨부\\s*파일을\\s*(열|실행)|성인|bitcoin|crypto|wallet|password|verify|account\\s*(suspend|lock)|lottery|inheritance|loan|wire\\s*transfer|click\\s*here|payment\\s*(overdue|failed)|remittance",
   files: "\\.(html?|shtml|svg|js|jar|exe|scr|bat|cmd|com|pif|lnk|iso|img|vhd|vbs?|wsf|hta|ps1|msi|docm|xlsm|pptm|xlam|one|rar|7z|ace|gz|apk|url)$",
 };
-const MAIL_V = 8; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
+const MAIL_V = 9; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
 const MAIL_V2 = 2, MAIL_V7 = 7; // 7판부터: 손님이 메일에 붙인 파일도 문의함에서 연다
 // 스팸함 의심 목록(4판부터) KV mailead:spam: 제목 · 보낸 사람 · 받은 때만. 문의가 아니라서 알림 · 답장 필요 수에 들어가지 않는다. Gmail 이 스팸을 30일 뒤 지우므로 목록도 30일까지만
 const SPAM_MS = 30 * 864e5, mailSpam = async (kv, now) => ((await kv.get("mailead:spam", "json").catch(() => null)) || []).filter((x) => now - x.at < SPAM_MS);
@@ -1803,7 +1809,7 @@ async function leadMail(req, env, now = Date.now()) {
     return open.find((l) => mails.includes(l.email.toLowerCase()) && l.at <= before); };
   const touch = (L, tid, x, more) => { const m = L.mail || {}; L.mail = { ...m, tid, url: x.url || m.url || "", in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out), ...more }; L.updatedAt = now; };
   // 이미 등록된 문의에 온 답장도 알린다: 새 메일이 있고(prev 뒤), 그 뒤로 우리가 답하지 않았고, 6시간 안에 온 것만. 한 메일은 한 번만(mapPut 의 in 이 앞으로 가므로)
-  const back = [], again = (id, L, x, prev) => { if (b.backfill || x.in <= prev || now - x.in >= MAIL_TELL_MS || leadIO(L).out >= x.in) return; const o = back.find((y) => y.id === id);
+  const hits = [], back = [], again = (id, L, x, prev) => { if (b.backfill || x.in <= prev || now - x.in >= MAIL_TELL_MS || leadIO(L).out >= x.in) return; const o = back.find((y) => y.id === id);
     const t = hideL(S((x.more && x.more.last) || (x.r && x.r.subject), 300)).replace(/\s+/g, " ").slice(0, 80), row = { id, name: L.name || L.email || "이름 없음", t, at: x.in }; if (!o) back.push(row); else if (o.at < x.in) Object.assign(o, row); };
   const ids = [], fresh = [], known = async (tid, x) => { // 이미 아는 대화 → 달라진 때만 고친다. 관리자가 지운 문의는 다시 만들지 않는다
     const m = await kv.get("mailead:t:" + tid, "json"); if (!m) return false; ids.push(tid);
@@ -1835,8 +1841,12 @@ async function leadMail(req, env, now = Date.now()) {
   for (const r of (Array.isArray(b.sent) ? b.sent : []).slice(0, 100)) { // 홈페이지 문의에 메일로 답한 것 찾기 (받는 주소가 같은 진행 중 문의)
     const tid = S(r && r.tid, 60), to = (Array.isArray(r && r.to) ? r.to : []).slice(0, 10).map((a) => S(a, 120).toLowerCase()), x = { in: T(r && r.in), out: T(r && r.out), url: link(r && r.url) };
     if (!tidOk(tid) || !to.length || !x.out || (await known(tid, x))) continue;
-    const l = await find(to, x.out); if (l) await join(l, tid, x, {});
+    const l = await find(to, x.out); if (l) await join(l, tid, x, {}); else if (r.re && !b.backfill && x.in > x.out && now - x.in < MAIL_TELL_MS) hits.push({ tid, at: x.in, name: S(r.re.name, 60) || to[0], t: hideL(S(r.re.text, 150)).replace(/\s+/g, " ") });
   }
+  if (hits.length) { // 우리가 먼저 보낸 메일(제안 등)에 온 답장: 문의함에 넣지 않고 알리기만 한다. 알린 때만 KV 에 남겨(글 · 주소는 남기지 않음) 같은 메일을 두 번 알리지 않는다
+    const told = (await kv.get("mailead:back", "json").catch(() => null)) || {}, now30 = now - 30 * 864e5; let did = 0;
+    for (const h of hits.slice(0, 10)) { if ((told[h.tid] || 0) >= h.at) continue; await tellOwner(`보낸 메일에 답장이 왔어요: ${h.name} · ${h.t}`, "gm/" + h.tid); told[h.tid] = h.at; did = 1; }
+    if (did) await kv.put("mailead:back", JSON.stringify(Object.fromEntries(Object.entries(told).filter(([, v]) => v > now30))), { expirationTtl: 30 * 86400 }); }
   if (back.length) await tellOwner(`메일 문의에 답장이 왔어요${back.length > 1 ? ` ${back.length}건` : ""}: ${back.slice(0, 3).map((x) => `${x.name} · ${x.t}`).join(" / ")}${back.length > 3 ? ` 외 ${back.length - 3}건` : ""}`, leadsTo(back, "need"));
   const cut = (Array.isArray(b.drop) ? b.drop : []).slice(0, 30); // 거른 메일: 보낸 사람 · 제목만 남겨 관리자에서 되살릴 수 있게 한다 (내용은 받지 않음)
   if (cut.length || ids.length) { const old = (await kv.get("mailead:drop", "json").catch(() => null)) || []; let d = old.filter((x) => !ids.includes(x.tid) && now - x.seen < MAIL_DROP_MS);
