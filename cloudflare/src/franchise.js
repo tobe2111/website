@@ -401,7 +401,7 @@ function leadSection(s, deps) {
     ${sectionHead(s.title || "가맹 상담 신청", s.lead, "center")}
     ${deps.flash || ""}
     <form method="post" action="${base}/lead" class="fr-form stack-form" id="leadForm" data-draft>
-      ${hidden("utm_source", utm.source)}${hidden("utm_medium", utm.medium)}${hidden("utm_campaign", utm.campaign)}
+      ${hidden("utm_source", utm.source)}${hidden("utm_medium", utm.medium)}${hidden("utm_campaign", utm.campaign)}${hidden("utm_content", utm.content)}
       ${hidden("referrer", "")}<input type="hidden" name="variant" value="${esc(deps.variant || "")}" />
       <div class="form-two">
         <label>성함 <span class="req">*</span><input type="text" name="name" required maxlength="60" autocomplete="name" /></label>
@@ -420,6 +420,7 @@ function leadSection(s, deps) {
       <label class="check"><input type="checkbox" name="agree_marketing" value="1" /> 설명회·이벤트 등 마케팅 정보 수신에 동의합니다. <small>(선택)</small></label>
       <input type="text" name="website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" />
       ${deps.turnstile || ""}
+      ${deps.pixel ? `<p class="panel-hint">이 페이지는 광고 효과를 재려고 메타(페이스북 · 인스타그램) 픽셀을 씁니다. 방문 · 신청 완료 · 전화 누름 여부만 알리고 성함 · 연락처 · 문의 내용은 보내지 않습니다. <a href="/privacy#pixel" target="_blank">자세히</a></p>` : ""}
       <button class="btn btn-primary btn-block btn-lg">${esc(s.buttonLabel || "상담 신청하기")}</button>
     </form>
   </div></section>`;

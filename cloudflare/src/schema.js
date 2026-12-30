@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS associations (
   map_client_id TEXT NOT NULL DEFAULT '',     -- 상인회별 네이버 지도 키 (비우면 플랫폼 공용 키)
   naver_verification TEXT NOT NULL DEFAULT '',  -- 네이버 서치어드바이저 소유 확인 코드
   google_verification TEXT NOT NULL DEFAULT '', -- 구글 서치콘솔 소유 확인 코드
+  meta_pixel_id TEXT NOT NULL DEFAULT '',      -- 모집 랜딩의 메타 픽셀 번호(숫자)
   ga_measurement_id TEXT NOT NULL DEFAULT '',  -- 구글 애널리틱스(GA4) 측정 ID 'G-XXXXXXX'
   -- 상인회 자체의 SNS. 가게별 계정(businesses.sns_*)과 다릅니다, 이건 골목 전체의 계정이라
   -- 바닥글에 붙어 모든 화면에서 보입니다. 비우면 그 아이콘이 나오지 않습니다.
@@ -896,6 +897,7 @@ CREATE TABLE IF NOT EXISTS leads (
   utm_source      TEXT NOT NULL DEFAULT '',
   utm_medium      TEXT NOT NULL DEFAULT '',
   utm_campaign    TEXT NOT NULL DEFAULT '',
+  utm_content     TEXT NOT NULL DEFAULT '',    -- 어느 광고(소재)인지
   referrer        TEXT NOT NULL DEFAULT '',
   variant         TEXT NOT NULL DEFAULT '',    -- 어느 랜딩(캠페인 사본)에서 왔는지. '' = 기본 랜딩
   extra           TEXT NOT NULL DEFAULT '',    -- 업종별 추가 질문의 답 (JSON). 고정 칸에 없는 것만 담는다
@@ -1385,7 +1387,7 @@ CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_chec
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대, migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "69";
+export const SCHEMA_VERSION = "70";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -1965,6 +1967,11 @@ async function migrateColumns(db) {
     for (const c of ["utm_source", "utm_medium", "utm_campaign", "referrer", "variant"])
       await db.prepare(`ALTER TABLE leads ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`).run();
   }
+  // v70: 메타 픽셀 · 광고(소재)별 계약 집계
+  if (lcol.length && !lcol.some((c) => c.name === "utm_content"))
+    await db.prepare("ALTER TABLE leads ADD COLUMN utm_content TEXT NOT NULL DEFAULT ''").run();
+  if (cols.length && !cols.some((c) => c.name === "meta_pixel_id"))
+    await db.prepare("ALTER TABLE associations ADD COLUMN meta_pixel_id TEXT NOT NULL DEFAULT ''").run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS landing_variants (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE,

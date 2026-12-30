@@ -291,6 +291,51 @@ test("광고 출처: 주소의 utm 이 폼에 심기고 신청에 그대로 저�
   assert.match(await (await get(env, j, "/t/dapong/admin/leads.csv")).text(), /광고출처/);
 });
 
+test("메타 픽셀: 손님의 랜딩에만 붙고, 새로 접수된 신청에만 한 번짜리 번호를 준다", async () => {
+  const env = makeEnv(), a = await seed(env), j = await login(env), PX = "123456789012345";
+  const visit = async (p = "/t/dapong", who = jar()) => { const r = await get(env, who, p); return { html: await r.text(), csp: r.headers.get("content-security-policy") || "", mark: r.headers.get("x-allow-pixel") }; };
+  const off = await visit();
+  assert.doesNotMatch(off.html, /meta-pixel|메타\(페이스북/); assert.doesNotMatch(off.csp, /facebook/);
+  assert.doesNotMatch((await post(env, jar(), "/t/dapong/lead", { ...applyForm, phone: "010-1000-0001" }, "/t/dapong")).headers.get("location"), /lead=/);
+  // 엉뚱한 값은 막고, 설치 코드를 통째로 넣어도 번호만 꺼냄
+  const save = (v) => post(env, j, "/t/dapong/admin/landing/pixel", { meta_pixel_id: v }, "/t/dapong/admin/landing");
+  assert.match((await save('1"><script>')).headers.get("location"), /err=1/);
+  await save(`<script>fbq('init', '${PX}');fbq('track','PageView');</script>`);
+  assert.equal((await D.getAssociationById(env.DB, a.id)).meta_pixel_id, PX);
+  const on = await visit();
+  assert.match(on.html, new RegExp(`js/meta-pixel\\.js[^"]*" data-pixel-id="${PX}"`)); assert.match(on.html, /성함 · 연락처 · 문의 내용은 보내지 않습니다/);
+  assert.match(on.csp, /script-src[^;]*connect\.facebook\.net/); assert.match(on.csp, /connect-src[^;]*www\.facebook\.com/); assert.equal(on.mark, null);
+  assert.ok(!/unsafe-inline/.test(on.csp.split("script-src")[1].split(";")[0]));
+  // 로그인한 직원 · 미리보기 · 다른 화면에는 없음
+  for (const v of [await visit("/t/dapong", j), await visit("/t/dapong/admin/landing/preview", j), await visit("/t/dapong/businesses")]) {
+    assert.doesNotMatch(v.html, /meta-pixel\.js/); assert.doesNotMatch(v.csp, /facebook/);
+  }
+  const send = async (f) => (await post(env, jar(), "/t/dapong/lead", { ...applyForm, ...f }, "/t/dapong")).headers.get("location");
+  const ok = await send({ phone: "010-2000-0001" });
+  assert.match(ok, /[?]lead=lead-[a-f0-9-]{36}&msg=/); assert.doesNotMatch(decodeURIComponent(ok), /2000|김창업/);
+  assert.doesNotMatch(await send({ phone: "010-2000-0001" }), /lead=/, "같은 번호를 또 보낸 것");
+  assert.doesNotMatch(await send({ phone: "010-2000-0002", website: "x" }), /lead=/, "봇");
+  assert.doesNotMatch(await send({ phone: "1" }), /lead=/, "잘못된 연락처");
+  await save(""); assert.doesNotMatch((await visit()).html, /meta-pixel/);
+  assert.match(await (await get(env, jar(), "/privacy")).text(), /id="pixel"/);
+});
+
+test("광고별 신청과 계약: 소재까지 나누고, 연락 전 신청은 계약률에서 빼고, 표본이 얇으면 판단하지 않음", async () => {
+  const env = makeEnv(), a = await seed(env);
+  assert.match(await (await get(env, jar(), "/t/dapong?utm_source=ig&utm_content=%EC%86%8C%EC%9E%ACA")).text(), /name="utm_content" value="소재A"/);
+  await post(env, jar(), "/t/dapong/lead", { ...applyForm, utm_source: "ig", utm_campaign: "봄", utm_content: "직접신청" }, "/t/dapong");
+  assert.equal((await D.listLeads(env.DB, a.id))[0].utm_content, "직접신청");
+  const add = async (ad, status, n) => { for (let i = 0; i < n; i++) { const l = await D.createLead(env.DB, { associationId: a.id, name: "가", utmSource: "ig", utmCampaign: "봄", utmContent: ad }); await D.setLeadStatus(env.DB, l.id, a.id, status); } };
+  await add("싼광고<b>", "drop", 21); await add("싼광고<b>", "new", 9);
+  await add("좋은광고", "contract", 5); await add("좋은광고", "visit", 5); await add("좋은광고", "contacted", 10);
+  const by = Object.fromEntries((await D.leadUtmStats(env.DB, a.id)).map((r) => [r.ad, r]));
+  assert.deepEqual([by["좋은광고"].n, by["좋은광고"].visit, by["좋은광고"].contract, by["싼광고<b>"].fresh], [20, 10, 5, 9]);
+  const j = await login(env), html = await (await get(env, j, "/t/dapong/admin/leads")).text();
+  const row = (t) => html.split("<tr>").find((x) => x.includes(`<small>${t}</small>`));
+  assert.match(row("싼광고&lt;b&gt;"), /계약 없음, 점검/); assert.match(row("좋은광고"), /25\.0%/); assert.doesNotMatch(row("좋은광고"), /표본 부족/); assert.match(row("직접신청"), /표본 부족/);
+  assert.match(await (await get(env, j, "/t/dapong/admin/leads.csv")).text(), /캠페인,광고,유입페이지/);
+});
+
 test("전환율: 사람의 방문만 세고, 봇·연타·미리보기는 세지 않는다", async () => {
   const env = makeEnv();
   const a = await seed(env);

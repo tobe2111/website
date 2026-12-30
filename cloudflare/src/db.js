@@ -152,6 +152,7 @@ export const listApplicationNotes = (db) =>
   all(db, `SELECT n.* FROM application_notes n JOIN applications a ON a.id=n.application_id
     WHERE a.status='pending' ORDER BY n.created_at DESC, n.id DESC`);
 export const saveHomeLayout = (db, id, json) => run(db, "UPDATE associations SET home_layout=? WHERE id=?", json, id);
+export const setMetaPixel = (db, id, pixel) => run(db, "UPDATE associations SET meta_pixel_id=? WHERE id=?", pixel || "", id);
 export const saveLandingLayout = (db, id, json) => run(db, "UPDATE associations SET landing_layout=? WHERE id=?", json, id);
 export const resetLandingLayout = (db, id) => run(db, "UPDATE associations SET landing_layout=NULL, landing_draft=NULL WHERE id=?", id);
 // 초안: 편집기가 저장하는 자리. 발행하면 초안이 발행본으로 옮겨 가고 초안은 비워진다.
@@ -278,11 +279,11 @@ export const deleteLandingAsset = (db, id, aid) =>
 // ----- 가맹 상담 신청 (프랜차이즈 랜딩 DB) -----
 export const LEAD_STATUSES = ["new", "contacted", "visit", "contract", "drop"];
 export const LEAD_STATUS_LABEL = { new: "신규", contacted: "연락 완료", visit: "상담·방문", contract: "계약", drop: "보류·종료" };
-export async function createLead(db, { associationId, name, phone = "", email = "", region = "", budget = "", funnel = "", message = "", agreeMarketing = 0, source = "landing", utmSource = "", utmMedium = "", utmCampaign = "", referrer = "", variant = "", extra = "" }) {
+export async function createLead(db, { associationId, name, phone = "", email = "", region = "", budget = "", funnel = "", message = "", agreeMarketing = 0, source = "landing", utmSource = "", utmMedium = "", utmCampaign = "", utmContent = "", referrer = "", variant = "", extra = "" }) {
   await run(db, `INSERT INTO leads (association_id, name, phone, email, region, budget, funnel, message, agree_marketing, source,
-    utm_source, utm_medium, utm_campaign, referrer, variant, extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    utm_source, utm_medium, utm_campaign, utm_content, referrer, variant, extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     associationId, name, phone, email, region, budget, funnel, message, agreeMarketing ? 1 : 0, source,
-    utmSource, utmMedium, utmCampaign, referrer, variant, extra);
+    utmSource, utmMedium, utmCampaign, utmContent, referrer, variant, extra);
   return first(db, "SELECT * FROM leads WHERE id=?", await lastId(db));
 }
 export const getLead = (db, id, aid) => first(db, "SELECT * FROM leads WHERE id=? AND association_id=?", id, aid);
@@ -333,11 +334,15 @@ export const leadFunnelStats = (db, aid) =>
   all(db, `SELECT CASE WHEN funnel='' THEN '미기재' ELSE funnel END AS funnel, COUNT(*) AS n
     FROM leads WHERE association_id=? GROUP BY 1 ORDER BY n DESC LIMIT 30`, aid);
 // 광고 출처별 집계, 신청자 자기신고(funnel)와 달리 링크에 붙여 온 값이라 거짓말을 하지 않는다
-export const leadUtmStats = (db, aid, days = 30) =>
+// 광고(소재)까지 나눠 상담이 어디까지 갔는지 함께 센다. 신청은 많은데 계약이 없는 광고를 가려내려고.
+export const leadUtmStats = (db, aid, days = 90) =>
   all(db, `SELECT CASE WHEN utm_source='' THEN '직접·기타' ELSE utm_source END AS source,
-      CASE WHEN utm_campaign='' THEN '' ELSE utm_campaign END AS campaign, COUNT(*) AS n
+      utm_campaign AS campaign, utm_content AS ad, COUNT(*) AS n,
+      SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) AS fresh,
+      SUM(CASE WHEN status IN ('visit','contract') THEN 1 ELSE 0 END) AS visit,
+      SUM(CASE WHEN status='contract' THEN 1 ELSE 0 END) AS contract
     FROM leads WHERE association_id=? AND created_at > datetime('now', ?)
-    GROUP BY 1,2 ORDER BY n DESC LIMIT 30`, aid, `-${Math.max(1, days | 0)} days`);
+    GROUP BY 1,2,3 ORDER BY n DESC, contract DESC LIMIT 30`, aid, `-${Math.max(1, days | 0)} days`);
 // 사본(캠페인)별 신청 수, 방문 수와 짝지어 전환율을 낸다
 export const leadCountsByVariant = (db, aid, days = 30) =>
   all(db, `SELECT variant, COUNT(*) AS n FROM leads WHERE association_id=? AND created_at > datetime('now', ?)
