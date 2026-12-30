@@ -942,6 +942,8 @@ const POST_MODELS = {
 };
 // 검색으로 들어온 사람이 글을 다 읽지 않아도 도구를 바로 쓰게: 도구가 답인 글은 목차 위에 단추 상자를 둔다 (2026-12-22)
 const POST_TOP = {
+  "2026-12-30-how-to-read-vernier-caliper": ["/3d-tools/photo-measure/", "캘리퍼스가 없다면 사진 한 장으로 어림해 보세요", "사진에 치수 적기"],
+  "2026-12-30-how-to-open-dwg-file": ["/3d-tools/dxf-to-3d/", "DXF 도면이라면 지금 바로 열어 보세요", "DXF 도면 열기"],
   "2025-04-03-stl-file-viewer-online": ["/3d-viewer/stl/", "STL 파일, 지금 바로 열어 보세요", "STL 뷰어 열기"],
   "2026-12-20-how-to-open-step-file": ["/3d-viewer/step/", "STEP 파일, 지금 바로 열어 보세요", "STEP 뷰어 열기"],
   "2026-12-29-stl-to-step-conversion": ["/3d-viewer/stl/", "STL 파일부터 열어 크기와 모양을 확인해 보세요", "STL 파일 열어 보기"],
@@ -962,6 +964,7 @@ const POST_TOP = {
   "2025-11-19-photo-lithophane-maker": ["/3d-tools/lithophane/", "사진을 바로 리토판 모델로 바꿔 보세요", "리토판 만들기"],
 };
 const POST_TOP_EN = {
+  "2026-12-30-how-to-measure-gear-module": ["/en/3d-tools/gear-maker/", "Have the diameter and tooth count? Make the gear now", "Open the gear generator"],
   "2026-12-20-how-to-open-step-file": ["/en/3d-viewer/step/", "Open your STEP file now", "Open the STEP viewer"],
   "2026-12-20-3mf-to-stl-conversion": ["/en/3d-converter/3mf-to-stl/", "Convert your 3MF file now", "Convert 3MF to STL"],
   "2026-12-20-glb-to-stl-conversion": ["/en/3d-converter/glb-to-stl/", "Convert your GLB file now", "Convert GLB to STL"],
@@ -1221,6 +1224,8 @@ function renderPosts(lang) {
     [/support-program/, "slug", "사업계획서에 넣을 견적이 필요하세요?", "만들 시제품을 적어 주시면 모델링, 출력, 후가공을 나눈 견적서를 무료로 보내 드립니다.", "예: 손에 쥐는 측정기 케이스 3개, 스케치 있음, 예비창업패키지 신청용"],
     [/stl-to-step/, "slug", "STL만 남은 부품이 있으세요?", "파일을 붙이고 바꾸고 싶은 치수를 적어 주세요. 다시 모델링이 필요한지와 금액을 무료로 알려 드립니다.", "예: 모터 받침 STL, 가운데 구멍을 22mm로 키우고 2개 출력, STEP 파일도 필요"],
     [/building-miniature/, "slug", "모형으로 남기고 싶은 건물이 있으세요?", "건물 사진 몇 장과 원하는 가로 길이만 알려 주세요. 모델링과 출력 금액을 나눠 무료로 견적해 드립니다.", "예: 부모님 댁 단층 주택, 모형 가로 12cm, 풀컬러 1개, 파란 대문 포함"],
+    [/vernier-caliper/, "slug", "잰 치수로 부품을 만들어 드릴까요?", "부품 사진과 치수만 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 세탁기 다이얼 손잡이 1개, 바깥지름 42mm, 축 구멍 6mm D자"],
+    [/open-dwg-file/, "slug", "이 도면대로 만들어 드릴까요?", "DWG, DXF, PDF 도면을 그대로 붙여 주세요. 모델링이 필요한지와 금액을 무료로 알려 드립니다.", "예: 첨부한 도면의 브라켓 10개, 두께 5mm, 검은색"],
     [/custom-stamp/, "slug", "무엇에 찍을 스탬프인가요?", "로고 그림과 찍을 재료, 크기만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 도자기 바닥에 찍을 공방 로고, 구운 뒤 지름 20mm, 견본 1개"],
     [/leisure-goods/, "slug", "어떤 용품의 어느 조각이 부러졌나요?", "사진과 대략의 치수만 보내 주세요. 만들어도 되는 부품인지와 금액을 무료로 알려 드립니다.", "예: 캠핑 의자 발캡 4개, 봉 지름 16.2mm, 검은색, 사진 있음"],
     [/custom-coaster/, "slug", "어떤 모양의 컵받침을 생각하고 계세요?", "로고나 사진, 크기, 수량만 보내 주세요. 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 카페 건물 모양 컵받침, 10cm, 진한 회색, 견본 1개 뒤 20개, 뜨거운 잔 사용"],
@@ -1264,7 +1269,13 @@ function renderPosts(lang) {
   const p3AskOf = (p) => { const hit = P3ASK.find(([re, k]) => re.test(k === "slug" ? p.slug : p.title));
     return hit ? hit.slice(2) : ["만들고 싶은 물건이 있으세요?", "사진이나 스케치 한 장이면 됩니다. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 카페 계산대에 둘 로고 조형물, 손바닥 크기, 흰색, 1개"]; };
   const isAx = (p) => /automation|ai-adoption|(^|-)ax(-|$)/.test(p.slug || "");
-  const askOf = (p) => EN_ ? ["How would this apply to your business?", "Free consultation. Leave your number and we will call you back."]
+  // 영어 3D프린팅 글: 사업 상담이 아니라 출력 견적을 묻는다
+  const P3ASK_EN = [[/gear|part/, "Need this gear or part made?", "Send a photo with the outside diameter, tooth count and shaft size. We tell you for free whether it can be made and what it costs.", "e.g. one 20-tooth gear, 22 mm across, 5 mm D-shaft, runs inside a printer"],
+    [/logo|keychain/, "Want it printed for real?", "Send your logo or the file you made. We print from one piece and quote for free.", "e.g. 30 keychains with our logo, 5 cm, two colours"],
+    [/korea/, "Want something 3D printed in Korea?", "Send a file, a photo or a sketch. We print from one piece and reply within one business day.", "e.g. a 10 cm figure as a gift, delivered in Seoul"],
+    [/./, "Want this file printed?", "Attach your 3D file or tell us what it is. We check it and send you the price for free.", "e.g. a case about 12 cm long, black, 2 pieces"]];
+  const p3En = (p) => EN_ && SECTION(p.category) === "p3", p3AskOfEn = (p) => P3ASK_EN.find(([re]) => re.test(p.slug)).slice(1);
+  const askOf = (p) => p3En(p) ? p3AskOfEn(p) : EN_ ? ["How would this apply to your business?", "Free consultation. Leave your number and we will call you back."]
     : isAx(p) ? ["우리 회사는 무엇부터 자동화할까요?", "반복 업무를 함께 짚고 자동화 순서를 무료로 제안해 드립니다."]
     : p.category === "3D프린팅" ? p3AskOf(p)
     : ASK[p.category] || ["내 네이버 광고, 새는 돈이 있을까요?", "키워드마다 실제로 남는 돈 기준으로 무료로 점검해 드립니다."];
@@ -1272,7 +1283,7 @@ function renderPosts(lang) {
   // 3D프린팅 글 본문의 '상담 신청' 링크는 긴 문의서 페이지 대신 같은 글 아래의 짧은 문의 칸으로 보낸다
   const askLinks = (html, p) => !EN_ && p.category === "3D프린팅" ? html.replace(/<a href="\/contact\/">/g, '<a href="#ask" data-ask-go>')
     .replace(/<a href="\/3d-printing\/">3D프린팅 제작<\/a>/g, '<a href="/3d-printing/">3D프린터 주문 제작</a>') : html; // 무엇을 하는 페이지인지 보이는 말로
-  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "무료로 물어보기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
+  const askBtn = (p) => p3En(p) ? "Ask for a free quote" : EN_ ? "Free consultation" : p.category === "3D프린팅" ? "무료로 물어보기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
   // 글 끝 갈래별 안내: 마케팅 글 → 네이버 광고 무료 점검 · 대행비 0원, 3D프린팅 글 → 파일 올리면 즉시 견적 · 가격 안내 (서로 섞지 않는다)
   // 3D프린팅 글 끝 '처음 맡기신다면': 글 주제에 맞는 맡기는 법 글 하나로. 자기 자신은 건너뛴다
   const FIRST = [[/피규어|캐릭터|흉상/, "2026-12-28-figure-making-company-guide", "피규어 제작 업체 고르는 법"],
@@ -1309,6 +1320,8 @@ function renderPosts(lang) {
   // 3D프린팅 글 끝 문의 칸: 마케팅 상담용 문구 대신 '무엇을 만들고 싶으세요?'를 묻고 사진 · 파일을 받는다. 공유 단추는 그대로
   const p3Aside = (p) => { const [title, text, hint] = p3AskOf(p);
     return p3Ask({ id: "ask", title, text, hint, from: "{{postTitle}}", fromKey: "읽고 온 글" }) + aside.slice(aside.indexOf("</aside>") + 8); };
+  const p3AsideEn = (p) => { const [title, text, hint] = p3AskOfEn(p);
+    return p3AskEn({ id: "ask", title, text, hint, from: "{{postTitle}}" }) + aside.slice(aside.indexOf("</aside>") + 8); };
   const askBar = (p) => `<div class="ask-bar" data-ask-bar hidden><p><b>${esc(askOf(p)[0])}</b></p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)}</a>` +
     `<button type="button" class="ask-bar__x" data-ask-x aria-label="${EN_ ? "Close" : "닫기"}">×</button></div>`;
   const P3P = all.filter((p) => SECTION(p.category) === "p3"), WL = pageLinks(P3P, lang, EN_ ? new Map() : wordLinks(P3P)); // 본문 낱말 → 그 낱말을 다룬 글 (들어오는 링크가 적은 글부터)
@@ -1318,7 +1331,7 @@ function renderPosts(lang) {
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
       (lang === "ko" && SECTION(p.category) === "p3" ? tpl.replace("<!--@ cta -->", "<!--@ cta-p3 -->") : tpl).replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
-        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: postTop(lang, p.slug) + toc, Aside: ((!EN_ && p.category === "3D프린팅" ? p3Aside(p) : aside) + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="${esc(p.coverAlt || p.title)}">` : "", Related: related(p) })[k] ?? "");
+        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: postTop(lang, p.slug) + toc, Aside: ((p3En(p) ? p3AsideEn(p) : !EN_ && p.category === "3D프린팅" ? p3Aside(p) : aside) + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="${esc(p.coverAlt || p.title)}">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
     return renderRaw(page, p.file, { path, url, out: url.replace(/^\//, "") + "index.html" }, lang, p);
   });

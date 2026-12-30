@@ -5349,6 +5349,7 @@ img, svg, a { -webkit-user-drag: none; }
 .tl__note { grid-column: 1 / -1; margin: 0; font-size: 14.5px; line-height: 1.6; }
 .tl__link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .tl__note .tl__link { margin-left: 8px; }
 :is(.tl, .ph) ~ .sec > .wrap > .h2 + .lead { margin-top: 12px; } :is(.tl, .ph) ~ .sec .p3-cmp + p { margin-top: 18px; }
+.tl__fig { max-width: 720px; margin: 26px 0 10px; } .tl__fig img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
 /* 사진에 치수 적기 (p3-photo.js) */
 .ph { padding: 8px 0 72px; }
 .ph__pick { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 300px; padding: 40px 24px; border: 1.5px dashed var(--line-2); border-radius: 16px; background: #f8f9fb; text-align: center; transition: border-color .16s, background .16s; }
