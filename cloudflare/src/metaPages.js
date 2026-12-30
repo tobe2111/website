@@ -154,18 +154,32 @@ function trialTable(v) {
       <td data-l="광고비">${M.won(x.cost)}</td><td data-l="${esc(x.word)}">${esc(x.results)}건</td><td data-l="1건 비용">${x.cpr == null ? "-" : M.won(x.cpr)}</td><td data-l="기존 소재 1건">${M.won(x.otherCpr)}</td></tr>`).join("")}</tbody></table></div>
     <p class="ads-small ads-muted">같은 광고세트의 기존 소재와 같은 날끼리 견줬습니다.</p>`;
 }
+// 소재 성적표: 어떤 모양이 잘되는지, 영상은 어디서 손님을 놓치는지 (revate creatives.py)
+const CLIP = { good: "badge-ok", hook: "badge-no", hold: "badge-no", ask: "badge-no" };
+const share = (v) => `${(Number(v || 0) * 100).toFixed(1)}%`;
+export function creativeTable(c) {
+  if (!c || typeof c !== "object") return "";
+  const forms = list(c.formats), clips = list(c.videos), lead = c.kind === "lead";
+  if (!forms.length && !clips.length) return "";
+  const shape = forms.length ? `<table class="ads-table ads-stack"><thead><tr><th class="ads-l">모양</th><th>소재</th><th>광고비</th><th>${lead ? "신청" : "구매"}</th><th>${lead ? "1건 비용" : "광고비당 매출"}</th></tr></thead>
+    <tbody>${forms.map((f) => `<tr><td class="ads-l">${esc(f.name)}${c.best && c.best.name === f.name ? ` <span class="badge badge-ok">잘됨</span>` : ""}</td><td data-l="소재">${esc(f.ads)}개</td><td data-l="광고비">${M.won(f.cost)}</td><td data-l="${lead ? "신청" : "구매"}">${esc(f.results)}건</td><td data-l="${lead ? "1건 비용" : "광고비당 매출"}">${lead ? (f.cpr == null ? "-" : M.won(f.cpr)) : `${Number(f.roas || 0).toFixed(2)}배`}</td></tr>`).join("")}</tbody></table>` : "";
+  const clip = clips.length ? `<table class="ads-table ads-stack"><thead><tr><th class="ads-l">영상</th><th>멈춰 봄</th><th>끝까지 봄</th><th>누름</th></tr></thead>
+    <tbody>${clips.map((x) => `<tr><td class="ads-l">${esc(x.name)}${CLIP[x.state] ? ` <span class="badge ${CLIP[x.state]}">${esc(x.label)}</span>` : ""}<span class="ads-sub2">${esc(x.adset || "")}</span>${x.note ? `<span class="ads-sub2">${esc(x.note)}</span>` : ""}</td><td data-l="멈춰 봄">${share(x.hook)}</td><td data-l="끝까지 봄">${share(x.hold)}</td><td data-l="누름">${share(x.ctr)}</td></tr>`).join("")}</tbody></table>
+    <p class="ads-small ads-muted">멈춰 봄: 광고가 보인 횟수 중 3초 넘게 본 비율. 끝까지 봄: 그중 끝까지(긴 영상은 15초) 본 비율. ${c.peers ? "이 계정의 다른 영상과 견줬습니다." : "견줄 영상이 3개가 안 돼 숫자만 보여 줍니다."}</p>` : "";
+  return `<details class="ads-diag"><summary>소재 성적표: 어떤 소재가 왜 잘되나</summary><div class="table-scroll">${shape}${clip}</div></details>`;
+}
 export function diagnosisBlock(report) {
   const d = report && report.diagnosis;
   if (!d || typeof d !== "object") return "";
   const todo = list(d.todo), good = d.good && d.good.title ? d.good : null;
   const seg = segmentTable("보인 자리", d.place, d.kind, d.placeNote) + segmentTable("본 사람", d.people, d.kind, d.peopleNote);
-  const flow = funnelTable(d.funnel), tests = trialTable(d.trials);
-  if (!todo.length && !good && !seg && !flow && !tests) return "";
+  const flow = funnelTable(d.funnel), tests = trialTable(d.trials), made = creativeTable(d.creative);
+  if (!todo.length && !good && !seg && !flow && !tests && !made) return "";
   return `<h3 class="ads-h3">전문가 진단 <span class="badge badge-muted">할 일 ${todo.length}건</span></h3>
     ${good ? `<p class="ads-small"><b>${esc(good.title)}</b> ${esc(good.why)} ${esc(good.how)}</p>` : ""}
     ${todo.length ? `<ol class="ads-print-next">${todo.map((x) => `<li><b>${esc(x.title)}</b><span class="ads-sub2">${esc(x.why)}</span><span class="ads-sub2">할 일: ${esc(x.how)}</span></li>`).join("")}</ol>`
       : `<p class="ads-small">지금 급하게 고칠 것은 보이지 않습니다.</p>`}
-    ${seg ? `<details class="ads-diag"><summary>어디서 누구에게 팔렸나</summary><div class="table-scroll">${seg}</div><p class="ads-small ads-muted">${SEG_NOTE}</p></details>` : ""}${flow}${tests}`;
+    ${seg ? `<details class="ads-diag"><summary>어디서 누구에게 팔렸나</summary><div class="table-scroll">${seg}</div><p class="ads-small ads-muted">${SEG_NOTE}</p></details>` : ""}${flow}${tests}${made}`;
 }
 // 새 소재 문구: 잘된 소재의 사실만 써서 자동 실행이 일주일에 한 번 쓴 것. 사람이 보고 골라 씀 (자동으로 광고가 되지 않음)
 export function ideasBlock(a, v) {
