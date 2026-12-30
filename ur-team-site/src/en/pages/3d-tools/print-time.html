@@ -66,11 +66,19 @@
       <li>Enter a quantity if you need several. The time shown is for printing them one after another on a single printer.</li>
       <li>If the deadline is tight or you need many, press “Get a free print quote for this result”.</li>
     </ol>
+    <h3 class="tl__h3" id="examples">Example print times by size</h3>
+    <p>A figure-shaped model 10cm tall takes about 2 hours 15 minutes on a standard FDM printer. Shrink it to 5cm and it takes about 40 minutes. Scale it up to 20cm and it takes more than 11 hours.</p>
+    <div class="tl__fmt"><table style="min-width:0;table-layout:fixed">
+      <thead><tr><th scope="col" style="padding:12px 6px 12px 0">Longest side</th><th scope="col" style="padding:12px 6px 12px 0">Figure shape</th><th scope="col" style="padding:12px 6px 12px 0">Hollow box</th><th scope="col" style="padding:12px 6px 12px 0">4mm plate</th></tr></thead>
+      <tbody><tr><th scope="row" style="padding:12px 6px 12px 0">5cm</th><td style="padding:12px 6px 12px 0">40 min</td><td style="padding:12px 6px 12px 0">1 h 5 min</td><td style="padding:12px 6px 12px 0">30 min</td></tr><tr><th scope="row" style="padding:12px 6px 12px 0">10cm</th><td style="padding:12px 6px 12px 0">2 h 15 min</td><td style="padding:12px 6px 12px 0">4 h</td><td style="padding:12px 6px 12px 0">1 h 55 min</td></tr><tr><th scope="row" style="padding:12px 6px 12px 0">15cm</th><td style="padding:12px 6px 12px 0">5 h 45 min</td><td style="padding:12px 6px 12px 0">9 h 10 min</td><td style="padding:12px 6px 12px 0">4 h 10 min</td></tr></tbody>
+    </table></div>
+    <p class="tl__small">Calculated by UrTeam in a full slicer (PrusaSlicer 2.7, December 2026): 0.4mm nozzle, 0.2mm layers, 15% infill, 3 walls, no supports, default speeds. High-speed printers are faster, and shapes that need many supports take longer. Preparation, cooling and support removal are not included.</p>
+    <p style="margin-top:14px">Changing one setting at a time on the 10cm figure, 0.12mm layers took about 1.4 times as long, 30% infill 1.25 times and 50% infill about 1.6 times.</p>
     <h3 class="tl__h3">What changes print time</h3>
     <ul class="tl__notes">
       <li>Model height: FDM and resin both build layer by layer, so taller models take longer. For resin, height decides almost everything.</li>
       <li>Infill and walls: FDM time follows the amount of material melted and laid down. Going from 15% to 30% infill adds quite a lot.</li>
-      <li>Layer height: going from 0.2 to 0.12 mm adds layers and can make a print take more than 1.5 times as long.</li>
+      <li>Layer height: going from 0.2 to 0.12 mm adds layers and makes a print take about 1.5 times as long.</li>
       <li>Supports: shapes that need many supports are closer to the long end of the range.</li>
     </ul>
   </div>

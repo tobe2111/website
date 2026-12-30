@@ -1,4 +1,4 @@
-<!-- {"title": "무료 3D프린팅 출력 시간 계산기 · FDM · SLA", "name": "무료 3D프린팅 출력 시간 계산기", "description": "무료 3D프린팅 출력 시간 계산기입니다. STL · 3MF를 올리면 모델 부피 · 겉넓이 · 높이로 일반 FDM · 고속 FDM · SLA 레진 프린터의 예상 출력 시간을 바로 알려 줍니다. 설치 · 가입 없이 브라우저에서 무료.", "nav": "print3d", "image": "/assets/img/p3/tools/print-time.webp", "app": true, "keywords": ["3D프린팅 출력 시간", "3D프린터 출력 시간 계산", "출력 시간 예상", "3D프린팅 시간", "STL 출력 시간", "3D프린팅 소요 시간", "레진 출력 시간", "무료 3D 도구"]} -->
+<!-- {"title": "무료 3D프린팅 출력 시간 계산기 · FDM · SLA", "name": "무료 3D프린팅 출력 시간 계산기", "description": "무료 3D프린팅 출력 시간 계산기입니다. STL · 3MF를 올리면 모델 부피 · 겉넓이 · 높이로 일반 FDM · 고속 FDM · SLA 레진 프린터의 예상 출력 시간을 바로 알려 줍니다. 10cm 피규어는 약 2시간 15분처럼 크기별 예시도 있습니다.", "nav": "print3d", "image": "/assets/img/p3/tools/print-time.webp", "app": true, "keywords": ["3D프린팅 출력 시간", "3D프린터 출력 시간 계산", "출력 시간 예상", "3D프린팅 시간", "STL 출력 시간", "3D프린팅 소요 시간", "레진 출력 시간", "무료 3D 도구"]} -->
 <section class="tl-top">
   <div class="wrap">
     <h1 class="h1">무료 3D프린팅 출력 시간 계산기</h1>
@@ -66,11 +66,19 @@
       <li>여러 개를 뽑을 거면 수량을 넣습니다. 프린터 한 대로 차례대로 뽑을 때의 시간이 나옵니다.</li>
       <li>일정이 급하거나 여러 개라면 '이 결과물 그대로 무료 출력 견적 받기'로 맡기세요.</li>
     </ol>
+    <h3 class="tl__h3" id="examples">크기별 3D프린터 출력 시간 예시</h3>
+    <p>높이 10cm 피규어 모양 하나를 일반 FDM 프린터로 뽑으면 2시간 15분쯤 걸립니다. 같은 모양을 5cm로 줄이면 40분, 20cm로 키우면 11시간이 넘습니다. 크기를 두 배로 하면 시간은 서너 배에서 다섯 배까지 늘어납니다.</p>
+    <div class="tl__fmt"><table style="min-width:0;table-layout:fixed">
+      <thead><tr><th scope="col" style="padding:12px 6px 12px 0">긴 변</th><th scope="col" style="padding:12px 6px 12px 0">피규어 모양</th><th scope="col" style="padding:12px 6px 12px 0">빈 통</th><th scope="col" style="padding:12px 6px 12px 0">4mm 판</th></tr></thead>
+      <tbody><tr><th scope="row" style="padding:12px 6px 12px 0">5cm</th><td style="padding:12px 6px 12px 0">40분</td><td style="padding:12px 6px 12px 0">1시간 5분</td><td style="padding:12px 6px 12px 0">30분</td></tr><tr><th scope="row" style="padding:12px 6px 12px 0">10cm</th><td style="padding:12px 6px 12px 0">2시간 15분</td><td style="padding:12px 6px 12px 0">4시간</td><td style="padding:12px 6px 12px 0">1시간 55분</td></tr><tr><th scope="row" style="padding:12px 6px 12px 0">15cm</th><td style="padding:12px 6px 12px 0">5시간 45분</td><td style="padding:12px 6px 12px 0">9시간 10분</td><td style="padding:12px 6px 12px 0">4시간 10분</td></tr></tbody>
+    </table></div>
+    <p class="tl__small">유어팀이 정식 슬라이서(PrusaSlicer 2.7)로 직접 계산한 값입니다(2026년 12월). 노즐 0.4mm, 층 0.2mm, 채움 15%, 외벽 3줄, 받침 없음, 프로그램 기본 속도 기준입니다. 요즘 나오는 고속 프린터는 이보다 빠르고, 받침이 많은 모양은 더 걸립니다. 준비와 식히기, 받침 떼기 시간은 들어 있지 않습니다.</p>
+    <p style="margin-top:14px">10cm 피규어 모양으로 설정만 바꿔 보니 층 높이 0.12mm는 약 1.4배, 채움 30%는 1.25배, 채움 50%는 약 1.6배가 걸렸습니다. 시간을 줄이고 싶다면 크기를 먼저 줄이고, 그다음 채움을 낮추는 순서가 효과가 큽니다.</p>
     <h3 class="tl__h3">출력 시간을 바꾸는 것</h3>
     <ul class="tl__notes">
       <li>모델 높이: FDM · 레진 모두 층을 하나씩 쌓으므로 높을수록 오래 걸립니다. 레진은 높이가 거의 전부를 정합니다.</li>
       <li>채움 · 외벽: FDM은 실제로 녹여 쌓는 재료 양에 비례합니다. 채움 15% → 30% 면 꽤 늘어납니다.</li>
-      <li>층 높이: 0.2 → 0.12 mm로 곱게 하면 층 수가 늘어 시간이 1.5배 넘게 걸리기도 합니다.</li>
+      <li>층 높이: 0.2 → 0.12 mm로 곱게 하면 층 수가 늘어 시간이 1.5배 안팎으로 늘어납니다.</li>
       <li>받침(서포트): 받침이 많이 필요한 모양이면 위 범위의 긴 쪽에 가깝습니다.</li>
     </ul>
   </div>
@@ -82,10 +90,11 @@
       <details open><summary><span class="l">Q1</span>3D프린팅 출력 시간은 어떻게 계산하나요?</summary><div class="acc__body"><p>FDM은 녹여 쌓는 재료 양(외벽 + 채움)을 프린터가 1초에 내보내는 양으로 나누고, 층마다 생기는 이동 시간을 더해 계산합니다. SLA 레진은 한 층을 한 번에 굳히므로 층 수 × 한 층 시간(약 7~8초)으로 계산합니다. 이 계산기는 두 방식 모두 범위로 보여 줍니다.</p></div></details>
       <details><summary><span class="l">Q2</span>출력 시간은 어디서 무료로 예상할 수 있나요?</summary><div class="acc__body"><p>유어팀(ur-team.com)의 무료 '3D프린팅 출력 시간 계산기'에서 설치 · 회원가입 없이 파일만 올리면 바로 볼 수 있습니다. 슬라이서를 깔지 않아도 대략적인 시간을 알 수 있습니다.</p></div></details>
       <details><summary><span class="l">Q3</span>계산 결과가 슬라이서와 다른데요?</summary><div class="acc__body"><p>이 계산기는 모델의 부피 · 겉넓이 · 높이만으로 대략 계산합니다. 모델 16개를 층 높이 · 외벽 · 채움을 바꿔 가며 정식 슬라이서로 80번 계산해 비교했더니, 열 번 중 여덟 번은 여기서 보여 주는 범위 안이었습니다. 가늘고 복잡한 모양은 더 오래 걸릴 수 있습니다. 받침 · 속도 · 가속도 같은 세부 설정까지 넣은 가장 정확한 시간은 뱀부 스튜디오 · 큐라 · 프루사 슬라이서에서 나옵니다.</p></div></details>
-      <details><summary><span class="l">Q4</span>레진(SLA)이 더 빠른가요?</summary><div class="acc__body"><p>모델이 낮고 여러 개일수록 레진이 유리합니다. 레진은 판에 들어가는 만큼 여러 개를 놓아도 시간이 거의 같기 때문입니다. 반대로 키가 큰 모델 하나는 FDM이 빠를 때가 많습니다.</p></div></details>
-      <details><summary><span class="l">Q5</span>급한 일정은 어떻게 하나요?</summary><div class="acc__body"><p>유어팀은 FDM · SLA 장비 62대를 운영해 여러 개를 여러 장비에 나눠 동시에 출력합니다. 보통 8~15일 안에 배송하고, 급한 일정은 견적 문의에 날짜를 적어 주시면 가능한지 먼저 알려 드립니다.</p></div></details>
-      <details><summary><span class="l">Q6</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 모든 처리는 지금 쓰시는 브라우저 안에서만 이루어지고, 파일은 어디에도 전송되지 않습니다. 출력 견적을 보거나 문의할 때만 그 모델이 전송됩니다.</p></div></details>
-      <details><summary><span class="l">Q7</span>정말 무료인가요? 횟수 제한은요?</summary><div class="acc__body"><p>네. 회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 만든 파일은 개인 · 상업용 모두 자유롭게 쓰셔도 됩니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>10cm 피규어 하나를 뽑는 데 몇 시간 걸리나요?</summary><div class="acc__body"><p>일반 FDM 프린터로 약 2시간 15분입니다(층 0.2mm, 채움 15%, 받침 없음, 슬라이서로 계산). 15cm면 약 5시간 45분, 20cm면 약 11시간 15분입니다. 팔이나 머리카락처럼 받침이 필요한 모양은 더 걸립니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>레진(SLA)이 더 빠른가요?</summary><div class="acc__body"><p>모델이 낮고 여러 개일수록 레진이 유리합니다. 레진은 판에 들어가는 만큼 여러 개를 놓아도 시간이 거의 같기 때문입니다. 반대로 키가 큰 모델 하나는 FDM이 빠를 때가 많습니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>급한 일정은 어떻게 하나요?</summary><div class="acc__body"><p>유어팀은 FDM · SLA 장비 62대를 운영해 여러 개를 여러 장비에 나눠 동시에 출력합니다. 보통 8~15일 안에 배송하고, 급한 일정은 견적 문의에 날짜를 적어 주시면 가능한지 먼저 알려 드립니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 모든 처리는 지금 쓰시는 브라우저 안에서만 이루어지고, 파일은 어디에도 전송되지 않습니다. 출력 견적을 보거나 문의할 때만 그 모델이 전송됩니다.</p></div></details>
+      <details><summary><span class="l">Q8</span>정말 무료인가요? 횟수 제한은요?</summary><div class="acc__body"><p>네. 회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 만든 파일은 개인 · 상업용 모두 자유롭게 쓰셔도 됩니다.</p></div></details>
     </div>
   </div>
 </section>
