@@ -12,7 +12,7 @@
       if (el && !el.value && value) el.value = String(value).slice(0, 200);
     };
     var q = new URLSearchParams(location.search);
-    var names = ["utm_source", "utm_medium", "utm_campaign", "utm_content"], got = {}, any = false;
+    var names = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "ad_id"], got = {}, any = false;
     names.forEach(function (k) { got[k] = q.get(k) || ""; if (got[k]) any = true; });
     // ③ 매장 목록을 보고 돌아오거나 연락처를 잘못 넣어 화면이 다시 뜨면 주소에서 광고 값이 사라진다.
     //    이 탭에서만 기억해 두었다가 채운다. 새 광고 주소로 오면 통째로 바꾼다(두 광고의 값이 섞이지 않게).

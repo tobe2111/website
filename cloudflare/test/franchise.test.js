@@ -323,8 +323,11 @@ test("메타 픽셀: 손님의 랜딩에만 붙고, 새로 접수된 신청에�
 test("광고별 신청과 계약: 소재까지 나누고, 연락 전 신청은 계약률에서 빼고, 표본이 얇으면 판단하지 않음", async () => {
   const env = makeEnv(), a = await seed(env);
   assert.match(await (await get(env, jar(), "/t/dapong?utm_source=ig&utm_content=%EC%86%8C%EC%9E%ACA")).text(), /name="utm_content" value="소재A"/);
-  await post(env, jar(), "/t/dapong/lead", { ...applyForm, utm_source: "ig", utm_campaign: "봄", utm_content: "직접신청" }, "/t/dapong");
+  await post(env, jar(), "/t/dapong/lead", { ...applyForm, utm_source: "ig", utm_campaign: "봄", utm_content: "직접신청", ad_id: "120200000000001" }, "/t/dapong");
   assert.equal((await D.listLeads(env.DB, a.id))[0].utm_content, "직접신청");
+  assert.equal((await D.listLeads(env.DB, a.id))[0].utm_ad_id, "120200000000001");
+  assert.match(await (await get(env, jar(), "/t/dapong?ad_id=120200000000001")).text(), /name="ad_id" value="120200000000001"/);
+  assert.match(await (await get(env, jar(), "/t/dapong?ad_id=%7B%7Bad.id%7D%7D")).text(), /name="ad_id" value=""/, "숫자가 아니면 버림");
   const add = async (ad, status, n) => { for (let i = 0; i < n; i++) { const l = await D.createLead(env.DB, { associationId: a.id, name: "가", utmSource: "ig", utmCampaign: "봄", utmContent: ad }); await D.setLeadStatus(env.DB, l.id, a.id, status); } };
   await add("싼광고<b>", "drop", 21); await add("싼광고<b>", "new", 9);
   await add("좋은광고", "contract", 5); await add("좋은광고", "visit", 5); await add("좋은광고", "contacted", 10);
