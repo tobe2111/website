@@ -350,7 +350,7 @@ export async function superGads(ctx) {
       <p class="panel-hint">아래 <b>연결 확인</b>을 누르면 어디가 막혔는지 바로 볼 수 있습니다.</p></section>` : "";
   const prep = [
     [!missing.length, "구글 열쇠 넣기", `<a href="/super#s-keys">키와 연결</a>에 ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")} 를 넣습니다. 받는 법은 revate 저장소 <code>googleads/README.md</code>.`],
-    [!!G.digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID), "관리자 계정 번호 넣기", "열쇠 칸에 <code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>(관리자 계정 10자리)를 넣으면 연결된 광고주를 골라 추가할 수 있습니다."],
+    [!!G.digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID), "관리자 계정 번호 넣기", "키와 연결에 <code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>(관리자 계정 10자리)를 넣으면 연결된 광고주를 골라 추가할 수 있습니다."],
     [accounts.length > 0, "광고 계정 추가", "아래 목록에서 고르거나 '구글 계정 추가'에 고객 ID 를 넣습니다. 마진율은 나중에 넣어도 됩니다."],
     [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동으로 돌고, 바로 보려면 아래 <b>지금 분석</b>을 누릅니다."],
   ];

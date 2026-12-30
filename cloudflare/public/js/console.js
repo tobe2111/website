@@ -5,6 +5,10 @@
   var opener = document.querySelector("[data-find]");
   var nav = document.querySelector(".console-side nav");
 
+  // 휴대폰에서는 위쪽 메뉴가 옆으로 넘어간다. 지금 화면의 칸이 가려져 있으면 보이게 옮긴다.
+  var more = document.querySelector(".nx-more"), here = more && more.querySelector("a.on");
+  if (here && more.scrollWidth > more.clientWidth) more.scrollLeft = here.offsetLeft - (more.clientWidth - here.offsetWidth) / 2;
+
   // ---------- 빠른 찾기 ----------
   var box = null, items = null, at = 0, last = null;
   function base() {

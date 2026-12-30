@@ -89,7 +89,7 @@ const HINTS = {
   DEVELOPER_TOKEN_NOT_APPROVED: "구글 클라우드 프로젝트가 아직 '테스트' 단계입니다. 클라우드 콘솔 → Google Ads API 개요에서 'Explorer' 접근을 신청해 주세요.",
   USER_PERMISSION_DENIED: "로그인한 구글 계정에 이 광고 계정 권한이 없습니다. 관리자 계정 번호(GOOGLE_ADS_LOGIN_CUSTOMER_ID)를 확인해 주세요.",
   CUSTOMER_NOT_ENABLED: "이 광고 계정은 사용 중지 상태입니다.",
-  invalid_grant: "구글 갱신 토큰이 만료되었습니다. OAuth 동의 화면이 '테스트' 상태면 7일마다 만료됩니다. 토큰을 다시 받아 열쇠 칸에 넣어 주세요.",
+  invalid_grant: "구글 갱신 토큰이 만료되었습니다. OAuth 동의 화면이 '테스트' 상태면 7일마다 만료됩니다. 토큰을 다시 받아 키와 연결에 넣어 주세요.",
   invalid_client: "구글 OAuth 클라이언트 ID 또는 보안 비밀이 틀렸습니다.",
   RESOURCE_EXHAUSTED: "구글 API 호출 한도를 넘었습니다. 잠시 뒤 다시 해 주세요.",
   DUPLICATE_RESOURCE: "같은 제외 키워드가 이미 있습니다.",
@@ -822,7 +822,7 @@ export async function checkConnection(env, db, opts = {}) {
   }
   const login = digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
   if (!login) {
-    steps.push({ ok: false, text: "관리자 계정 번호가 없습니다. 열쇠 칸에 넣으면 연결된 광고주 목록을 여기서 고를 수 있습니다." });
+    steps.push({ ok: false, text: "관리자 계정 번호가 없습니다. 키와 연결에 넣으면 연결된 광고주 목록을 여기서 고를 수 있습니다." });
     return { ok: false, steps, children };
   }
   try {

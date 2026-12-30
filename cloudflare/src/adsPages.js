@@ -28,7 +28,7 @@ import { back } from "./http.js";
 import { cap, EMAIL_RE, maskEmail } from "./util.js";
 
 // 머리글: 파란 기본 마크 대신 유어팀 글자 로고 + '광고 리포트'
-const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false, logo: "/img/urteam-logo.png", logoLabel: "광고 리포트",
+export const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false, logo: "/img/urteam-logo.png", logoLabel: "광고 리포트",
   og: "/img/ads-og.png" };      // 카톡 미리보기 그림 (고객 이름 · 숫자는 넣지 않음: 단체방에 올라가도 새지 않게)
 const OG_REPORT = "매일 아침 새로 바뀌는 우리 가게 광고 리포트입니다. 로그인 없이 바로 열립니다.";
 const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
@@ -953,12 +953,12 @@ export function svgDaily(rows, eff) {
   const every = Math.max(1, Math.ceil(rows.length / 10));
   rows.forEach((r, i) => {
     const y0 = y(0), y1 = y(r.cost), bw = Math.max(2, band * 0.6);
-    out.push(`<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" fill="#cbd5e1"/>`);
-    if (i % every === 0 || i === rows.length - 1) out.push(`<text${i !== rows.length - 1 && (i / every) % 2 ? ' class="ads-svg-extra"' : ""} x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}">${esc(String(r.date).slice(5))}</text>`);
+    out.push(`<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" fill="#9db8ea"/>`);
+    if ((i % every === 0 && rows.length - 1 - i >= every * 0.8) || i === rows.length - 1) out.push(`<text${i !== rows.length - 1 && (i / every) % 2 ? ' class="ads-svg-extra"' : ""} x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}">${esc(String(r.date).slice(5).split("-").map(Number).join("/"))}</text>`);
   });
   if (!eff) out.push(`<polyline fill="none" stroke="#059669" stroke-width="2" points="${rows.map((r, i) => `${x(i).toFixed(1)},${y(r.profit).toFixed(1)}`).join(" ")}"/>`);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="일별 광고비${eff ? "" : " · 실제 이익"}" class="ads-print-svg">${out.join("")}</svg>
-    <ul class="ads-legend"><li><i style="background:#cbd5e1"></i>광고비</li>${eff ? "" : '<li><i style="background:#059669"></i>실제 이익</li>'}</ul>`;
+    <ul class="ads-legend"><li><i style="background:#9db8ea"></i>광고비</li>${eff ? "" : '<li><i style="background:#059669"></i>실제 이익</li>'}</ul>`;
 }
 const num0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 // neutral: 광고비처럼 늘고 줄어드는 게 좋고 나쁨이 아닌 숫자는 색 없이 (광고비 ▼ 가 빨간 '나쁨'으로 보이지 않게)
@@ -1466,7 +1466,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <ul class="ads-todo">${halted.map((c) => {
       const al = (urgent.get(c.customer_id) || {}).stopped || null, days = wins.get(c.customer_id).stopped;
       return `<li><span class="ads-todo-k">${days}일째</span><div><b>${esc(c.name)}</b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)}${al && CAUSE[al.cause] ? ` · ${CAUSE[al.cause]}` : ""}</span>${sentLine(sent[nk(c)], nk(c), "광고 멈춤")}</div>
-      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${sentAttrs(nk(c), "광고 멈춤", csrf)} data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">안내 문구 복사</button>${restForm(`n${c.customer_id}`, c.name, "일부러 쉬는 중", csrf, { to: "ads" })}</li>`;
+      <div class="ads-todo-acts"><button type="button" class="btn btn-ghost btn-xs" ${sentAttrs(nk(c), "광고 멈춤", csrf)} data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">안내 문구 복사</button>${restForm(`n${c.customer_id}`, c.name, "일부러 쉬는 중", csrf, { to: "ads" })}</div></li>`;
     }).join("")}</ul></section>` : "";
   const restLine = rested.size ? `<p class="ads-small ads-muted">쉬는 중으로 표시해 알림을 뺀 고객 ${rested.size}곳: ${clients.filter((c) => rested.has(String(c.customer_id))).map((c) => esc(c.name)).join(", ")} · <a href="/super/channels#rest">표시 풀기</a></p>` : "";
   const backLine = backOn.length ? `<p class="flash flash-ok" id="ads-back">오늘 광고가 다시 나가기 시작했습니다: ${backOn.map((b) => `<b>${esc((clients.find((c) => String(c.customer_id) === b.id) || {}).name || b.id)}</b> (${b.days}일 만에, ${esc(stamp(b.at))} 확인)`).join(", ")}</p>` : "";
@@ -1568,6 +1568,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
     [!!lastRun, "첫 자동 실행", "매일 아침 8시에 저절로 돕니다. 기다리지 않으려면 아래 '지금 실행'을 누릅니다."],
   ];
   const setupList = prepList(setup);
+  // 마지막 연결 점검: 매일 자동 실행 줄만 지금 상태로 바꿔 보여 줌. 7일이 지난 결과는 접어 둠
+  const connRows = conn && Array.isArray(conn.rows) ? conn.rows.map((r) => (r && r.label === A.DAILY_RUN_LABEL ? A.dailyRunRow(lastRun) : r)).filter(Boolean) : null;
+  const connBad = connRows ? connRows.filter((r) => r.s !== "ok").length : 0, connOld = !!connRows && Date.now() - Date.parse(conn.at) > 7 * 86400000;
   const keyPanel = `<section class="panel" id="sync">
     <h2 class="panel-title">자동 실행 ${prepBadge(setup)}</h2>
     <p class="panel-hint">매일 아침 GitHub 자동 실행이 고객 목록과 리포트를 이 사이트에 올립니다.${hasKey ? ` 키 발급 ${esc(stamp(keyAt))}` : ""}${lastRun ? ` · 마지막 실행 <b>${esc(stamp(lastRun))}</b>` : ""}</p>
@@ -1599,8 +1602,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <form method="post" action="/super/ads/connection-check" class="inline-form">
       <button class="btn btn-ghost btn-sm">연결 점검</button>
       <span class="ads-small ads-muted">키와 자동 실행이 되는지 읽기만 해서 확인</span></form>
-    ${conn && Array.isArray(conn.rows) ? `<div class="table-scroll"><table class="ads-table ads-connrows"><caption class="ads-small ads-muted">마지막 점검 ${esc(stamp(conn.at))}${Date.now() - Date.parse(conn.at) > 7 * 86400000 ? ", 오래된 결과라 지금과 다를 수 있어요. '연결 점검'을 누르면 새로 봐요" : ""}</caption>
-      <tbody>${conn.rows.map((r) => (r && r.label === A.DAILY_RUN_LABEL ? A.dailyRunRow(lastRun) : r)).map((r) => `<tr><td>${r.s === "ok" ? "✅" : r.s === "warn" ? "⚠️" : "❌"}</td><td>${esc(r.label)}</td><td class="ads-l">${esc(r.msg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${connRows ? `<details class="ads-conn"${connBad && !connOld ? " open" : ""}><summary><b>마지막 연결 점검</b> <span class="badge ${connBad ? "badge-wait" : "badge-ok"}">${connBad ? `볼 것 ${connBad}개` : "모두 정상"}</span>
+        <span class="ads-small ads-muted">${esc(stamp(conn.at))} · ${connRows.length}개 확인${connOld ? ", 오래된 결과라 지금과 다를 수 있어요. '연결 점검'을 누르면 새로 봐요" : ""}</span></summary>
+      <ul class="ads-connrows">${connRows.map((r) => `<li><span aria-hidden="true">${r.s === "ok" ? "✅" : r.s === "warn" ? "⚠️" : "❌"}</span><b>${esc(r.label)}</b><span>${esc(r.msg)}</span></li>`).join("")}</ul></details>` : ""}
   </section>`;
 
   const row = (c) => {
@@ -1634,14 +1638,6 @@ export async function superAds(ctx, { issued = "" } = {}) {
         return `<div class="ads-small ads-ready${next ? "" : " is-done"}" title="${esc(all)}"><span class="badge ${next ? "badge-muted" : "badge-ok"}">준비 ${r.done}/${r.total}</span>
           <span class="ads-ready-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
           <span class="ads-ready-txt">${next ? `다음 할 일: <b>${esc(next.label)}</b> <span class="ads-muted">${esc(next.how || "")}</span>` : '<span class="ads-muted">모두 준비됨</span>'}</span></div>`; })()}
-      ${(() => { const reg = A.regulatedOf(c); const v = Number(c.regulated ?? -1);
-        return `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/regulated" class="inline-form ads-small ads-reg" title="심의 업종이면 AI 가 새 광고 문구 · 새 키워드를 자동 등록하지 않습니다 (입찰가 · 끄기 · 제외 키워드는 계속)">
-          <span class="ads-reg-k">심의 업종</span>${reg ? `<span class="badge badge-wait">${esc(reg)}</span>` : '<span class="ads-muted">심의 업종 아님</span>'}
-          <select name="v" aria-label="심의 업종"><option value="-1"${v === -1 ? " selected" : ""}>자동 판단</option><option value="1"${v === 1 ? " selected" : ""}>심의 업종</option><option value="0"${v === 0 ? " selected" : ""}>아님</option></select>
-          <button class="btn btn-ghost btn-xs">바꾸기</button></form>`; })()}
-      ${scores.get(c.customer_id) ? `<div class="ads-small"><b>${esc(A.scorecardLine(scores.get(c.customer_id)))}</b></div>` : ""}
-      ${!c.autopilot && shadow.by.get(c.customer_id) ? `<div class="ads-small ads-muted">${esc(A.shadowLine(shadow.by.get(c.customer_id)))}</div>` : ""}
-      ${rk.some((r) => r.why) ? `<div class="ads-risks">${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.label)}: ${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
       <div class="ads-client-quick">
         <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">대시보드 열기 · 적용 ↗</a>
         <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">고객 링크 복사</button>
@@ -1650,6 +1646,14 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div>
       <details class="ads-client-more" data-client-more>
         <summary>설정 열기 <span class="ads-muted ads-small">메일 · 마진 · 발송 · 자동 운영 · 쿠팡</span></summary>
+      ${(() => { const reg = A.regulatedOf(c); const v = Number(c.regulated ?? -1);
+        return `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/regulated" class="inline-form ads-small ads-reg" title="심의 업종이면 AI 가 새 광고 문구 · 새 키워드를 자동 등록하지 않습니다 (입찰가 · 끄기 · 제외 키워드는 계속)">
+          <span class="ads-reg-k">심의 업종</span>${reg ? `<span class="badge badge-wait">${esc(reg)}</span>` : '<span class="ads-muted">심의 업종 아님</span>'}
+          <select name="v" aria-label="심의 업종"><option value="-1"${v === -1 ? " selected" : ""}>자동 판단</option><option value="1"${v === 1 ? " selected" : ""}>심의 업종</option><option value="0"${v === 0 ? " selected" : ""}>아님</option></select>
+          <button class="btn btn-ghost btn-xs">바꾸기</button></form>`; })()}
+      ${scores.get(c.customer_id) ? `<div class="ads-small"><b>${esc(A.scorecardLine(scores.get(c.customer_id)))}</b></div>` : ""}
+      ${!c.autopilot && shadow.by.get(c.customer_id) ? `<div class="ads-small ads-muted">${esc(A.shadowLine(shadow.by.get(c.customer_id)))}</div>` : ""}
+      ${rk.some((r) => r.why) ? `<div class="ads-risks">${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.label)}: ${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
       ${exps.get(c.customer_id) ? `<div class="ads-small ads-tuning">${esc(A.experimentLine(exps.get(c.customer_id)))}
         <form method="post" action="/super/ads/client/${esc(c.customer_id)}/experiment/reset" class="inline-form" data-confirm="실험을 처음부터 다시 시작할까요? 지금까지의 비교는 사라집니다."><button class="btn btn-ghost btn-xs">실험 다시 시작</button></form></div>` : ""}
       ${backtestBlock(c)}

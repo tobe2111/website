@@ -4271,7 +4271,7 @@ export async function connectionCheck(env, db, opts = {}) {
     const r = await naverCall(env, agencyId, "GET", "/customer-links", { query: "type=MYCLIENTS", fetchImpl: f });
     if (r.ok) add("ok", "대행사 네이버 키", `됩니다, 관리 중인 광고주 ${Array.isArray(r.data) ? r.data.length : 0}곳`);
     else add("fail", "대행사 네이버 키", hint(r.status));
-  } else if (naverAdsReady(env)) add("warn", "대행사 네이버 키", "키는 있는데 고객번호(CUSTOMER_ID)가 비어 있습니다, 열쇠 칸에 함께 넣어 주세요");
+  } else if (naverAdsReady(env)) add("warn", "대행사 네이버 키", "키는 있는데 고객번호(CUSTOMER_ID)가 비어 있습니다, 키와 연결에 함께 넣어 주세요");
   else if (!clients.some((c) => c.naver_creds)) add("fail", "네이버 키", "아직 없습니다, 키와 연결(대행사 키) 또는 고객 설정의 '네이버 API 키' 칸에 넣어 주세요");
   else add("ok", "대행사 네이버 키", "없음, 고객별 키만 씁니다 (괜찮습니다)");
   if (!onCount) add("warn", "AI 관리 켜진 고객", "없습니다, 고객 카드의 'AI 관리 켜기'를 눌러야 매일 아침 8시에 분석 · 관리합니다");
@@ -4293,7 +4293,7 @@ export async function connectionCheck(env, db, opts = {}) {
     let kick = {};
     try { kick = JSON.parse((await D.getSetting(db, "ads_kick_state")) || "{}") || {}; } catch {}
     if (!String(keys.GITHUB_ACTIONS_TOKEN || "").trim())
-      add("warn", "자동 실행 시작", "GitHub 예약에만 맡기는 중, 늦거나 빠질 수 있습니다. 운영사 콘솔 열쇠 칸에 'GitHub 실행 시작용 키'를 넣으면 이 사이트가 제때 시작합니다");
+      add("warn", "자동 실행 시작", "GitHub 예약에만 맡기는 중, 늦거나 빠질 수 있습니다. 키와 연결에 'GitHub 실행 시작용 키'를 넣으면 이 사이트가 제때 시작합니다");
     else if (kick.lastError && (!kick.lastOk || kick.lastError.at > kick.lastOk.at))
       add("fail", "자동 실행 시작", `GitHub 가 거절했습니다 (${Number(kick.lastError.status) || "연결 실패"}), 키의 저장소가 tobe2111/revate 이고 권한이 Actions: Read and write 인지, 만료되지 않았는지 확인해 주세요`);
     else add("ok", "자동 실행 시작", kick.lastOk ? `이 사이트가 직접 시작합니다, 마지막 ${String(kick.lastOk.at).slice(5, 16).replace("T", " ")} (UTC)` : "키 있음, 다음 5분 안에 확인합니다");

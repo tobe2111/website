@@ -8300,7 +8300,7 @@ export async function superBillingList(db, env) {
   return `<section class="panel" id="p-subs"><h2 class="panel-title">월 구독 (카드 자동결제)
       <span class="badge ${keys.ready ? (keys.test ? "badge-wait" : "badge-ok") : "badge-no"}">${keys.ready ? (keys.test ? "테스트 모드" : "실결제") : "토스 열쇠 없음"}</span></h2>
     <p class="panel-hint">이번 달 결제 <b>${won(rev.sum)}</b> (${rev.n}건) · 매달 들어올 금액 <b>${won(mrr)}</b>.
-      ${keys.ready ? "" : "<b>토스 열쇠가 없어 카드 등록·결제가 꺼져 있습니다.</b> 설정·보안 탭의 열쇠 칸에 붙여넣으세요."}</p>
+      ${keys.ready ? "" : "<b>토스 열쇠가 없어 카드 등록·결제가 꺼져 있습니다.</b> <a href=\"/super#s-keys\">키와 연결</a>에 붙여넣으세요."}</p>
     ${subs.length ? `<div class="table-scroll"><table class="admin-table"><thead><tr><th>고객사</th><th>상태</th><th>월 이용료</th><th>다음 결제</th><th>카드</th></tr></thead><tbody>
       ${subs.map((s) => { const [l, b] = B.SUB_STATUS[s.status] || [s.status, "badge-muted"]; return `<tr>
         <td><a href="/super/org/${s.association_id}#p-billing">${esc(s.assoc_name)}</a></td>

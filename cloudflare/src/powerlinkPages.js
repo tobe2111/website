@@ -101,7 +101,7 @@ export async function superPowerlink(ctx) {
 
   const today = P.kstToday();
   // 칸이 7개라 휴대폰에서는 글자가 세로로 쪼개진다, 최소 너비를 주고 옆으로 밀어 보게 한다(app.css 는 건드리지 않음)
-  const table = rows.length ? `<div class="table-scroll"><table class="admin-table" style="min-width:960px"><thead><tr>
+  const table = rows.length ? `<div class="table-scroll nx-tall" tabindex="0" role="region" aria-label="광고주 목록"><table class="admin-table" style="min-width:960px"><thead><tr>
       <th>업체</th><th>사업자 정보 (홈페이지 하단)</th><th>광고 제목 · 문구</th><th>노출 키워드(순위)</th><th>광고 기간</th><th>처음 본 날</th><th>본 날 수</th></tr></thead><tbody>${rows.map((r) => `<tr>
       <td>${r.first_seen === today ? `<span class="badge badge-ok">신규</span> ` : ""}<b>${esc(r.name)}</b>
         ${String(r.ad_types || P.AD_TYPE.pl).split(",").map((t) => ` <span class="badge ${t === P.AD_TYPE.shop ? "badge-wait" : "badge-info"}">${esc(t)}</span>`).join("")}<br />
@@ -123,10 +123,10 @@ export async function superPowerlink(ctx) {
     <div class="console-grid">${adsSide("powerlink")}<div class="console-main">
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     <div class="kpi-sec"><div class="kpi-grid">
-      <div class="kpi"><span class="kpi-k">지금까지 모은 광고주</span><b class="kpi-v">${n.total}</b><span class="kpi-u">곳</span></div>
-      <div class="kpi"><span class="kpi-k">오늘 광고 중</span><b class="kpi-v">${n.today}</b><span class="kpi-u">곳</span></div>
-      <div class="kpi"><span class="kpi-k">오늘 처음 본 곳</span><b class="kpi-v">${n.fresh}</b><span class="kpi-u">곳</span></div>
-      <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${kws.length}</b><span class="kpi-u">개</span></div>
+      <div class="kpi"><span class="kpi-k">지금까지 모은 광고주</span><b class="kpi-v">${Number(n.total || 0).toLocaleString("ko-KR")}</b><span class="kpi-u">곳</span></div>
+      <div class="kpi"><span class="kpi-k">오늘 광고 중</span><b class="kpi-v">${Number(n.today || 0).toLocaleString("ko-KR")}</b><span class="kpi-u">곳</span></div>
+      <div class="kpi"><span class="kpi-k">오늘 처음 본 곳</span><b class="kpi-v">${Number(n.fresh || 0).toLocaleString("ko-KR")}</b><span class="kpi-u">곳</span></div>
+      <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${Number(kws.length || 0).toLocaleString("ko-KR")}</b><span class="kpi-u">개</span></div>
     </div></div>
     ${pHealth}
     ${kwPanel}

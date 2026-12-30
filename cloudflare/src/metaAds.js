@@ -162,7 +162,7 @@ export class MetaError extends Error {
 }
 export function hintOf(e) {
   const c = Number(e && e.code);
-  if (c === 190) return `메타 토큰이 만료됐거나 잘못됐습니다. 열쇠 칸의 메타 토큰을 새로 넣어 주세요.${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
+  if (c === 190) return `메타 토큰이 만료됐거나 잘못됐습니다. 키와 연결에서 메타 토큰을 새로 넣어 주세요.${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
   if (c === 200 || c === 10 || c === 294) return `이 토큰에 이 일을 할 권한이 없습니다.${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 200)}${e.subcode ? `, 코드 ${Number(e.subcode)}` : ""})` : ""}`;
   if (c === 100) return `메타에서 이 캠페인 · 광고세트 · 소재를 찾지 못했습니다 (지워졌을 수 있음).${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
   if (c === 17 || c === 4 || c === 613 || c === 80004) return "메타 요청 한도에 걸렸습니다. 잠시 뒤 다시 눌러 주세요.";

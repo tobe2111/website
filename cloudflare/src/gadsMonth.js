@@ -4,7 +4,7 @@ import { esc, kstStamp } from "./util.js";
 import { layout, assetUrl } from "./render.js";
 import { html, back } from "./http.js";
 import * as G from "./googleAds.js";
-import { svgDaily, delta, profitDelta, settleLine, REPORT_CSS } from "./adsPages.js";
+import { svgDaily, delta, profitDelta, settleLine, REPORT_CSS, PRODUCT } from "./adsPages.js";
 
 const HERE = "/super/gads";
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -20,7 +20,7 @@ export async function superGadsMonth(ctx) {
   if (!m) return back(`${HERE}#g-${G.digits(a.customer_id)}`, "그 달 보고서가 아직 없습니다.", true);
   const acts = await G.monthActions(ctx.db, a.customer_id, ym);
   const name = a.name || G.dashed(a.customer_id), title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 구글 광고 결산`;
-  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true,
+  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, product: PRODUCT, noIndex: true,
     head: REPORT_CSS(), scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, { "cache-control": "no-store" });
 }
 
