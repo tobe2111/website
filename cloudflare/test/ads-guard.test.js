@@ -1321,6 +1321,28 @@ test("자동 브레이크: 자동 운영이 바꾼 뒤 실제 광고비가 3일 
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
 
+test("돈 새는 키워드: 평소 하루치는 광고가 나간 날로만 나눔, 갓 넣은 시험 키워드는 등록한 날부터 (12-30)", async () => {
+  const day = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+  await A.syncClients(env.DB, [{ id: "5202", name: "멈춤" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5202'");
+  const c = await A.getClient(env.DB, "5202");
+  const kw = (id, cost) => ({ id, name: id, verdict: "유지", cost, clk: 50, bid: 1000 });
+  const rep = { generatedAt: new Date().toISOString(), mode: "efficiency", alerts: [], settings: { step: 0.2 }, period: { days: 28, since: day(28), until: day(1) },
+    totals: { cost: 200000 }, items: [kw("nkw-h1", 112000), kw("nkw-h2", 40000)] };
+  await A.saveReport(env.DB, "5202", rep, JSON.stringify(rep));
+  // 앞 12일은 통째로 멈춤, 그 뒤 이틀은 하루씩 쉼 → 나간 날 14일, 평소 하루 8,000원 (28일로 나누면 4,000원)
+  for (let n = 1; n <= 28; n++) await D.run(env.DB, "INSERT OR REPLACE INTO ads_history (customer_id, date, cost, profit) VALUES ('5202',?,?,0)", day(n), n > 16 || n === 5 || n === 9 ? 0 : 10000);
+  // nkw-h2 는 4일 전에 등록한 시험 키워드: 하루 약 10,000원 (28일로 나누면 1,400원)
+  await D.run(env.DB, "INSERT INTO ads_actions (customer_id, platform, item_id, item_name, op, done_at, by_who, applied, undone_at, before_json, apply_json) VALUES ('5202','naver','pos:g|h2','h2','add_keyword',?, 'auto',1,'','{}',?)",
+    new Date(Date.now() - 4 * 86400000).toISOString(), JSON.stringify({ objId: "nkw-h2", estDaily: 3000 }));
+  assert.equal(A.runawayWatchItems(c, await A.getReport(env.DB, "5202")).find((x) => x.id === "nkw-h1").avg, 8000);
+  const store = Object.fromEntries(["nkw-h1", "nkw-h2"].map((id) => [id, { nccKeywordId: id, bidAmt: 1000, useGroupBidAmt: false }])), fx = { fetchImpl: naverMock(store).fn };
+  const go = async (a, b) => (await A.runawayRun(envKeys, env.DB, c, [{ id: "nkw-h1", today: a, conv: 0 }, { id: "nkw-h2", today: b, conv: 0 }], day(0), fx)).done.length;
+  assert.equal(await go(20000, 20000), 0);        // 평소의 2배 남짓: 그대로 (예전엔 둘 다 낮춤)
+  assert.equal(await go(25000, 45000), 2);        // 3배 넘으면 전처럼 낮춤
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='5202'").run();
+});
+
 test("돈 새는 키워드: 오늘 평소 하루치 3배 넘게 쓰고 전환 0이면 그날만 20% 낮추고, 다음 날 아침 원래대로", async () => {
   await A.syncClients(env.DB, [{ id: "5201", name: "급증" }]);
   await D.run(env.DB, "UPDATE ads_clients SET enabled=0, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5201'");

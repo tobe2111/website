@@ -296,7 +296,7 @@ test("리포트를 묶어 읽어도 하나씩 읽은 것과 같고, 고객이 �
   await add(1, 5); const [n1, r1] = await count(); assert.equal(r1, 4, "깨진 리포트는 빠지고 나머지는 보임");
   await add(6, 30); const [n2, r2] = await count(); assert.equal(r2, 29); assert.ok(n2 - n1 <= 5, `${n1} → ${n2}`);
   const all = await A.getReports(e.DB, ["1", "7", "3", "없음"]); assert.deepEqual([...all.keys()].sort(), ["1", "7"]);
-  const { halted, ...one } = await A.getReport(e.DB, "7"); assert.deepEqual(all.get("7"), one); assert.deepEqual(halted, []);
+  const { halted, zeroDays, ...one } = await A.getReport(e.DB, "7"); assert.deepEqual(all.get("7"), one); assert.deepEqual([halted, zeroDays], [[], []]);
   assert.equal((await A.getReports(e.DB, [])).size, 0);
 });
 
