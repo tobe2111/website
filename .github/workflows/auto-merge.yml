@@ -10,6 +10,8 @@
 #   · `no-auto-merge` 라벨이 없다 — 사람이 멈춰 두고 싶을 때 붙인다
 #   · 기본 갈래로 가는 PR 이다
 #   · PR 의 최신 커밋에서 `npm run test:fast`(배포 직전 검사와 같은 것)가 통과한다
+#   · 5주 뒤 날짜로 돌려도 시험이 통과한다: 날짜가 박힌 시험이 들어오면 며칠 뒤 모든 배포가 막힌다(12-31 에 1월 3일부터 막힐 것을 찾음).
+#     이 PR 이 심은 것만 막고, 합쳐질 갈래에 이미 있던 것은 알리기만 한다
 #
 # 합친 뒤 배포: GitHub 규칙상 이 워크플로의 토큰으로 합친 푸시는 다른 워크플로(배포.yml)를
 #   깨우지 않는다. 그래서 합친 직후 배포 워크플로를 손으로 부른 것과 같이(workflow_dispatch) 부른다.
@@ -79,6 +81,20 @@ jobs:
       - name: 검사 (배포 직전 검사와 같은 것)
         if: steps.gate.outputs.ok == 'true'
         run: npm run test:fast
+
+      - name: 5주 뒤에 깨질 시험이 새로 들어오나
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          sudo apt-get install -y -q faketime >/dev/null 2>&1 || { sudo apt-get update -q >/dev/null; sudo apt-get install -y -q faketime >/dev/null; }
+          if faketime -f '+35d' npm test > /tmp/future.log 2>&1; then echo "5주 뒤에도 통과"; exit 0; fi
+          grep -E "^(# (pass|fail)|not ok|✖|ℹ (pass|fail))" /tmp/future.log | head -40
+          # 실패하면 합쳐질 갈래도 같은 날짜로 돌려 본다. 거기서도 깨지면 이 PR 탓이 아니다
+          base=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
+          git fetch -q --depth=1 origin "$base" && git worktree add -q /tmp/base FETCH_HEAD
+          if (cd /tmp/base && faketime -f '+35d' npm test > /tmp/base.log 2>&1); then
+            echo "::error::이 PR 을 합치면 5주 안에 시험이 깨져 배포가 막힙니다. 시험의 날짜를 '지금' 기준으로 바꿔 주세요."; exit 1
+          fi
+          echo "::warning::5주 안에 깨질 시험이 이미 있습니다 (이 PR 탓은 아님). 앞으로 깨질 시험 찾기(매주)를 확인해 주세요."
 
       - name: 합치기 + 배포 부르기
         if: steps.gate.outputs.ok == 'true'
