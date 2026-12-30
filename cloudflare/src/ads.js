@@ -1477,6 +1477,10 @@ export function profitPerSale(report) {
   return conv > 0 ? Math.max(0, ((Number(t.profit) || 0) + (Number(t.cost) || 0)) / conv) : 0;      // 광고비를 빼기 전 구매 한 건의 이익
 }
 export const UNDO_MIN_CLICKS = 20, UNDO_CPC_RISE = 1.3;   // 매출 모르는 항목: 조치 전 클릭이 이만큼은 있어야 · 클릭 단가가 이 배수 넘게 오르면 역효과
+// 클릭 몇 번의 단가는 우연히도 크게 흔들림: 클릭 수를 감안해도(95%) 견줄 값보다 비싼 것이 확실할 때만 (클릭마다 값의 흔들림은 넉넉히 60%로 봄)
+export const CPC_NOISE = 0.6;
+const cpcWorse = (c0, n0, c1, n1, trend = 1) => n0 > 0 && n1 > 0 && c1 >= c0 * UNDO_CPC_RISE * trend
+  && (c1 / c0) * Math.exp(-1.96 * CPC_NOISE * Math.sqrt(1 / n0 + 1 / n1)) >= trend;
 // 기간 안에서 광고가 멈춘 날 수 (네이버만, 쿠팡은 따로 돌아감)
 const haltedIn = (platform, report, since, until) =>
   (platform === "coupang" || !since || !until ? 0 : ((report && report.halted) || []).filter((d) => d >= since && d <= until).length);
@@ -1523,7 +1527,7 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
     const cpc = (x) => (Number(x.clk) > 0 ? Number(x.cost) / Number(x.clk) : null);
     const c0 = cpc(b), c1 = cpc(after);
     out.worse = (Number(b.clk) || 0) * days >= UNDO_MIN_CLICKS && c0 != null && c1 != null
-      && c1 >= c0 * UNDO_CPC_RISE && (Number(after.clk) || 0) <= (Number(b.clk) || 0);
+      && cpcWorse(c0, Number(b.clk) * Math.max(1, win - h0), c1, Number(after.clk) * ran) && (Number(after.clk) || 0) <= (Number(b.clk) || 0);
     return out;
   }
   const drop = (Number(b.profit) || 0) - (Number(after.profit) || 0);
@@ -1533,18 +1537,28 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
 }
 // 계정 전체 매출이 함께 줄었으면(비수기 · 수요 감소) 그만큼은 이 조치 탓이 아님: 다른 항목의 매출이 줄어든 비율을 빼고도 역효과인지.
 // 12-24: 실제 계정에서 아무 조치도 안 한 날로 재 보니 60일 안에 35%가 '역효과'로 보였음. 앞뒤 일별 기록이 모자라면 예전처럼 판단(true)
-export const UNDO_TREND_FLOOR = 0.2;
+export const UNDO_TREND_FLOOR = 0.2, TREND_MIN_CLICKS = 30;
 export async function worseThanAccount(db, cid, a, effect, report) {
   let b = {};
   try { b = JSON.parse(a.before_json || "{}") || {}; } catch {}
   const p = periodOf("naver", report, null);
-  if (effect.basis === "activity" || !b.since || !b.until || !p || !p.since || !p.until || !(Number(b.sales) > 0)) return true;
-  const sum = (x, y) => D.first(db, "SELECT COUNT(*) AS n, SUM(conv) AS conv, SUM(sales) AS sales FROM ads_history WHERE customer_id=? AND date>=? AND date<=?", String(cid), x, y);
+  const activity = effect.basis === "activity";
+  if (!b.since || !b.until || !p || !p.since || !p.until || !(activity || Number(b.sales) > 0)) return true;
+  const sum = (x, y) => D.first(db, "SELECT COUNT(*) AS n, SUM(cost) AS cost, SUM(clk) AS clk, SUM(conv) AS conv, SUM(sales) AS sales FROM ads_history WHERE customer_id=? AND date>=? AND date<=?", String(cid), x, y);
   const [h0, h1] = [await sum(b.since, b.until), await sum(p.since, p.until)];
   if (!h0 || !h1 || Number(h0.n) < 20 || Number(h1.n) < 20) return true;
   const after = effect.after || {}, pre = effect.before || {};
   h0.n -= haltedIn("naver", report, b.since, b.until); h1.n -= haltedIn("naver", report, p.since, p.until);      // 효과와 같은 셈법
   if (!(h0.n >= SCORE_MIN_DAYS) || !(h1.n >= SCORE_MIN_DAYS)) return true;
+  // 매출을 모르는 항목은 클릭 단가로 판단하므로, 다른 항목의 단가가 함께 오른 만큼을 뺌. 예전엔 이 보정이 없어, 시장 단가가 35% 오르면
+  // 아무 영향도 없던 조치의 60~70%가 역효과로 보였음 (12-30 모의 시험)
+  if (activity) {
+    const rest = (h, x) => ({ cost: Number(h.cost) - (Number(x.cost) || 0) * h.n, clk: Number(h.clk) - (Number(x.clk) || 0) * h.n });
+    const r0 = rest(h0, pre), r1 = rest(h1, after);
+    if (!(r0.clk >= TREND_MIN_CLICKS && r1.clk >= TREND_MIN_CLICKS && r0.cost > 0 && r1.cost > 0)) return true;      // 견줄 다른 클릭이 모자람
+    const trend = Math.max(1, (r1.cost / r1.clk) / (r0.cost / r0.clk));
+    return cpcWorse(pre.cost / pre.clk, pre.clk * h0.n, after.cost / after.clk, after.clk * h1.n, trend);
+  }
   const others0 = Number(h0.sales) / h0.n - (Number(pre.sales) || 0), others1 = Number(h1.sales) / h1.n - (Number(after.sales) || 0);
   const oneSale = Number(h0.conv) > 0 ? Number(h0.sales) / Number(h0.conv) : 0;
   if (!(oneSale > 0) || others0 * h0.n < 5 * oneSale) return true;          // 견줄 다른 매출이 구매 5건도 안 됨
@@ -3074,7 +3088,8 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       const [first] = actionsWithEffect([chain[0]], report, null);
       if (!first || !first.effect || first.effect.measuring || !first.effect.worse) continue;
       if (!(await worseThanAccount(db, client.customer_id, chain[0], first.effect, report))) {
-        skipped.push({ name: chain[0].item_name, reason: "이익이 줄었지만 계정 전체가 함께 줄어 이 조치 탓이 아님, 되돌릴 것이 지금은 없음" });
+        skipped.push({ name: chain[0].item_name, reason: first.effect.basis === "activity" ? "클릭 단가가 올랐지만 계정 전체가 함께 올라 이 조치 탓이 아님, 되돌릴 것이 지금은 없음"
+          : "이익이 줄었지만 계정 전체가 함께 줄어 이 조치 탓이 아님, 되돌릴 것이 지금은 없음" });
         continue;
       }
       // 되돌리면 광고비가 늘어나는 경우(낮춘 입찰가 · 끈 광고를 되살림)도 광고비 한도 · 최고 입찰가를 똑같이 지킴
