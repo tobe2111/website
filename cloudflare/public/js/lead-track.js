@@ -12,9 +12,16 @@
       if (el && !el.value && value) el.value = String(value).slice(0, 200);
     };
     var q = new URLSearchParams(location.search);
-    set("utm_source", q.get("utm_source"));
-    set("utm_medium", q.get("utm_medium"));
-    set("utm_campaign", q.get("utm_campaign"));
+    var names = ["utm_source", "utm_medium", "utm_campaign", "utm_content"], got = {}, any = false;
+    names.forEach(function (k) { got[k] = q.get(k) || ""; if (got[k]) any = true; });
+    // ③ 매장 목록을 보고 돌아오거나 연락처를 잘못 넣어 화면이 다시 뜨면 주소에서 광고 값이 사라진다.
+    //    이 탭에서만 기억해 두었다가 채운다. 새 광고 주소로 오면 통째로 바꾼다(두 광고의 값이 섞이지 않게).
+    var key = "lead_utm:" + (form.getAttribute("action") || "");
+    try {
+      if (any) sessionStorage.setItem(key, JSON.stringify(got));
+      else got = JSON.parse(sessionStorage.getItem(key) || "{}") || {};
+    } catch (e) { /* 저장소를 막은 브라우저 */ }
+    names.forEach(function (k) { set(k, got[k]); });
     // 같은 사이트 안에서 넘어온 이동은 '유입'이 아니다, 외부에서 온 것만 기록한다.
     var ref = document.referrer || "";
     if (ref && ref.indexOf(location.origin) !== 0) set("referrer", ref);

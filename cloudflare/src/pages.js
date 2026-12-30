@@ -612,6 +612,7 @@ const utmOf = (query) => ({
   source: cap(query.get("utm_source") || "", 60),
   medium: cap(query.get("utm_medium") || "", 60),
   campaign: cap(query.get("utm_campaign") || "", 60),
+  content: cap(query.get("utm_content") || "", 100),
 });
 
 // 랜딩 한 장을 그린다. 기본 랜딩과 캠페인 사본, 편집 미리보기가 모두 이 함수를 지난다.
@@ -630,8 +631,10 @@ async function renderFranchisePage(ctx, { layoutJson, variant = "", preview = fa
   if (countView && countable(ctx, variant, "view")) await D.bumpLandingView(db, assoc.id, variant).catch(() => {});
   const heroImage = assoc.hero_image ? mediaUrl(assoc.hero_image) : "";
   const heroVideo = assoc.hero_video ? mediaUrl(assoc.hero_video) : "";
+  // 메타 픽셀, 손님에게만. 미리보기와 로그인한 직원의 방문이 섞이면 메타가 엉뚱한 사람을 배운다.
+  const pixel = !preview && !user && /^\d{8,20}$/.test(assoc.meta_pixel_id || "") ? assoc.meta_pixel_id : "";
   const body = renderLanding(lay, {
-    assoc, base, variant,
+    assoc, base, variant, pixel,
     storesHtml: items.map((b) => businessCard(base, b, covers.get(b.id))).join(""),
     storeCount: stats.businesses,
     heroImage,
@@ -663,7 +666,8 @@ async function renderFranchisePage(ctx, { layoutJson, variant = "", preview = fa
   // 곧 이탈이다. 이 사진이 첫 화면의 가장 큰 그림(LCP)이라 HTML 과 동시에 받게 한다.
   return html(layout({ title: "", assoc, base, user, body: banner + body, activeNav: `${base}/`, csrf, jsonLd: orgLd, ogImage, preloadImage: ogImage,
     description: assoc.tagline || `${assoc.name}, ${assocTerms(assoc).process} 안내와 ${assocTerms(assoc).consult} 신청.`,
-    scripts: `${turnstileScript(env)}<script src="${assetUrl("/js/lead-track.js")}" defer></script>` }));
+    scripts: `${turnstileScript(env)}<script src="${assetUrl("/js/lead-track.js")}" defer></script>${pixel ? `<script src="${assetUrl("/js/meta-pixel.js")}" data-pixel-id="${pixel}" defer></script>` : ""}` }),
+    200, pixel ? { "x-allow-pixel": "1" } : {});
 }
 
 async function franchiseHome(ctx) {
@@ -714,6 +718,7 @@ export async function adminLanding(ctx) {
   const hasDraft = cur ? !!cur.draft : !!assoc.landing_draft;
   const lay = parseLandingLayout(source, assoc.name, assoc.preset);
   const qv = cur ? `?v=${encodeURIComponent(cur.slug)}` : "";
+  const { URL_PARAMS } = await import("./metaPages.js");
   // 바깥 홈페이지(병원 사이트 등)에서 상담 받기, 등록된 주소에서 온 신청만 받는다 (api.externalLead)
   const leadOriginsRaw = (await D.getSetting(db, `lead_origins:${assoc.id}`)) || "";
   const leadInUrl = `${ctx.url ? ctx.url.origin : ""}/lead-in/${assoc.slug}`;
@@ -780,6 +785,19 @@ export async function adminLanding(ctx) {
       <p class="panel-hint">저장과 동시에 발행하려면 <b>저장 → 발행하기</b> 순서로 두 번 누르세요.</p>
     </section>
 
+    <section class="panel" id="pixel"><h2 class="panel-title">메타 광고 연결 (픽셀) ${assoc.meta_pixel_id ? `<span class="badge badge-ok">켜짐</span>` : `<span class="badge badge-muted">꺼짐</span>`}</h2>
+      <p class="panel-hint">픽셀을 넣으면 "광고를 보고 온 사람이 신청했다"를 메타가 알게 되어, 잘 누르는 사람 대신 <b>신청할 만한 사람</b>을 찾는 데 도움이 됩니다.
+        방문 · 상담 신청 완료 · 전화 누름만 알리고, <b>성함 · 연락처 · 문의 내용은 보내지 않습니다.</b> 모든 사본에 함께 적용됩니다.</p>
+      <form method="post" action="${base}/admin/landing/pixel" class="stack-form compact">
+        <label>픽셀 번호 <small>(메타 이벤트 관리자 → 데이터 세트 ID, 숫자만 · 비우면 꺼짐)</small>
+          <input type="text" name="meta_pixel_id" value="${esc(assoc.meta_pixel_id || "")}" placeholder="예: 123456789012345" autocomplete="off" /></label>
+        <button class="btn btn-primary btn-sm">저장</button></form>
+      <p class="panel-hint">① 메타 광고를 만들 때 목표를 <b>잠재 고객</b>, 전환 위치를 <b>웹사이트</b>, 전환 이벤트를 <b>잠재 고객(Lead)</b>으로 고릅니다.
+        ② 광고의 'URL 매개변수' 칸에 아래를 그대로 붙이면, 상담 DB 에서 <b>어느 광고가 계약까지 갔는지</b> 보입니다.</p>
+      <input type="text" class="asset-url" value="${esc(URL_PARAMS)}" readonly data-select-all aria-label="광고에 붙일 URL 매개변수" />
+      <p class="panel-hint">로그인한 상태에서는 픽셀이 나가지 않습니다. 확인할 때는 시크릿 창으로 랜딩을 열고 이벤트 관리자의 '이벤트 테스트'를 보세요.
+        이벤트 관리자의 '자동 고급 매칭'은 신청자 연락처를 읽을 수 있으니 <b>꺼 두세요</b>.</p></section>
+
     <section class="panel"><h2 class="panel-title">상담 정보 보관 기간</h2>
       <p class="panel-hint">처리가 끝난 건(<b>계약</b>·<b>보류·종료</b>)은 이 기간이 지나면 매일 자동으로 지웁니다.
         진행 중인 건은 지우지 않습니다. 개인정보처리방침의 "상담 종료 시 파기" 약속을 사람 손이 아니라 시스템이 지키게 하는 장치입니다.</p>
@@ -813,7 +831,7 @@ export async function adminLeads(ctx) {
   const [stats, funnels, utms, views, calls, byVariant, viewsByVariant, variants, since30] = await Promise.all([
     D.leadStats(db, assoc.id),
     D.leadFunnelStats(db, assoc.id),
-    D.leadUtmStats(db, assoc.id, 30),
+    D.leadUtmStats(db, assoc.id, 90),
     D.landingViewsSince(db, assoc.id, 30),
     D.landingCallsSince(db, assoc.id, 30),
     D.leadCountsByVariant(db, assoc.id, 30),
@@ -828,7 +846,7 @@ export async function adminLeads(ctx) {
 
   const tab = (v, label, n) => `<a class="pill${status === v ? " pill-on" : ""}" href="${base}/admin/leads${v ? `?status=${v}` : ""}">${esc(label)}${n != null ? ` <b>${n}</b>` : ""}</a>`;
   const srcLabel = (l) => {
-    const parts = [l.utm_source && `${l.utm_source}${l.utm_medium ? `/${l.utm_medium}` : ""}`, l.utm_campaign].filter(Boolean);
+    const parts = [l.utm_source && `${l.utm_source}${l.utm_medium ? `/${l.utm_medium}` : ""}`, l.utm_campaign, l.utm_content].filter(Boolean);
     if (parts.length) return `<b>${esc(parts.join(" · "))}</b>`;
     if (l.referrer) { try { return esc(new URL(l.referrer).hostname); } catch { return esc(clip(l.referrer, 30)); } }
     return "직접·기타";
@@ -857,8 +875,14 @@ export async function adminLeads(ctx) {
     ? funnels.map((f) => `<li><span>${esc(f.funnel)}</span><b>${f.n}건</b></li>`).join("")
     : `<li class="empty">집계할 기록이 없습니다.</li>`;
   const utmRows = utms.length
-    ? utms.map((u) => `<li><span>${esc(u.source)}${u.campaign ? ` · ${esc(u.campaign)}` : ""}</span><b>${u.n}건</b></li>`).join("")
-    : `<li class="empty">아직 광고 주소로 들어온 신청이 없습니다.</li>`;
+    ? utms.map((u) => {
+      const done = u.n - u.fresh;   // 아직 연락하지 않은 신청은 계약이 될지 모르므로 판단에서 뺀다
+      const note = done < 20 ? `<small class="thin-warn" title="연락한 신청이 20건 미만입니다. 우연히 높거나 낮게 나올 수 있어 아직 비교하지 마세요.">표본 부족</small>`
+        : !u.contract && u.source !== "직접·기타" ? `<span class="badge badge-no">계약 없음, 점검</span>` : "";
+      return `<tr><td>${esc(u.source)}${u.campaign ? ` · ${esc(u.campaign)}` : ""}${u.ad ? `<br /><small>${esc(u.ad)}</small>` : ""}</td>
+        <td>${u.n}</td><td>${u.contract}</td><td><b>${rate(u.contract, done)}</b> ${note}</td><td>${u.visit}</td><td>${u.fresh}</td></tr>`;
+    }).join("")
+    : `<tr><td colspan="6" class="empty">아직 신청이 없습니다.</td></tr>`;
   // 사본별 전환율, 어느 문구가 실제로 신청을 만들었는지
   const leadByV = new Map(byVariant.map((r) => [r.variant, r.n]));
   const viewByV = new Map(viewsByVariant.map((r) => [r.variant, r.n]));
@@ -890,12 +914,16 @@ export async function adminLeads(ctx) {
       ${pager((p) => `${base}/admin/leads${qs({ status, page: p })}`, page, pages)}
       <p class="panel-hint">연락처는 개인정보입니다. 상담이 끝난 건은 보관 기간이 지나면 자동으로 지워집니다,
         기간은 <a href="${base}/admin/landing">랜딩 편집</a> 화면에서 바꿉니다.</p></section>
+    <section class="panel" id="ads"><h2 class="panel-title">광고별 신청과 계약 <small>(최근 90일)</small></h2>
+      <p class="panel-hint">신청은 많은데 계약이 없는 광고를 가려냅니다. 위 목록에서 <b>상태</b>를 바꿔 주셔야 맞게 나옵니다.
+        계약률은 <b>계약 ÷ 연락을 시작한 신청</b>입니다. 광고비는 들어 있지 않으니 광고 관리 화면의 1건 비용과 함께 보세요.</p>
+      <div class="table-scroll"><table class="admin-table"><thead><tr><th>광고</th><th>신청</th><th>계약</th><th>계약률</th><th>상담·방문까지</th><th>연락 전</th></tr></thead>
+        <tbody>${utmRows}</tbody></table></div>
+      <p class="panel-hint">링크에 <code>?utm_source=naver&amp;utm_campaign=봄모집&amp;utm_content=소재이름</code> 처럼 붙여 두면 광고마다 나뉩니다.
+        메타 광고에 붙일 값은 <a href="${base}/admin/landing#pixel">랜딩 편집</a>에 있습니다.</p></section>
     <div class="dash-grid">
-      <section class="panel"><h2 class="panel-title">광고 출처 <small>(최근 30일)</small></h2>
-        <p class="panel-hint">링크에 <code>?utm_source=naver&amp;utm_campaign=봄모집</code> 처럼 붙여 두면 어느 광고가 신청을 만들었는지 그대로 쌓입니다.</p>
-        <ul class="funnel-list">${utmRows}</ul></section>
       <section class="panel"><h2 class="panel-title">유입 경로 <small>(신청자 자기신고)</small></h2>
-        <p class="panel-hint">신청자가 직접 고른 값이라 참고용입니다. 정확한 판단은 위의 광고 출처로 하세요.</p>
+        <p class="panel-hint">신청자가 직접 고른 값이라 참고용입니다. 정확한 판단은 위의 광고별 표로 하세요.</p>
         <ul class="funnel-list">${funnelRows}</ul></section>
     </div>
     <section class="panel"><h2 class="panel-title">랜딩별 성과 <small>(최근 30일)</small></h2>
@@ -914,10 +942,10 @@ export async function adminLeadsCsv(ctx) {
   // 추가 질문은 조직마다 다르다, 실제로 답이 들어온 질문만 열로 편다
   const extraKeys = [...new Set(leads.flatMap((l) => Object.keys(parseExtra(l))))].slice(0, 12);
   const LL = leadLabels(assoc);
-  const rows = [["신청시각", "성함", "연락처", "이메일", LL.region, LL.budget, ...extraKeys, "유입경로", "광고출처", "매체", "캠페인", "유입페이지", "랜딩", "문의내용", "상태", "메모", "마케팅수신"],
+  const rows = [["신청시각", "성함", "연락처", "이메일", LL.region, LL.budget, ...extraKeys, "유입경로", "광고출처", "매체", "캠페인", "광고", "유입페이지", "랜딩", "문의내용", "상태", "메모", "마케팅수신"],
     ...leads.map((l) => { const ex = parseExtra(l);
       return [kstStamp(l.created_at), l.name, l.phone, l.email, l.region, l.budget, ...extraKeys.map((k) => ex[k] || ""), l.funnel,
-        l.utm_source, l.utm_medium, l.utm_campaign, l.referrer, l.variant || "기본", l.message,
+        l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content, l.referrer, l.variant || "기본", l.message,
         D.LEAD_STATUS_LABEL[l.status] || l.status, l.memo, l.agree_marketing ? "동의" : ""]; })];
   const csv = "﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
   return text(csv, 200, { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="leads_${assoc.slug}.csv"`, "cache-control": "no-store" });
@@ -7541,6 +7569,16 @@ export async function privacy(ctx) {
       <b>어느 구성으로 들어왔는지</b>를 30분간 기억하는 쿠키(<code>sc_hv</code>)를 둘 수 있습니다. 사본 이름 한 조각만 담기며
       개인을 식별하지 않고, 해당 상인회 주소 안에서만 쓰이고, 30분 뒤 스스로 사라집니다. 브라우저 설정에서 쿠키를 거부해도
       서비스 이용에는 지장이 없습니다(비교 통계에만 잡히지 않습니다).</p>
+    <h2 id="pixel">5-1. 광고 효과 측정 (메타 픽셀)</h2>
+    <p>메타 광고를 하는 브랜드의 <b>모집 홈페이지</b>에는 메타 픽셀이 들어 있을 수 있으며, 그런 화면은 상담 신청서에 그 사실을 적어 둡니다.
+      광고 효과를 재고 관심 있을 만한 분에게 광고를 보여 주는 데 씁니다.</p>
+    <ul>
+      <li><b>받는 곳</b>: Meta Platforms, Inc. (미국)</li>
+      <li><b>보내는 항목</b>: 방문한 주소와 들어온 경로, 접속 IP · 브라우저 정보, 메타가 두는 쿠키(<code>_fbp</code> · <code>_fbc</code>), 방문 · 상담 신청 완료 · 전화 버튼 누름 여부</li>
+      <li><b>보내지 않는 항목</b>: 성함 · 연락처 · 희망 지역 · 예산 · 문의 내용</li>
+      <li><b>보관</b>: 메타의 개인정보 처리방침에 따릅니다.</li>
+      <li><b>거부하는 법</b>: 브라우저에서 쿠키나 추적을 막거나, 페이스북 · 인스타그램의 광고 설정에서 끌 수 있습니다. 거부해도 상담 신청은 그대로 됩니다.</li>
+    </ul>
     <h2>6. 이용자의 권리</h2><p>이용자는 언제든지 본인의 개인정보 열람·정정·삭제·처리정지를 요청할 수 있으며, 계정 설정 또는 문의처를 통해 행사할 수 있습니다.</p>
     <h2>7. 안전성 확보 조치</h2><p>비밀번호는 복호화 불가능한 방식(PBKDF2)으로 저장하고, 통신은 HTTPS로 암호화합니다. 2단계 인증(2FA)을 제공합니다.</p>
     <h2 id="meta">8. 메타(페이스북 · 인스타그램) 광고 성과 데이터</h2>

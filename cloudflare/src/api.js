@@ -4768,6 +4768,17 @@ export async function adminDeleteLandingAsset(ctx) {
   return back(base + "/admin/landing", "사진을 지웠습니다.");
 }
 
+// 메타 픽셀 번호. 숫자만 받는다(화면의 script 속성으로 나가므로). 설치 코드를 통째로 붙여 넣어도 번호를 찾아 준다.
+export async function adminSaveMetaPixel(ctx) {
+  const { db, form, base, assoc } = ctx;
+  const raw = String(form.get("meta_pixel_id") || "").trim().slice(0, 4000), to = base + "/admin/landing";
+  const id = /^\d{8,20}$/.test(raw) ? raw : (/fbq\(\s*['"]init['"]\s*,\s*['"](\d{8,20})['"]/.exec(raw) || [])[1] || "";
+  if (raw && !id) return back(to, "픽셀 번호는 숫자만 넣어 주세요 (메타 이벤트 관리자의 '데이터 세트 ID').", true);
+  await D.setMetaPixel(db, assoc.id, id);
+  await audit(ctx, "메타픽셀변경", id || "(끔)");
+  return back(to, id ? "메타 픽셀을 연결했습니다. 지금부터 랜딩 방문과 상담 신청 완료를 메타에 알립니다." : "메타 픽셀을 껐습니다. 더 이상 메타에 알리지 않습니다.");
+}
+
 // 상담 정보 보관 기간, 매일 크론이 이 값을 보고 처리 끝난 건을 지운다.
 export async function adminSetLeadRetention(ctx) {
   const { db, form, base, assoc } = ctx;
@@ -4786,7 +4797,8 @@ export async function leadSubmit(ctx) {
   // 사본(캠페인 랜딩)에서 왔으면 그 화면으로 돌려보낸다, 기본 랜딩으로 튕기면 방금 읽던 문구가 사라진다
   const variant = cap((form.get("variant") || "").trim(), 40).replace(/[^a-z0-9-]/g, "");
   const home = variant ? `${base}/l/${encodeURIComponent(variant)}` : `${base}/`;
-  const at = (msg, err = false) => redirect(`${home}?${err ? "err=1&" : ""}msg=${encodeURIComponent(msg)}#apply`);
+  // event: 새로 접수된 건에만 붙는 한 번짜리 번호. 메타 픽셀이 '신청 완료'를 한 번만 세는 데 쓴다(개인정보 아님)
+  const at = (msg, err = false, event = "") => redirect(`${home}?${err ? "err=1&" : ""}${event && assoc.meta_pixel_id ? `lead=${event}&` : ""}msg=${encodeURIComponent(msg)}#apply`);
   return acceptLead(ctx, at, variant);
 }
 
@@ -4825,6 +4837,7 @@ async function acceptLead(ctx, at, variant = "") {
     utmSource: cap((form.get("utm_source") || "").trim(), 60),
     utmMedium: cap((form.get("utm_medium") || "").trim(), 60),
     utmCampaign: cap((form.get("utm_campaign") || "").trim(), 60),
+    utmContent: cap((form.get("utm_content") || "").trim(), 100),
     referrer: cap((form.get("referrer") || "").trim(), 200),
   });
   // 알림함은 파기 대상(leads)이 아니다, 여기에 이름·번호를 적으면 신청 건을 지워도 그대로 남는다.
@@ -4847,7 +4860,7 @@ async function acceptLead(ctx, at, variant = "") {
         ${lead.message ? `<p style="white-space:pre-wrap">${esc(lead.message)}</p>` : ""}`),
     }).catch(() => {});
   }
-  return at("상담 신청이 접수되었습니다. 남겨주신 연락처로 곧 연락드리겠습니다.");
+  return at("상담 신청이 접수되었습니다. 남겨주신 연락처로 곧 연락드리겠습니다.", false, `lead-${crypto.randomUUID()}`);
 }
 
 // ── 바깥 홈페이지에서 오는 상담 신청 (/lead-in/:slug) ──────────────────────────

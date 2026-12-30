@@ -456,6 +456,7 @@ export const TENANT = [
   ["POST", "/admin/landing/asset", api.adminUploadLandingAsset, "ADMIN"],
   ["POST", "/admin/landing/origins", api.adminSaveLeadOrigins, "ADMIN"],
   ["POST", "/admin/landing/asset/:id/delete", api.adminDeleteLandingAsset, "ADMIN"],
+  ["POST", "/admin/landing/pixel", api.adminSaveMetaPixel, "ADMIN"],
   ["POST", "/admin/landing/retention", api.adminSetLeadRetention, "ADMIN"],
   ["GET", "/admin/leads", pages.adminLeads, "ADMIN"],
   ["GET", "/admin/leads.csv", pages.adminLeadsCsv, "ADMIN"],
@@ -569,13 +570,15 @@ function securityHeaders(env, opts = {}) {
   // 토스페이먼츠 카드 등록창, 이용료 결제 화면에서만 연다(그 화면이 응답에 표시를 남긴다).
   // 결제 SDK 는 js.tosspayments.com 에서 받고, 카드 입력창은 토스 도메인의 틀(iframe)로 뜬다.
   const tossAny = opts.toss ? " https://*.tosspayments.com" : "";
+  // 메타 픽셀, 픽셀을 넣은 조직의 모집 랜딩 화면에서만 연다(그 화면이 응답에 표시를 남긴다).
+  const px = opts.pixel ? " https://connect.facebook.net" : "", pxConn = opts.pixel ? " https://connect.facebook.net https://www.facebook.com" : "";
   const csp = [
     "default-src 'self'", "base-uri 'self'", "object-src 'none'", `frame-ancestors 'self'${opts.urteam ? URTEAM_FRAME : ""}`, "form-action 'self'",
-    `script-src 'self'${naver}${ts}${cfa}${ga}${tossAny}`, "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    `script-src 'self'${naver}${ts}${cfa}${ga}${px}${tossAny}`, "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
     // blob:, PDF 양식을 쪽 그림으로 굽는 화면에서 미리보기를 그린다(우리 스크립트가 만든 같은 출처 값).
     "img-src 'self' data: blob: https:", "media-src 'self' https:",
     `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.instagram.com https://tv.naver.com${ts}${tossAny}`,
-    `connect-src 'self'${naver}${naverImg}${ts}${cfaConn}${gaConn}${tossAny}`, "font-src 'self' https://cdn.jsdelivr.net",
+    `connect-src 'self'${naver}${naverImg}${ts}${cfaConn}${gaConn}${pxConn}${tossAny}`, "font-src 'self' https://cdn.jsdelivr.net",
   ].join("; ");
   return {
     "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN",
@@ -1009,10 +1012,12 @@ async function finalize(res, setCookies, env, timing, canonical = "", assoc = nu
   // 결제 화면이 남긴 표시는 정책에만 쓰고 바깥으로 내보내지 않는다
   const toss = headers.get("x-allow-toss") === "1";
   headers.delete("x-allow-toss");
+  const pixel = headers.get("x-allow-pixel") === "1";
+  headers.delete("x-allow-pixel");
   // 링크가 곧 열쇠인 화면(광고 리포트 대시보드)은 주소가 다른 사이트로 따라가지 않게 no-referrer 를 스스로 단다.
   // 공통 정책이 그것을 더 느슨한 값으로 덮지 않게, 더 엄격한 값일 때만 지킨다.
   const noRef = (headers.get("referrer-policy") || "").toLowerCase() === "no-referrer";
-  const sec = securityHeaders(env, { ga: !!(assoc && assoc.ga_measurement_id), toss, urteam: !!(timing && timing.embedOk) });
+  const sec = securityHeaders(env, { ga: !!(assoc && assoc.ga_measurement_id), toss, pixel, urteam: !!(timing && timing.embedOk) });
   for (const [k, v] of Object.entries(sec)) headers.set(k, v);
   // 끼워 보이기를 여는 화면은 옛 X-Frame-Options(목록을 못 받음)를 빼고 위 frame-ancestors 로만 정한다
   if (timing && timing.embedOk) headers.delete("X-Frame-Options");
