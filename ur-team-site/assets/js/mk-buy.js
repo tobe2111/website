@@ -34,9 +34,8 @@
     const j = await fetch("/api/mk/buy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, name: f.name.value, phone: f.phone.value, email: f.email.value, agree: true }) }).then((r) => r.json()).catch(() => null);
     if (!j || !j.ok) { btn.disabled = false; return say((j && j.message) || "잠시 뒤 다시 시도해 주세요."); }
     try {
-      if (typeof window.TossPayments !== "function") await new Promise((ok, no) => { const s = el("script", { src: "https://js.tosspayments.com/v2/standard" }); s.onload = ok; s.onerror = no; d.head.append(s); });
-      await window.TossPayments(j.clientKey).payment({ customerKey: window.TossPayments.ANONYMOUS }).requestPayment({ method: "CARD", amount: { currency: "KRW", value: j.amount }, orderId: j.orderId, orderName: j.orderName,
-        customerName: j.customerName, customerEmail: j.customerEmail, successUrl: j.successUrl, failUrl: j.failUrl });
+      await (typeof window.utPay === "function" ? Promise.resolve() : new Promise((ok, no) => { const s = el("script", { src: "/assets/js/toss-pay.js" }); s.onload = ok; s.onerror = () => no(new Error("결제 창을 불러오지 못했습니다. 새로고침해 주세요.")); document.head.append(s); }));
+      await window.utPay(j); // 카드 + 간편결제
     } catch (er) { btn.disabled = false; say(/CANCEL/.test(er && er.code) ? "결제를 취소했어요." : "결제 창을 열지 못했어요. 다시 시도해 주세요."); }
   });
   box.replaceChildren(f);

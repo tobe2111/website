@@ -48,19 +48,19 @@
     login: ["로그인이 풀렸습니다. 다시 로그인해 주세요.", 1], off: ["결제를 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.", 1] };
   const el = (t, a, kids) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a || {})) { if (k === "text") e.textContent = v; else e.setAttribute(k, v); } (kids || []).forEach((c) => c && e.append(c)); return e; };
   const sdk = () => typeof window.TossPayments === "function" ? Promise.resolve() : new Promise((ok, no) => { const sc = el("script", { src: "https://js.tosspayments.com/v2/standard" }); sc.onload = ok; sc.onerror = () => no(new Error("결제 창을 불러오지 못했습니다. 새로고침해 주세요. (광고 차단 프로그램이 막고 있을 수 있습니다)")); document.head.append(sc); });
+  const payJs = () => typeof window.utPay === "function" ? Promise.resolve() : new Promise((ok, no) => { const s = el("script", { src: "/assets/js/toss-pay.js" }); s.onload = ok; s.onerror = () => no(new Error("결제 창을 불러오지 못했습니다. 새로고침해 주세요.")); document.head.append(s); });
   async function pay(path, btn, billing) {
     btn.disabled = true;
     try {
       const j = await (await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json();
       if (j.already) { await load(); return; }
       if (!j.clientKey) throw new Error(j.message || "결제를 준비하고 있습니다.");
+      if (!billing) { track("ai3d_extra_go"); await payJs(); await window.utPay(j); return; } // 한 번짜리 결제: 카드 + 간편결제
       await sdk();
       const o = { method: "CARD", successUrl: j.successUrl, failUrl: j.failUrl };
       if (j.customerEmail) o.customerEmail = j.customerEmail; if (j.customerName) o.customerName = j.customerName;
       const t = window.TossPayments(j.clientKey).payment({ customerKey: j.customerKey });
-      track(billing ? "ai3d_sub_go" : "ai3d_extra_go");
-      if (billing) await t.requestBillingAuth(o);
-      else await t.requestPayment({ ...o, amount: { currency: "KRW", value: j.amount }, orderId: j.orderId, orderName: j.orderName });
+      track("ai3d_sub_go"); await t.requestBillingAuth(o);
     } catch (e) { btn.disabled = false; if (e && (e.code === "USER_CANCEL" || e.code === "PAY_PROCESS_CANCELED")) return; alert((e && e.message) || "결제 창을 열지 못했습니다."); }
   }
   function drawPlan() { // 구독 안내 · 결제 단추 (로그인한 손님만, 사장님 기기는 숨김)
