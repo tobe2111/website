@@ -346,7 +346,7 @@ export async function adsDashboard(ctx) {
   if (now1.resumed) wins.clear();
   const resting = dropRest(await restMap(ctx.db), wins, new Map([[String(c.customer_id), { resumed: now1.resumed }]])).size > 0;
   const report = resting ? quietNaver(now1.report) : now1.report;
-  const title = `${c.name} 광고 리포트`, monthBar = monthsBar(c, await reportMonths(ctx.db, c, months));
+  const title = `${c.name} 광고 리포트`, [lives, monthList] = await Promise.all([liveMedia(ctx.db, c), reportMonths(ctx.db, c, months)]), monthBar = liveBar(c, lives) + monthsBar(c, monthList);
   if (viewP) await viewP;
   // 멈춘 고객에게: 멈추기 전에 하루 몇 번 눌렸는지 · 7일치 충전액 (리포트에는 14일치 날짜뿐이라 쌓아 둔 광고비 기록으로)
   const rt = (report && report.totals) || {}, haltLine = haltWords(A.haltFacts(wins.get(String(c.customer_id)), ((report && report.alerts) || []).find((a) => a && a.type === "stopped"), Number(rt.clk) > 0 ? Number(rt.cost) / Number(rt.clk) : 0));
@@ -500,7 +500,7 @@ export async function publicOrigin(ctx) {
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   return /\.workers\.dev$/i.test((ctx.url && ctx.url.hostname) || "") ? (await D.getSetting(ctx.db, "ads_public_origin").catch(() => "")) || origin : origin;
 }
-async function clientFromToken(ctx) {
+export async function clientFromToken(ctx) {
   if (offSite(ctx)) return null;
   const t = String((ctx.params && ctx.params.token) || "");
   return A.TOKEN_RE.test(t) ? A.getClientByToken(ctx.db, t) : null;
@@ -1031,6 +1031,15 @@ async function reportMonths(db, c, naver) {
   const by = { naver, google, meta };
   return [...new Set([...naver, ...google, ...meta])].sort().reverse().map((ym) => ({ ym, k: Object.keys(by).filter((k) => by[k].includes(ym)) }));
 }
+// 묶어 둔 구글 · 메타 가운데 지금 성과를 볼 수 있는 것 ["google", "meta"] (맡은 계정이고 진짜 리포트가 있을 때만)
+export async function liveMedia(db, c) {
+  const has = async (k, tbl, col, v) => { const id = String(v || "").replace(/\D/g, ""); return id && await D.first(db, `SELECT 1 AS y FROM ${tbl}_accounts a JOIN ${tbl}_reports r ON r.${col}=a.${col}
+    WHERE a.${col}=? AND a.managed=1 AND COALESCE(json_extract(r.json,'$.account.demo'),0)=0`, id) ? k : ""; };
+  return (await Promise.all([has("google", "gads", "customer_id", c.google_customer_id).catch(() => ""), has("meta", "meta", "account_id", c.meta_account_id).catch(() => "")])).filter(Boolean);
+}
+// 대시보드 맨 위: 함께 맡기신 다른 광고의 지금 성과로 가는 줄
+const liveBar = (c, ks) => (ks.length ? `<section class="ads-monthbar ads-noprint" aria-label="다른 광고 성과"><div class="ads-months"><b>함께 맡기신 광고의 지금 성과</b>${ks.map((k) =>
+  `<a class="btn btn-ghost btn-xs" href="/ads/r/${esc(c.token)}/${k}">${CH_LABEL[k]} 광고 보기</a>`).join("")}</div></section>` : "");
 const monthUrl = (c, ym, k) => `/ads/r/${c.token}/m/${ym}${k === "naver" ? "" : `/${k}`}`;
 // 대시보드 맨 위 한 줄: 가장 새 결산은 바로 누르고, 지난 것은 펼쳐서
 function monthsBar(c, list) {
