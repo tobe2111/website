@@ -8,6 +8,8 @@ export const WORDS = [
   ["피규어 도색|도색을 맡기|도색 의뢰", "2026-12-23-figure-painting-guide"],
   ["STL STEP 변환|STL(?: 파일)?을 STEP(?:으로)?", "2026-12-29-stl-to-step-conversion"],
   ["(?:건물|한옥|교회|우리 집|가게) (?:미니어처|축소 모형)|한옥 모형|집 모형", "2026-12-29-building-miniature-making"],
+  ["코스터|컵받침", "2026-12-30-custom-coaster-making"],
+  ["인체 ?모형|장기 모형|해부 모형", "2026-12-30-custom-anatomical-model-making"],
   ["키링(?:을|이)? (?:대량|수백 개|100개 이상)|대량 키링", "2026-12-30-bulk-keyring-making"],
   ["오르골", "2026-12-30-custom-music-box-making"],
   ["자캐|버튜버|아바타 (?:파일|피규어)", "2026-12-30-original-character-figure-making"],
