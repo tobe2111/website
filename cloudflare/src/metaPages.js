@@ -273,12 +273,13 @@ export function dealsBlock(a, report, st, csrf) {
     : !st.enough ? `<p class="ads-small ads-muted">상담 1건 가치는 ${C.RIPE_DAYS}일 넘은 신청 ${C.VALUE_LEADS}건, 계약 ${C.VALUE_CONTRACTS}건이 모이면 셈해 드립니다 (지금 ${st.ripe.n}건, 계약 ${st.ripe.contract}건).</p>`
     : off ? `<form method="post" action="${HERE}/${esc(a.account_id)}/leadvalue" class="ads-row">${hidden(csrf)}<p class="ads-small">실제 계약률로 셈한 <b>상담 1건 가치는 ${M.won(st.leadValue)}</b>입니다 (신청 ${st.ripe.n}건 중 계약 ${st.ripe.contract}건 × ${M.won(st.value)}). 지금 설정은 ${value ? M.won(value) : "비어 있음"}.</p>
         <button class="btn btn-primary btn-sm">이 값으로 판단하기</button></form>` : "";
+  const wait = t.wait ? `<p class="honest-line"><b>이틀 넘게 연락 전인 신청이 ${t.wait}건 있습니다.</b> 빨리 연락할수록 계약이 잘 됩니다.</p>` : "";
   return `${head}<div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">상담 광고비</span><b class="kpi-v">${M.won(t.cost)}</b></div>
       <div class="kpi"><span class="kpi-k">신청 (상담 DB)</span><b class="kpi-v">${t.n28}건</b></div>
       <div class="kpi"><span class="kpi-k">계약</span><b class="kpi-v">${t.contract28}건</b></div>
       <div class="kpi"><span class="kpi-k">계약 1건 비용</span><b class="kpi-v">${per(t.cost, t.contract28)}</b></div>
-    </div>${tip}
+    </div>${wait}${tip}
     ${rows ? `<details class="ads-diag"><summary>소재마다 보기</summary><div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">소재</th><th>광고비</th><th>신청</th><th>계약</th><th>계약 1건 비용</th><th>90일 계약</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${o.n ? `<p class="ads-small ads-muted">지금 나가지 않거나 어느 소재인지 알 수 없는 신청이 90일 동안 ${o.n}건(계약 ${o.contract}건) 더 있습니다.</p>` : ""}</details>` : ""}
     <p class="ads-small ads-muted">광고비 · 신청 · 계약은 리포트와 같은 기간에 들어온 것입니다. 계약은 늦게 나오므로 더 늘 수 있고, 계약이 몇 건뿐이면 1건 비용은 참고만 하세요. 상담 광고비는 신청을 받는 광고(같은 캠페인 포함)만 더한 것입니다.</p>`;
@@ -564,6 +565,8 @@ export function monthBody(a, m, acts, title, pub = null) {
   const kpis = [kpi(a.vat ? "광고비 (부가세 포함)" : "광고비", M.won(t.cost), dl("cost", true)), kpi("클릭", `${n(t.clk)}번`, dl("clk"))];
   if (prof) kpis.push(kpi(all ? "광고로 생긴 매출" : "광고를 누르고 산 매출", M.won(t.sales), dl("sales"), `구매 ${n(t.conv)}건`), kpi("매출 ÷ 광고비", t.buyCost ? `${(t.sales / t.buyCost).toFixed(1)}배` : "-", p && p.realRoas ? delta(t.realRoas, p.realRoas) : ""));
   if (Number(t.leads)) kpis.push(kpi("상담 신청", `${n(t.leads)}건`, dl("leads")), kpi("신청 1건 비용", cpl ? M.won(cpl) : "-", p && p.cpl ? delta(cpl, p.cpl, "low") : ""));
+  const dealCost = cpl * (Number(t.leads) || 0) || (prof ? 0 : Number(t.cost) || 0);
+  if (m.deals) kpis.push(kpi("이 달 신청 중 지금까지 계약", `${n(m.deals.contract)}건`, "", `홈페이지 신청 ${n(m.deals.n)}건`), ...(m.deals.contract && dealCost ? [kpi("계약 1건에 든 광고비", M.won(dealCost / m.deals.contract))] : []));
   if (known) kpis.push(kpi("원가 · 광고비 빼고 남은 돈", M.won(t.profit), p && p.cost ? profitDelta(pd(t.profit, days), pd(p.profit, Number(p.days) || days)) : ""));
   const sec = (h, b) => (b ? `<section class="ads-print-sec"><h2 class="ads-h3">${esc(h)}</h2>${b}</section>` : "");
   const adRow = (x) => `<tr><td class="ads-name">${esc(x.name)}<span class="ads-sub2">${esc(x.adgroup || "")}</span></td><td>${M.won(x.cost)}</td><td>${n(x.clk)}</td>

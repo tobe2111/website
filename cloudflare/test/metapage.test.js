@@ -839,3 +839,31 @@ test("광고비와 계약 잇기: 광고 번호로 소재마다 세고, 상담 1
   await D.deleteAssociationDeep(db, org.id);
   assert.equal((await M.getAccount(db, ID)).lead_org, 0);
 });
+
+test("계약 소식: 연락을 기다리는 신청 · 계약 없는 소재를 아침 메일에, 계약 수를 주간 요약과 월간 결산에", async () => {
+  const C = await import("../src/metaContracts.js"), db = env.DB, ID = "8882222";
+  const org = await D.createAssociation(db, { slug: "sosik", name: "소식모집", kind: "franchise" });
+  const lead = async (n, id, status, at) => { for (let i = 0; i < n; i++) { const l = await D.createLead(db, { associationId: org.id, name: "홍비밀", phone: "01099998888", utmMedium: "paid_social", utmAdId: id }); await D.run(db, "UPDATE leads SET status=?, created_at=datetime('now', ?) WHERE id=?", status, at, l.id); } };
+  await post("/super/meta/account", { account_id: ID, name: "소식계정", margin: "50", managed: "1" });
+  const kst = (d) => new Date(Date.now() + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
+  const ad = (id, name, cost) => ({ id, name, level: "ad", campaign: "모집", campaignId: "5", adgroupId: "6", cost, isLead: true });
+  const rep = { ...REPORT(), generatedAt: new Date().toISOString(), diagnosis: null, plan: [], period: { since: kst(28), until: kst(0), days: 28 }, ads: [ad("20001", "빈소재 <b>", 300000), ad("20002", "좋은소재", 300000)] };
+  await M.saveReport(db, ID, rep);
+  let a = await M.getAccount(db, ID);
+  assert.doesNotMatch((await M.weeklyMail(db, a, rep)).html, /계약/, "잇지 않은 계정은 그대로");
+  await D.run(db, "UPDATE meta_accounts SET lead_org=? WHERE account_id=?", org.id, ID); a = await M.getAccount(db, ID);
+  await lead(20, "20001", "contacted", "-5 days"); await lead(2, "20002", "contract", "-5 days"); await lead(1, "20002", "new", "-1 hours");
+  let t = (await M.watchNews(db, [a], Date.now())).todo;
+  assert.equal(t.length, 1, "방금 온 신청은 재촉하지 않음"); assert.match(t[0], /소식계정: 소재 '빈소재 <b>' 신청은 충분히/);
+  await lead(3, "20002", "new", "-3 days");
+  t = (await M.watchNews(db, [a], Date.now())).todo; assert.equal(t.length, 2); assert.match(t[0], /이틀 넘게 연락 전/); assert.doesNotMatch(t[0], /\d건/);
+  const w = (await M.weeklyMail(db, a, rep)).html;
+  assert.match(w, /26건/); assert.match(w, /계약 1건에 든 광고비/); assert.match(w, /300,000원/); assert.match(w, /기다리는 신청이 3건/); assert.doesNotMatch(w, /홍비밀|9999|undefined|NaN|—/);
+  const ym = "2026-11"; await lead(4, "20001", "contacted", "-9 days"); await D.run(db, "UPDATE leads SET created_at='2026-11-10 03:00:00' WHERE association_id=? AND status='contract'", org.id);
+  await D.run(db, "UPDATE leads SET created_at='2026-10-31 15:30:00' WHERE id=(SELECT MAX(id) FROM leads WHERE association_id=?)", org.id);
+  await M.saveMonth(db, ID, ym, { channel: "meta", month: ym, mode: "profit", period: { since: "2026-11-01", until: "2026-11-30", days: 30 }, totals: { cost: 900000, leads: 40, cpl: 10000 }, settings: {} });
+  assert.deepEqual((await M.getMonth(db, ID, ym)).deals, { n: 3, contract: 2 }, "한국 시각으로 그 달");
+  const h = await (await f(`/super/meta/${ID}/month/${ym}`, { headers: { cookie: jar } })).text();
+  assert.match(h, /이 달 신청 중 지금까지 계약/); assert.match(h, /200,000원/);
+  assert.equal(await C.monthDeals(db, { lead_org: 0 }, ym), null); assert.equal(await C.monthDeals(db, a, "2026-01"), null);
+});
