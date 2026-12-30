@@ -92,7 +92,8 @@ export const TABLES = [
 // (되살리면 오히려 멀쩡한 분이 잠긴 채로 복원된다).
 // ads_limits: 광고 리포트의 하루 횟수 제한, 하루가 지나면 의미가 없는 값이다.
 // ads_outbox: 곧 나갈 메일, 되살리면 이미 보낸 메일이 고객에게 또 간다.
-export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries", "ads_limits", "ads_outbox"];
+// meta_lead_events: 메타 신청 알림을 보냈는지의 표시. 신청 내용은 메타에 있고, 되살리면 지난 알림이 다시 나갈 수 있다.
+export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries", "ads_limits", "ads_outbox", "meta_lead_events"];
 
 async function aesKey(secret) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("backup|" + secret));
@@ -459,6 +460,9 @@ export async function runCron(cron, env, now = Date.now()) {
       // 메타 광고: 같은 방식으로 하루 한 번, 아침 분석이 멈췄거나 메타 토큰이 끊겼으면 운영사에게 (metaAds.js)
       const { watchMeta } = await import("./metaAds.js");
       await watchMeta(env, now).catch((e) => console.log("meta watch error", String((e && e.message) || e).slice(0, 200)));
+      // 메타 광고: 고객사가 비즈니스로 넘겨준 광고 계정을 하루 한 번 읽어 와 '아직 추가하지 않은 광고 계정'에 보인다 (metaAssets.js)
+      const { syncBusiness } = await import("./metaAssets.js");
+      await syncBusiness(env, now).catch((e) => console.log("meta business error", String((e && e.message) || e).slice(0, 200)));
       // 메타 광고: 월요일 오전 10시 뒤 한 번, 광고주에게 지난주 운영 요약 메일 (받을 이메일을 넣은 계정만)
       const { sendWeeklyDigests: metaWeekly } = await import("./metaAds.js");
       await metaWeekly(env, now).catch((e) => console.log("meta weekly error", String((e && e.message) || e).slice(0, 200)));
