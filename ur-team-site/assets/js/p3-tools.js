@@ -1923,7 +1923,7 @@
       const pic = mkE("canvas", "tl__wasc"), g = pic.getContext("2d"), bar = mkE("div", "tl__was"), rg = mkE("input"), xB = mkE("button", "", T.wasX), lab = mkE("div", "tl__wasb"), edge = mkE("i", "tl__wasl"); let x = .5;
       rg.type = "range"; rg.min = 0; rg.max = 100; rg.value = 50; rg.setAttribute("aria-label", T.wasT); lab.append(mkE("span", "", T.was), rg, mkE("span", "", T.now)); bar.append(mkE("b", "", T.wasT), lab, mkE("p", "", T.wasN), xB); cv.after(pic); view.append(edge); side.prepend(bar);
       const set = () => { x = rg.value / 100; pic.style.clipPath = `inset(0 ${(1 - x) * 100}% 0 0)`; edge.style.left = x * 100 + "%"; }; set(); rg.addEventListener("input", () => { set(); kick(); }); xB.addEventListener("click", () => { xt.was?.off(); kick(); });
-      xt.was = { add, draw() { if (glGen !== gen) return xt.was.off(); const c = take(), b = { ...bad }; put(was); Object.assign(bad, L); xt.old = true; try { draw(); if (pic.width !== cv.width || pic.height !== cv.height) { pic.width = cv.width; pic.height = cv.height; } g.clearRect(0, 0, pic.width, pic.height); g.drawImage(cv, 0, 0); } finally { was = take(); L.vao = bad.vao; L.gen = bad.gen; Object.assign(bad, { vao: null, gen: -1 }, b); put(c); xt.old = false; } },
+      xt.was = { add, draw() { if (glGen !== gen) return xt.was.off(); const c = take(), b = { ...bad }; put(was); Object.assign(bad, L); xt.old = true; try { draw(); if (pic.width !== cv.width || pic.height !== cv.height) { pic.width = cv.width; pic.height = cv.height; } g.clearRect(0, 0, pic.width, pic.height); if (cv.width && cv.height) g.drawImage(cv, 0, 0); } finally { was = take(); L.vao = bad.vao; L.gen = bad.gen; Object.assign(bad, { vao: null, gen: -1 }, b); put(c); xt.old = false; } },
         wipe(w, h) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, Math.round(w * x), h); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); }, copy(g2, W, H) { g2.drawImage(pic, 0, 0, pic.width * x, pic.height, 0, 0, W * x, H); },
         off() { xt.was = null; pic.remove(); bar.remove(); edge.remove(); dropGl(add); if (glGen === gen) { was.glBufs.forEach((b) => gl.deleteBuffer(b)); was.fx.forEach((f) => f && gl.deleteVertexArray(f.vao)); gl.deleteVertexArray(was.vao); } } };
       vm.mode = ""; kick();
@@ -3264,8 +3264,8 @@
   }
   // 견적 창 안에서도 모델을 보이게: 페이지의 3D 화면(canvas)을 창이 열려 있는 동안 창 안으로 옮긴다 (같은 화면이라 돌리기 · 확대도 그대로)
   let viewSpot = null;
-  function viewInto(dl) { const slot = dl.querySelector(".tl__qview"); if (!cv || !slot || cv.parentNode === slot) return; viewSpot = { p: cv.parentNode, n: cv.nextSibling }; slot.prepend(cv); kick(); }
-  function viewHome() { if (!viewSpot) return; viewSpot.p.insertBefore(cv, viewSpot.n); viewSpot = null; kick(); }
+  function viewInto(dl) { const slot = dl.querySelector(".tl__qview"); if (!cv || !slot || cv.parentNode === slot) return; viewSpot = { p: cv.parentNode, n: [...cv.parentNode.children].slice([...cv.parentNode.children].indexOf(cv) + 1) }; slot.prepend(cv); kick(); }
+  function viewHome() { if (!viewSpot) return; const n = viewSpot.n.find((e) => e.parentNode === viewSpot.p) || null; viewSpot.p.insertBefore(cv, n); viewSpot = null; kick(); }
   function quickInfo() {
     const dl = qdlg && qdlg.querySelector(".tl__qinfo"); if (!dl || !info) return; const s = info.size;
     const rows = [[EN ? "File" : "파일", srcFile ? srcFile.name : baseName], [EN ? "Size" : "크기", `${fmt(s[0], 1)} × ${fmt(s[1], 1)} × ${fmt(s[2], 1)} mm`], [EN ? "Est. weight" : "예상 무게", `${EN ? "about " : "약 "}${fmt(info.est, 1)} g`]];

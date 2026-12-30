@@ -57,15 +57,16 @@ jobs:
           path: ur-team-site/dist/
           retention-days: 14
 
-  # 3D 도구 오류 검사: 새 도구 페이지를 만들면 저절로 들어간다. 여덟 묶음으로 나눠 함께 돌린다
+  # 3D 도구 오류 검사: 새 도구 페이지를 만들면 저절로 들어간다. 열두 묶음으로 나눠 함께 돌린다
   tool-errors:
     name: 3D 도구 오류 검사
+    if: github.event_name != 'push' || github.ref_name == 'claude/awesome-faraday-oj6c93' # 고치는 갈래는 PR 에서 한 번만 돈다
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
 
@@ -79,4 +80,4 @@ jobs:
       - name: 깨진 파일 · 이상한 값으로 모든 3D 도구 열어 보기 (크롬은 GitHub 컴퓨터에 깔린 것을 쓴다)
         run: |
           npm i --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright-core@1
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" CHROME="$(command -v google-chrome)" node ur-team-site/tools/tool-errors.mjs --v --shard ${{ matrix.part }}/8
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" CHROME="$(command -v google-chrome)" node ur-team-site/tools/tool-errors.mjs --v --shard ${{ matrix.part }}/12

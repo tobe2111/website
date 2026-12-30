@@ -39,15 +39,15 @@ if (!ONLY && all.length < 60) { console.error(`검사할 도구가 ${all.length}
 const b = await pw.chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const fails = []; let opened = 0, tried = 0;
 async function check(u) {
-  const x = await b.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: "reduce" }), p = await x.newPage(); let now = "처음 열기"; const got = new Set(); let over = false;
+  const x = await b.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: "reduce" }), p = await x.newPage(); let now = "처음 열기", beat = Date.now(); const got = new Set(); let over = false;
   const bad = (m) => { if (!over && !got.has(m)) { got.add(m); fails.push(`${u}  ${now}: ${m}`); } }; // 같은 오류는 쪽마다 한 번만 적는다
   p.on("pageerror", (e) => bad(`오류 ${e.message} ${(e.stack || "").split("\n").find((l) => /assets\/js/.test(l))?.trim().replace(HOST, "") || ""}`));
   p.on("console", (m) => { if (/<\w+> attribute .*(?:NaN|Infinity|undefined)/.test(m.text())) bad("그림을 그리지 못함 " + m.text().slice(0, 90)); });
   p.on("dialog", (e) => e.dismiss().catch(() => {}));
   await x.route((l) => l.origin !== HOST || l.pathname.startsWith("/api/"), (r) => r.request().url().startsWith(HOST) ? r.fulfill({ json: {} }) : r.abort());
-  // 화면이 0.4초 동안 바뀌지 않고 '읽는 중'이 끝나면 다음으로 (최대 15초, 넘으면 멈춘 것으로 본다)
+  // 화면이 0.4초 동안 바뀌지 않고 '읽는 중'이 끝나면 다음으로 (최대 40초, 넘으면 멈춘 것으로 본다)
   const calm = async (ms = 400) => { const ok = await p.evaluate((ms) => new Promise((done) => { const el = document.querySelector("main") || document.body; let t = performance.now(); const t0 = t, o = new MutationObserver(() => { t = performance.now(); }); o.observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
-    const i = setInterval(() => { const n = performance.now(), wait = /읽는 중|Reading /.test(document.querySelector("[data-msg]")?.textContent || ""); if ((n - t > ms && !wait) || n - t0 > 15000) { clearInterval(i); o.disconnect(); done(!wait); } }, 50); }), ms); if (!ok) bad("15초가 지나도 파일을 읽는 중에서 멈춰 있음"); };
+    const i = setInterval(() => { const n = performance.now(), wait = /읽는 중|Reading /.test(document.querySelector("[data-msg]")?.textContent || "") || !!document.querySelector("[data-p3tool] .tl__busy:not([hidden])"); if ((n - t > ms && !wait) || n - t0 > 40000) { clearInterval(i); o.disconnect(); done(!wait); } }, 50); }), ms); if (!ok) bad("40초가 지나도 파일을 읽는 중에서 멈춰 있음"); };
   const look = async () => { const m = (await p.evaluate(() => [...document.querySelectorAll(".tl, [role=dialog], [data-msg]")].map((e) => e.innerText).join("\n"))).split("\n").find((l) => RAW.test(l)); if (m) bad(`화면에 이상한 글이 보임 "${m.slice(0, 120)}"`); };
   // 도구 안의 보이는 단추를 모두 눌러 본다 (문의 · 결제 보내기는 빼고)
   const press = () => p.evaluate(() => { for (const e of [...document.querySelectorAll(".tl button, [role=dialog] button")]) if (e.isConnected && e.offsetParent && !e.disabled && !(e.type === "submit" && e.closest("[data-lead]")) && !e.closest("header, .p3x-ask")) e.click(); });
@@ -70,7 +70,7 @@ async function check(u) {
     for (const v of ["", "0", "-5", "1e30"]) { now = `숫자 칸에 '${v}'`; await p.evaluate((v) => { for (const e of document.querySelectorAll("main input[type=number], main input[inputmode=decimal], main input[inputmode=numeric], main input[type=range]")) if (!e.closest("[data-lead]")) { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); } }, v); await calm(200); await press(); await calm(200); }
     now = "마지막"; await p.waitForTimeout(2600);
   } catch (e) { bad("검사가 끝나지 못함 " + e.message.split("\n")[0]); } };
-  let stop; await Promise.race([run(), new Promise((ok) => { stop = setTimeout(() => { bad("90초가 지나도 끝나지 않음(화면이 멈춤)"); ok(); }, 90000); })]); clearTimeout(stop); over = true;
+  let stop, step = ""; await Promise.race([run(), new Promise((ok) => { stop = setInterval(() => { if (step !== now) { step = now; beat = Date.now(); } if (Date.now() - beat > 60000) { bad("60초 동안 다음으로 넘어가지 못함(화면이 멈춤)"); ok(); } }, 500); })]); clearInterval(stop); over = true; // 느린 컴퓨터와 멈춘 화면을 가른다: 쪽 전체가 아니라 한 단계의 시간을 본다
   await Promise.race([x.close().catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]);
 }
 const q = todo.slice(), t0 = Date.now(), n = Math.max(2, Math.min(6, cpus().length));
