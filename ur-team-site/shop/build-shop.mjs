@@ -270,6 +270,11 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
     return L.length ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
 <div class="axa-bento">${L.map((x) => `<a href="/shop${aUrl(tr)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : "";
   }
+  function cmpA() { // 키트 비교표 (긴 순서). 숫자는 상품 페이지와 같은 자료
+    const L = aSorted.filter((p) => p.dims && p.dims[0]).sort((a, b) => b.dims[0] - a.dims[0]), c = (mm) => Math.round(mm / 10);
+    return `<section class="axw axcmp" id="compare"><div class="axhead"><h2 class="axr">크기와 부품 비교</h2></div><p class="axsec__sub">긴 것부터예요. 길이와 높이는 받침판까지 세운 완성 크기예요.</p>
+<div class="axcmp__w"><table><thead><tr><th scope="col">키트</th><th scope="col">길이</th><th scope="col">높이</th><th scope="col">뼈 부품</th><th scope="col">140% 큰 판</th><th scope="col">살던 때</th></tr></thead><tbody>${L.map((p) => `<tr><th scope="row"><a href="/shop${aUrl(p)}">${esc(p.name)}</a></th><td>${c(p.dims[0])} cm</td><td>${c(p.dims[2])} cm</td><td>${p.parts ? p.parts + "개" : ""}</td><td>${A.some((q) => q.big && q !== p && aBase(q) === p) ? "있음" : "없음"}</td><td>${esc(eraOf(p) || "")}</td></tr>`).join("")}</tbody></table></div></section>`;
+  }
   page({ path: "/shop/adeuk/", brand: "adeuk", ax: true, title: "공룡 화석 피규어, 공룡 뼈 조립 키트 | 아득 (Adeuk)", desc: "공룡 화석 피규어를 직접 조립하는 공룡 뼈 모형 키트, 아득 (Adeuk). 번호 새긴 뼈를 핀으로 이어 세워요. 티라노사우루스, 트리케라톱스, 스테고사우루스부터 털매머드까지 실제 골격 비율 그대로, 접착제 없이 조립해요.",
     img: tx.photos[0].f + "-1600.webp", crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"]],
     ld: [{ "@type": "ItemList", name: "아득 화석 골격 조립 키트", itemListElement: aSorted.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/adeuk/${p.slug}/`, name: p.title })) }],
@@ -285,6 +290,7 @@ ${lifeA()}
 <div class="axtile axtile--big axr"><p class="axtile__k">접착제</p><p class="axtile__num"><span class="ax-shine">0</span></p><p>풀도, 마를 때까지 기다릴 시간도 필요 없어요. 모든 뼈를 스테인리스 핀과 끼움으로 맞춰요.</p></div>
 <div class="axtile axr"><p class="axtile__k">번호 새긴 뼈</p><p class="axtile__num">${txParts}<small>개</small></p><p>티라노사우루스 기준. 부품마다 번호가 새겨져 있어 그림 순서대로 끼우면 돼요.</p></div>
 <div class="axtile axr"><p class="axtile__k">실제 골격 비율</p><p class="axtile__num">1:${Math.round((tx.real.lenM * 1000) / tx.dims[0])}</p><p>표본의 비율을 따라 줄이고, 작은 뼈까지 나눠 만들었어요. 받침판에는 학명과 시대를 새겼어요.</p></div></div></section>
+${cmpA()}
 `,
   });
   for (const p of A) adeukPage(p);
