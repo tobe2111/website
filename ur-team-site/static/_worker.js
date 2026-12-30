@@ -814,7 +814,7 @@ function findList(o, re, depth = 0) {
 // 제작 방식(materialTechnicsName) → 손님에게 보일 이름 · 순서. 유어팀 장비로 하는 일반 FDM(PLA · ABS · ASA · TPU) · 일반 레진은 뺀다
 const JLC_TECH = [[/^SLS/i, "SLS 나일론", 1], [/^MJF/i, "MJF 나일론", 2], [/^SLM/i, "금속 (SLM)", 3], [/^BJ/i, "금속 (바인더젯)", 4], [/^WJP/i, "풀컬러 레진", 5], [/^SLA/i, "SLA 레진", 6], [/^FDM/i, "FDM 플라스틱", 7]];
 const JLC_SKIP = /^(PLA-|ABS$|ASA$|TPU|9600|Black Resin|Imagine Black|8228|LEDO|CBY|X Resin|JLC Black|Grey Resin|9000HE|JLC Temp|8001)/i; // 8001 = 투명 레진 → 유어팀 SLA 직접 출력(2026-12-07)
-const JLC_COLOR = { white: "흰색", black: "검정", grey: "회색", gray: "회색", "natural gray": "회색", "grayish black": "진회색", "grayish white": "연회색", "stainless steel": "스테인리스", "silver gray": "은회색", natural: "기본색", transparent: "투명", translucent: "반투명", multicolor: "풀컬러", brown: "갈색", "faint yellow": "연노랑", green: "초록", red: "빨강", blue: "파랑", yellow: "노랑", orange: "주황", pink: "분홍", purple: "보라", violet: "보라", beige: "베이지", ivory: "아이보리", gold: "금색", silver: "은색", khaki: "카키", cyan: "하늘색", "sky blue": "하늘색", navy: "남색", skin: "살구색", wood: "나무색", bronze: "청동색", copper: "구리색", teal: "청록" };
+const JLC_COLOR = { white: "흰색", black: "검정", grey: "회색", gray: "회색", "natural gray": "회색", "grayish black": "진회색", "grayish white": "연회색", "stainless steel": "스테인리스", "silver gray": "은회색", natural: "기본색", transparent: "투명", translucent: "반투명", multicolor: "풀컬러", brown: "갈색", "faint yellow": "연노랑", green: "초록", red: "빨강", blue: "파랑", yellow: "노랑", orange: "주황", pink: "분홍", purple: "보라", random: "색 무작위", "natural white": "자연 흰색", violet: "보라", beige: "베이지", ivory: "아이보리", gold: "금색", silver: "은색", khaki: "카키", cyan: "하늘색", "sky blue": "하늘색", navy: "남색", skin: "살구색", wood: "나무색", bronze: "청동색", copper: "구리색", teal: "청록" };
 // 표에 없는 색 이름: "Light Green" → "연초록", "Dark Blue" → "진파랑" (손님 화면에 영어 색 이름이 그대로 나가지 않게)
 const jlcColorKo = (cn) => { const k = String(cn || "").trim().toLowerCase(); if (JLC_COLOR[k]) return JLC_COLOR[k];
   const m = k.match(/^(light|pale|dark|deep)\s+(.+)$/); if (m && JLC_COLOR[m[2]]) { const b = JLC_COLOR[m[2]]; return /^[연진]/.test(b) ? b : (/light|pale/.test(m[1]) ? "연" : "진") + b; } return cn; };
@@ -973,7 +973,8 @@ async function leadQuote(env, kv, id, L, b) {
     const mats = []; for (const m of d.threeDimensionsMaterials) { const kind = Object.keys(LQ_KIND).find((q) => LQ_KIND[q].test(String(m.materialTechnicsName || ""))); if (!kind || m.enableFlag === false || m.unableReason) continue;
       const dl = (m.materialDeliveryVOList || []).filter((x) => x.openFlag !== false), dv = dl.find((x) => x.deliveryType === 2) || dl[0] || {}, c = (m.materialColorList || [])[0] || {};
       mats.push({ kind, mat: String(m.materialAccessId), color: String(c.materialColorAccessId || ""), name: pubMatName(String(m.materialName || ""), String(m.materialTechnicsName || "")), cn: jlcColorKo(String(c.materialColor || "")), perG: +dv.price || 0, min: +dv.startPrice || 0 }); }
-    mats.sort((a, c) => (a.min + a.perG * 20) - (c.min + c.perG * 20)); // 싼 것부터
+    const any = (m) => (m.cn === "색 무작위" ? 1 : 0); mats.sort((a, c) => any(a) - any(c) || (a.min + a.perG * 20) - (c.min + c.perG * 20)); // 싼 것부터. 색을 고를 수 없는 소재는 맨 뒤
+    const dup = {}; for (const m of mats) { const k = m.kind + m.name + "|" + m.cn; dup[k] = (dup[k] || 0) + 1; if (dup[k] > 1) m.name += ` (${String.fromCharCode(64 + dup[k])}형)`; } // 이름과 색이 같으면 B형 · C형 (손님 즉시 견적과 같음)
     return { ok: true, done: true, mats: mats.map(({ perG, min, ...m }) => m) };
   }
   if (b.op === "price") { // 여러 파일을 한 번에: 손님 즉시 견적과 같은 공식. 국제 배송비는 한 번만(가장 비싼 것) 넣는다

@@ -46,6 +46,11 @@ test("소재: 레진 · 나일론만 나오고 FDM 은 아예 돌려주지 않�
   assert.equal(j.mats.filter((x) => x.kind === "resin")[0].mat, "2"); assert.ok(!/ABS$|PLA|9600|8228/.test(j.mats.map((x) => x.name).join()));
   assert.equal(w.jlc[0].up, "model.stl"); await w.post({ op: "up", n: 1 }); assert.equal(w.jlc.filter((x) => x.up).length, 1); });
 
+test("소재 순서: 색을 고를 수 없는 소재는 싸도 맨 뒤, 이름과 색이 같으면 B형", async () => {
+  const R = (id, name, col, p) => MAT(id, name, "SLA", { materialColorList: [{ materialColorAccessId: "c", materialColor: col }], materialDeliveryVOList: [{ deliveryType: 2, price: p, startPrice: p, deliveryDate: 72, openFlag: true }] });
+  const w = await setup({ mats: [R("1", "Any Resin", "Random", .01), R("2", "Black Resin", "Black", .3), R("3", "JLC Black Resin", "Black", .5), R("4", "9600 Resin", "Natural White", .4)] }); w.file(1, "a.stl", "x");
+  const j = await J(w.post({ op: "up", n: 1 })); assert.deepEqual(j.mats.map((x) => x.mat), ["2", "4", "3", "1"]); assert.deepEqual(j.mats.filter((x) => /검정/.test(x.name)).map((x) => x.name), ["검정 레진", "검정 레진 (B형)"]); assert.ok(!/[A-Za-z]{4}/.test(j.mats.map((x) => x.cn).join())); });
+
 test("금액 한 줄은 손님 즉시 견적과 같은 공식: (원가 + 배송) × 관부가세 × 환율 × 마진", async () => {
   const w = await setup(); w.file(1, "a.stl", "x"); await w.post({ op: "up", n: 1 });
   const j = await J(w.post({ op: "price", lines: [{ n: 1, mat: "1", color: "c1", qty: 1 }] })); assert.equal(j.lines[0].unit, Math.ceil(30 * 1.18 * 1400 * 1.02 * 1.5 / 100) * 100); assert.equal(j.days, "8~13"); });
