@@ -62,6 +62,7 @@ jobs:
           done
           [ "$OK" = "1" ] || { echo "::error::https://$HOST/$KEY.txt 가 열리지 않습니다"; exit 1; }
           sleep 120
+          curl -s https://$HOST/sitemap.xml | grep -o "<lastmod>[^<]*" | sort | uniq -c || true # 바뀐 날을 바로 찍어 둔다 (구글용)
 
       - name: 바뀐 주소 보내기
         run: |

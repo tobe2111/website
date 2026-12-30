@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
+import { essence } from "../tools/shop-changed.mjs";
 import { REAL, NAME_FIX } from "./adeuk-real.mjs";
 import { ONREAL } from "./ondeung-real.mjs";
 // 받침판 크기 글: 숫자가 있으면 괄호 앞에 mm ("225.9 × 278.4 mm (2조각 …)"), 숫자가 없으면 mm 를 붙이지 않는다
@@ -787,6 +788,8 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
 
   // shop 주소의 sitemap — robots.txt(_worker.js 가 shop 주소에서 따로 답함)가 가리킨다
   writeFileSync(join(DIST, "shop", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n${urls.map((u) => `<url><loc>${u}</loc>${(urlImgs[u] || []).map((i) => `<image:image><image:loc>${esc(i)}</image:loc></image:image>`).join("")}${(urlVids[u] || []).map((v) => `<video:video><video:thumbnail_loc>${esc(v.thumbnailUrl[0])}</video:thumbnail_loc><video:title>${esc(nodot(v.name))}</video:title><video:description>${esc(nodot(v.description))}</video:description><video:content_loc>${esc(v.contentUrl)}</video:content_loc><video:duration>${v.duration.replace(/\D/g, "")}</video:duration><video:publication_date>${esc(v.uploadDate)}</video:publication_date></video:video>`).join("")}</url>`).join("\n")}\n</urlset>\n`);
+  // 페이지별 내용 지문: _worker.js shopSitemap 이 '마지막으로 바뀐 날'을 정할 때 견준다
+  writeFileSync(join(DIST, "shop", "hash.json"), JSON.stringify(Object.fromEntries(urls.map((u) => [u, createHash("sha1").update(essence(readFileSync(join(DIST, "shop", u.slice(SHOP.length), "index.html"), "utf8"))).digest("hex").slice(0, 12)]))));
   // AI 검색(챗GPT, 퍼플렉시티, 클로드 등)이 읽는 요약 — shop 주소의 /llms.txt (가격 · 재고는 바뀌므로 넣지 않는다)
   const big = (p) => A.find((q) => q.code === p.code && q.big && q !== p);
   writeFileSync(join(DIST, "shop", "llms.txt"), [
@@ -798,7 +801,7 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
     "- 아득 전체 목록: " + SHOP + "/adeuk/",
     "- 배송과 교환 안내: " + SHOP + "/guide/",
     "- 온등 (한국 무늬 조명) 전체 목록: " + SHOP + "/ondeung/",
-    "- 사이트맵: " + SHOP + "/shop/sitemap.xml",
+    "- 사이트맵: " + SHOP + "/sitemap.xml",
     "",
     "## 아득 키트",
     "",
