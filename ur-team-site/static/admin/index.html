@@ -587,7 +587,6 @@ header nav .navsub{display:none!important}header a.out{color:var(--muted)}#navAl
 .ibg{margin:0;padding:12px 14px 6px;font-size:12.5px;font-weight:600;color:var(--muted);background:var(--soft);border-bottom:1px solid var(--line)}
 .ibv{padding:30px 16px;text-align:center;color:var(--ink2)}.ibv b{display:block;color:var(--ink);font-size:15px}.ibv .btn{margin-top:12px}.ibe{margin:0;padding:12px 14px 18px;font-size:12.5px;color:var(--muted)}
 .ibsp{border-bottom:1px solid var(--line);font-size:13px}.ibsp>summary{padding:11px 14px;color:var(--ink2);cursor:pointer}.ibsp ul{list-style:none;margin:0;padding:0 14px 10px}.ibsp li{padding:8px 0;border-top:1px solid #f0f2f6;overflow-wrap:anywhere}
-#inewf{margin:0!important;border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--soft)!important}
 .ibn{display:none}
 /* 문의 상세: 대화, 견적서, 제작과 배송, 손님 정보 */
 #idet:not([hidden]){display:flex;flex-direction:column;padding:0;background:#fff;border:0;border-radius:0;width:min(760px,94vw);overflow:hidden}
@@ -621,7 +620,7 @@ header nav .navsub{display:none!important}header a.out{color:var(--muted)}#navAl
 #idet[data-d=talk] [data-pane]:not([data-pane=talk]),#idet[data-d=quote] [data-pane]:not([data-pane=quote]),#idet[data-d=make] [data-pane]:not([data-pane=make]),#idet[data-d=info] [data-pane]:not([data-pane=info]){display:none}
 @media(min-width:1100px){
   main:has(section[data-panel=inbox]:not([hidden])){max-width:none;padding-bottom:16px}
-  .ibx:not(.suboff){display:flex;flex-direction:column;height:calc(100vh - 82px);min-height:500px;margin:0}#inewf{flex:none;max-height:62vh;overflow-y:auto}
+  .ibx:not(.suboff){display:flex;flex-direction:column;height:calc(100vh - 82px);min-height:500px;margin:0}
   .ibw{flex:1 1 0;min-height:0;display:flex}.ibl{flex:none;width:348px;display:flex;flex-direction:column;border-right:1px solid var(--line)}.ibh{flex:none}.ibs{flex:1 1 0;min-width:0;min-height:0;overflow-y:auto}.ibd{flex:1 1 0;min-width:0;display:flex}
   .ibn{display:grid;place-content:center;flex:1;color:var(--muted)}.ibd:has(>#idet:not([hidden])) .ibn{display:none}
   #idet.split:not([hidden]){position:static;flex:1 1 0;width:auto;min-width:0;z-index:auto;box-shadow:none;animation:none}#idet.split #idClose{display:none}}
@@ -689,12 +688,18 @@ select.ctag{width:auto;min-height:0;max-width:none;margin:0 6px 0 0;padding:0 18
 @media(max-width:900px){.qkb{order:1;width:44px;min-height:44px;margin:0 0 0 auto;padding:0;justify-content:center;border:0;background:none;color:var(--ink)}.qkb svg{width:21px;height:21px}.qkb span,.qkb kbd{display:none}header a.out{margin-left:0!important}.qk{padding:0}.qk__b{width:100%;max-height:none;height:100dvh;border-radius:0}.qk__l button{min-height:52px}
   .ibq .btn{min-width:44px}.exr{grid-template-columns:minmax(0,1fr)}.exr div{display:flex;justify-content:space-between;align-items:center}.exr div+div{border-left:0;border-top:1px solid var(--line)}.two2{grid-template-columns:repeat(2,minmax(0,1fr))}.fnl{grid-template-columns:118px minmax(0,1fr) 84px}#lq{min-width:0}.lqw{flex:1 0 100%}.subl span{display:block;padding:3px 0}.subl span+span::before{display:none}}
 body.qk-open{overflow:hidden}
+/* 카드 결제 받기: 문의와 상관없이 어느 화면에서나 여는 창 */
+.cpb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:38px;margin:0 0 12px;padding:0 12px;border:0;border-radius:9px;background:var(--accent);color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.cpb[hidden]{display:none}.cpb:hover{filter:brightness(.93)}.cpb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.cpd{width:min(480px,calc(100% - 24px));max-height:88vh;padding:0;border:0;border-radius:14px;color:var(--ink);box-shadow:0 18px 60px rgba(15,18,22,.28)}.cpd::backdrop{background:rgba(22,28,42,.42)}.cpd__h{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:6px 10px 6px 20px;background:#fff;border-bottom:1px solid var(--line)}.cpd__h h2{margin:0;padding:0;border:0;font-size:17px}.cpd__x{width:44px;height:44px;border:0;border-radius:9px;background:none;font-size:16px;color:var(--ink2);cursor:pointer}.cpd__x svg{display:block;width:20px;height:20px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.cpd__x:hover{background:var(--soft)}
+.cpd__b{padding:16px 20px 20px}.cpd form>label:not(.chk),.cpd .two{margin-top:12px}.cpd form>label:first-child{margin-top:0}.cpd label:not(.chk){min-width:0}.cpd .vt label{flex:1 1 0}.cpd input:not([type=radio]):not([type=checkbox]),.cpd select,.cpd textarea{width:100%;min-width:0;box-sizing:border-box}.cpd .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cpd .chk{margin-top:14px}.cpd [hidden]{display:none!important}#inewGo{width:100%;min-height:46px;margin-top:14px;font-size:15px}#inewMsg:not(:empty){margin:10px 0 0}#inewOut p{margin:0 0 10px}.cpd__ok span{display:block;font-size:13.5px;color:var(--ink2)}#inewOut .btn{min-height:46px;justify-content:center}#inewOut .two{margin:10px 0 12px}
+#cpRec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}#cpRec h3{margin:0 0 4px;font-size:14px}#cpList{list-style:none;margin:0;padding:0}#cpList li{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}#cpList li:last-child{border:0}#cpList li>div{flex:1 1 0;min-width:0}#cpList b,#cpList small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cpList small{color:var(--muted);font-size:12.5px}#cpList .ok{color:#11683a;font-weight:600}#cpList .lkb{flex:none;min-height:36px}#cpList .del{color:var(--ink2)}
+@media(max-width:900px){.cpb{order:1;width:auto;min-height:36px;margin:0 0 0 4px;padding:0 11px;font-size:13px}.cpb svg{display:none}.cpd input:not([type=radio]):not([type=checkbox]),.cpd select,.cpd textarea{font-size:16px}}
 @media print{.qk{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header><b class="brand"><img src="/assets/img/urteam_black.webp" alt="유어팀" width="95" height="18"><span>관리자</span></b><button type="button" class="qkb" id="qkOpen" aria-label="빠른 찾기" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg><span>빠른 찾기</span><kbd>Ctrl K</kbd></button><button type="button" id="navAll" aria-expanded="false">더 보기</button><nav role="tablist" aria-label="메뉴">
+<header><b class="brand"><img src="/assets/img/urteam_black.webp" alt="유어팀" width="95" height="18"><span>관리자</span></b><button type="button" class="qkb" id="qkOpen" aria-label="빠른 찾기" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg><span>빠른 찾기</span><kbd>Ctrl K</kbd></button><button type="button" class="cpb" id="cpOpen" data-cardpay aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h3"/></svg>카드 결제</button><button type="button" id="navAll" aria-expanded="false">더 보기</button><nav role="tablist" aria-label="메뉴">
   <button role="tab" aria-selected="false" data-tab="dash"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/></svg></i>오늘</button>
   <button role="tab" aria-selected="false" data-tab="inbox"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg></i>문의함<b class="nbadge" id="inboxBadge" hidden></b></button>
   <button role="tab" aria-selected="false" data-tab="p3b"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></i>3D 작업<b class="nbadge" id="b3Badge" hidden></b></button>
@@ -843,33 +848,13 @@ body.qk-open{overflow:hidden}
 
 <section data-panel="inbox" hidden>
   <div class="card ibx">
-    <form id="inewf" class="card" hidden>
-      <h3 style="margin-top:0">손님 결제 링크 만들기</h3>
-      <p class="muted">손님 이름과 금액만 넣으면 카드로 결제할 수 있는 링크가 만들어집니다. 카톡 · 문자로 보내면 손님이 링크에서 바로 결제하고, 결제되면 문의함 상태와 장부가 자동으로 바뀝니다.</p>
-      <div class="grid">
-        <label>손님 (업체명 · 담당자)<input name="name" maxlength="120" required placeholder="예: 유어팀 / 홍길동"></label>
-        <label>연락처 (선택)<input name="phone" maxlength="40" inputmode="tel" placeholder="010-0000-0000"></label>
-        <label>항목 이름<input name="item" maxlength="120" required placeholder="예: 3D프린팅 제작, 마케팅 대행 1개월"></label>
-        <label>금액 (원)<input name="amount" maxlength="14" required inputmode="numeric" autocomplete="off" placeholder="950,000"></label>
-        <label id="inewKind">분야<select name="kind"><option value="3d">3D프린팅</option><option value="mkt">마케팅</option><option value="dist">국내 유통 · 해외 수출</option><option value="etc">기타</option></select></label>
-      </div>
-      <fieldset class="vt"><legend>적은 금액에 부가세가 들어 있나요?</legend><label><input type="radio" name="vat" value="1" checked><span><b>들어 있어요</b><small>적은 금액 그대로 결제</small></span></label><label><input type="radio" name="vat" value="0"><span><b>빠져 있어요</b><small>10%를 더해서 결제</small></span></label></fieldset>
-      <p class="vtr" id="inewTot" aria-live="polite"></p>
-      <label style="margin-top:10px">손님에게 보일 안내 (선택)<textarea name="message" rows="2" placeholder="예: 시제품 3개, 12월 10일 발송"></textarea></label>
-      <div class="row" style="margin-top:10px"><button class="btn pri" type="submit" id="inewGo">결제 링크 만들기</button><button class="btn" type="button" id="inewx">닫기</button><span class="muted" id="inewMsg" role="status"></span></div>
-      <div id="inewOut" hidden style="margin-top:12px;padding:14px;background:#fff;border:1px solid #dfe3e8;border-radius:8px">
-        <p style="margin:0 0 8px"><b>결제 링크가 만들어졌습니다.</b> <span id="inewSum" class="muted"></span></p>
-        <div class="row"><input id="inewUrl" readonly style="flex:1;min-width:220px"><button class="btn pri" type="button" id="inewCopy">링크 복사</button><a class="btn" id="inewOpen" target="_blank" rel="noopener">열어 보기</a></div>
-        <p class="muted" style="margin:8px 0 0">이 링크를 손님에게 카톡이나 문자로 보내 주세요. 유효 기간은 14일입니다.</p>
-      </div>
-    </form>
     <div class="ibw">
       <div class="ibl">
         <div class="ibh">
           <div class="icat" id="icat" role="group" aria-label="문의 종류"></div>
           <div class="ibc" id="ichip" role="group" aria-label="어떤 문의를 볼까요"></div>
           <div class="ibq"><label><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 문의 번호"></label><button class="btn" type="button" id="iload" aria-label="새로 고침" title="새로 고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.300-5.700M20 4v4.500h-4.500"/></svg></button></div>
-          <div class="ibon"><span id="ion" role="status"></span><label class="ifw"><span>상태 더 보기</span><select id="ifl"><option value="">모든 상태</option><option value="need" selected>답장 필요</option><option value="work">진행 중 (주문 확정부터 발송까지)</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 손님 (3일 넘음)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="lkb" type="button" id="inew">결제 링크</button></div>
+          <div class="ibon"><span id="ion" role="status"></span><label class="ifw"><span>상태 더 보기</span><select id="ifl"><option value="">모든 상태</option><option value="need" selected>답장 필요</option><option value="work">진행 중 (주문 확정부터 발송까지)</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 손님 (3일 넘음)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label></div>
         </div>
         <div class="ibs"><details class="ibsp" id="ispam" hidden><summary></summary><ul></ul></details><div id="irows"></div>
           <p class="ibe">홈페이지와 메일로 온 문의가 여기 모입니다. 24시간 넘게 답하지 않으면 휴대폰으로 알려 드리고, 받은 지 365일이 지나면 저절로 지워집니다.</p></div>
@@ -1519,6 +1504,24 @@ body.qk-open{overflow:hidden}
   </div>
 </section>
 </main>
+<dialog id="cpDlg" class="cpd" aria-labelledby="cpH"><div class="cpd__h"><h2 id="cpH">카드 결제 받기</h2><button type="button" class="cpd__x" id="cpX" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="cpd__b">
+  <form id="inewf">
+    <label>무엇에 대한 결제인가요?<input name="item" maxlength="120" required placeholder="예: 3D프린팅 제작, 마케팅 대행 1개월"></label>
+    <label>금액 (원)<input name="amount" maxlength="14" required inputmode="numeric" autocomplete="off" placeholder="950,000"></label>
+    <fieldset class="vt"><legend>적은 금액에 부가세가 들어 있나요?</legend><label><input type="radio" name="vat" value="1" checked><span><b>들어 있어요</b><small>적은 금액 그대로 결제</small></span></label><label><input type="radio" name="vat" value="0"><span><b>빠져 있어요</b><small>10%를 더해서 결제</small></span></label></fieldset>
+    <p class="vtr" id="inewTot" aria-live="polite"></p>
+    <div class="two"><label>손님 이름 (선택)<input name="name" maxlength="120" placeholder="예: 유어팀 / 홍길동"></label><label id="inewKind">장부 분야<select name="kind"><option value="3d">3D프린팅</option><option value="mkt">마케팅</option><option value="dist">유통, 수출</option><option value="web">홈페이지 제작</option><option value="etc">기타</option></select></label></div>
+    <label>손님에게 보일 안내 (선택)<textarea name="message" rows="2" placeholder="예: 시제품 3개, 12월 10일 발송"></textarea></label>
+    <label class="chk" id="inewKeepL"><input type="checkbox" name="keep"><span>문의함에도 손님으로 남기기<span class="hint">제작이나 배송까지 챙길 때만 켜세요.</span></span></label>
+    <label id="inewPhone" hidden>연락처 (선택)<input name="phone" maxlength="40" inputmode="tel" placeholder="010-0000-0000"></label>
+    <button class="btn pri" type="submit" id="inewGo">결제 링크 만들기</button><p class="muted" id="inewMsg" role="status"></p>
+  </form>
+  <div id="inewOut" hidden><p class="cpd__ok"><b>결제 링크가 만들어졌습니다.</b><span id="inewSum"></span></p><input id="inewUrl" readonly aria-label="결제 링크">
+    <div class="two"><button class="btn pri" type="button" id="inewCopy">링크 복사</button><a class="btn" id="inewOpen" target="_blank" rel="noopener">여기서 바로 결제</a></div>
+    <p class="muted">손님이 멀리 계시면 링크를 카톡이나 문자로 보내고, 옆에 계시면 '여기서 바로 결제'를 누르세요. 14일 동안 쓸 수 있고, 결제되면 장부에 저절로 적히고 휴대폰으로 알려 드립니다.</p><button class="lkb" type="button" id="inewMore">하나 더 만들기</button></div>
+  <div id="cpRec" hidden><h3>최근 만든 링크</h3><ul id="cpList"></ul></div>
+</div></dialog>
 <div class="qk" id="qk" role="dialog" aria-modal="true" aria-label="빠른 찾기" hidden><div class="qk__b"><div class="qk__h"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg><input type="search" id="qkQ" role="combobox" aria-expanded="true" aria-controls="qkL" aria-autocomplete="list" autocomplete="off" placeholder="손님 이름, 전화번호, 메뉴, 설정 찾기" aria-label="손님, 메뉴, 설정 찾기"><button class="btn sm" type="button" id="qkX">닫기</button></div><div class="qk__l" id="qkL" role="listbox" aria-label="찾은 것"></div></div></div>
 <script>
 (() => {
@@ -1548,7 +1551,7 @@ function applyPerms() {
 async function boot() {
   const dataP = fetch("/api/admin/data", { credentials: "same-origin" }); dataP.catch(() => {}); // 권한 확인과 장부를 한꺼번에 묻는다
   try { const r = await fetch("/api/admin/me", { credentials: "same-origin" }); if (r.status === 401) return location.reload(); const j = await r.json(); ME = { owner: !!j.owner, perms: j.perms || [], id: j.id, toolPass: !!j.toolPass }; } catch (e) {}
-  LEDGER = can("ledger"); applyPerms();
+  LEDGER = can("ledger"); applyPerms(); $("#cpOpen").hidden = !can("inbox") && !can("p3");
   if (LEDGER) try { const r = await dataP; if (r.status === 401) return location.reload(); const j = await r.json();
     if (j.kv) { server = true; if (j.data) DB = j.data; }
     // 서버 저장이 처음 켜졌을 때: 이 브라우저에만 있던 장부를 서버로 한 번 옮긴다 (브라우저 사본은 지우지 않음)
@@ -2372,7 +2375,24 @@ $("#xAdd").addEventListener("click", () => { if (!xKrw) return; const blank = [.
   if (blank) { blank.querySelector(".qp").value = won(xKrw); blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; qCalc(); $("#idAmount").value = won(xKrw); $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
 // 손님 결제 링크 만들기: 문의함에 손님을 넣고(관리자 직접 추가) 견적서 한 장을 바로 만들어 /q/ 결제 링크를 준다
 // (3D 전용 계정은 3D프린팅으로만 만들어진다 — 서버가 정함)
-$("#inew").addEventListener("click", () => { const f = $("#inewf"); f.hidden = !f.hidden; $("#inewKind").hidden = !ME.owner && !ME.perms.includes("inbox"); if (!f.hidden) f.querySelector("[name=name]").focus(); });
+// 2026-12-30: 문의와 상관없이 쓰는 창으로 바꿈. 기본은 문의함에 아무것도 남기지 않는 단독 결제 링크(qdoc.pl), '문의함에도 남기기'를 켜면 예전처럼 손님이 함께 생긴다
+function cardPay() { const only = !can("inbox"), f = $("#inewf"); if (only && !can("p3")) return; $("#inewKind").hidden = $("#inewKeepL").hidden = only; if (only) f.querySelector("[name=keep]").checked = true; inewKeep(); inewReset(); if (!$("#cpDlg").open) $("#cpDlg").showModal(); f.querySelector("[name=item]").focus(); if (!only) cardLkLoad(); }
+function inewKeep() { const f = $("#inewf"), on = f.querySelector("[name=keep]").checked; $("#inewPhone").hidden = !on; f.querySelector("[name=name]").required = on; f.querySelector("[name=name]").parentElement.firstChild.textContent = on ? "손님 이름" : "손님 이름 (선택)"; }
+function inewReset() { $("#inewf").hidden = false; $("#inewOut").hidden = true; $("#inewMsg").textContent = ""; }
+let CPL = [];
+const cardLkUrl = (q) => location.origin + "/q/" + q.id, cardLkSum = (q) => vatSum((q.items || []).reduce((a, x) => a + x.qty * x.price, 0), q.vatIncluded).total;
+function cardLkDraw() { $("#cpRec").hidden = !CPL.length; $("#cpList").innerHTML = CPL.slice(0, 6).map((q) => { const old = Date.now() > q.at + (q.validDays || 14) * 864e5;
+  return `<li><div><b>${won(cardLkSum(q))}원, ${esc((q.items[0] || {}).name || "결제")}</b><small>${q.paidAt ? `<span class="ok">결제됨</span> ${tKST(q.paidAt)}` : old ? "기간이 지남" : `결제 전${q.viewedAt ? ", 손님이 열어 봄" : ""}`}${q.customer ? ", " + esc(q.customer) : ""}</small></div>${q.paidAt || old ? "" : `<button class="lkb" type="button" data-cpc="${esc(q.id)}">복사</button><button class="lkb del" type="button" data-cpd="${esc(q.id)}">없애기</button>`}</li>`; }).join(""); }
+async function cardLkLoad() { cardLkDraw(); const j = await fetch("/api/admin/qdocs?pl=1", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null); if (!j || !j.rows) return; const ids = new Set(j.rows.map((q) => q.id)); CPL = [...CPL.filter((q) => !ids.has(q.id) && Date.now() - q.at < 12e4), ...j.rows].sort((a, b) => b.at - a.at); cardLkDraw(); }
+document.addEventListener("click", (e) => { if (e.target.closest("[data-cardpay]")) cardPay(); });
+$("#inewf").addEventListener("change", (e) => { if (e.target.name === "keep") inewKeep(); });
+$("#cpX").addEventListener("click", () => $("#cpDlg").close()); $("#cpDlg").addEventListener("click", (e) => { if (e.target === $("#cpDlg") && !$("#inewf").querySelector("[name=item]").value) $("#cpDlg").close(); });
+$("#inewMore").addEventListener("click", () => { inewReset(); $("#inewf").querySelector("[name=item]").focus(); });
+$("#cpList").addEventListener("click", async (e) => { const c = e.target.closest("[data-cpc]"), d = e.target.closest("[data-cpd]");
+  if (c) { await cardLkCopy(cardLkUrl({ id: c.dataset.cpc })); c.textContent = "복사됨"; setTimeout(() => { c.textContent = "복사"; }, 1500); }
+  if (d && confirm("이 결제 링크를 없앨까요? 손님이 받은 링크로는 더 결제할 수 없습니다.")) { d.disabled = true; const j = await fetch("/api/admin/qdocs?id=" + d.dataset.cpd, { method: "DELETE", credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
+    if (j.ok) { CPL = CPL.filter((q) => q.id !== d.dataset.cpd); cardLkDraw(); } else { alert(j.error === "paid" ? "이미 결제된 링크라 없앨 수 없습니다." : "없애지 못했습니다. 다시 시도해 주세요."); cardLkLoad(); } } });
+async function cardLkCopy(v) { try { await navigator.clipboard.writeText(v); } catch { const x = document.createElement("textarea"); x.value = v; $("#cpDlg").append(x); x.select(); document.execCommand("copy"); x.remove(); } }
 // 부가세: 적은 금액에 들어 있는지 고르면 손님이 실제로 낼 금액을 바로 보여 준다 (서버 qdocSum 과 같은 계산)
 const vatSum = (sub, inc) => { const supply = inc ? Math.round(sub / 1.1) : sub, vat = inc ? sub - supply : Math.round(sub * 0.1); return { supply, vat, total: supply + vat }; };
 const vatLine = (s) => (s.total ? `손님이 결제할 금액 <b>${won(s.total)}원</b><small>공급가액 ${won(s.supply)}원 + 부가세 ${won(s.vat)}원</small>` : "");
@@ -2381,22 +2401,23 @@ function inewCalc() { const f = $("#inewf"), s = vatSum(num(f.querySelector("[na
 $("#inewf").addEventListener("input", (e) => { if (e.target.name === "amount") comma(e.target); inewCalc(); });
 function qCalc() { const sub = [...$("#qItems").children].reduce((a, d) => a + (+d.querySelector(".qq").value || 0) * num(d.querySelector(".qp").value), 0), s = vatSum(sub, $("#qVat").checked); $("#qTot").innerHTML = vatLine(s); $("#qMake").textContent = s.total ? `${won(s.total)}원 견적서 만들기` : "견적서 만들기"; }
 $("#qItems").addEventListener("input", (e) => { if (e.target.classList.contains("qp")) comma(e.target); qCalc(); }); document.querySelectorAll("[name=qvat]").forEach((x) => x.addEventListener("change", qCalc));
-$("#inewx").addEventListener("click", () => { $("#inewf").hidden = true; });
-$("#inewCopy").addEventListener("click", async () => { const u = $("#inewUrl"); try { await navigator.clipboard.writeText(u.value); } catch (e) { u.select(); document.execCommand("copy"); } $("#inewCopy").textContent = "복사했습니다"; setTimeout(() => { $("#inewCopy").textContent = "링크 복사"; }, 1500); });
+$("#inewCopy").addEventListener("click", async () => { await cardLkCopy($("#inewUrl").value); $("#inewCopy").textContent = "복사했습니다"; setTimeout(() => { $("#inewCopy").textContent = "링크 복사"; }, 1500); });
 $("#inewf").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), amount = num(v("amount")), tot = inewCalc().total;
   if (amount < 100) { $("#inewMsg").textContent = "금액은 100원 이상이어야 합니다."; return; }
-  $("#inewMsg").textContent = "만드는 중…"; $("#inewOut").hidden = true;
+  if ($("#inewGo").disabled) return; $("#inewGo").disabled = true; $("#inewMsg").textContent = "만드는 중…"; try { // 두 번 눌러 링크가 두 개 생기지 않게
+  const keep = f.querySelector("[name=keep]").checked;
   const post = async (url, body) => (await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json().catch(() => ({}));
-  const L = await post("/api/admin/leads", { name: v("name"), phone: v("phone"), kind: f.querySelector("[name=kind]").value, message: [v("item"), won(tot) + "원 (부가세 포함)", v("message")].filter(Boolean).join(" · ") });
+  const kind = f.querySelector("[name=kind]").value, L = !keep ? { ok: true } : await post("/api/admin/leads", { name: v("name"), phone: v("phone"), kind: kind === "web" ? "etc" : kind, message: [v("item"), won(tot) + "원 (부가세 포함)", v("message")].filter(Boolean).join(" · ") });
   if (!L.ok) { $("#inewMsg").textContent = L.error === "name" ? "손님 이름을 적어 주세요." : "만들지 못했습니다. 다시 시도해 주세요."; return; }
-  const Q = await post("/api/admin/qdocs", { lead: L.lead.id, customer: v("name"), items: [{ name: v("item") || "결제", qty: 1, price: amount }], vatIncluded: f.querySelector("[name=vat]").checked, validDays: 14, memo: v("message") });
-  if (!Q.ok) { $("#inewMsg").textContent = "손님은 문의함에 넣었지만 결제 링크를 만들지 못했습니다. 문의함에서 견적서를 만들어 주세요."; return; }
-  $("#inewMsg").textContent = ""; $("#inewOut").hidden = false; $("#inewUrl").value = Q.url; $("#inewOpen").href = Q.url;
-  $("#inewSum").textContent = `결제 금액 ${won(Q.sum.total)}원 (공급가액 ${won(Q.sum.supply)} + 부가세 ${won(Q.sum.vat)})`;
-  L.lead.qdoc = Q.id; L.lead.status = "quoted"; L.lead.amount = Q.sum.total; LEADS = [L.lead, ...LEADS]; drawInbox();
+  const Q = await post("/api/admin/qdocs", { ...(keep ? { lead: L.lead.id } : { pl: kind }), customer: v("name"), items: [{ name: v("item") || "결제", qty: 1, price: amount }], vatIncluded: f.querySelector("[name=vat]").checked, validDays: 14, memo: v("message") });
+  if (!Q.ok) { $("#inewMsg").textContent = Q.error === "nopay" ? "토스 결제 열쇠가 없어 카드 결제를 받을 수 없습니다. 설정의 '토스 · JLC 연결'을 확인해 주세요." : keep ? "손님은 문의함에 넣었지만 결제 링크를 만들지 못했습니다. 문의함에서 견적서를 만들어 주세요." : "만들지 못했습니다. 다시 시도해 주세요."; return; }
+  $("#inewMsg").textContent = ""; f.hidden = true; $("#inewOut").hidden = false; $("#inewUrl").value = Q.url; $("#inewOpen").href = Q.url;
+  $("#inewSum").textContent = `${v("item")}, ${won(Q.sum.total)}원 (공급가액 ${won(Q.sum.supply)} + 부가세 ${won(Q.sum.vat)})`;
+  if (keep) { L.lead.qdoc = Q.id; L.lead.status = "quoted"; L.lead.amount = Q.sum.total; LEADS = [L.lead, ...LEADS]; drawInbox(); } else { CPL = [{ id: Q.id, at: Date.now(), validDays: 14, customer: v("name"), vatIncluded: f.querySelector("[name=vat]").checked, items: [{ name: v("item"), qty: 1, price: amount }] }, ...CPL]; cardLkDraw(); }
   ["name", "phone", "item", "amount", "message"].forEach((n) => { f.querySelector(`[name="${n}"]`).value = ""; });
-  f.querySelector("[name=vat]").checked = true; inewCalc();
+  f.querySelector("[name=vat]").checked = true; inewCalc(); $("#inewCopy").focus();
+  } finally { $("#inewGo").disabled = false; }
 });
 // 답장 초안: 서버가 자주 묻는 질문에서 찾아 만든 글 → 사장님이 고쳐서 복사하거나 문자로 보낸다 (저절로 보내지 않음)
 const RH = { ship: "배송 기간", fee: "배송비", return: "교환 · 반품", gift: "선물", build: "조립", stock: "재입고 · 출시", track: "주문 조회", price3d: "3D 견적", file3d: "3D 파일" };
@@ -4182,7 +4203,7 @@ function subTabs(k, pick, pick2) {
 // ── 빠른 찾기 (Ctrl K): 손님, 메뉴, 작은 탭 속 설정, 장부를 한 칸에서 찾아 바로 연다. 이 계정에 보이는 메뉴만 나온다 ──
 { const box = document.getElementById("qk"), inp = document.getElementById("qkQ"), list = document.getElementById("qkL"), opener = document.getElementById("qkOpen"); let items = [], at = 0, back = null, menu = [];
   const txt = (e) => { const k = e.cloneNode(true); k.querySelectorAll("button, input, select, textarea, small, .hint, .sp-cnt, svg, b.nbadge").forEach((x) => x.remove()); return k.textContent.replace(/\s+/g, " ").trim(); };
-  const build = () => { menu = []; for (const b of document.querySelectorAll("header nav [data-tab]")) { if (b.hidden) continue; const k = b.dataset.tab, led = ["add", "tax"].includes(k), n = txt(b), P = document.querySelector(`section[data-panel="${k}"]`), way = led ? `장부, ${n}` : n;
+  const build = () => { menu = []; const cp = document.getElementById("cpOpen"); if (!cp.hidden) menu.push({ t: "카드 결제 받기", d: "결제 링크 만들기", w: "카드 결제 받기 신용카드 결제 링크 결제창", top: 1, go: () => cp.click() }); for (const b of document.querySelectorAll("header nav [data-tab]")) { if (b.hidden) continue; const k = b.dataset.tab, led = ["add", "tax"].includes(k), n = txt(b), P = document.querySelector(`section[data-panel="${k}"]`), way = led ? `장부, ${n}` : n;
       menu.push({ t: n, d: led ? "장부" : "메뉴", w: n, top: 1, go: () => b.click() }); if (!P || !SUBS[k] || k === "adsai") continue;
       for (const g of subGroups(k, P).S) for (const c of g.cs) { const two = subTwo(g), g2 = two && two.find((x) => x.cs.includes(c)), t = h2Of(c).replace(/\s*\(.*?\)\s*/g, " ").trim() || g.name, path = [way, g.name, g2 && g2.n].filter((x, i, a) => x && x !== a[i - 1]).join(" › ");
         const words = [...c.querySelectorAll("h3, label, summary")].filter((e) => !e.closest("tbody, #dNew, .b3wrap")).map(txt).filter((x) => x && x.length < 60).slice(0, 60);

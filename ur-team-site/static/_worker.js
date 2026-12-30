@@ -380,10 +380,19 @@ async function admin(req, env, url) {
   if (p === "/api/admin/qdocs") { // 견적서
     if (!kv) return J({ kv: false });
     if (req.method === "GET") {
+      if (url.searchParams.get("pl")) { // 단독 결제 링크: 만든 차례를 적어 둔 목록(qdoclinks)에서 최근 것만 읽는다
+        const ids = only3d ? [] : (await kv.get("qdoclinks", "json")) || [], R = await Promise.all(ids.slice(0, 12).map((id) => kv.get("qdoc:" + id, "json").catch(() => null)));
+        return J({ kv: true, rows: R.map((q, i) => { if (!q) return null; const { payment, ...o } = q; return { id: ids[i], ...o }; }).filter(Boolean) });
+      }
       const rows = await listJson(kv, "qdoc:", 300);
       if (!only3d) return J({ kv: true, rows });
       const ok = new Set((await listJson(kv, "lead:", 500)).filter(is3dLead).map((l) => l.id));
       return J({ kv: true, rows: rows.filter((q) => q.lead && ok.has(q.lead)) });
+    }
+    if (req.method === "DELETE") { // 아직 결제 안 한 단독 결제 링크만 없앤다 (금액을 잘못 적었을 때). 견적서 · 결제된 것은 지우지 않는다
+      const id = url.searchParams.get("id") || "", q = !only3d && /^[A-Za-z0-9]{12,40}$/.test(id) ? await kv.get("qdoc:" + id, "json") : null;
+      if (!q || !q.pl) return J({ error: "none" }); if (q.paidAt) return J({ error: "paid" });
+      await kv.delete("qdoc:" + id); await kv.delete("qno:" + q.no); await kv.put("qdoclinks", JSON.stringify(((await kv.get("qdoclinks", "json")) || []).filter((x) => x !== id))); return J({ ok: true });
     }
     const b = await req.json().catch(() => ({}));
     if (only3d && !is3dLead(await kv.get("lead:" + String(b.lead || ""), "json").catch(() => null))) return NOPERM();
@@ -392,7 +401,9 @@ async function admin(req, env, url) {
     const id = rid(20), now = Date.now();
     const q = { no: new Date(now + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + rid(4).toUpperCase(), at: now, customer: String(b.customer || "").slice(0, 120), items, vatIncluded: !!b.vatIncluded,
       validDays: Math.min(90, Math.max(1, Math.round(+b.validDays || 14))), memo: String(b.memo || "").slice(0, 2000), lead: /^[\w-]{6,40}$/.test(b.lead || "") ? b.lead : "" };
+    if (!q.lead && Object.hasOwn(PL_BIZ, String(b.pl || ""))) { if (!payable(env)) return J({ error: "nopay" }); if (qdocSum(q).total < 100) return J({ error: "items" }); q.pl = String(b.pl); } // 문의와 상관없는 카드 결제 링크
     await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); await kv.put("qno:" + q.no, id, { expirationTtl: LEAD_TTL });
+    if (q.pl) await kv.put("qdoclinks", JSON.stringify([id, ...((await kv.get("qdoclinks", "json")) || [])].slice(0, 50)));
     if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = L.status === "new" ? "quoted" : L.status; L.qdoc = id; L.quotedAt = now; L.amount = qdocSum(q).total; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
     return J({ ok: true, id, url: url.origin + "/q/" + id, sum: qdocSum(q) });
   }
@@ -2130,6 +2141,8 @@ async function jlcFileCheck(env, fid, matId) {
 }
 const won0 = (n) => Math.round(n || 0).toLocaleString("ko-KR");
 const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// 단독 카드 결제 링크(q.pl): 관리자 '카드 결제'에서 문의 없이 만든 것. 견적 · 제작 · 계좌이체 이야기 없이 카드 결제만 보인다. 값 = 장부의 '사업' 칸
+const PL_BIZ = { "3d": "3D프린팅", mkt: "마케팅", dist: "유통 · 수출", web: "홈페이지 제작", etc: "공통" };
 function qdocSum(q) {
   const sub = (q.items || []).reduce((s, it) => s + (+it.qty || 0) * (+it.price || 0), 0);
   const supply = q.vatIncluded ? Math.round(sub / 1.1) : sub, vat = q.vatIncluded ? sub - supply : Math.round(sub * 0.1);
@@ -2171,29 +2184,33 @@ function qdocPage(q, id, bank, msg, env, asked, bizMsg, againMsg) {
   const sm = qdocSum(q), exp = q.at + (q.validDays || 14) * 86400e3, expired = Date.now() > exp && !q.acceptedAt, tot = won0(sm.total), items = q.items || [], b = q.biz;
   const d = (ms) => { const t = new Date(ms + 9 * 3600e3); return `${t.getUTCFullYear()}년 ${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일`; };
   const canPay = env && payable(env) && !q.paidAt && !expired && sm.total >= 100, open = !q.paidAt && !q.acceptedAt && !expired, js = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
-  const who = b ? `${h(b.name)} 견적 금액` : q.customer ? `${h(q.customer)} 님의 견적 금액` : "견적 금액";
+  const who = q.pl ? `${q.customer ? h(q.customer) + " 님이 " : ""}결제하실 금액` : b ? `${h(b.name)} 견적 금액` : q.customer ? `${h(q.customer)} 님의 견적 금액` : "견적 금액";
   const memo = q.memo ? `<p class="memo">${h(q.memo)}</p>` : "", vin = q.vatIncluded ? `<p class="vin">품목 금액은 부가세를 포함한 값입니다.</p>` : "";
   const track = `<a class="sec" href="/order/?no=${encodeURIComponent(q.no)}">주문 진행 상황 보기</a><p class="hint">견적 번호와 연락처 뒷자리 4자리로 언제든 확인하실 수 있어요.</p>`;
   const flow = (a, t) => `<ul class="flow"><li class="on"><b>${a}</b><p>${t}</p></li><li><b>제작</b><p>시작할 때 연락드려요</p></li><li><b>택배 발송</b><p>보내기 전에 사진으로 확인해요</p></li></ul>`;
   const ok = `<svg class="okm" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26"/><path d="M16 27l7 7 13-15"/></svg>`, row = (a, v) => `<div><span>${a}</span><b class="num">${v}</b></div>`, cp = (v) => `<button type="button" class="cp" data-cp="${h(v)}">복사</button>`;
   const A = bankOf(bank), P = q.payment || {};
   const taxOn = b && b.tax, tv = (k) => h((b && b[k]) || "");
-  const body = q.paidAt ? `${ok}<h2>결제가 끝났어요.<br>이제 제작을 준비할게요</h2><div class="acc">${row("결제일", d(q.paidAt))}${row("결제 방법", h(P.method || "카드"))}${P.receipt ? row("영수증", `<a class="cp" href="${h(P.receipt)}" target="_blank" rel="noopener">보기</a>`) : ""}</div>${track}${flow("파일 확인", "담당자가 한 번 더 봐요")}`
+  const body = q.pl ? (q.paidAt ? `${ok}<h2>결제가 끝났어요.<br>고맙습니다</h2><div class="acc">${row("결제일", d(q.paidAt))}${row("결제 방법", h(P.method || "카드"))}${P.receipt ? row("영수증", `<a class="cp" href="${h(P.receipt)}" target="_blank" rel="noopener">보기</a>`) : ""}</div>`
+      : expired ? `<h2>결제할 수 있는 기간이 지났어요</h2><p class="hint">새 결제 링크가 필요하면 아래로 연락해 주세요.</p>`
+      : canPay ? `<h2>금액을 확인하고<br>카드로 결제해 주세요</h2><p class="hint" id="hint">결제가 끝나면 영수증을 바로 볼 수 있어요</p><button type="button" class="pay" id="pay"><span>${tot}원 결제하기</span></button><p class="pmsg" id="payMsg" role="status"></p>`
+      : `<h2>지금은 카드로 결제할 수 없어요</h2><p class="hint">아래로 연락해 주시면 바로 도와드릴게요.</p>`)
+    : q.paidAt ? `${ok}<h2>결제가 끝났어요.<br>이제 제작을 준비할게요</h2><div class="acc">${row("결제일", d(q.paidAt))}${row("결제 방법", h(P.method || "카드"))}${P.receipt ? row("영수증", `<a class="cp" href="${h(P.receipt)}" target="_blank" rel="noopener">보기</a>`) : ""}</div>${track}${flow("파일 확인", "담당자가 한 번 더 봐요")}`
     : q.acceptedAt ? `${ok}<h2>주문이 확정됐어요.${bank ? "<br>아래 계좌로 입금해 주세요" : "<br>입금 계좌를 연락드릴게요"}</h2><div class="acc">${A ? (A.bank ? row("은행", h(A.bank)) : "") + row("계좌번호", h(A.no) + cp(A.no)) + (A.who ? row("예금주", h(A.who)) : "") : bank ? `<p class="raw">${h(bank)}</p>` : ""}${row("금액", tot + "원" + cp(String(sm.total)))}</div>${canPay ? `<button type="button" class="sec" data-card>카드로 결제할게요</button><p class="pmsg" id="payMsg" role="status"></p>` : ""}${flow("입금 확인", "확인하면 연락드려요")}${track}`
     : expired ? qdocAgainBox(id, q, againMsg)
     : `<h2>${canPay ? "결제 방법을 골라 주세요" : "이대로 진행할까요?"}</h2>${canPay ? `<div class="seg"><button type="button" data-m="0" aria-pressed="true">카드</button><button type="button" data-m="1" aria-pressed="false">계좌이체</button></div>` : ""}<p class="hint" id="hint">${canPay ? "결제하면 바로 주문이 확정돼요" : "주문하면 입금 계좌를 바로 알려 드려요"}</p>
 <div class="x${canPay ? "" : " on"}" id="bankx"><div><form id="bankf" method="post" action="/q/${h(id)}/accept"><label class="ck"><input type="checkbox" name="tax" value="1" id="tax"${taxOn ? " checked" : ""}>세금계산서가 필요해요</label><div class="x${taxOn ? " on" : ""}" id="taxx"><div><label class="f">상호<input class="ln" name="name" maxlength="60" value="${tv("name")}" autocomplete="organization"></label><label class="f">사업자등록번호<input class="ln" name="no" maxlength="14" inputmode="numeric" placeholder="000-00-00000" value="${h(b ? bizNoFmt(b.no) : "")}"></label><label class="f">세금계산서 받을 이메일<input class="ln" type="email" name="email" maxlength="80" value="${tv("email")}" autocomplete="email"></label></div></div></form></div></div>
 <button type="button" class="pay" id="pay"><span>${canPay ? `${tot}원 결제하기` : "이 견적으로 주문 확정"}</span></button><p class="pmsg" id="payMsg" role="status"></p>`;
-  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>견적서 ${h(q.no)} | ${ORG.name}</title>
+  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${q.pl ? "카드 결제" : "견적서 " + h(q.no)} | ${ORG.name}</title>
 <link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><style>${QDOC_CSS}</style></head>
-<body${open && !canPay ? ' class="bank"' : ""}><main class="w"><section class="l"><div><div class="top"><img src="/assets/img/urteam_black.webp" alt="유어팀" width="106" height="20"><button type="button" class="lk" onclick="print()">PDF 저장</button></div>
+<body${open && !canPay ? ' class="bank"' : ""}><main class="w"><section class="l"><div><div class="top"><img src="/assets/img/urteam_black.webp" alt="유어팀" width="106" height="20">${q.pl ? "" : `<button type="button" class="lk" onclick="print()">PDF 저장</button>`}</div>
 <h1 class="who">${q.paidAt ? "결제하신 금액" : q.acceptedAt ? "입금하실 금액" : who}</h1><p class="amt"><span class="vh">${tot}원</span>${[...tot].map((c, i) => `<span aria-hidden="true"><i style="--i:${i}">${c}</i></span>`).join("")}<small aria-hidden="true">원</small></p>
 <p class="til">부가세 포함${open ? `, ${d(exp)}까지` : expired ? `, ${d(exp)}에 유효 기간이 지났어요` : ""}</p>
 <button type="button" class="item" data-x="items" aria-expanded="false"><span>${h((items[0] && items[0].name) || "견적 내용")}${items.length > 1 ? `<em>외 ${items.length - 1}가지</em>` : items[0] && +items[0].qty > 1 ? `<em>${won0(items[0].qty)}개</em>` : ""}</span><i class="chev"></i></button>
-<div class="x wide" id="items"><div><ul class="its num">${items.map((it) => `<li><div><b>${h(it.name)}</b>${+it.qty > 1 ? `<span>${won0(it.qty)}개, 개당 ${won0(it.price)}원</span>` : ""}</div><span>${won0(it.qty * it.price)}원</span></li>`).join("")}</ul><div class="sum num"><div><span>공급가액</span><span>${won0(sm.supply)}원</span></div><div><span>부가세 10%</span><span>${won0(sm.vat)}원</span></div></div>${vin}<p class="no">견적 번호 ${h(q.no)}<br>작성일 ${d(q.at)}</p></div></div>${qdocCheckBox(q)}</div></section>
-<section class="r"><div class="v">${msg ? `<p class="warn" role="alert">${h(msg)}</p>` : ""}${(asked || q.askAt) && !q.paidAt && !expired ? `<p class="note">문의를 받았어요. 답을 드릴 때까지 결제하지 않으셔도 돼요.</p>` : ""}${body}${memo}${q.rfq ? `<p class="memo">입점 출력소들의 견적도 받고 있어요. 견적이 오면 알림톡(또는 문자)으로 알려 드려요. <a href="/rfq/${h(q.rfq)}">출력소 견적 비교 보기</a></p>` : ""}${expired ? "" : qdocAgainBox(id, q, againMsg) + qdocBizBox(id, q, bizMsg)}
+<div class="x wide" id="items"><div><ul class="its num">${items.map((it) => `<li><div><b>${h(it.name)}</b>${+it.qty > 1 ? `<span>${won0(it.qty)}개, 개당 ${won0(it.price)}원</span>` : ""}</div><span>${won0(it.qty * it.price)}원</span></li>`).join("")}</ul><div class="sum num"><div><span>공급가액</span><span>${won0(sm.supply)}원</span></div><div><span>부가세 10%</span><span>${won0(sm.vat)}원</span></div></div>${vin}<p class="no">${q.pl ? "번호" : "견적 번호"} ${h(q.no)}<br>작성일 ${d(q.at)}</p></div></div>${qdocCheckBox(q)}</div></section>
+<section class="r"><div class="v">${msg ? `<p class="warn" role="alert">${h(msg)}</p>` : ""}${(asked || q.askAt) && !q.paidAt && !expired ? `<p class="note">문의를 받았어요. 답을 드릴 때까지 결제하지 않으셔도 돼요.</p>` : ""}${body}${memo}${q.rfq ? `<p class="memo">입점 출력소들의 견적도 받고 있어요. 견적이 오면 알림톡(또는 문자)으로 알려 드려요. <a href="/rfq/${h(q.rfq)}">출력소 견적 비교 보기</a></p>` : ""}${expired || q.pl ? "" : qdocAgainBox(id, q, againMsg) + qdocBizBox(id, q, bizMsg)}
 <p class="help">궁금한 점이 있나요?<a href="${ORG.kakao}" target="_blank" rel="noopener">카카오톡</a><a href="tel:${ORG.phone.replace(/[^0-9]/g, "")}">전화 ${ORG.phone}</a></p></div></section></main>
-<div class="pr" aria-hidden="true"><div class="pt"><b>견적서</b><img src="/assets/img/urteam_black.webp" alt="" width="116" height="22"></div><p class="pm"><span>견적 번호</span>${h(q.no)}<span>작성일</span>${d(q.at)}<span>유효 기간</span>${d(exp)}까지</p>
+<div class="pr" aria-hidden="true"><div class="pt"><b>${q.pl ? "결제 내역" : "견적서"}</b><img src="/assets/img/urteam_black.webp" alt="" width="116" height="22"></div><p class="pm"><span>${q.pl ? "번호" : "견적 번호"}</span>${h(q.no)}<span>작성일</span>${d(q.at)}<span>유효 기간</span>${d(exp)}까지</p>
 <div class="pp"><div><span>받는 분</span>${b ? `<b>${h(b.name)}</b>${b.ceo ? `대표 ${h(b.ceo)}<br>` : ""}사업자등록번호 ${h(bizNoFmt(b.no))}${b.who ? `<br>담당 ${h(b.who)}` : ""}${b.email ? `<br>${h(b.email)}` : ""}` : `<b>${h(q.customer || "")}</b>`}</div><div><span>공급자</span><b>${ORG.name}</b>대표 ${ORG.ceo}, 사업자등록번호 ${ORG.biz}<br>${ORG.addr}<br>${ORG.phone}, ${ORG.email}</div></div>
 <table class="num"><thead><tr><th>품목</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th></tr></thead><tbody>${items.map((it) => `<tr><td>${h(it.name)}</td><td class="n">${won0(it.qty)}</td><td class="n">${won0(it.price)}원</td><td class="n">${won0(it.qty * it.price)}원</td></tr>`).join("")}</tbody></table>
 <div class="ps num"><div><span>공급가액</span><span>${won0(sm.supply)}원</span></div><div><span>부가세 10%</span><span>${won0(sm.vat)}원</span></div><div class="pg"><span>합계</span><b>${tot}원</b></div></div>${vin}${memo}${q.paidAt ? `<p class="memo">${d(q.paidAt)} ${h(P.method || "카드")} 결제 완료</p>` : ""}</div>
@@ -2209,7 +2226,7 @@ function keep(f){try{var o=JSON.parse(localStorage.getItem(K)||"null")||{};F.for
 fs.forEach(function(f){f.addEventListener("submit",function(){if(f!==bf||tax.checked)keep(f)})});
 ${canPay ? `async function card(){var m=$("payMsg");if(busy)return;busy=true;m.textContent=pay?"":"결제 창을 여는 중이에요";if(pay){pay.classList.add("ld");lab("결제 창을 여는 중")}try{
 var p=TossPayments(${js(String(env.TOSS_CLIENT_KEY).trim())}).payment({customerKey:TossPayments.ANONYMOUS});
-await p.requestPayment({method:"CARD",amount:{currency:"KRW",value:${sm.total}},orderId:${js("Q" + id.slice(0, 20) + "-")}+Date.now().toString(36),orderName:${js(("유어팀 견적 " + q.no).slice(0, 90))},
+await p.requestPayment({method:"CARD",amount:{currency:"KRW",value:${sm.total}},orderId:${js("Q" + id.slice(0, 20) + "-")}+Date.now().toString(36),orderName:${js((q.pl ? "유어팀 " + ((items[0] || {}).name || "결제") : "유어팀 견적 " + q.no).slice(0, 90))},
 customerName:${js(String(q.customer || "").slice(0, 40))},successUrl:location.origin+"/q/${h(id)}/paid",failUrl:location.origin+"/q/${h(id)}?fail=1"});idle()}catch(e){idle();m.textContent=(e&&e.name!=="ReferenceError"&&e.message)||"결제 창을 열지 못했어요. 새로 고친 뒤 다시 눌러 주세요."}}
 D.querySelectorAll("[data-card]").forEach(function(x){x.onclick=card});` : ""}
 if(pay)pay.onclick=function(){if(busy)return;if(!bank)return ${canPay ? "card()" : "0"};if(!bf.reportValidity())return;busy=true;pay.classList.add("ld");lab("주문을 확정하는 중");bf.requestSubmit()};
@@ -2324,15 +2341,16 @@ async function qdocPublic(req, env, url) {
     let ledgerId = "";
     // 장부의 '사업' 칸: 견적에 이어진 문의가 어느 분야인지로 정한다 (3D · 마케팅 · 유통 · 수출 · 그 밖은 공통)
     const QL = q.lead ? await kv.get("lead:" + q.lead, "json").catch(() => null) : null;
-    const biz = !QL || is3dLead(QL) ? "3D프린팅" : /\/marketing\/|마케팅/.test((QL.page || "") + (QL.message || "")) ? "마케팅" : /\/distribution\/|유통|수출/.test((QL.page || "") + (QL.message || "")) ? "유통 · 수출" : "공통";
+    const biz = q.pl ? PL_BIZ[q.pl] || "공통" : !QL || is3dLead(QL) ? "3D프린팅" : /\/marketing\/|마케팅/.test((QL.page || "") + (QL.message || "")) ? "마케팅" : /\/distribution\/|유통|수출/.test((QL.page || "") + (QL.message || "")) ? "유통 · 수출" : "공통";
     try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
-      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz, partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
+      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz, partner: String(q.customer || ""), item: q.pl ? `${((q.items || [])[0] || {}).name || "결제"} (카드 결제 링크 ${q.no})` : "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
       await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
-    await ownerAlert(env, `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`, "inbox/" + (q.lead || "")).catch(() => {});
+    await ownerAlert(env, q.pl ? `카드 결제 완료 ${won0(sm.total)}원 · ${((q.items || [])[0] || {}).name || ""}${q.customer ? " · " + q.customer : ""}` : `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`, q.pl ? "list" : "inbox/" + (q.lead || "")).catch(() => {});
     if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.paidAt = L.paidAt || now; L.acceptedAt = L.acceptedAt || now; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL });
       if (L.jlc && L.jlc.length) await p3JlcOrder(env, kv, q.lead, false).catch(() => {}); } } // 제휴 생산 줄: 설정이 켜져 있으면 JLC 에 주문(결제 대기)을 만든다
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
+  if (q.pl && m[2]) return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   if (m[2] === "/ask") return req.method === "POST" ? qdocAsk(req, env, kv, id, q) : new Response(null, { status: 303, headers: { location: "/q/" + id } });
   if (m[2] === "/again") return req.method === "POST" ? qdocAgain(req, env, kv, id, q) : new Response(null, { status: 303, headers: { location: "/q/" + id } });
   if (m[2] === "/biz") return req.method === "POST" ? qdocBiz(req, env, kv, id, q) : new Response(null, { status: 303, headers: { location: "/q/" + id } });
