@@ -367,9 +367,9 @@ export async function superGads(ctx) {
   // 관리자 계정에 이미 연결된 광고주: 매일 아침 찾아 둔 목록에서 골라 한 번에 추가 (번호를 손으로 치지 않게)
   const { found, skipped } = await splitFound(db, "g", await googleFound(db, accounts)), skippedHtml = skippedList(skipped, `${HERE}/found`, csrf);
   const foundPanel = found.length ? `<section class="panel" id="gads-found"><h2 class="panel-title">아직 추가하지 않은 광고주 <span class="badge badge-wait">${found.length}곳</span></h2>
-    <p class="panel-hint">관리자 계정에 이미 연결된 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
+    <p class="panel-hint">우리 구글 로그인으로 보이는 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
     <form method="post" action="${HERE}/found"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
-      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b><span class="ads-sub2">${esc(G.dashed(c.id))}</span></span></label>
+      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b><span class="ads-sub2">${esc(G.dashed(c.id))}${c.outside ? " · 관리자 계정에 연결 안 됨: 추가하면 연결 초대를 보내고, 수락해야 분석합니다" : ""}</span></span></label>
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="100" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
       <div class="ads-row"><button class="btn btn-primary btn-sm">고른 광고주 추가</button>${skipButton}</div></form>${skippedHtml}</section>` : skippedHtml ? `<section class="panel">${skippedHtml}</section>` : "";
   const addPanel = `<details class="panel panel-fold" id="gads-add"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
@@ -406,7 +406,7 @@ export async function superGadsAdd(ctx) {
   return back(`${HERE}#g-${cid}`, `추가했습니다. ${link.text}`, link.state === "FAILED");
 }
 
-// 찾아 둔 광고주를 골라 한 번에 추가. 목록에 있던 번호만 받는다 (이미 연결된 계정이라 초대는 보내지 않음)
+// 찾아 둔 광고주를 골라 한 번에 추가. 목록에 있던 번호만 받는다 (관리자 계정 밖의 계정에만 연결 초대를 보냄)
 export async function superGadsFound(ctx) {
   const { db, form } = ctx;
   let watch = null;
@@ -414,15 +414,21 @@ export async function superGadsFound(ctx) {
   const names = new Map(((watch && watch.found) || []).map((c) => [String(c.id), c.name]));
   const sk = await skipFromForm(db, "g", form, names);
   if (sk) return back(HERE, sk.msg, sk.err);
-  let n = 0;
+  const out = new Set(((watch && watch.found) || []).filter((c) => c.outside).map((c) => String(c.id))), bad = [];
+  let n = 0, asked = 0, env = null;
   for (const id of new Set(form.getAll("id").map(String))) {
     if (!names.has(id) || await G.getAccount(db, id)) continue;
     await G.saveAccount(db, id, G.normalizeAccount((k) => ({ name: names.get(id), margin: form.get(`margin_${id}`) || "" })[k]));
     n++;
+    if (out.has(id)) {
+      env = env || await (await import("./keys.js")).withStoredKeys(ctx.env, db, db);
+      const r = await G.connectClient(env, id).catch((e) => ({ state: "FAILED", text: G.hintOf(e) }));
+      if (r.state === "FAILED" || r.state === "SKIPPED") bad.push(`${names.get(id) || G.dashed(id)}: ${r.text}`); else if (r.state !== "ACTIVE") asked++;
+    }
   }
   if (!n) return back(HERE, "추가할 광고주를 골라 주세요.", true);
   await audit(ctx, "구글광고계정추가", `찾은 광고주 ${n}곳`);
-  return back(HERE, `${n}곳을 추가했습니다. 다음 아침부터 분석합니다.`);
+  return back(HERE, `${n}곳을 추가했습니다. ${asked ? `${asked}곳에는 관리자 계정 연결 초대를 보냈습니다. 그 계정의 구글 광고에서 수락하면 분석합니다. ` : "다음 아침부터 분석합니다. "}${bad.join(" ")}`.trim(), bad.length > 0);
 }
 
 // [연결 초대 보내기]: 등록해 둔 계정에 관리자 계정 연결 초대를 (다시) 보낸다

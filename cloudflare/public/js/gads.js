@@ -198,7 +198,7 @@
       var tr = el("tr");
       tr.appendChild(el("td", null, c.dashed));
       tr.appendChild(el("td", null, c.name || "-"));
-      tr.appendChild(el("td", "ads-small", (c.test ? "테스트 계정 · " : "") + (c.enabled ? "사용 중" : "사용 중지")));
+      tr.appendChild(el("td", "ads-small", (c.test ? "테스트 계정 · " : "") + (c.enabled ? "사용 중" : "사용 중지") + (c.outside ? " · 관리자 계정에 연결 안 됨" : "")));
       var cell = el("td");
       if (c.registered) cell.appendChild(el("span", "badge badge-ok", "등록됨"));
       else {

@@ -138,7 +138,7 @@ export async function gadsCall(env, method, path, body, opts = {}) {
   const f = opts.fetchImpl || fetch;
   const headers = { authorization: `Bearer ${await accessToken(env, opts)}`, "content-type": "application/json" };
   if (str(env.GOOGLE_ADS_DEVELOPER_TOKEN)) headers["developer-token"] = str(env.GOOGLE_ADS_DEVELOPER_TOKEN);
-  const login = digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
+  const login = digits(opts.login || env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
   if (login) headers["login-customer-id"] = login;
   const ver = /^v\d{2,3}$/.test(str(env.GOOGLE_ADS_API_VERSION)) ? str(env.GOOGLE_ADS_API_VERSION) : GADS_VERSION;
   return send(f, `${GADS_BASE}/${ver}/${path}`, { method, headers, body: body == null ? undefined : JSON.stringify(body) });
@@ -803,8 +803,16 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
 // ---------- 연결 확인 (운영사 콘솔 [연결 확인] 버튼) ----------
 // 로그인 → 이 로그인으로 볼 수 있는 계정 → 관리자 계정 아래 광고주 목록. 아무것도 바꾸지 않는다.
 // 광고주 목록은 화면에서 체크 한 번으로 '계정 추가' 칸을 채우는 데 쓴다(번호를 손으로 치다 틀리지 않게).
+const TREE = `SELECT customer_client.id, customer_client.descriptive_name, customer_client.manager,
+  customer_client.test_account, customer_client.status, customer_client.level FROM customer_client`;
+// customer_client 는 관리자 계정에만 있다. 보통 광고 계정이면 비어 있으므로 그 계정 자신을 읽는다
+async function treeOf(env, id, opts) {
+  const rows = await gaql(env, id, TREE, opts);
+  if (rows.length) return rows;
+  return (await gaql(env, id, "SELECT customer.id, customer.descriptive_name, customer.manager, customer.test_account, customer.status FROM customer", opts)).map((r) => ({ customerClient: r.customer }));
+}
 export async function checkConnection(env, db, opts = {}) {
-  const steps = [], children = [];
+  const steps = [], children = []; let direct = [];
   const miss = missingKeys(env);
   if (miss.length) return { ok: false, steps: [{ ok: false, text: `열쇠가 없습니다: ${miss.join(", ")}. 키와 연결에 넣어 주세요.` }], children };
   try {
@@ -816,6 +824,7 @@ export async function checkConnection(env, db, opts = {}) {
   }
   try {
     const r = await gadsCall(env, "GET", "customers:listAccessibleCustomers", null, opts);
+    direct = (r.resourceNames || []).map((x) => digits(str(x).split("/").pop())).filter((x) => x.length === 10);
     steps.push({ ok: true, text: `이 로그인으로 바로 볼 수 있는 계정 ${(r.resourceNames || []).length}개` });
   } catch (e) {
     steps.push({ ok: false, text: `계정 목록을 읽지 못했습니다: ${hintOf(e)}` });
@@ -827,17 +836,25 @@ export async function checkConnection(env, db, opts = {}) {
     return { ok: false, steps, children };
   }
   try {
-    const rows = await gaql(env, login, `SELECT customer_client.id, customer_client.descriptive_name, customer_client.manager,
-      customer_client.test_account, customer_client.status FROM customer_client WHERE customer_client.level = 1`, opts);
-    const have = new Set((await listAccounts(db)).map((a) => digits(a.customer_id)));
-    for (const r of rows) {
-      const c = r.customerClient || {};
-      if (c.manager || !idOk(c.id) || digits(c.id).length !== 10) continue;
-      children.push({ id: digits(c.id), dashed: dashed(c.id), name: str(c.descriptiveName).slice(0, 100), test: !!c.testAccount,
-        enabled: !c.status || c.status === "ENABLED", registered: have.has(digits(c.id)) });
-    }
+    // 하위 관리자 계정 아래에 든 광고 계정까지 모두 (예전엔 바로 아래 한 단계만 봐서 그 안의 계정이 빠졌음)
+    const have = new Set((await listAccounts(db)).map((a) => digits(a.customer_id))), seen = new Set([login]);
+    const take = (rows, outside) => { for (const r of rows) {
+      const c = r.customerClient || {}, id = digits(c.id);
+      if (!idOk(c.id) || id.length !== 10 || seen.has(id)) continue;
+      seen.add(id);
+      if (!c.manager) children.push({ id, dashed: dashed(id), name: str(c.descriptiveName).slice(0, 100), test: !!c.testAccount,
+        enabled: !c.status || c.status === "ENABLED", registered: have.has(id), ...(outside ? { outside: true } : {}) });
+    } };
+    take(await gaql(env, login, TREE, opts), false);
     const tests = children.filter((c) => c.test).length;
     steps.push({ ok: true, text: `관리자 계정 아래 광고 계정 ${children.length}개` + (tests ? ` (테스트 계정 ${tests}개)` : "") });
+    // 이 로그인으로는 보이는데 관리자 계정에는 연결되지 않은 것 (다른 관리자 계정이면 그 아래까지). 하나가 막혀도 나머지는 보여 준다
+    const rest = direct.filter((id) => !seen.has(id)).slice(0, 20), n = children.length;
+    const got = await Promise.all(rest.map((id) => treeOf(env, id, { ...opts, login: id }).catch(() => null)));
+    for (const rows of got) if (rows) take(rows, true);
+    const shut = got.filter((x) => !x).length;
+    if (children.length > n) steps.push({ ok: true, text: `관리자 계정 밖에서 더 찾은 광고 계정 ${children.length - n}개. 추가하면 관리자 계정 연결 초대를 보냅니다` });
+    if (shut) steps.push({ ok: true, text: `이 로그인으로 보이지만 열 수 없는 계정 ${shut}개 (닫혔거나 권한이 없는 계정)` });
   } catch (e) {
     steps.push({ ok: false, text: `관리자 계정 아래 광고주 목록을 읽지 못했습니다: ${hintOf(e)}` });
     return { ok: false, steps, children };
@@ -911,7 +928,7 @@ export async function findClients(env, db, opts = {}) {
   if (!r.ok) throw new Error((r.steps.find((s) => !s.ok) || {}).text || "광고주 목록을 읽지 못했습니다.");
   return newClients(r.children);
 }
-export const newClients = (children) => (children || []).filter((c) => !c.registered && !c.test && c.enabled).slice(0, 50).map((c) => ({ id: c.id, name: c.name }));
+export const newClients = (children) => (children || []).filter((c) => !c.registered && !c.test && c.enabled).slice(0, 50).map((c) => ({ id: c.id, name: c.name, ...(c.outside ? { outside: true } : {}) }));
 export async function watchGads(env, now = Date.now(), send = null, opts = {}) {
   const db = env.DB;
   const t = new Date(now + 9 * 3600 * 1000), today = t.toISOString().slice(0, 10);
