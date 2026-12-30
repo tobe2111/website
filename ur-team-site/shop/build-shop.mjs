@@ -358,9 +358,10 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
       ["스테인리스 핀", p.pins && `${p.pins}개 — ${memo(p.pinsDetail)}`], ["받침봉", p.rods ? `${p.rods}개 — ${memo(p.rodsDetail)}` : ""], ["완성 무게", p.weight && `${memo(p.weight).replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
       ["접착제", p.glue], [/,/.test(p.age) ? "권장 연령 · 난이도" : "권장 연령", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", `${ADEUK_COLORS.map((c) => c.n).join(" · ")} (기본 ${ADEUK_COLORS[0].n})`]].filter(([, v]) => v);
     const box = [`레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, plOne(p)].filter(Boolean);
-    const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
-    const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
-    const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 4); // 같은 시대 먼저, 나머지는 페이지마다 다르게
+    const age = (x) => eraOf(x) || "", idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
+    const rot = [...rest].sort((a, b) => (A.indexOf(a) < idx) - (A.indexOf(b) < idx) || A.indexOf(a) - A.indexOf(b)); // 이 상품 바로 뒤부터 한 바퀴: 모든 키트가 고르게 추천된다
+    const same = age(p) ? rot.filter((x) => age(x) === age(p)) : [];
+    const others = [...new Set([...same, ...[...rot].sort((a, b) => b.ready - a.ready || (age(a) === "백악기") - (age(b) === "백악기"))])].slice(0, 4); // 같은 시대 먼저, 모자라면 수가 적은 시대부터 (매머드가 빠지지 않게)
     const R0 = p.real, dino = !(R0 && R0.kind), mdesc = R0 ? `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트, 아득. ${R0.intro.split(". ")[0].replace(/\.$/, "")}. ${p.pins === 0 ? "꼬리를 끼우고 받침봉에 세워요." : "번호 새긴 뼈를 핀으로 끼워 세워요."}` : p.desc;
     const seoT = `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트${p.big ? " 140% 큰 판" : ""} | 아득`; // 검색 결과 제목 (화면의 상품 이름은 그대로)
     const kw = [...new Set([`${p.base} 피규어`, `${(R0 && R0.ko) || p.base} 피규어`, `${(R0 && R0.ko) || p.base} 화석`, `${(R0 && R0.ko) || p.base} 모형`, dino ? "공룡 피규어" : "", dino ? "공룡 화석 모형" : "", dino ? "공룡 뼈 조립 키트" : "화석 골격 모형", "화석 골격 조립 키트", "골격 모형", p.sci || ""].filter(Boolean))].join(", ");
@@ -430,7 +431,7 @@ ${shots}
 <li class="axtile axr"><span>3</span><h3>받침판에 세우기</h3><p>${p.rods ? "받침봉을 받침판에 꽂고 골격을 올리면 끝" : "받침판에 핀을 꽂고 발을 맞춰 끼우면 끝"}${p.time ? `. 보통 ${esc(p.time)}` : ""}.</p></li></ol></section></details></div>
 ${faq(p, "adeuk")}
 ${reviewSec(p.sku)}
-<section class="axw axmore"><h2>${same.length ? `같은 ${esc(age(p))}의 표본` : "함께 보면 좋은 표본"}</h2><ul class="axts">${others.map(aCard).join("")}</ul></section>
+<section class="axw axmore"><h2>${same.length >= 4 ? `같은 ${esc(age(p))}의 표본` : "함께 보면 좋은 표본"}</h2><ul class="axts">${others.map(aCard).join("")}</ul></section>
 ${csInfo(p)}`,
     });
   }
