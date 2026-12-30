@@ -1329,6 +1329,13 @@ test("운영사가 고객을 직접 추가: 번호만 · 키 확인 후 저장 �
     const no = await postForm("/super/ads/client-add", superJar, { customer_id: "990011", naver_api_key: "k".repeat(20), naver_secret: "s".repeat(20) });
     assert.match(decodeURIComponent(no.headers.get("location") || ""), /주인.*대행사.*아직 추가하지 않았습니다/);
     assert.equal(await A.getClient(env.DB, "990011"), null);
+    // 이미 있는 번호: 누구로 있는지 알려 주고, 사람이 붙인 이름은 바꾸지 않음. 네이버 아이디 그대로인 이름만 바꿈
+    const say = async (o) => decodeURIComponent((await postForm("/super/ads/client-add", superJar, o)).headers.get("location") || "").replace(/\+/g, " ");
+    assert.match(await say({ customer_id: "778899", name: "다른가게" }), /이미 '원목몰'.*이름은 그대로.*AI 관리/);
+    assert.equal((await A.getClient(env.DB, "778899")).name, "원목몰");
+    await A.syncClients(env.DB, [{ id: "778800", name: "shopid01", loginId: "shopid01" }]);
+    assert.match(await say({ customer_id: "778800", name: "새가게" }), /이미 'shopid01'.*바꿨습니다/);
+    assert.equal((await A.getClient(env.DB, "778800")).name, "새가게");
     // 넣은 키는 거절돼도 대행사 키로 열리는 계정이면: 키 없이 추가하고 그렇게 알려 줌
     const keep = [env.NAVER_ADS_API_KEY, env.NAVER_ADS_SECRET];
     env.NAVER_ADS_API_KEY = "agency-key"; env.NAVER_ADS_SECRET = "agency-secret";
