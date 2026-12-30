@@ -14,6 +14,8 @@
 //      문의로 등록된 대화에서 손님이 붙인 파일(하나에 20MB 까지)은 관리자 문의함에서 열 수 있게 옮겨 둡니다. 스팸함 메일, 실행 파일, 다른 메일의 파일은 옮기지 않습니다.
 //   5) 문의한 손님께 쓰던 Gmail 초안을 문의함의 '답장 초안' 칸에 보여 줍니다. 문의와 짝이 맞지 않는 초안은 받는 주소만 견주고 글은 보내지 않습니다.
 //   6) 세금계산서 · 거래명세서 · 영업 제안 메일은 등록하지 않고 '문의-걸러짐' 라벨을 붙입니다. 잘못 걸러졌으면 '문의' 라벨을 붙이거나 관리자에서 '되살리기'를 누르면 됩니다.
+//   7) 내가 먼저 보낸 메일(제안 등)에 사람이 답장하면 휴대폰으로 알립니다. 보낸 사람과 답장 앞부분(150자)만 알림에 쓰고 홈페이지에 남기지 않습니다.
+//      반송 · 자동응답 · 짧은 수신거부 답장은 알리지 않고, 문의함에도 넣지 않습니다('문의' 라벨을 붙이면 들어갑니다).
 // 받은 메일과 보낸 메일은 지우지 않습니다. 관리자에서 불러와 실제로 보낸 것이 확인된 그 초안 하나만 지웁니다. 광고 · 자동 메일의 내용은 홈페이지로 보내지 않습니다.
 //
 // 처음 한 번: 위쪽 함수 고르기에서 setup 을 고르고 '실행'을 누릅니다. 실행 기록에 나온 6자리 확인 번호가
@@ -21,7 +23,7 @@
 // 이 글에는 비밀값이 없습니다. 연결 열쇠는 setup 이 만들어 이 프로젝트의 스크립트 속성에만 저장하고, 실행 기록에는 남기지 않습니다.
 
 const SITE = "https://ur-team.com/api/lead/mail";
-const VER = 8; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
+const VER = 9; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
 const LABEL_ASK = "문의", LABEL_DONE = "문의-등록됨", LABEL_CUT = "문의-걸러짐";
 const FIRST_DAYS = 14, SPAM_DAYS = 30;
 
@@ -240,6 +242,7 @@ function scan_() {
   ["own", "skip", "ad", "want", "keep", "need", "ask", "bill", "tax"].forEach((k) => { R[k] = new RegExp(r[k], "i"); });
   R.spam = {}; ["topic", "ask", "bad", "files"].forEach((k) => { R.spam[k] = new RegExp(r.spam[k], "i"); });
   R.pitch = r.pitch.map((x) => new RegExp(x, "i"));
+  R.back = r.back && { bot: new RegExp(r.back.bot, "i"), auto: new RegExp(r.back.auto, "i"), robo: new RegExp(r.back.robo, "i"), bye: new RegExp(r.back.bye, "i") };
   const done = GmailApp.getUserLabelByName(LABEL_DONE) || GmailApp.createLabel(LABEL_DONE);
   const ask = GmailApp.getUserLabelByName(LABEL_ASK) || GmailApp.createLabel(LABEL_ASK);
   const cutLabel = GmailApp.getUserLabelByName(LABEL_CUT) || GmailApp.createLabel(LABEL_CUT);
@@ -327,7 +330,8 @@ function read_(t, forced, R, spam) {
   if (outs.length) { // 홈페이지로 문의한 손님에게 메일로 답한 경우 찾기: 받는 주소와 때만 보낸다 (내용은 보내지 않음). 누가 손님인지는 홈페이지가 받는 주소로 안다
     const o = outs[outs.length - 1];
     const to = tos_(o).filter((a) => !R.own.test(a)).slice(0, 10);
-    if (to.length) return { sent: { tid: t.getId(), url: t.getPermalink(), to: to, out: at(o), in: lastIn } };
+    const l = !start && !spam && ins.length ? ins[ins.length - 1] : null, hit = l && at(l) > at(o) && human_(l, R); // 내가 먼저 보낸 대화에 사람이 답한 것
+    if (to.length) return { sent: { tid: t.getId(), url: t.getPermalink(), to: to, out: at(o), in: lastIn, re: hit ? { name: name_(l.getFrom()), text: body_(l, true).slice(0, 150) || l.getSubject() } : null } };
   }
   return null;
 }
@@ -415,6 +419,15 @@ function wanted_(m, R) {
   if (!from || R.skip.test(from) || R.ad.test(subject)) return false;
   if (m.getHeader("List-Unsubscribe") || /bulk|list|junk/i.test(m.getHeader("Precedence")) || /^auto/i.test(m.getHeader("Auto-Submitted"))) return false; // 뉴스레터 · 자동 메일
   return R.want.test(subject + "\n" + body_(m).slice(0, 3000));
+}
+
+// 사람이 쓴 답장인가: 반송 · 자동응답(머리말, 보낸 주소, 제목, 본문의 자동 메일 안내) · 짧은 수신거부는 아니다. 애매하면 사람으로 본다
+function human_(m, R) {
+  const from = addr_(m.getFrom()), s = m.getSubject() || "", b = body_(m, true), h = (k) => m.getHeader(k) || "";
+  if (!R.back || !from || R.back.bot.test(from)) return false;
+  if (h("List-Unsubscribe") || h("X-Autoreply") || h("X-Autorespond") || h("X-Failed-Recipients") || /bulk|list|junk|auto/i.test(h("Precedence")) || /^auto/i.test(h("Auto-Submitted"))) return false;
+  if (R.back.auto.test(s) || R.back.robo.test(b.slice(0, 1000))) return false;
+  return !(b.length <= 200 && R.back.bye.test(b)) && !/^\s*((re|회신|답장) ?: ?)*수신 ?거부/i.test(s);
 }
 
 // 거를 메일이면 이유(tax = 계산서 · 명세서, sales = 영업 제안), 애매하면 빈 글자
