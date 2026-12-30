@@ -383,3 +383,50 @@ html.in-frame.bare .nx[data-console] .console-side,html.in-frame.bare .site-foot
 .nx-tech>summary:hover{color:var(--a-accent)}
 .nx[data-console] .panel form+.panel-hint{margin-top:10px}
 .nx[data-console] .form-divider small{margin-left:6px;font-weight:400}
+
+/* 고객 카드 (adsCard.js): 위에는 '지금 할 일 · 운영 상태', 아래에는 접히는 설정 */
+.cc-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px;margin-bottom:14px}
+.nx[data-console] .ads .cc-head .ads-client-name{display:block;margin:0 0 2px;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.cc-acts{display:flex;flex-wrap:wrap;gap:8px}
+.cc-two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin:0 0 12px}
+.cc-box{padding:16px 18px;border-radius:16px;background:#fff;border:1px solid var(--a-line,#dfe5ef)}
+.cc-box h3,.cc-h{margin:0 0 8px;font-size:15px;font-weight:700;color:var(--a-ink,#161c2a)}
+.cc-h{margin:22px 0 8px}
+.cc-n{color:var(--a-accent,#1f5fe0)}
+.cc-none{margin:0;color:var(--a-ok,#0a7a4c);font-size:14px}
+.cc-todo,.cc-state{list-style:none;margin:0;padding:0}
+.cc-todo li,.cc-state li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--a-line-2,#eef1f6)}
+.cc-todo li:first-child,.cc-state li:first-child{border-top:0;padding-top:4px}
+.cc-todo li:last-child,.cc-state li:last-child{padding-bottom:0}
+.cc-todo li>div,.cc-state li>div{flex:1 1 0;min-width:0}
+.cc-todo b,.cc-state b{display:block;font-size:14.5px;font-weight:600;color:var(--a-ink,#161c2a)}
+.cc-todo span,.cc-state div span{display:block;margin-top:1px;font-size:13px;line-height:1.5;color:var(--a-sub,#525d70)}
+.cc-todo li::before{content:"";flex:none;align-self:flex-start;width:8px;height:8px;margin-top:8px;border-radius:50%;background:#7b8ba8}
+.cc-todo li.is-bad::before{background:var(--a-danger,#c22f28)}
+.cc-todo li.is-warn::before{background:#e0a32b}
+.cc-todo .btn,.cc-state .btn{flex:none;white-space:nowrap}
+.cc-onoff{flex:none;padding:2px 10px;border-radius:11px;background:#edf0f5;color:var(--a-sub,#525d70);font-size:12.5px;font-weight:600}
+.cc-onoff.is-on{background:var(--a-ok-bg,#e6f6ee);color:var(--a-ok,#0a7a4c)}
+.nx[data-console] .ads .ads-client-more{border-top:0;margin-top:14px;padding-top:0}
+.nx[data-console] .ads .ads-client-more>summary{padding:10px 0;font-size:15px}
+.nx[data-console] .ads .cc-set{display:block;margin:4px 0 0}
+.nx[data-console] .ads .cc-sec,.cc-list>details{display:block;margin:0 0 8px;padding:0 18px;border:1px solid var(--a-line,#dfe5ef);border-radius:14px;background:#fff;font-size:14px}
+.nx[data-console] .ads .cc-sec>summary,.cc-list>details>summary{padding:13px 0;font-size:14.5px;font-weight:600;color:var(--a-ink,#161c2a);cursor:pointer}
+.cc-sec>summary span:not(.badge),.cc-list>details>summary .ads-muted{margin-left:6px;font-size:13px;font-weight:400;color:var(--a-sub,#525d70)}
+.nx[data-console] .ads .cc-sec[open],.cc-list>details[open]{padding-bottom:18px}
+.nx[data-console] .ads .cc-list .ads-client-grid input:not([type=checkbox]){width:100%}
+.nx[data-console] .ads .cc-list .ads-client-toggles{grid-column:1 / -1}
+.nx[data-console] .ads .cc-list .ads-client-toggles .btn{margin-left:0}
+.nx[data-console] .ads .ads-client-last{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.nx[data-console] .ads .ads-client-last .ads-cm{border-radius:14px;background:#fff;border:1px solid var(--a-line,#dfe5ef);padding:12px 16px}
+html.bare .nx[data-console] .ads .ads-client:target{outline:0}
+.nx[data-console] .ads .cc-set .ads-client-grid,.nx[data-console] .ads .cc-list .ads-client-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px}
+.nx[data-console] .ads .cc-set label:not(.ads-check),.nx[data-console] .ads .cc-list .ads-client-grid label:not(.ads-check){display:grid;align-content:start;gap:6px;font-size:13.5px;font-weight:600}
+.nx[data-console] .ads .cc-set label>small,.nx[data-console] .ads .cc-list .ads-client-grid label>small{font-weight:400;order:2;font-size:12.5px;line-height:1.5;color:var(--a-sub,#525d70)}
+.nx[data-console] .ads .cc-set input:not([type=checkbox]),.nx[data-console] .ads .cc-set select,.nx[data-console] .ads .cc-list input:not([type=checkbox]):not([type=file]):not([type=hidden]),.nx[data-console] .ads .cc-list select{height:44px;padding:0 12px;font-size:14.5px;font-weight:400}
+.cc-checks{display:grid;gap:14px;margin:0 0 18px}
+.cc-save{display:flex;justify-content:flex-end;margin:12px 0 0}
+.cc-logs{display:grid;gap:8px}
+@media (max-width:900px){.cc-two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.cc-todo li,.cc-state li{flex-wrap:wrap}.cc-todo li>div{flex-basis:calc(100% - 24px)}.cc-todo li .btn{margin-left:20px}.cc-box{padding:14px}.cc-head>div,.cc-acts{flex:1 1 100%}.cc-acts .btn{flex:1 1 auto}.nx[data-console] .ads .is-fold .cc-head .ads-client-name{display:none}.nx[data-console] .ads .ads-client-last .ads-cm{border:0;border-bottom:1px solid #e1e6ef;border-radius:0;padding:7px 0;background:none}}
+.nx[data-console] .ads .cc-sec .ads-client-toggles{margin-top:14px}

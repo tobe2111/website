@@ -166,7 +166,7 @@ test("콘솔에서 고객 설정 저장 (CSRF 폼), 서버가 다시 잘라 낸�
   assert.deepEqual([c.name, c.email, c.margin, c.organic, c.min_clicks, c.enabled, c.vat], ["<b>새이름</b>", "boss@shop.kr", 100, 20, 1, 1, 0]);
   const h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
   assert.ok(h.includes("&lt;b&gt;새이름&lt;/b&gt;") && !h.includes("<b>새이름</b>"), "이름을 그대로 HTML 로 내보내면 안 된다");
-  assert.match(h, /경고 2건/);
+  assert.match(h, /이상 신호가 2건 있습니다/);
   // CSRF 없이 보내면 막힌다
   const bad = await f("/super/ads/client/1002", { method: "POST", headers: { cookie: superJar, "content-type": "application/x-www-form-urlencoded" }, body: "margin=10" });
   assert.equal(bad.status, 403);

@@ -122,6 +122,17 @@
   document.querySelectorAll(".ads-clients").forEach(function (l) { l.classList.add("is-fold"); });
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-client-fold]"); if (b) window.adsFoldCard(b.parentNode, !b.parentNode.classList.contains("is-open")); });
 
+  // '설정에서 넣기 · 바꾸기': 그 고객 카드의 맞는 설정 칸을 펴고 그리로 간다
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-open-sec]"), card = b && b.closest(".ads-client");
+    if (!card) return;
+    var k = b.getAttribute("data-open-sec"), more = card.querySelector("[data-client-more]");
+    var sec = card.querySelector(k === "lead" ? 'details[id^="lead-"]' : '[data-sec="' + k + '"]');
+    if (!more || !sec) return;
+    more.open = true; sec.open = true;
+    sec.scrollIntoView({ block: "center" }); sec.querySelector("summary").focus({ preventScroll: true });
+  });
+
   var q = document.querySelector("[data-ads-filter]");
   if (q) q.addEventListener("input", function () {
     var v = q.value.trim().toLowerCase(), fold = document.querySelector("[data-idle-fold]");
