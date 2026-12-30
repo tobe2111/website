@@ -237,7 +237,7 @@ test("연결 확인: 로그인 · 볼 수 있는 계정 · 관리자 계정 아�
     if (url.includes("oauth2.googleapis.com")) return j(200, { access_token: "at-c", expires_in: 3600 });
     if (url.endsWith("customers:listAccessibleCustomers")) return j(200, { resourceNames: ["customers/1112223333", "customers/1234567890", "customers/5556667777"] });
     if (url.includes("/customers/1112223333/googleAds:search")) return j(200, { results: [
-      { customerClient: { id: "1234567890", descriptiveName: "가상몰", manager: false, testAccount: false, status: "ENABLED" } },
+      { customerClient: { id: "1112223333", manager: true } }, { customerClient: { id: "1234567890", descriptiveName: "가상몰", manager: false, testAccount: false, status: "ENABLED" } },
       { customerClient: { id: "5556667777", descriptiveName: "새 광고주", manager: false, testAccount: true, status: "ENABLED" } },
       { customerClient: { id: "9990001111", descriptiveName: "하위 관리자", manager: true } }] });
     return j(404, {});
@@ -255,6 +255,34 @@ test("연결 확인: 로그인 · 볼 수 있는 계정 · 관리자 계정 아�
   assert.equal(r2.ok, false);
   assert.match(r2.steps[0].text, /갱신 토큰/);
   assert.match((await G.checkConnection({}, env.DB)).steps[0].text, /열쇠가 없습니다/);
+});
+
+test("계정 찾기: 하위 관리자 아래 · 관리자 계정 밖의 계정까지, 겹치면 한 번만, 하나가 막혀도 나머지는 보임", async () => {
+  G.forgetTokens();
+  const j = (status, data) => ({ ok: status < 300, status, json: async () => data }), asked = [], c = (id, name, o = {}) => ({ customerClient: { id, descriptiveName: name, status: "ENABLED", ...o } });
+  const fetchImpl = async (u, init) => {
+    const url = String(u); if (url.includes("oauth2")) return j(200, { access_token: "t", expires_in: 3600 });
+    if (url.endsWith("listAccessibleCustomers")) return j(200, { resourceNames: ["1112223333", "7000000001", "7000000002", "7000000003"].map((x) => `customers/${x}`) });
+    const id = url.match(/customers\/(\d+)\//)[1]; asked.push([id, init.headers["login-customer-id"]]); assert.doesNotMatch(init.body, /level\s*[<=]/);
+    if (id === "1112223333") return j(200, { results: [c(id, "우리", { manager: true, level: 0 }), c("6000000001", "하위", { manager: true }), c("6000000002", "하위 안 가게", { level: 2 })] });
+    if (id === "7000000001") return j(200, JSON.parse(init.body).query.endsWith("FROM customer") ? { results: [{ customer: { id, descriptiveName: "밖의 가게", status: "ENABLED" } }] } : {});      // 관리자가 아니면 아래 목록이 비어 있음
+    if (id === "7000000002") return j(200, { results: [c(id, "다른 관리자", { manager: true }), c("6000000002", "하위 안 가게"), c("7000000009", "다른 관리자 안 가게")] });
+    return j(403, { error: {} });
+  };
+  const r = await G.checkConnection(keys, env.DB, { fetchImpl });
+  assert.equal(r.ok, true); assert.deepEqual(r.children.map((x) => [x.id, !!x.outside]), [["6000000002", false], ["7000000001", true], ["7000000009", true]]);
+  assert.deepEqual(asked, [["1112223333", "1112223333"], ["7000000001", "7000000001"], ["7000000002", "7000000002"], ["7000000003", "7000000003"], ["7000000001", "7000000001"]]);
+  assert.match(r.steps.map((x) => x.text).join("|"), /아래 광고 계정 1개\|.*밖에서 더 찾은 광고 계정 2개.*\|.*열 수 없는 계정 1개/);
+  assert.deepEqual(G.newClients(r.children)[1], { id: "7000000001", name: "밖의 가게", outside: true });
+  // 추가: 관리자 계정 밖의 것에만 초대. 열쇠가 없어 못 보내면 그렇다고 말한다
+  const { setSetting } = await import("../src/db.js"), { superGadsFound } = await import("../src/gadsPages.js"), url = new URL("http://localhost/super/gads/found"), real = globalThis.fetch, sent = [];
+  const add = async (e, ...ids) => { await setSetting(env.DB, G.GADS_WATCH_KEY, JSON.stringify({ found: G.newClients(r.children) })); const f = new URLSearchParams(); for (const i of ids) f.append("id", i);
+    const x = await superGadsFound({ db: env.DB, env: { ...e, DB: env.DB }, form: f, url, user: { id: null, name: "운영" }, request: new Request(url, { method: "POST" }) }); return new URL(x.headers.get("location"), url).searchParams.get("msg"); };
+  globalThis.fetch = async (u, init) => { if (String(u).includes("oauth2")) return j(200, { access_token: "t", expires_in: 3600 }); if (String(u).endsWith("customerClientLinks:mutate")) { sent.push(JSON.parse(init.body).operation.create.clientCustomer); return j(200, { result: { resourceName: "x" } }); } return j(200, { results: [] }); };
+  try {
+    assert.match(await add(keys, "6000000002", "7000000001"), /2곳을 추가했습니다. 1곳에는 관리자 계정 연결 초대를 보냈습니다/); assert.deepEqual(sent, ["customers/7000000001"]);
+    assert.match(await add({}, "7000000009"), /1곳을 추가했습니다.*밖|다른 관리자 안 가게: .*보내지 못했습니다/); assert.equal(sent.length, 1);
+  } finally { globalThis.fetch = real; for (const i of ["6000000002", "7000000001", "7000000009"]) await G.deleteAccount(env.DB, i); }
 });
 
 test("매일 아침 분석 지킴이: 09:30 전엔 쉼 · 하루 한 번 · 연결 끊김과 리포트 안 온 계정을 알림", async () => {
