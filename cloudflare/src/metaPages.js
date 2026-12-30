@@ -5,7 +5,8 @@
 import { restMap, quietReport } from "./adsRest.js";
 import * as C from "./metaContracts.js";
 import * as L from "./metaLinks.js";
-import { pulseState } from "./metaPulse.js";
+import { pulseState, moneyOf } from "./metaPulse.js";
+import { getBudget, saveBudget, getPace } from "./metaPace.js";
 import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList } from "./adsFound.js";
@@ -42,6 +43,7 @@ function settingsForm(a, csrf, orgs = []) {
     <label>상담 1건 가치(원) <input name="lead_value" type="number" min="0" value="${v("lead_value", 0)}" /><small>상담 광고만. 0 이면 평균 신청 단가와 비교</small></label>
     ${orgs.length ? `<label>신청을 받는 모집 홈페이지 <select name="lead_org"><option value="0">잇지 않음</option>${orgs.map((o) => `<option value="${Number(o.id)}"${a && Number(a.lead_org) === Number(o.id) ? " selected" : ""}>${esc(o.name)}</option>`).join("")}</select><small>고르면 광고비와 상담 DB 의 계약을 한 표에서 봅니다</small></label>
     <label>계약 1건 매출(원) <input name="contract_value" type="number" min="0" value="${a ? Number(a.contract_value) || 0 : 0}" /><small>계약 한 건으로 들어오는 금액(원가를 빼기 전). 모르면 0</small></label>` : ""}
+    <label>한 달 예산(원) <input name="month_budget" inputmode="numeric" value="${a && a.month_budget ? Number(a.month_budget).toLocaleString("ko-KR") : ""}" placeholder="예: 3,000,000" maxlength="20" /><small>고객사와 정한 한 달 광고비(부가세 제외). 다달이 같은 금액으로 봅니다. 넣으면 넘기기 전에 알려 드립니다. 비우면 보지 않음</small></label>
     <label>광고 없이도 샀을 비율 % <input name="organic" type="number" min="0" max="90" value="${v("organic", 0)}" /></label>
     <label>판단 최소 클릭 <input name="min_clicks" type="number" min="5" max="1000" value="${v("min_clicks", 30)}" /></label>
     <label>구매 인정 <select name="basis"><option value="click"${a && a.basis === "all" ? "" : " selected"}>누르고 산 구매만 (권장)</option><option value="all"${a && a.basis === "all" ? " selected" : ""}>보기만 한 구매도 포함</option></select></label>
@@ -286,6 +288,19 @@ export function dealsBlock(a, report, st, csrf) {
       ${o.n ? `<p class="ads-small ads-muted">지금 나가지 않거나 어느 소재인지 알 수 없는 신청이 90일 동안 ${o.n}건(계약 ${o.contract}건) 더 있습니다.</p>` : ""}</details>` : ""}
     <p class="ads-small ads-muted">광고비 · 신청 · 계약은 리포트와 같은 기간에 들어온 것입니다. 계약은 늦게 나오므로 더 늘 수 있고, 계약이 몇 건뿐이면 1건 비용은 참고만 하세요. 상담 광고비는 신청을 받는 광고(같은 캠페인 포함)만 더한 것입니다.</p>`;
 }
+// 이번 달 예산: 얼마 썼고, 지금 속도면 말일에 어떻게 되는지
+const PACE = { over: ["badge-no", "다 씀"], fast: ["badge-no", "넘길 속도"], slow: ["badge-muted", "남을 속도"], ok: ["badge-ok", "알맞은 속도"] };
+export function paceBlock(budget, p) {
+  if (!p) return `<p class="ads-small"><b>이번 달 예산 ${esc(M.won(budget))}</b> <span class="ads-muted">낮 시간(10시~22시) 점검 때 얼마나 썼는지 채워집니다. 광고를 쉬는 계정은 채우지 않습니다.</span></p>`;
+  const money = moneyOf(p.currency || "KRW"), pct = Math.round((p.spent / p.budget) * 100);
+  const say = p.state === "over" ? "예산을 다 썼습니다. 광고를 멈출지 예산을 늘릴지 고객사와 정해 주세요."
+    : p.off ? "오늘은 나간 광고비가 없어, 이대로면 더 쓰지 않습니다."
+    : `지금 속도면 말일까지 <b>${esc(money(p.forecast))}</b>쯤 씁니다.${p.state === "fast" ? ` 하루 <b>${esc(money(p.perDay))}</b>쯤으로 낮추면 맞습니다 (요즘 하루 ${esc(money(p.daily))}).`
+      : p.state === "slow" ? ` 다 쓰려면 하루 ${esc(money(p.perDay))}쯤입니다 (요즘 하루 ${esc(money(p.daily))}). 이익이 나는 광고가 있을 때만 올려 주세요. 남기는 것이 나을 때도 있습니다.` : ""}`;
+  return `<div class="ads-small"><b>이번 달 예산</b> ${esc(money(p.spent))} / ${esc(money(p.budget))} (${pct}%) <span class="badge ${(PACE[p.state] || PACE.ok)[0]}">${(PACE[p.state] || PACE.ok)[1]}</span>
+    <div class="progress" style="margin:6px 0"><span style="width:${Math.min(100, Math.max(0, pct))}%"></span></div>
+    <span class="ads-muted">한 달 ${p.days}일 중 ${p.day}일째.</span> ${say}</div>`;
+}
 // 광고 링크 점검: 없는 페이지로 보내는 광고 · 광고 번호를 안 붙인 광고
 export function linksBlock(a, st, csrf) {
   const btn = `<form method="post" action="${HERE}/${esc(a.account_id)}/links" class="inline-form">${hidden(csrf)}<button class="btn btn-ghost btn-sm">지금 점검</button></form>`;
@@ -372,11 +387,14 @@ export async function superMeta(ctx) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
+    const [mb, mp] = await Promise.all([getBudget(db, a.account_id), getPace(db, a.account_id)]);
+    a.month_budget = mb;
     const [deals, links] = await Promise.all([C.contractStats(db, a, report), L.linksState(db, a.account_id)]);
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
       ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
       ${cutBlock(a, cuts[M.digits(a.account_id)], csrf, sent[`m${M.digits(a.account_id)}`])}
+      ${mb && a.managed ? paceBlock(mb, mp) : ""}
       ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}
       ${autoBlock(a, auto)}
       ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`], deals)}
@@ -442,6 +460,7 @@ export async function superMetaSave(ctx) {
   const r = M.normalizeAccount((k) => ctx.form.get(k), prev || {});
   if (r.error) return back(HERE, r.error, true);
   await M.saveAccount(ctx.db, r.value);
+  if (ctx.form.get("month_budget") != null) await saveBudget(ctx.db, r.value.accountId, ctx.form.get("month_budget"));
   await audit(ctx, "meta.account", `메타 계정 저장 act_${r.value.accountId}`);
   return back(`${HERE}#m-${r.value.accountId}`, "저장했습니다. 다음 아침 자동 실행부터 분석합니다.");
 }

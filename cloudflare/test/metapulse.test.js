@@ -6,6 +6,7 @@ import { makeEnv } from "./shim.js";
 import * as D from "../src/db.js";
 import * as M from "../src/metaAds.js";
 import { pulseMeta, pulseState, judge, localNow } from "../src/metaPulse.js";
+import { pace, saveBudget, getBudget, getPace } from "../src/metaPace.js";
 
 const HOUR = "hourly_stats_aggregated_by_advertiser_time_zone", DATE = "2026-12-16";
 const at = (h, m = 10, d = DATE) => Date.parse(`${d}T00:00:00Z`) + (h - 9) * 3600000 + m * 60000;
@@ -66,4 +67,32 @@ test("아침 메일에 이미 실린 계정 상태는 다시 보내지 않고, �
   await M.saveReport(db, "7771111", { generatedAt: new Date(at(8)).toISOString() });
   await pulseMeta(env, at(12), send, api({ spend_cap: "100000", amount_spent: "100000" }, [])); assert.match(sent[0].subject, /지출 한도/);
   await M.saveIdle(db, "7771111", at(13)); assert.equal((await pulseMeta(env, at(14), send, api({ account_status: 3 }, []))).items, 0, "쉬는 계정은 보지 않음");
+});
+
+test("한 달 예산: 넘길 속도 · 다 씀 · 남을 속도를 가르고, 하루 튄 것으로는 말하지 않음", () => {
+  const p = (o) => pace({ budget: 3100000, spent: 1500000, past: Array(7).fill(100000), today: 50000, date: "2026-12-16", hour: 12, ...o });
+  assert.equal(p({}).state, "ok"); assert.ok(Math.abs(p({}).forecast - 3050000) < 1);
+  const f = p({ past: Array(7).fill(200000) }); assert.equal(f.state, "fast"); assert.equal(f.outDay, 24); assert.ok(Math.abs(f.perDay - 1600000 / 15.5) < 1);
+  assert.equal(p({ past: [400000, 100000, 100000, 50000, 50000, 50000, 50000] }).state, "ok", "어제 하루 튐");
+  assert.equal(p({ spent: 3100000 }).state, "over"); assert.equal(p({ past: Array(7).fill(30000) }).state, "slow");
+  assert.equal(p({ past: Array(7).fill(200000), today: 0 }).state, "slow", "오늘 멈춘 광고는 넘긴다고 하지 않음");
+  assert.equal(p({ date: "2026-02-28", hour: 23, spent: 3000000 }).days, 28);
+  assert.equal(p({ date: "2026-12-05", spent: 10000, past: [1000] }).state, "ok", "월초에는 '남는다'고 하지 않음");
+});
+
+test("한 달 예산: 넣은 계정만 한 번 더 묻고, 한 달에 한 번만 메일", async () => {
+  const day = (d) => [...Array.from({ length: 7 }, (_, i) => rowsOf(new Date(Date.parse(d) - (i + 1) * 86400000).toISOString().slice(0, 10), () => 10000)).flat(), ...rowsOf(d, (h) => (h < 18 ? 10000 : 0))];
+  const run = (d, h, spent, calls = []) => pulseMeta(env, at(h, 10, d), send, { fetchImpl: async (u, i) => { u = String(u); calls.push(i.method); if (/insights/.test(u) && !/breakdowns/.test(u)) assert.match(decodeURIComponent(u), new RegExp(`"since":"${d.slice(0, 7)}-01"`));
+    return Response.json(!/insights/.test(u) ? { account_status: 1, currency: "KRW", timezone_name: "Asia/Seoul" } : { data: /breakdowns/.test(u) ? day(d) : [{ spend: String(spent) }] }); } });
+  const c0 = []; await run(DATE, 14, 1, c0); assert.equal(c0.length, 2, "예산을 안 넣으면 묻지 않음");
+  assert.equal(await saveBudget(db, "7771111", "4,000,000원"), 4000000);
+  const c1 = []; assert.equal((await run(DATE, 16, 3000000, c1)).mailed, 1); assert.deepEqual(c1, ["GET", "GET", "GET"]); assert.match(sent[0].subject, /예산을 넘길 속도/); assert.match(sent[0].html, /4,000,000원/);
+  assert.equal((await getPace(db, "7771111", at(17))).state, "fast"); assert.equal(await getPace(db, "7771111", at(17, 0, "2027-01-02")), null, "달이 바뀌면 지난달 것을 보이지 않음");
+  await run(DATE, 18, 500000); assert.equal((await getPace(db, "7771111", at(18))).state, "ok");
+  assert.equal((await run("2026-12-18", 14, 3000000)).mailed, 0, "풀렸다 다시 생겨도 이번 달에는 한 번");
+  assert.equal((await run("2026-12-20", 14, 4000000)).mailed, 1, "다 쓴 것은 따로 알림"); assert.match(sent[1].subject, /예산 소진/);
+  const { paceBlock } = await import("../src/metaPages.js"), h = paceBlock(4000000, await getPace(db, "7771111", at(14, 30, "2026-12-20")));
+  assert.match(h, /다 씀/); assert.doesNotMatch(h, /undefined|NaN|—/); assert.doesNotMatch(paceBlock(4000000, null), /undefined|NaN/);
+  await saveBudget(db, "7771111", "5000000"); assert.equal(await getPace(db, "7771111", at(14, 30, "2026-12-20")), null, "예산을 바꾸면 다시 셈할 때까지 비움");
+  await M.deleteAccount(db, "7771111"); assert.equal(await getBudget(db, "7771111"), 0);
 });

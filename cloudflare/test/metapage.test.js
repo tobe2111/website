@@ -475,6 +475,13 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
   r = await go(rep(plan), "2027-02-07"); assert.match(r.stop, /설날 앞뒤라/); assert.equal(writes.length, 0);
   r = await go(rep([off("70001", "손해"), bud("70003", "덜됨", 30000, 24000)]), "2027-02-20");
   assert.equal(r.stop, ""); assert.deepEqual(writes, [["70003", { daily_budget: "24000" }]]); assert.match(r.held[0].why, /설날 뒤 4주/);
+  // 이번 달 예산을 넘길 속도면 늘리지 않음 (줄이기 · 끄기는 계속). 저장 화면에 없던 칸은 그대로 둠
+  await reset();
+  await post("/super/meta/account", { ...form, auto_level: "2", month_budget: "1,000,000" }); await post("/super/meta/account", { ...form, auto_level: "2" });
+  const P = await import("../src/metaPace.js"); assert.equal(await P.getBudget(db, ID), 1000000);
+  await P.savePace(db, ID, { month: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7), state: "fast" }, "KRW", Date.now());
+  r = await go(rep(plan)); assert.deepEqual(writes, [["70001", { status: "PAUSED" }]]); assert.match(r.held[0].why, /이번 달 예산을 넘길/);
+  await post("/super/meta/account", { ...form, auto_level: "2", month_budget: "" }); assert.equal(await P.getPace(db, ID), null);
   await reset();
   await go(rep(plan));
   // 같은 대상은 7일 안에 다시 안 건드림, 사람이 되돌린 것도 안 건드림

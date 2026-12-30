@@ -2,6 +2,7 @@
 // 10시부터 22시까지 두 시간마다 '지금'을 평소 같은 시각과 견줘, 새로 생긴 일만 운영사에게 메일로 알린다.
 // 읽기만 한다. 광고를 끄거나 예산을 바꾸지 않는다.
 import * as D from "./db.js";
+import { getBudget, pace, paceItem, savePace } from "./metaPace.js";
 import { graph, listAccounts, idleAt, getReport, missingKeys, digits, ACCT_STATUS, META_WATCH_KEY } from "./metaAds.js";
 
 export const PULSE_KEY = "meta_pulse";
@@ -44,7 +45,24 @@ export function judge(rows, { date, hour }, money = (n) => String(Math.round(n))
   return out;
 }
 
-async function look(env, account, now, opts) {
+export const moneyOf = (cur) => (n) => cur === "KRW" ? `${Math.round(n).toLocaleString("ko-KR")}원` : `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${cur}`;
+
+// 이번 달 예산을 넣은 계정만: 이번 달 쓴 돈을 한 번 더 물어 말일까지 셈한다
+async function lookPace(env, db, account, act, rows, t, cur, now, opts) {
+  const budget = await getBudget(db, account.account_id);
+  if (!budget) return [];
+  const j = await graph(env, "GET", `${act}/insights`, { fields: "spend", time_range: JSON.stringify({ since: `${t.date.slice(0, 7)}-01`, until: t.date }) }, opts);
+  const by = {};
+  for (const r of rows) by[r.date_start] = (by[r.date_start] || 0) + num(r.spend);
+  const past = Array.from({ length: PAST }, (_, i) => by[day(t.date, -1 - i)] || 0);
+  while (past.length && !past[past.length - 1]) past.pop();          // 광고를 시작하기 전 날은 평균에서 뺌
+  const p = pace({ budget, spent: num(((j.data || [])[0] || {}).spend), past, today: by[t.date] || 0, date: t.date, hour: t.hour });
+  await savePace(db, account.account_id, p, cur, now);
+  const x = paceItem(p, moneyOf(cur));
+  return x ? [{ ...x, month: p.month }] : [];
+}
+
+async function look(env, db, account, now, opts) {
   const act = `act_${digits(account.account_id)}`;
   const info = await graph(env, "GET", act, { fields: "account_status,currency,timezone_name,amount_spent,spend_cap" }, opts);
   const st = num(info.account_status);
@@ -56,8 +74,8 @@ async function look(env, account, now, opts) {
   const j = await graph(env, "GET", `${act}/insights`, { fields: "spend", time_increment: "1", breakdowns: HOUR, limit: "500",
     time_range: JSON.stringify({ since: day(t.date, -PAST), until: t.date }) }, opts);
   const cur = String(info.currency || "KRW");
-  const money = (n) => cur === "KRW" ? `${Math.round(n).toLocaleString("ko-KR")}원` : `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${cur}`;
-  return judge(Array.isArray(j.data) ? j.data : [], t, money);
+  const rows = Array.isArray(j.data) ? j.data : [];
+  return [...judge(rows, t, moneyOf(cur)), ...await lookPace(env, db, account, act, rows, t, cur, now, opts)];
 }
 
 export async function pulseState(db, now = Date.now()) {
@@ -87,7 +105,7 @@ export async function pulseMeta(env, now = Date.now(), send = null, opts = {}) {
     const id = digits(a.account_id), name = a.name || `act_${id}`;
     if (await idleAt(db, id, now)) continue;
     let found;
-    try { found = await look(env2, a, now, opts); }
+    try { found = await look(env2, db, a, now, opts); }
     catch (e) {
       if (Number(e && e.code) === 190) { items.push({ key: "token", id: "", type: "token", text: "메타 연결이 끊겼습니다. 토큰이 만료되었거나 비밀번호가 바뀌었을 수 있습니다. 메타 광고 화면의 '연결 확인'을 눌러 주세요." }); break; }
       items.push(...old.filter((x) => x.id === id));               // 잠깐 못 읽은 계정은 지난 결과를 그대로
@@ -97,14 +115,14 @@ export async function pulseMeta(env, now = Date.now(), send = null, opts = {}) {
     const rep = found.some((x) => x.type === "status" || x.type === "cap") ? await getReport(db, id) : null;
     const morning = rep && now - Date.parse(rep.generatedAt || "") < 24 * 3600 * 1000 && rep.diagnosis && Array.isArray(rep.diagnosis.todo)
       && rep.diagnosis.todo.some((x) => x && x.type === "health" && /광고 계정 상태|지출 한도를 다/.test(String(x.title)));
-    for (const x of found) { const key = `${id}:${x.type}`; items.push({ key, id, name, ...x }); if (morning) known.add(key); }
+    for (const x of found) { const key = `${id}:${x.type}${x.month ? `:${x.month}` : ""}`; items.push({ key, id, name, ...x }); if (morning) known.add(key); }
   }
   if (items.some((x) => x.type === "token")) {
     try { const w = JSON.parse((await D.getSetting(db, META_WATCH_KEY)) || "null"); if (w && w.date === today && (w.problems || []).some((p) => /연결이 끊겼/.test(p))) known.add("token"); } catch {}
   }
-  // 이어지는 일은 한 번만, 풀렸다가 다시 생겨도 하루 한 번만
+  // 이어지는 일은 한 번만, 풀렸다가 다시 생겨도 하루 한 번만 (한 달 예산은 한 달에 한 번만)
   const live = new Set(items.map((x) => x.key)), next = {};
-  for (const [key, d] of Object.entries(told)) if (d === today || live.has(key)) next[key] = d;
+  for (const [key, d] of Object.entries(told)) if (d === today || live.has(key) || key.endsWith(`:${today.slice(0, 7)}`)) next[key] = d;
   for (const key of known) next[key] = next[key] || today;
   const fresh = items.filter((x) => !next[x.key]);
   await save(items, next);
@@ -114,7 +132,7 @@ export async function pulseMeta(env, now = Date.now(), send = null, opts = {}) {
   const sender = send || await adsSender(env, db, "", "ops");
   if (!sender) return out;
   const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
-  const LABEL = { stopped: "광고 멈춤", surge: "광고비 급증", status: "계정 상태", cap: "지출 한도", token: "연결 끊김" };
+  const LABEL = { stopped: "광고 멈춤", surge: "광고비 급증", status: "계정 상태", cap: "지출 한도", token: "연결 끊김", over: "이번 달 예산 소진", fast: "예산을 넘길 속도" };
   const subject = fresh.length === 1 ? `${LABEL[fresh[0].type]}${fresh[0].name ? `: ${fresh[0].name}` : ""}` : `지금 확인할 일 ${fresh.length}건`;
   const body = `<ul style="padding-left:18px;margin:6px 0">${fresh.map((x) => `<li style="margin:8px 0"><b>${esc(x.name ? `${x.name}, ` : "")}${LABEL[x.type]}</b><br>${esc(x.text)}</li>`).join("")}</ul>
     <p>낮 시간에 두 시간마다 읽기만 해서 확인한 결과입니다. 광고는 바꾸지 않았습니다. 같은 일로 다시 보내지 않습니다.</p>`;
