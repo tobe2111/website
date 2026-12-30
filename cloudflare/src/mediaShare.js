@@ -33,7 +33,7 @@ async function recordOpen(ctx, key) {
 // 콘솔이 한 번에 읽는 것: {tokens, seen, linked}. linked = 네이버 고객에 묶인 계정 → 그 고객의 주소 (이미 볼 곳이 있어 따로 만들지 않음)
 export async function shareState(db) {
   const [tokens, seen, clients, live] = await Promise.all([shareTokens(db), seenMap(db), D.all(db, "SELECT token, google_customer_id AS g, meta_account_id AS m FROM ads_clients WHERE google_customer_id<>'' OR meta_account_id<>''").catch(() => []),
-    D.all(db, "SELECT 'g'||a.customer_id AS k FROM gads_accounts a JOIN gads_reports r ON r.customer_id=a.customer_id WHERE a.managed=1 UNION ALL SELECT 'm'||a.account_id FROM meta_accounts a JOIN meta_reports r ON r.account_id=a.account_id WHERE a.managed=1").catch(() => [])]);
+    D.all(db, "SELECT 'g'||a.customer_id AS k FROM gads_accounts a JOIN gads_reports r ON r.customer_id=a.customer_id WHERE a.managed=1 AND COALESCE(json_extract(r.json,'$.account.demo'),0)=0 UNION ALL SELECT 'm'||a.account_id FROM meta_accounts a JOIN meta_reports r ON r.account_id=a.account_id WHERE a.managed=1 AND COALESCE(json_extract(r.json,'$.account.demo'),0)=0").catch(() => [])]);
   const linked = new Map();
   for (const c of clients) { if (G.digits(c.g || "")) linked.set(`g${G.digits(c.g)}`, c.token); if (M.digits(c.m || "")) linked.set(`m${M.digits(c.m)}`, c.token); }
   return { tokens, seen, linked, report: new Set(live.map((v) => v.k)) };
@@ -106,7 +106,7 @@ async function homeOf(ctx, x) {
   const stop = r && (Array.isArray(r.alerts) ? r.alerts : []).some((v) => v && v.type === "stopped");
   const title = `${x.label} 광고 리포트`;
   return page(`${clientName(x.a, "광고")} ${title}`, `<div class="ads"><section class="section"><div class="container narrow">
-    ${x.back ? `<p><a class="btn btn-ghost btn-sm" href="${esc(x.back)}">← 네이버 광고 리포트로</a></p>` : ""}
+    ${x.back ? `<p style="margin-bottom:18px"><a class="btn btn-ghost btn-sm" href="${esc(x.back)}">← 네이버 광고 리포트로</a></p>` : ""}
     <h1 class="ads-h2">${esc(clientName(x.a, "고객"))} 님 ${esc(title)}</h1>
     ${stop ? `<p class="flash flash-error">지금 광고가 나가지 않고 있습니다. 담당자가 확인하고 있으며, 궁금하시면 아래 카카오톡으로 물어봐 주세요.</p>` : ""}
     ${r ? `<h2 class="ads-h3">최근 ${Number((r.period || {}).days) || 28}일 성과</h2><div class="ads-kpis">${kpis.join("")}</div>
