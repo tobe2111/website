@@ -176,7 +176,7 @@ export function buildShop({ ROOT, DIST, site }) {
   const TONE = " lt"; // 밝은 바탕 (2026-12-23 사장님: 밝은 바탕, 일반 글씨, 쇼핑몰답게). 색과 글씨 크기는 assets/shop/tone.css
   function page({ path, title, desc, brand, body, img, noindex, ld = [], crumbs, ax, head = "", file }) { // head: 그 페이지에만 더 읽을 CSS · JS, file: 404 처럼 정해진 파일 이름
     const url = SHOP + path.replace(/^\/shop/, "");
-    const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득과 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#org" } }, ...ld];
+    const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득과 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#organization" } }, ...ld];
     if (crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SHOP + u.replace(/^\/shop/, "") })) });
     const jpg = img ? img.replace(/^\/assets\/shop\/(adeuk|ondeung)\/(.+?)(\/\d+)?(-1600)?\.webp$/, (_, b, s) => `/assets/shop/og/${b}-${s}.jpg`) : "/assets/shop/og/adeuk-t-rex.jpg";
     const ogJ = existsSync(join(ROOT, jpg)), og = ogJ ? SHOP + jpg + "?v=" + ver(jpg) : img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp"; // 카톡 · 블로그용 JPG 가 있으면 그것
