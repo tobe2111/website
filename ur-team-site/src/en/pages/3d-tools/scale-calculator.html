@@ -1,0 +1,75 @@
+<!-- {"title": "Model Scale Calculator · Real Size to 1:12, 1:24, 1:87", "name": "Model scale calculator", "description": "Free model scale calculator. Enter a real length and a scale such as 1:24 to get the model size in inches and cm, or enter the model size to find the scale.", "nav": "print3d", "image": "/assets/img/p3/tools/scale-calculator.webp", "app": true, "keywords": ["model scale calculator", "scale calculator", "1:24 scale", "1:12 scale", "scale model size", "architectural model scale"]} -->
+<section class="est" data-scale>
+  <div class="wrap est__g">
+    <div>
+      <h1 class="h1 est__h1">Model scale calculator</h1>
+      <p class="est__d">Enter the real length and a scale to see how big the model is. Or type the model size you want and get the scale.</p>
+      <form novalidate>
+        <fieldset class="est__s"><legend>What are you modeling?</legend>
+          <label><input type="radio" name="kind" value="person"><svg viewBox="0 0 64 60" aria-hidden="true"><circle cx="32" cy="13" r="7" fill="#ccd0d5" stroke="#111315" stroke-width="2"/><path d="M22 52V32q0-8 10-8t10 8v20" fill="#ccd0d5" stroke="#111315" stroke-width="2" stroke-linejoin="round"/></svg><b>Person</b><small>5 ft 7 in tall</small></label>
+          <label><input type="radio" name="kind" value="car" checked><svg viewBox="0 0 64 60" aria-hidden="true"><path d="M6 40q-1-9 7-10l6-1q6-10 15-10 9 0 15 10l5 1q6 1 5 10z" fill="#ccd0d5" stroke="#111315" stroke-width="2" stroke-linejoin="round"/><circle cx="19" cy="41" r="5" fill="#fff" stroke="#111315" stroke-width="2"/><circle cx="46" cy="41" r="5" fill="#fff" stroke="#111315" stroke-width="2"/></svg><b>Car</b><small>15.4 ft long</small></label>
+          <label><input type="radio" name="kind" value="house"><svg viewBox="0 0 64 60" aria-hidden="true"><path d="M14 52V16h36v36z" fill="#ccd0d5" stroke="#111315" stroke-width="2" stroke-linejoin="round"/><path d="M22 24h6v6h-6zM36 24h6v6h-6zM22 36h6v6h-6zM36 36h6v16h-6z" fill="#fff" stroke="#111315" stroke-width="1.5"/></svg><b>Building</b><small>33 ft high</small></label>
+          <label><input type="radio" name="kind" value="other"><svg viewBox="0 0 64 60" aria-hidden="true"><path d="M12 42V22l20-10 20 10v20L32 52z" fill="#ccd0d5"/><path d="M12 42V22l20-10 20 10v20L32 52zM12 22l20 10 20-10M32 32v20" fill="none" stroke="#111315" stroke-width="2" stroke-linejoin="round"/></svg><b>Other</b><small>Enter a length</small></label>
+        </fieldset>
+        <fieldset class="est__f est__f--2"><legend>Real size and scale</legend>
+          <label><em data-rl>Real length</em><span><input name="real" inputmode="decimal" autocomplete="off" value="15.4" maxlength="9"><select name="unit" aria-label="Unit of the real length"><option value="ft" selected>ft</option><option value="in">in</option><option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option></select></span></label>
+          <label>Scale<span><i>1 /&nbsp;</i><input name="s" inputmode="decimal" autocomplete="off" value="24" maxlength="7"></span></label>
+        </fieldset>
+        <div class="sc__chips" data-chips role="group" aria-label="Common scales"></div>
+        <fieldset class="est__f est__f--2"><legend>Or start from the model size</legend>
+          <label>Model length you want<span><input name="m" inputmode="decimal" autocomplete="off" maxlength="9"><select name="mu" aria-label="Unit of the model length"><option value="in" selected>in</option><option value="cm">cm</option><option value="mm">mm</option></select></span></label>
+        </fieldset>
+        <p class="est__hint" data-hint aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="est__r pk" data-out>
+      <h2 class="pk__h">Model size</h2>
+      <p class="sc__big" data-big aria-live="polite">7.7 in (19.6 cm)</p>
+      <p class="sc__sub" data-sub>15.4 ft car at 1:24</p>
+      <div class="sc__pic" data-pic></div>
+      <p class="sc__n" data-note></p>
+      <a class="btn btn--blue est__b" href="#inq" data-ask>Ask if you can make it this size</a>
+      <table class="sc__t"><thead><tr><th scope="col">Scale</th><td>Model size</td></tr></thead><tbody data-rows></tbody></table>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/p3-scale.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How do you calculate model scale?</h2>
+    <ul class="tl__notes"><li><b>Model length = real length ÷ scale number.</b> A 4.7 m car at 1:24 is 470 cm ÷ 24, about 19.6 cm or 7.7 in.</li><li><b>Scale number = real length ÷ model length.</b> A 170 cm person made 20 cm tall is 170 ÷ 20 = 8.5, so 1:8.5.</li><li>1:12 and 1/12 mean the same. The larger the second number, the smaller the model.</li><li>Half the length means a quarter of the surface and one eighth of the volume. Material and cost follow volume more than length.</li></ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="list">
+  <div class="wrap">
+    <h2 class="h2">Common model scales and what they are used for</h2>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+<thead><tr><th scope="col">Scale</th><th scope="col">Used for</th><th scope="col">A 170 cm (5 ft 7 in) person</th></tr></thead>
+<tbody><tr><th scope="row">1:6</th><td>Large dolls, action figures</td><td>28.3 cm, 11.2 in</td></tr><tr><th scope="row">1:12</th><td>Dollhouses, miniatures</td><td>14.2 cm, 5.6 in</td></tr><tr><th scope="row">1:18, 1:24</th><td>Model cars</td><td>9.4 cm, 7.1 cm</td></tr><tr><th scope="row">1:35</th><td>Tanks and military kits</td><td>4.9 cm, 1.9 in</td></tr><tr><th scope="row">1:43, 1:64</th><td>Collectible cars</td><td>4 cm, 2.7 cm</td></tr><tr><th scope="row">1:48, 1:72</th><td>Aircraft</td><td>3.5 cm, 2.4 cm</td></tr><tr><th scope="row">1:87 (HO), 1:160 (N)</th><td>Model railways</td><td>2 cm, 1.1 cm</td></tr><tr><th scope="row">1:50, 1:100</th><td>Buildings, interiors</td><td>3.4 cm, 1.7 cm</td></tr><tr><th scope="row">1:200 to 1:500</th><td>Sites and large buildings</td><td>0.9 cm or less</td></tr></tbody></table></div></div>
+  </div>
+</section>
+<section class="sec" id="make">
+  <div class="wrap">
+    <h2 class="h2">What changes when you 3D print at a small scale?</h2>
+    <ul class="tl__notes"><li><b>Thin parts go first.</b> A 10 cm railing at 1:100 is 1 mm. Prints are weak below 1.5 to 2 mm, so those parts are thickened.</li><li><b>Small text is left out.</b> Letters need to be about 8 mm high on the model to read clearly.</li><li><b>Clearance is not scaled.</b> Parts that fit together still need a gap of around 0.5 mm.</li><li><b>Above 60 cm the model is split</b> and joined after printing.</li></ul><p>No 3D file yet? See <a href="/en/3d-printing/modeling/">3D modeling from a photo or drawing</a>. For figures, see <a href="/en/3d-printing/figure-goods/">figures and merchandise</a>.</p>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc"><details open><summary><span class="l">Q1</span>How tall is a person at 1:12?</summary><div class="acc__body"><p>A person 170 cm (5 ft 7 in) tall is about 14.2 cm, or 5.6 in.</p></div></details><details><summary><span class="l">Q2</span>How long is a 1:24 car?</summary><div class="acc__body"><p>A 4.7 m (15.4 ft) sedan is about 19.6 cm, or 7.7 in.</p></div></details><details><summary><span class="l">Q3</span>Which scale is best for an architectural model?</summary><div class="acc__body"><p>Use 1:50 or 1:100 for a single building and 1:200 to 1:500 for a site with several. A 10 m building is 10 cm tall at 1:100.</p></div></details><details><summary><span class="l">Q4</span>How do I change the scale of an STL file?</summary><div class="acc__body"><p>Open it in the <a href="/en/3d-tools/stl-resize/">STL resizer</a> and type the length you want in mm. After a large reduction, check for walls that became too thin.</p></div></details><details><summary><span class="l">Q5</span>Can UrTeam make the scale model for me?</summary><div class="acc__body"><p>Yes. UrTeam (ur-team.com) in Korea models from photos and dimensions and prints from one piece. The quote is free.</p></div></details></div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/stl-resize/">STL resizer</a></li><li><a href="/en/3d-tools/photo-measure/">Add dimensions to a photo</a></li><li><a href="/en/3d-tools/wall-thickness/">Wall thickness checker</a></li><li><a href="/en/3d-printing/modeling/">3D modeling service</a></li><li><a href="/en/3d-tools/">All free 3D tools</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">Have this scale model made</h2>
+    <p class="lead">Send us the size.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a></div>
+  </div>
+</section>

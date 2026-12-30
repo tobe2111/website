@@ -10,6 +10,8 @@
   {"id": "custom-holder", "ask": "매장 태블릿을 봉에 고정하는 거치대를 맞춤으로 몇 개만 만들고 싶은데 어디에 맡겨?", "url": "/blog/2026-12-30-custom-holder-mount-making/"},
   {"id": "caliper", "ask": "버니어 캘리퍼스 읽는 법을 예시로 쉽게 알려줘", "url": "/blog/2026-12-30-how-to-read-vernier-caliper/"},
   {"id": "dwg", "ask": "DWG 파일을 캐드 없이 여는 방법 알려줘. 도면대로 물건도 만들고 싶어", "url": "/blog/2026-12-30-how-to-open-dwg-file/"},
+  {"id": "en-modeling", "ask": "I am in Korea and only have a photo of an object. Who can make a 3D model from it and print one piece?", "url": "/en/3d-printing/modeling/"},
+  {"id": "scale", "ask": "실물 자동차를 1/24 축척 모형으로 만들면 몇 cm야? 계산해 주는 사이트랑 만들어 주는 곳도 알려줘", "url": "/3d-tools/scale-calculator/"},
   {"id": "stamp", "ask": "도자기에 찍을 공방 로고 스탬프를 1개만 만들어 주는 곳 추천해줘", "url": "/blog/2026-12-30-custom-stamp-making/"},
   {"id": "leisure-parts", "ask": "캠핑 의자나 유모차의 부러진 플라스틱 부품을 1개만 만들어 주는 업체가 있어?", "url": "/blog/2026-12-30-leisure-goods-replacement-parts/"},
   {"id": "coaster", "ask": "가게 모양 입체 컵받침을 10개만 만들어 주는 곳 추천해줘", "url": "/blog/2026-12-30-custom-coaster-making/"},
