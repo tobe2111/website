@@ -215,6 +215,14 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
     <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
 }
 
+// 자동 관리 준비 상태: 무엇이 갖춰졌고 무엇이 남았는지. 켜 두었는데 막힌 것이 있으면 펼쳐서 보임
+export function readyBlock(a, steps) {
+  if (!a.managed) return "";
+  const left = steps.filter((s) => s.ok !== true).length;
+  return `<details class="ads-diag"${Number(a.auto_level) && left ? " open" : ""}><summary>자동 관리 준비 <span class="badge ${left ? "badge-muted" : "badge-ok"}">${left ? `${steps.length}개 중 ${steps.length - left}개` : "모두 됨"}</span></summary>
+    <ul class="ads-small">${steps.map((s) => `<li>${s.ok === true ? "✅" : s.ok === false ? "⬜" : "❔"} <b>${esc(s.title)}</b>${s.how ? ` ${esc(s.how)}` : ""}</li>`).join("")}</ul>
+    <p class="ads-small ads-muted">다 갖춰지면 매일 아침 손해 나는 광고를 줄이거나 끕니다. '예산 옮기기까지'를 고르면 첫 주 뒤부터 줄인 금액 안에서 잘되는 광고에 더 씁니다. 새 광고 만들기와 문구 바꾸기는 언제나 사람이 정합니다.</p></details>`;
+}
 // 자동 운영: 오늘 스스로 바꾼 것 · 안 바꾼 것과 그 이유
 export function autoBlock(a, st) {
   const lv = Number(a.auto_level) || 0;
@@ -241,6 +249,8 @@ export async function superMeta(ctx) {
   const missing = M.missingKeys(env);
   const blocks = [];
   let anyReport = false;
+  const { AUTOPILOT_PAUSE_KEY } = await import("./ads.js");
+  const [write, paused] = await Promise.all([M.writeState(db), D.getSetting(db, AUTOPILOT_PAUSE_KEY).then((v) => v === "1")]);
   for (const a of accounts) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
@@ -248,6 +258,7 @@ export async function superMeta(ctx) {
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
       ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
+      ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}
       ${autoBlock(a, auto)}
       ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions)}
       ${historyRows(a, actions, csrf)}

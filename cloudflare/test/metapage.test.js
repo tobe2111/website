@@ -634,3 +634,44 @@ test("전문가 진단: 누른 뒤 단계 · 새 소재 성적표", async () => 
   assert.doesNotMatch(h, /이상|undefined|NaN/);
   assert.equal(diagnosisBlock({ diagnosis: { todo: [], funnel: [], trials: [] } }), "");
 });
+
+test("자동 관리 준비: 무엇이 남았는지 계정마다 보이고, 켰는데 권한이 없으면 아침에 알림", async () => {
+  const { setSetting } = await import("../src/db.js");
+  const live = { mode: "profit", generatedAt: "2026-12-29T00:00:00Z" };
+  const on = { account_id: "1", managed: 1, margin_confirmed: 1, auto_level: 2 };
+  const all = M.autoReady(on, { report: live, write: { ok: true } });
+  assert.ok(all.every((s) => s.ok === true)); assert.equal(all.length, 5);
+  const off = M.autoReady({ ...on, margin_confirmed: 0, auto_level: 0 }, { idle: "2026-12-29 00:00:00", write: { ok: false } });
+  assert.deepEqual(off.map((s) => s.ok), [false, false, false, null, false]);
+  assert.match(off.map((s) => s.how).join(" "), /ads_management/);
+  assert.equal(M.autoReady(on, { report: live })[1].ok, null, "확인하지 않은 권한은 없다고 하지 않음");
+  assert.equal(M.autoReady(on, { report: { ...live, account: { demo: true } }, write: { ok: true } })[0].ok, false, "연습용 자료는 분석으로 치지 않음");
+  assert.match(M.autoReady(on, { report: { ...live, leads: { valueSource: "avg" } }, write: { ok: true } }).map((s) => s.title).join(" "), /상담 1건 가치가 없습니다/);
+  assert.match(M.autoReady(on, { report: live, write: { ok: true }, paused: true }).at(-1).title, /전체 멈춤/);
+  const { readyBlock } = await import("../src/metaPages.js");
+  assert.match(readyBlock(on, all), /모두 됨/); assert.doesNotMatch(readyBlock(on, all), / open>/);
+  assert.match(readyBlock(on, M.autoReady(on, { report: live, write: { ok: false } })), / open>.*5개 중 4개/s);
+  assert.equal(readyBlock({ ...on, managed: 0 }, all), "");
+
+  const db = env.DB, ID = "8880005";
+  await post("/super/meta/account", { account_id: ID, name: "준비가게", margin: "30", vat: "1", managed: "1", auto_level: "1" });
+  let perms = [{ permission: "ads_read", status: "granted" }];
+  const fetchImpl = async (u) => {
+    const path = new URL(String(u)).pathname;
+    if (path.endsWith("/me/permissions")) return perms ? new Response(JSON.stringify({ data: perms }), { status: 200 }) : new Response(JSON.stringify({ error: { code: 100, message: "no" } }), { status: 400 });
+    return new Response(JSON.stringify({ id: "1", data: {} }), { status: 200 });
+  };
+  const env2 = Object.assign(Object.create(env), { META_ACCESS_TOKEN: "EAAB" + "x".repeat(60) });
+  const watch = async (d) => { await setSetting(db, M.META_WATCH_KEY, ""); return (await M.watchMeta(env2, Date.parse(`${d}T01:00:00Z`), async () => ({ sent: true }), { fetchImpl })).problems.join(" "); };
+  assert.match(await watch("2026-12-20"), /광고를 바꿀 권한\(ads_management\)이 없습니다/);
+  assert.equal((await M.writeState(db)).ok, false);
+  const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
+  assert.match(page.split(`id="m-${ID}"`)[1].split("</section>")[0], /자동 관리 준비.*광고를 바꿀 권한이 없습니다/s);
+  perms = null;
+  assert.doesNotMatch(await watch("2026-12-21"), /ads_management/);
+  assert.equal((await M.writeState(db)).ok, false, "못 읽은 날은 지난 결과를 그대로");
+  perms = [{ permission: "ads_management", status: "granted" }];
+  assert.doesNotMatch(await watch("2026-12-22"), /ads_management/);
+  assert.equal((await M.writeState(db)).ok, true);
+  await M.deleteAccount(db, ID);
+});
