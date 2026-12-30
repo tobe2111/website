@@ -959,6 +959,7 @@ body.qk-open{overflow:hidden}
     <form id="qf">
       <div class="chks">
         <label class="chk"><input type="checkbox" name="on"><span>손님에게 즉시 견적 보여 주기<span class="hint">JLC 원가에 아래 마진을 붙인 가격이 나와요.</span></span></label>
+        <label class="chk"><input type="checkbox" name="from"><span>손님에게 시작 금액만 보여 주기<span class="hint">레진 'OO원부터'만 보이고, 정확한 견적은 연락처를 받아 직접 보내요. 바로 결제는 꺼져요.</span></span></label>
         <label class="chk"><input type="checkbox" name="own"><span>유어팀 직접 출력 가격도 보여 주기<span class="hint">끄면 모든 소재가 JLC 가격으로 나와요.</span></span></label>
         <label class="chk"><input type="checkbox" name="pcb"><span>PCB 즉시 견적 보여 주기<span class="hint">켜기 전에 'PCB · 부품' 탭에서 실제 가격이 맞는지 먼저 봐 주세요.</span></span></label>
       </div>
@@ -2865,11 +2866,11 @@ const qf = $("#qf");
 async function qload(method, body) {
   const r = await fetch("/api/admin/quote", { method: method || "GET", credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = "서버 저장 공간이 연결되어 있지 않습니다."; return; } QC = { ...j.cfg, fxNow: j.fx && j.fx.rate };
-  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.fxPad.value = j.cfg.fxPad || ""; qf.jlcLow.value = j.cfg.jlcLow || ""; for (const k of ["nylon", "metal", "color", "resin", "eng", "pcb"]) qf["mg_" + k].value = (j.cfg.mg || {})[k] || ""; qf.on.checked = !!j.cfg.on; qf.own.checked = !!j.cfg.own; qf.pcb.checked = !!j.cfg.pcb; qfExample();
+  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.fxPad.value = j.cfg.fxPad || ""; qf.jlcLow.value = j.cfg.jlcLow || ""; for (const k of ["nylon", "metal", "color", "resin", "eng", "pcb"]) qf["mg_" + k].value = (j.cfg.mg || {})[k] || ""; qf.on.checked = !!j.cfg.on; qf.from.checked = !!j.cfg.from; qf.own.checked = !!j.cfg.own; qf.pcb.checked = !!j.cfg.pcb; qfExample();
   $("#qfFx").textContent = `지금 쓰는 환율: 1달러 = ${won(j.fx.rate)}원 (${j.fx.src === "manual" ? "직접 지정" : j.fx.src === "auto" ? "자동, 하루 두 번 갱신" : "예비값"})` + (j.keys ? "" : " · JLC 열쇠가 없어 제휴 생산 견적은 나오지 않습니다.");
   if (method === "PUT") $("#qfMsg").textContent = "저장했습니다. 바로 반영됩니다.";
 }
-qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, own: qf.own.checked, pcb: qf.pcb.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, fxPad: qf.fxPad.value, days: qf.days.value, jlcLow: qf.jlcLow.value, mg: Object.fromEntries(["nylon", "metal", "color", "resin", "eng", "pcb"].map((k) => [k, qf["mg_" + k].value])) }); });
+qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, from: qf.from.checked, own: qf.own.checked, pcb: qf.pcb.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, fxPad: qf.fxPad.value, days: qf.days.value, jlcLow: qf.jlcLow.value, mg: Object.fromEntries(["nylon", "metal", "color", "resin", "eng", "pcb"].map((k) => [k, qf["mg_" + k].value])) }); });
 // 지금 칸에 적힌 값으로 예시 계산 (서버 공식과 같음): 원가 10달러 + 배송 5달러, 관세는 JLC 가 따로 안 받는 경우
 function qfExample() {
   const fx0 = (QC && QC.fxNow) || 0, m = Math.max(1.5, +qf.margin.value || 1.5), cu = +qf.customs.value || 0, pad = +qf.fxPad.value || 0, min = +qf.min.value || 0;
@@ -2942,8 +2943,8 @@ $("#sm").value = today().slice(0, 7);
 async function stats() {
   const r = await fetch("/api/admin/stats?m=" + $("#sm").value, { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
   if (!j.kv) { $("#srows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않아 통계를 모을 수 없습니다.</td></tr>'; return; }
-  const ab = { open: {}, gate: {} }; for (const [k, n] of Object.entries(j.stats || {})) { const m = k.match(/^ab\|\/(\w+)\/(open|gate)$/); if (m) ab[m[2]][m[1]] = n; }
-  $("#abtRows").innerHTML = [["open", "A · 바로 다 보여 주기"], ["gate", "B · 연락처 받고 직접 연락"]].map(([k, t]) => { const v = ab[k], view = v.view || 0, lead = v.lead || 0;
+  const ab = { open: {}, gate: {}, from: {} }; for (const [k, n] of Object.entries(j.stats || {})) { const m = k.match(/^ab\|\/(\w+)\/(open|gate|from)$/); if (m) ab[m[2]][m[1]] = n; }
+  $("#abtRows").innerHTML = [["open", "A · 바로 다 보여 주기"], ["gate", "B · 연락처 받고 직접 연락"], ["from", "C · 레진 시작 금액만 (12월 30일부터 모두 이 방식)"]].map(([k, t]) => { const v = ab[k], view = v.view || 0, lead = v.lead || 0;
     return `<tr><td>${t}</td><td class="n">${won(view)}</td><td class="n">${won(lead)}</td><td class="n">${won(v.kakao || 0)}</td><td class="n">${won(v.pay || 0)}</td><td class="n">${view ? Math.round(lead / view * 1000) / 10 + "%" : "-"}</td></tr>`; }).join("");
   const by = {}; for (const [k, n] of Object.entries(j.stats || {})) { const [ev, path] = k.split("|"); if (!["open", "export", "quote", "lead"].includes(ev)) continue; (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
   const rows = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open);

@@ -408,7 +408,7 @@ async function admin(req, env, url) {
       o.on = !!b.on; o.margin = Math.max(1.5, Math.min(10, +b.margin || 1.5)); o.customs = Math.max(0, Math.min(100, +b.customs || 0));
       o.ship = Math.max(0, Math.min(1000, +b.ship || 0)); o.min = Math.max(0, Math.min(1e7, Math.round(+b.min || 0))); o.fx = Math.max(0, Math.min(5000, +b.fx || 0));
       o.days = String(b.days || QDEF.days).slice(0, 20); o.fxPad = Math.max(0, Math.min(10, +b.fxPad || 0)); o.jlcBase = Math.max(0, Math.min(1e6, +b.jlcBase || 0)); o.jlcLow = Math.max(0, Math.min(1e5, +b.jlcLow || 50));
-      o.own = b.own === true; o.pcb = b.pcb === true;
+      o.own = b.own === true; o.pcb = b.pcb === true; o.from = b.from !== false;
       o.mg = {}; for (const k of MG_KEYS) { const v = +((b.mg || {})[k]) || 0; if (v > 0) o.mg[k] = Math.max(1.5, Math.min(10, v)); }
       await kv.put("admin:quote", JSON.stringify(o));
     }
@@ -772,7 +772,7 @@ async function partsLookup(env, codes, qty) {
   });
   return { ok: true, qty: q, rows, raw: d };
 }
-const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0, fxPad: 2, jlcLow: 50, mg: {}, own: false, pcb: false }; // pcb: 손님 PCB 즉시 견적 (기본 꺼짐 — 관리자 카드로 실제 가격을 확인한 뒤 켠다) // own: 손님 견적에 유어팀 직접 출력 가격도 보이기 (2026-12-07 사용자: 끔 — 모든 견적을 JLC 가격으로)
+const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0, fxPad: 2, jlcLow: 50, mg: {}, own: false, pcb: false, from: true }; // from: 손님에게는 레진 시작 금액만 보이고 정확한 견적은 연락처를 받은 뒤 사람이 보낸다 (2026-12-30 사용자: "시작 금액만 보이기". 바로 결제 · 소재별 금액은 막음) // pcb: 손님 PCB 즉시 견적 (기본 꺼짐 — 관리자 카드로 실제 가격을 확인한 뒤 켠다) // own: 손님 견적에 유어팀 직접 출력 가격도 보이기 (2026-12-07 사용자: 끔 — 모든 견적을 JLC 가격으로)
 // 소재별 마진: 방식(materialTechnicsName) → 묶음. 비워 두면 기본 마진. 모두 최소 1.5배(사용자 결정)
 const MG_GROUP = [[/^(SLS|MJF)/i, "nylon"], [/^(SLM|BJ)/i, "metal"], [/^WJP/i, "color"], [/^SLA/i, "resin"], [/^FDM/i, "eng"], [/^PCB/i, "pcb"]];
 const MG_KEYS = ["nylon", "metal", "color", "resin", "eng", "pcb"];
@@ -1171,9 +1171,20 @@ async function jlcBalance(env) {
   } catch { return { ok: false, error: "network" }; }
 }
 const QJ = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+// 레진 시작 금액: 이 모델을 만들 수 있는 SLA 레진(색 무작위 · 투명 · 내열 빼고) 가운데 가장 싼 값. 같은 모델 · 수량은 10분 기억
+const STARTP = new Map();
+async function startPrice(env, cfg, id, qty) {
+  const k = id + "|" + qty, c = STARTP.get(k); if (c && Date.now() - c.at < 6e5) return c.v && { ...c.v, hit: 1 };
+  const r = await tdpResult(env, id); if (!okOf(r)) return null;
+  const os = normOptions(r, true).options.filter((o) => o.ok && /^SLA/.test(o.process) && !/투명|내열/.test(o.name) && !/무작위/.test(o.colorName)).slice(0, 4), fx = await fxRate(env, cfg);
+  const ps = (await Promise.all(os.map(async (o) => { const jp = await jlcPrice(env, id, o.mat, o.color, qty).catch(() => ({ ok: false })); return jp.ok ? { krw: custKrw(cfg, jp, fx.rate), name: o.name, usd: jp.usd, ship: jp.ship ?? cfg.ship, fx: fx.rate, del: jp.del } : null; }))).filter(Boolean);
+  if (!ps.length) return null; // 실패는 기억하지 않는다
+  const { del, ...v } = ps.reduce((a, b) => (b.krw < a.krw ? b : a)); v.days = del && del.deliveryDate ? `${Math.ceil(del.deliveryDate / 24) + 5}~${Math.ceil(del.deliveryDate / 24) + 10}` : cfg.days;
+  STARTP.set(k, { at: Date.now(), v }); if (STARTP.size > 500) STARTP.clear(); return v;
+}
 async function quote(req, env, url) {
   const p = url.pathname, cfg = await quoteCfg(env), keys = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
-  if (p === "/api/quote/status") return QJ({ on: cfg.on && keys, days: cfg.days, own: !!cfg.own || !(cfg.on && keys), pcb: !!(cfg.pcb && keys) }); // JLC 가 꺼져 있으면 유어팀 가격으로 대신
+  if (p === "/api/quote/status") return QJ({ on: cfg.on && keys, days: cfg.days, own: !cfg.from && (!!cfg.own || !(cfg.on && keys)), pcb: !!(cfg.pcb && keys), from: !!cfg.from }); // JLC 가 꺼져 있으면 유어팀 가격으로 대신
   if (req.method !== "POST") return QJ({ error: "method" }, 405);
   if (p === "/api/quote/pcb") { // 손님 PCB 즉시 견적 — 관리자가 켜야만 (공장 이름 · 달러 원가는 보내지 않음)
     if (!(cfg.pcb && keys)) return QJ({ error: "off" }, 503);
@@ -1208,8 +1219,18 @@ async function quote(req, env, url) {
   if (p === "/api/quote/options") {
     const r = await tdpResult(env, id);
     if (!okOf(r)) { console.log("quote options fail", JSON.stringify(jlcWhy(r)).slice(0, 300)); return QJ({ error: "options" }, 424); }
-    return QJ(normOptions(r, !cfg.own));
+    const o = normOptions(r, !cfg.own || cfg.from);
+    return QJ(cfg.from ? { ...o, options: o.options.map(({ name, process, ok, reason }) => ({ name, process, ok, reason })) } : o); // 시작 금액만 보일 때는 소재 번호를 내보내지 않는다
   }
+  if (p === "/api/quote/from") { // 시작 금액: 레진 가운데 가장 싼 값 하나만 (FDM · 나일론 · 금속은 '견적 요청'이라 금액을 주지 않는다)
+    if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
+    const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1))), v = await startPrice(env, cfg, id, qty);
+    if (!v) return QJ({ krw: 0, qty });
+    const kv = store(env);
+    if (kv && !v.hit) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), size: String(b.size || "").slice(0, 40), mat: `${v.name} (시작 금액)`, qty, fast: false, usd: v.usd, ship: v.ship, fx: v.fx, krw: v.krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
+    return QJ({ krw: v.krw, qty, days: v.days });
+  }
+  if (p === "/api/quote/price" && cfg.from) return QJ({ error: "ask" }, 403); // 소재별 금액은 연락처를 받은 뒤 사람이 보낸다
   if (p === "/api/quote/price") {
     if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
     const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1))), fast = !!b.fast, fx = await fxRate(env, cfg);
@@ -1896,7 +1917,8 @@ async function leadIn(req, env) {
   for (const k of LEAD_KEYS) { const v = String(f.get(k) || "").trim(); if (v) lead[k] = v.slice(0, k === "message" ? 4000 : 300); }
   if (!lead.name && !lead.phone && !lead.email) return new Response(null, { status: 400 });
   if (lead.funnel !== "shop-notify" && !/^\[소개서 다운로드\]/.test(lead.message || "")) { // 문의는 휴대폰 필수 · 이메일 선택 (2026-12-23 사장님, 그 전에는 둘 다 필수)
-    if (String(lead.phone || "").replace(/\D/g, "").length < 8) return new Response(null, { status: 400 });
+    const one = lead.funnel === "quote-gate" && !lead.phone && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email || ""); // 시작 금액 화면의 견적 요청은 이메일만 적어도 받는다 (2026-12-30 사장님)
+    if (!one && String(lead.phone || "").replace(/\D/g, "").length < 8) return new Response(null, { status: 400 });
     if (lead.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) { // 잘못 적은 이메일 때문에 문의를 잃지 않는다: 적은 글자는 내용에 남긴다
       lead.message = ((lead.message ? lead.message + "\n" : "") + "[이메일 확인 필요] " + lead.email).slice(0, 4300); delete lead.email;
     }
@@ -1958,7 +1980,8 @@ async function p3Instant(req, env, url) {
   let raw = []; try { raw = JSON.parse(S("lines", 20000) || "[]"); } catch {}
   if (!Array.isArray(raw) || !raw.length) raw = [{ item: S("item", 160), qty: f.get("qty"), krw: f.get("krw"), kind: S("kind", 8), fid: S("fid", 60), mat: S("mat", 60), color: S("color", 60), fast: S("fast", 2) === "1" }];
   if (raw.length > 10) return J({ ok: false, message: "한 번에 10개까지 담을 수 있어요." });
-  const cfg = await quoteCfg(env), fx = await fxRate(env, cfg); let pr = {}; try { pr = (await kv.get("admin:price", "json")) || {}; } catch {}
+  const cfg = await quoteCfg(env); if (cfg.from) return J({ ok: false, ask: 1, message: "지금은 견적 요청으로 받고 있어요. 새로고침한 뒤 연락처를 남겨 주시면 정확한 견적을 보내 드려요." });
+  const fx = await fxRate(env, cfg); let pr = {}; try { pr = (await kv.get("admin:price", "json")) || {}; } catch {}
   const lines = [];
   for (const r of raw) {
     const x = { item: String(r.item || "3D프린팅").replace(/[<>]/g, "").slice(0, 160), qty: Math.min(1000, Math.max(1, Math.round(+r.qty || 1))), kind: r.kind === "jlc" ? "jlc" : "own",
