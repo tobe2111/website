@@ -537,7 +537,7 @@ const VERIFY = { google: "google-site-verification", naver: "naver-site-verifica
 // 구글 태그 관리자(GTM): 방문 통계(GA4)와 문의 · 전화 · 카톡 집계. 주문 조회 · 견적서 화면(손님 정보)에는 넣지 않는다
 const GTM_SKIP = /^\/(en\/)?(order|q)\//;
 const gtmTag = (path) => site.ga && !GTM_SKIP.test(path)
-  ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>if(self!==top&&/[?&]check=1/.test(location.search))window['ga-disable-${site.ga}']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}');</script>` : "";
+  ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>if(navigator.webdriver||(self!==top&&/[?&]check=1/.test(location.search)))window['ga-disable-${site.ga}']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}');</script>` : "";
 const verifyTags = () => Object.entries(VERIFY).filter(([k]) => site.verification?.[k])
   .map(([k, n]) => `<meta name="${n}" content="${esc(site.verification[k])}">`).join("\n");
 
@@ -1184,6 +1184,8 @@ function renderPosts(lang) {
     [/trade-fair/, "slug", "박람회에 쓸 모형이 필요하세요?", "받아야 하는 날짜와 실물 크기만 알려 주세요. 그 날짜에 되는지부터 보고 무료로 견적해 드립니다.", "예: 4월 9일까지, 3cm 센서를 24cm로 키운 단면 모형 1개, STEP 파일 있음"],
     [/urgent-3d-printing/, "slug", "받을 날짜가 정해져 있나요?", "날짜와 완성 크기만 알려 주세요. 그 날짜에 되는지부터 답해 드립니다.", "예: 1월 13일까지 서울, 12×8×5cm 전시용 1개, STL 있음"],
     [/kids-drawing/, "slug", "아이 그림을 입체로 만들고 싶으세요?", "그림 사진 한 장과 원하는 크기만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 아이가 그린 공룡 그림, 높이 10cm, 장식용 1개"],
+    [/keyboard-case/, "slug", "내 기판에 맞는 하우징이 필요하세요?", "기판 이름과 사진만 보내 주세요. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 65% 기판(이름 적기), 기울기 6도, 매끈한 검정, 1개"],
+    [/holder-mount/, "slug", "꼭 맞는 거치대가 필요하세요?", "붙일 자리 사진과 올릴 물건 이름만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 지름 32mm 봉에 10인치 태블릿, 실내 매장, 3개"],
     [/metal-enclosure/, "slug", "금속 케이스가 필요하세요?", "크기와 금속이어야 하는 이유만 알려 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 60 x 40 x 25mm 센서 케이스, 안쪽에 열이 남, 플라스틱 1개 뒤 금속 3개"],
     [/handle-knob/, "slug", "부러진 손잡이가 있으세요?", "자를 놓고 찍은 사진과 나사 간격만 알려 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 제습기 물통 손잡이 1개, 나사 간격 72mm, 부러진 조각 있음"],
     [/incense/, "slug", "만들고 싶은 인센스 홀더가 있으세요?", "스케치 한 장과 쓰시는 향의 길이만 알려 주세요. 불이 닿는 곳의 구조까지 보고 무료로 견적해 드립니다.", "예: 산 모양 인센스 홀더, 가로 15cm, 20cm 선향, 시제품 1개 보고 30개"],
