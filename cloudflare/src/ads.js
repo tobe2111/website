@@ -993,7 +993,7 @@ export async function handleApi({ env, db, url, request }) {
   if (path === "/ads/api/run-summary") {
     // 실제 실행의 묶음마다 '분석 · 실패 · 자동 운영' 수를 알려 줌 → 콘솔 맨 위 '오늘 아침 실행 결과'
     if (m !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
-    const body = await readJson(request, 4000);
+    const body = await readJson(request, 20000);
     if (body.error) return jres({ error: body.error }, body.status);
     const v = body.value || {};
     const day = String(v.date || "");
@@ -1006,6 +1006,7 @@ export async function handleApi({ env, db, url, request }) {
     cur.shards = shards;
     cur.parts[String(shard)] = { targets: n(v.targets), ok: n(v.ok), failed: n(v.failed), auto: n(v.auto), skipped: n(v.skipped), at: new Date().toISOString() };
     if (v.total != null) cur.total = n(v.total);
+    if (day === kstToday()) await import("./adsFail.js").then((F) => F.saveFails(db, v.fails)).catch((e) => console.error("ads fails:", e && e.message));
     await D.setSetting(db, RUN_SUMMARY_KEY, JSON.stringify(cur));
     if (day === kstToday() && Object.keys(cur.parts).length >= shards) await savePulse(db, day).catch((e) => console.error("ads pulse:", e && e.message));
     return jres({ ok: true });

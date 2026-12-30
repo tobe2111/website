@@ -11,6 +11,7 @@ import * as A from "./ads.js";
 import { getLive, liveAlerts } from "./adsLive.js";
 import { restMap, restingOf } from "./adsRest.js";
 import { foundTodo, linkTodo } from "./adsFound.js";
+import { failList, failTodo } from "./adsFail.js";
 import { sentMap, rowWaits } from "./contactSent.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
@@ -302,7 +303,8 @@ export async function superChannels(ctx) {
   const { db, user, csrf, query } = ctx;
   const [rows, allClients] = await Promise.all([channelRows(db), A.listClients(db)]);
   const clients = allClients.slice(0, 300);
-  const [contacts, origin, months, more, cuts] = await Promise.all([contactList(db, clients, Date.now(), rows).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : "", monthRows(db, clients).catch(() => ({ rows: [] })), foundTodo(db).catch(() => ""), linkTodo(db).catch(() => [])]);
+  const [contacts, origin, months, more, cuts, fails] = await Promise.all([contactList(db, clients, Date.now(), rows).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : "", monthRows(db, clients).catch(() => ({ rows: [] })), foundTodo(db).catch(() => ""), linkTodo(db).catch(() => []), failList(db, allClients).catch(() => [])]);
+  const failed = new Set(fails.map((x) => String(x.c.customer_id)));      // 까닭을 아는 곳은 '분석이 멈춤' 줄에 또 적지 않는다
   const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const cost = sum("cost"), tCost = sum("trackedCost"), tSales = sum("trackedSales"), trackedN = rows.filter((r) => r.trackedCost > 0).length;
@@ -334,7 +336,7 @@ export async function superChannels(ctx) {
         <div class="kpi"><span class="kpi-k">광고 수익률${trackedN ? ` · 매출이 잡히는 ${trackedN}곳` : ""}</span><b class="kpi-v">${tCost ? pct(tSales / tCost) : "-"}</b></div>
         <div class="kpi"><span class="kpi-k">연락할 광고주 (멈춤 · 충전)</span><b class="kpi-v">${counts[0]}곳</b></div>
       </div></section>
-      ${(() => { const t = [...cuts, ...todoItems(rows), more].filter(Boolean); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
+      ${(() => { const t = [failTodo(fails), ...cuts, ...todoItems(rows.map((r) => (r.stale && failed.has(String(r.client || "")) ? { ...r, stale: false } : r))), more].filter(Boolean); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
         : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 멈춘 광고 · 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
       ${monthBox(months, origin, csrf)}
       <section class="panel">${table}
