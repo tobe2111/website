@@ -713,3 +713,36 @@ test("캠페인 예산: 캠페인에 걸린 예산도 반영 · 되돌리기, �
   assert.match((await M.undoAction(keys, db, await M.getAccount(db, ID), act.id, "운영", { fetchImpl })).label, /캠페인 '어드밴티지' 되돌림/);
   assert.equal(budget, 50000);
 });
+
+test("자동 운영: 스스로 늘린 예산이 손해면 되돌리고, 줄인 것 · 사람이 한 것은 남김", async () => {
+  const db = env.DB, ID = "8880888", keys = { META_ACCESS_TOKEN: "EAAB" + "x".repeat(60), IGNORE_HOLIDAY_TODAY: "1" };
+  await post("/super/meta/account", { account_id: ID, name: "되돌림가게", margin: "40", managed: "1", vat: "1", auto_level: "1" });
+  const ago = (d) => new Date(Date.now() - d * 86400000).toISOString();
+  const add = async (obj, b, a, by = M.AUTO_BY, days = 10, kind = "budget") => {
+    await D.run(db, "INSERT INTO meta_actions (account_id, proposal_id, obj_id, level, kind, name, before_v, after_v, by_name, done_at) VALUES (?,?,?,?,?,?,?,?,?,?)", ID, `${obj}${days}`, obj, "adset", kind, `세트${obj}`, String(b), String(a), by, ago(days));
+    return (await D.first(db, "SELECT MAX(id) AS id FROM meta_actions")).id;
+  };
+  const bad = (id, days = 9, verdict = "나빠짐") => ({ actionId: id, kind: "budget", verdict, days });
+  const budgets = { 90001: 12000, 90002: 8000, 90003: 12000, 90004: 12000, 90005: 14400 }; let writes = [];
+  const fetchImpl = async (u, init = {}) => {
+    const id = new URL(String(u)).pathname.split("/").pop();
+    if (init.method === "GET") return Response.json({ id, status: "ACTIVE", effective_status: "ACTIVE", daily_budget: String(budgets[id]) });
+    const v = Object.fromEntries(new URLSearchParams(init.body)); writes.push([id, v]); budgets[id] = Number(v.daily_budget); return Response.json({ success: true });
+  };
+  let n = 0;
+  const go = async (effects, plan = []) => { writes = []; return M.autoApply(keys, db, await M.getAccount(db, ID), { ...REPORT(), generatedAt: new Date(Date.now() - ++n).toISOString(), plan, effects }, { fetchImpl }); };
+  const up = await add("90001", 10000, 12000), down = await add("90002", 10000, 8000), human = await add("90003", 10000, 12000, "운영자"), good = await add("90004", 10000, 12000);
+  const old = await add("90005", 10000, 12000, M.AUTO_BY, 20); await add("90005", 12000, 14400, M.AUTO_BY, 9);
+  let r = await go([bad(up), bad(down), bad(human), bad(good, 9, "좋아짐"), bad(old)]);
+  assert.deepEqual(writes, [["90001", { daily_budget: "10000" }]], "스스로 늘린 것만, 뒤에 또 바꾼 것은 그대로");
+  assert.match(r.done[0], /되돌림: 늘린 뒤 9일 동안 이익이 줄어 12,000원 → 10,000원/);
+  assert.equal(r.held.length, 1); assert.match(r.held[0].why, /줄인 뒤/);
+  assert.equal((await go([bad(up)])).done.length, 0, "두 번 되돌리지 않음");
+  // 되돌린 직후에는 쉬고, 7일이 지나면 줄이기는 다시 할 수 있지만 늘리기는 막음
+  const bud = (a) => ({ kind: "budget", level: "adset", id: "90001", name: "세트", why: "", before: { daily_budget: 10000 }, after: { daily_budget: a }, skip: null });
+  assert.match((await go([], [bud(8000)])).held[0].why, /되돌린 지/);
+  await D.run(db, "UPDATE meta_actions SET undone_at=? WHERE id=?", ago(8), up);
+  await D.run(db, "UPDATE meta_accounts SET auto_level=2, auto_on_at='2026-01-01T00:00:00.000Z' WHERE account_id=?", ID);
+  assert.match((await go([], [bud(12000)])).held[0].why, /다시 늘리지 않음/);
+  assert.equal((await go([], [bud(8000)])).done.length, 1);
+});

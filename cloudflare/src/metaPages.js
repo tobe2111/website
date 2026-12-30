@@ -255,7 +255,7 @@ export function readyBlock(a, steps) {
   const left = steps.filter((s) => s.ok !== true).length;
   return `<details class="ads-diag"${Number(a.auto_level) && left ? " open" : ""}><summary>자동 관리 준비 <span class="badge ${left ? "badge-muted" : "badge-ok"}">${left ? `${steps.length}개 중 ${steps.length - left}개` : "모두 됨"}</span></summary>
     <ul class="ads-small">${steps.map((s) => `<li>${s.ok === true ? "✅" : s.ok === false ? "⬜" : "❔"} <b>${esc(s.title)}</b>${s.how ? ` ${esc(s.how)}` : ""}</li>`).join("")}</ul>
-    <p class="ads-small ads-muted">다 갖춰지면 매일 아침 손해 나는 광고를 줄이거나 끕니다. '예산 옮기기까지'를 고르면 첫 주 뒤부터 줄인 금액 안에서 잘되는 광고에 더 씁니다. 새 광고 만들기와 문구 바꾸기는 언제나 사람이 정합니다.</p></details>`;
+    <p class="ads-small ads-muted">다 갖춰지면 매일 아침 손해 나는 광고를 줄이거나 끕니다. '예산 옮기기까지'를 고르면 첫 주 뒤부터 줄인 금액 안에서 잘되는 광고에 더 쓰고, 늘린 뒤 이익이 줄었으면 스스로 되돌립니다. 새 광고 만들기와 문구 바꾸기는 언제나 사람이 정합니다.</p></details>`;
 }
 // 자동 운영: 오늘 스스로 바꾼 것 · 안 바꾼 것과 그 이유
 export function autoBlock(a, st) {

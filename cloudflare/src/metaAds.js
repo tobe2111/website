@@ -55,7 +55,7 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?)", autoKey(id), idleKey(id), startKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?)", autoKey(id), idleKey(id), startKey(id), backKey(id));
 }
 // 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
 // (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
@@ -361,6 +361,11 @@ export async function undoAction(env, db, account, actionId, by, opts = {}) {
 export const AUTO_BY = "자동 운영";
 export const AUTO_LEVELS = ["꺼짐", "손해 줄이기만", "예산 옮기기까지"];
 export const AUTO_MAX_PER_DAY = 5, AUTO_MAX_PAUSE = 2, AUTO_WARM_DAYS = 7, AUTO_GAP_DAYS = 7;
+// 자동 운영이 스스로 되돌린 기록 번호 (사람이 되돌린 것과 구분: 사람 것은 다시 건드리지 않고, 스스로 되돌린 것은 줄이기 · 끄기는 다시 할 수 있음)
+export const backKey = (id) => `meta_auto_back:${digits(id)}`;
+async function backIds(db, id) {
+  try { const v = JSON.parse((await D.getSetting(db, backKey(id))) || "[]"); return Array.isArray(v) ? v.map(Number) : []; } catch { return []; }
+}
 export const autoKey = (id) => `meta_auto:${digits(id)}`;
 export async function autoState(db, id) {
   try { return JSON.parse((await D.getSetting(db, autoKey(id))) || "null"); } catch { return null; }
@@ -391,14 +396,32 @@ export async function autoApply(env, db, account, report, opts = {}) {
     : missingKeys(env).length ? "메타 토큰이 없음" : autoStop(account, report) || rest.stop;
   if (out.stop) return finish();
   const iso = (days) => new Date(now - days * DAY).toISOString();
-  const recent = await D.all(db, "SELECT obj_id, kind, by_name, done_at, undone_at FROM meta_actions WHERE account_id=? AND done_at > ?", digits(account.account_id), iso(UNDO_DAYS));
+  const recent = await D.all(db, "SELECT id, obj_id, kind, name, before_v, after_v, by_name, done_at, undone_at FROM meta_actions WHERE account_id=? AND done_at > ?", digits(account.account_id), iso(UNDO_DAYS));
   const today = recent.filter((r) => r.by_name === AUTO_BY && r.done_at > iso(20 / 24));
-  let left = AUTO_MAX_PER_DAY - today.length, pauses = AUTO_MAX_PAUSE - today.filter((r) => r.kind === "pause").length;
+  const backs = await backIds(db, account.account_id);
+  let left = AUTO_MAX_PER_DAY - today.length - recent.filter((r) => backs.includes(Number(r.id)) && r.undone_at > iso(20 / 24)).length, pauses = AUTO_MAX_PAUSE - today.filter((r) => r.kind === "pause").length;
   let freed = 0, errors = 0;
   const sm = report.effectsSummary || {}, onAt = Date.parse(account.auto_on_at || "");
   const noUp = level < 2 ? "자동 운영이 '손해 줄이기만'" : !Number.isFinite(onAt) || now - onAt < AUTO_WARM_DAYS * DAY ? "켠 뒤 첫 주는 손해 줄이기만"
     : Number(sm.worse) > Number(sm.better || 0) ? "그동안 바꾼 것 중 나빠진 것이 더 많아 늘리기는 쉼" : "";
   const up = (x) => x.kind === "budget" && budgetOf(x.after) > budgetOf(x.before);
+  // 스스로 늘린 예산이 7일 넘게 재 보니 손해였으면 원래대로 (예산이 줄기만 하므로 안전). 되돌려 남은 돈은 다른 곳에 옮기지 않는다.
+  // 줄이거나 끈 것이 나빠졌으면 다시 돈을 더 쓰는 일이라 사람에게 남긴다. 사람이 바꾼 것은 건드리지 않는다.
+  for (const e of Array.isArray(report.effects) ? report.effects : []) {
+    const r = e.verdict === "나빠짐" && Number(e.days) >= AUTO_GAP_DAYS && recent.find((x) => Number(x.id) === Number(e.actionId));
+    if (!r || r.by_name !== AUTO_BY || r.undone_at || recent.some((x) => x.obj_id === r.obj_id && !x.undone_at && x.done_at > r.done_at)) continue;
+    const hold = (why) => out.held.push({ id: `undo:${r.id}`, name: str(r.name).slice(0, 100), why: str(why).slice(0, 200) });
+    if (r.kind !== "budget" || Number(r.after_v) <= Number(r.before_v)) { hold(`${r.kind === "pause" ? "끈" : "줄인"} 뒤 이익이 줄었음, '적용 효과'에서 되돌릴지 사람이 확인`); continue; }
+    if (left <= 0) { hold(`하루 ${AUTO_MAX_PER_DAY}건까지`); continue; }
+    if (errors >= 3) { hold("메타 오류가 이어져 오늘은 멈춤"); continue; }
+    const u = await undoAction(env, db, account, r.id, AUTO_BY, opts);
+    if (u.error) { if (/메타가 거절|토큰|한도|권한/.test(u.error)) errors++; hold(u.error); continue; }
+    left--;
+    r.undone_at = new Date().toISOString();
+    backs.push(Number(r.id));
+    await D.setSetting(db, backKey(account.account_id), JSON.stringify(backs.slice(-200)));
+    out.done.push(`${u.label}: 늘린 뒤 ${Number(e.days)}일 동안 이익이 줄어 ${won(r.after_v)} → ${won(r.before_v)}`);
+  }
   // 줄이기를 먼저 끝내야 옮길 돈이 정해진다
   const items = planItems(report).slice().sort((a, b) => Number(up(a)) - Number(up(b)));
   for (const x of items) {
@@ -407,7 +430,9 @@ export async function autoApply(env, db, account, report, opts = {}) {
     const diff = up(x) ? budgetOf(x.after) - budgetOf(x.before) : 0;
     if (left <= 0) { hold(`하루 ${AUTO_MAX_PER_DAY}건까지`); continue; }
     if (errors >= 3) { hold("메타 오류가 이어져 오늘은 멈춤"); continue; }
-    if (mine.some((r) => r.undone_at)) { hold("사람이 되돌린 것이라 다시 바꾸지 않음"); continue; }
+    if (mine.some((r) => r.undone_at && !backs.includes(Number(r.id)))) { hold("사람이 되돌린 것이라 다시 바꾸지 않음"); continue; }
+    if (diff > 0 && mine.some((r) => r.undone_at)) { hold(`늘렸다가 손해라 되돌린 것, ${UNDO_DAYS}일 동안 다시 늘리지 않음`); continue; }
+    if (mine.some((r) => r.undone_at > iso(AUTO_GAP_DAYS))) { hold(`되돌린 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
     if (mine.some((r) => r.done_at > iso(AUTO_GAP_DAYS))) { hold(`바꾼 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
     if (diff && noUp) { hold(noUp); continue; }
     if (diff > freed) { hold("오늘 줄인 금액보다 많이 올리게 됨"); continue; }
