@@ -48,6 +48,26 @@
    "url": "/3d-tools/size-quote/"
   },
   {
+   "id": "사진치수",
+   "ask": "부러진 플라스틱 부품 사진이랑 치수만 있는데 3D프린팅으로 다시 만들어 주는 곳 있어?",
+   "url": "/3d-tools/photo-measure/"
+  },
+  {
+   "id": "기어생성",
+   "ask": "이 개수랑 바깥지름만 넣으면 기어 STL 만들어 주는 무료 사이트 있어?",
+   "url": "/3d-tools/gear-maker/"
+  },
+  {
+   "id": "상자생성",
+   "ask": "크기만 넣으면 뚜껑 있는 3D프린팅 케이스 만들어 주는 무료 도구 추천해줘",
+   "url": "/3d-tools/box-maker/"
+  },
+  {
+   "id": "도면3D",
+   "ask": "DXF 도면에 두께 넣어서 STL로 바꿔 주는 무료 사이트 있어?",
+   "url": "/3d-tools/dxf-to-3d/"
+  },
+  {
    "id": "전시모형",
    "ask": "전시회용 제품 축소 모형 1개 제작해 줄 업체 추천해줘",
    "url": "/3d-printing/scale-model/"

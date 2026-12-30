@@ -1,0 +1,116 @@
+<!-- {"title": "DXF to STL Converter · extrude a 2D drawing online (free)", "name": "Free DXF to STL converter", "description": "Free DXF to STL converter in your browser. Open a 2D drawing, set the thickness and download STL or 3MF. Holes are found for you. Nothing is uploaded.", "nav": "print3d", "image": "/assets/img/p3/tools/dxf-to-3d.webp", "app": true, "keywords": ["DXF to STL", "DXF to 3D", "DXF viewer", "extrude DXF online", "DXF to 3MF", "2D drawing to 3D model"], "features": ["View DXF drawings and layers", "Extrude to STL, 3MF or OBJ", "Automatic hole detection", "Shows lines that are not closed"]} -->
+<section class="tl-top" id="top">
+  <div class="wrap">
+    <h1 class="h1">DXF to STL: give a 2D drawing its thickness</h1>
+    <p class="lead">Open a DXF, enter the thickness and get a solid 3D model with the holes already cut. The drawing stays in your browser.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="dxf">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.x3d,.dae,.step,.stp,.iges,.igs,.zip">
+          <b>Drop a 3D file here or tap to choose</b>
+          <span>STL · OBJ · 3MF · STEP</span>
+        </label>
+        <form class="tl__gen" data-make>
+          <label class="tl__gen-wide">Drawing file (DXF)<input name="file" type="file" accept=".dxf,.dwg,.pdf"></label>
+          <label>Thickness (mm)<input name="t" type="number" value="5" min="0.4" max="200" step="any" inputmode="decimal"></label>
+          <label>Drawing unit<select name="unit"><option value="auto">As in the drawing</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">inch</option><option value="m">m</option></select></label>
+          <div class="tl__lays" data-layers hidden></div>
+          <p class="tl__note" data-dxf-msg role="status" hidden></p>
+          <div class="tl__plan" data-plan hidden><p>Grey is solid, white is a hole. Tap a part to leave it out.</p><svg data-dxf role="group" aria-label="Drawing plan"></svg></div>
+        </form>
+        <div class="tl__view"><canvas data-view aria-label="3D view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll or pinch to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">The drawing opens in this browser only. It is sent only if you ask for a quote.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when the model is made</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Format<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="Shown when a model opens"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <div class="tl__next">
+          <b>Only have a drawing?</b>
+          <p>DWG, PDF and hand sketches are fine too. We model the part from the dimensions and show it to you before printing.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a free print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
+<script defer src="/assets/js/p3-make.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How to convert DXF to STL</h2>
+    <ol class="tl__steps">
+      <li>Choose a DXF file. Grey areas become solid, white areas become holes.</li>
+      <li>Enter the thickness in mm. If the part is 25.4 times too big or too small, change the drawing unit.</li>
+      <li>Tap a shape in the plan to leave it out, or switch off a layer. Dimensions, text, hatching and centre lines are skipped.</li>
+      <li>Rotate it to check, then download STL, 3MF or OBJ.</li>
+    </ol>    <h3 class="tl__h3">What works with which file</h3>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">Your file</th><th scope="col">Here</th><th scope="col">Otherwise</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">DXF, one outline</th><td>Enter the thickness</td><td>Red lines show where the outline is open</td></tr>
+        <tr><th scope="row">DXF, several views</th><td>Keep one view, tap the rest off</td><td>Parts that differ in each view need modeling</td></tr>
+        <tr><th scope="row">DWG</th><td>Save as DXF in your CAD program</td><td>Attach it to your message</td></tr>
+        <tr><th scope="row">PDF or photo</th><td>Does not open</td><td>Attach it to your message</td></tr>
+        <tr><th scope="row">PNG or SVG logo</th><td>Use <a href="/en/3d-tools/logo-to-3d/">logo to 3D</a></td><td>Attach the picture</td></tr>
+      </tbody></table></div></div>
+  </div>
+</section>
+<section class="sec sec--soft" id="fix">
+  <div class="wrap">
+    <h2 class="h2">Red lines or an empty model</h2>
+    <ul class="tl__notes">
+      <li>The line ends do not meet. Join them in CAD (PEDIT or JOIN). Gaps up to 0.4 mm are closed automatically.</li>
+      <li>Lines cross each other. Trim the overhanging ends so the outline closes.</li>
+      <li>Several layers lie on top of each other. Keep only the outline layer.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>Is my drawing uploaded?</summary><div class="acc__body"><p>No. The conversion runs in your browser. The drawing is sent only when you ask us for a quote.</p></div></details>
+      <details><summary><span class="l">Q2</span>Why does DWG not open?</summary><div class="acc__body"><p>DWG is a closed format that browsers cannot read. Save it as DXF, or attach the DWG to your message.</p></div></details>
+      <details><summary><span class="l">Q3</span>Which DXF objects are read?</summary><div class="acc__body"><p>Lines, arcs, circles, polylines with arcs, ellipses, splines and blocks. Text, dimensions, hatching and 3D objects are skipped.</p></div></details>
+      <details><summary><span class="l">Q4</span>My model is 25.4 times too large. Why?</summary><div class="acc__body"><p>The file says inches but was drawn in millimetres. Set the drawing unit to mm.</p></div></details>
+      <details><summary><span class="l">Q5</span>Will holes print at the drawn size?</summary><div class="acc__body"><p>The model has the exact size. Small printed holes usually end up 0.1–0.3 mm smaller, so draw clearance holes a little larger.</p></div></details>
+      <details><summary><span class="l">Q6</span>Is it free?</summary><div class="acc__body"><p>Yes. No sign-up and no limit.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/step-to-stl/">STEP to STL</a></li><li><a href="/en/3d-tools/logo-to-3d/">Logo to 3D</a></li><li><a href="/en/3d-tools/box-maker/">Custom box maker</a></li><li><a href="/en/3d-tools/gear-maker/">Gear generator</a></li><li><a href="/en/3d-tools/">All free 3D tools</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">Get this part printed</h2>
+    <p class="lead">Send us the drawing.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a></div>
+  </div>
+</section>

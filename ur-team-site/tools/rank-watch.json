@@ -85,6 +85,22 @@
    "url": "/3d-tools/size-quote/"
   },
   {
+   "kw": "기어 생성기",
+   "url": "/3d-tools/gear-maker/"
+  },
+  {
+   "kw": "dxf stl 변환",
+   "url": "/3d-tools/dxf-to-3d/"
+  },
+  {
+   "kw": "3d 상자 만들기",
+   "url": "/3d-tools/box-maker/"
+  },
+  {
+   "kw": "사진에 치수 표시",
+   "url": "/3d-tools/photo-measure/"
+  },
+  {
    "kw": "피규어 제작 업체",
    "url": "/blog/2026-12-28-figure-making-company-guide/",
    "vol": 90

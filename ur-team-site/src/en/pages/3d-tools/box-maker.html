@@ -1,0 +1,135 @@
+<!-- {"title": "STL Box Maker · custom box and enclosure generator (free)", "name": "Free custom box maker", "description": "Free STL box maker. Enter the inside size and get a box with a matching lid, friction or screw fit, dividers, cable hole and vents. STL or 3MF, no sign-up.", "nav": "print3d", "image": "/assets/img/p3/tools/box-maker.webp", "app": true, "keywords": ["STL box maker", "custom box generator", "3D printed enclosure generator", "project box STL", "parametric box with lid", "organizer STL generator"], "features": ["Box and lid from inside dimensions", "Friction-fit or M3 screw lid", "Dividers, cable hole, vents, lid text", "STL, 3MF and OBJ export"]} -->
+<section class="tl-top" id="top">
+  <div class="wrap">
+    <h1 class="h1">STL box maker: a box and lid in your exact size</h1>
+    <p class="lead">Type the size of what goes inside and this STL box maker builds the box and a lid that fits. Download the files, or have us print them.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="box">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.x3d,.dae,.step,.stp,.iges,.igs,.zip">
+          <b>Drop a 3D file here or tap to choose</b>
+          <span>STL · OBJ · 3MF · STEP</span>
+        </label>
+        <form class="tl__gen" data-make>
+          <div class="tl__sets"><button type="button" data-set="x=80&y=50&z=30">Basic box</button><button type="button" data-set="x=100&y=60&z=25&lid=screw&cable=8&vent=1">Electronics case</button><button type="button" data-set="x=150&y=100&z=40&nx=3&ny=2&lid=none">Organizer</button><button type="button" data-set="x=93&y=57&z=30&wall=1.6">Card box</button></div>
+          <label>Inside length (mm)<input name="x" type="number" value="80" min="5" max="400" inputmode="decimal"></label>
+          <label>Inside width (mm)<input name="y" type="number" value="50" min="5" max="400" inputmode="decimal"></label>
+          <label>Inside height (mm)<input name="z" type="number" value="30" min="4" max="300" inputmode="decimal"></label>
+          <label>Lid<select name="lid"><option value="snap">Friction-fit lid</option><option value="screw">Screw lid (4 × M3)</option><option value="none">No lid</option></select></label>
+          <label>Wall (mm)<input name="wall" type="number" value="2" min="1" max="8" step="0.2" inputmode="decimal"></label>
+          <label>Inside corner radius (mm)<input name="r" type="number" value="3" min="0" max="60" step="0.5" inputmode="decimal"></label>
+          <details class="tl__gen-more"><summary>Dividers, holes, lid text</summary><div>
+          <label>Cells along length<input name="nx" type="number" value="1" min="1" max="10" inputmode="decimal"></label>
+          <label>Cells along width<input name="ny" type="number" value="1" min="1" max="10" inputmode="decimal"></label>
+          <label>Cable hole diameter (mm)<input name="cable" type="number" value="0" min="0" max="60" step="0.5" inputmode="decimal"></label>
+          <label>Text on the lid<input name="text" maxlength="24" autocomplete="off"></label>
+          <label>Lid fit<select name="gap"><option value="0.2">Normal (filament)</option><option value="0.1">Tight (resin)</option><option value="0.35">Loose</option></select></label>
+          <label class="tl__gen-chk"><input name="vent" type="checkbox" value="1"> Add vent slots</label>
+          </div></details>
+        </form>
+        <div class="tl__view"><canvas data-view aria-label="3D view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll or pinch to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Change a value and the model redraws right away. Nothing is uploaded.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when the model is made</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Format<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="Shown when a model opens"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <div class="tl__next">
+          <b>We can print this box for you</b>
+          <p>From one piece. Send a photo of what goes inside and we will check the holes and clearances.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a free print quote</a>
+          <p style="margin:10px 0 0"><a href="/en/3d-printing/enclosure/">Enclosure printing service</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
+<script defer src="/assets/js/p3-make.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How much bigger than the part should the inside be?</h2>
+    <p class="lead">Add about 1 mm in total to the length and width of a rigid object. It drops in and does not rattle much.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">What goes inside</th><th scope="col">Add (length and width)</th><th scope="col">Note</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Rigid device or part</th><td>1 mm</td><td>Measure the widest point</td></tr>
+        <tr><th scope="row">Circuit board</th><td>1–2 mm</td><td>Screw posts take about 7 mm in each corner</td></tr>
+        <tr><th scope="row">Paper or cards</th><td>2–3 mm</td><td>Leave room for fingers</td></tr>
+        <tr><th scope="row">Part wrapped in foam</th><td>2 × foam + 1 mm</td><td>Soft foam can be squeezed a little</td></tr>
+      </tbody></table></div></div>
+    <h3 class="tl__h3">Steps</h3>
+    <ol class="tl__steps">
+      <li>Measure the object, add the clearance and enter the inside size.</li>
+      <li>Pick a lid. Friction fit for frequent use, screws if it must stay shut.</li>
+      <li>Open the extra options for dividers, a cable hole, vents or text on the lid.</li>
+      <li>Download STL or 3MF, or ask us to print it. The model is attached to your message.</li>
+    </ol>
+  </div>
+</section>
+<section class="sec sec--soft" id="spec">
+  <div class="wrap">
+    <h2 class="h2">Wall thickness and material</h2>
+<div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">Longest side</th><th scope="col">Wall</th><th scope="col">Material</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Up to 8 cm</th><td>1.6–2 mm</td><td>PLA, resin</td></tr>
+        <tr><th scope="row">8–20 cm</th><td>2–2.4 mm</td><td>PETG, ABS</td></tr>
+        <tr><th scope="row">Over 20 cm</th><td>3 mm or more</td><td>ABS, nylon</td></tr>
+        <tr><th scope="row">In a car or in the sun</th><td>2.4 mm or more</td><td>ASA, ABS</td></tr>
+      </tbody></table></div></div>
+    <ul class="tl__notes">
+      <li>The lid gap starts at 0.2 mm per side for filament and 0.1 mm for resin. Use the <a href="/en/3d-tools/fit-tolerance/">fit tolerance calculator</a> to print a test piece first.</li>
+      <li>The screw lid is made for four M3 self-tapping screws.</li>
+      <li>Vents are 2 mm vertical slots, so they print without supports.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>Are these inside or outside dimensions?</summary><div class="acc__body"><p>Inside. The outside size, including walls and lid, is shown in the result.</p></div></details>
+      <details><summary><span class="l">Q2</span>Do I get the lid as a separate part?</summary><div class="acc__body"><p>Yes. The box and the lid are two parts. Export them together or one file each.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can I print this box without supports?</summary><div class="acc__body"><p>Yes. The box stands on its floor, the lid lies on its top face and the vents are vertical slots.</p></div></details>
+      <details><summary><span class="l">Q4</span>Can you add openings for USB ports or buttons?</summary><div class="acc__body"><p>This tool makes a round cable hole and vents. For ports, buttons or a display window, send us a photo with dimensions and we will model it.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is the box waterproof?</summary><div class="acc__body"><p>No. A waterproof box needs a gasket groove and closer screws. Tell us where it will be used.</p></div></details>
+      <details><summary><span class="l">Q6</span>Is it free for commercial use?</summary><div class="acc__body"><p>Yes. No sign-up, no limit, and you can use the files commercially.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/gear-maker/">Gear generator</a></li><li><a href="/en/3d-tools/dxf-to-3d/">DXF to STL converter</a></li><li><a href="/en/3d-tools/fit-tolerance/">Fit tolerance calculator</a></li><li><a href="/en/3d-tools/print-weight/">Print weight calculator</a></li><li><a href="/en/3d-converter/">3D file converter</a></li><li><a href="/en/3d-tools/">All free 3D tools</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">Get this box printed</h2>
+    <p class="lead">Send us the model.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a></div>
+  </div>
+</section>
