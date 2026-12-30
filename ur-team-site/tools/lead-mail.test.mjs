@@ -19,7 +19,7 @@ function setup() {
   const kv = { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v, o) { stat.puts++; m.set(k, v instanceof ArrayBuffer ? v : String(v)); if (o && o.metadata) meta.set(k, o.metadata); }, async getWithMetadata(k) { return { value: m.get(k) ?? null, metadata: meta.get(k) || null }; }, async delete(k) { m.delete(k); },
     async list({ prefix }) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name })), list_complete: true }; } };
   const env = { ADMIN: kv, CRON_KEY: "cron", SESSION_SECRET: "s".repeat(32), TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "1", ASSETS: { fetch: async () => new Response("") } };
-  globalThis.fetch = async (u, i) => { if (String(u).includes("api.telegram.org")) { sent.push(JSON.parse(i.body).text); tg.push(JSON.parse(i.body)); return new Response("{}"); } if (String(u).includes("apis.aligo.in/send")) sms.push(new URLSearchParams(String(i.body)).get("msg")); return new Response("{}", { status: 404 }); };
+  globalThis.fetch = async (u, i) => { if (String(u).includes("api.telegram.org")) { const b = JSON.parse(i.body); sent.push(b.text + (b.reply_markup ? b.reply_markup.inline_keyboard.flat().map((x) => `\n${x.text}\n${x.url}`).join("") : "")); tg.push(b); /* sent = 글 + 단추(글, 주소) */ return new Response("{}"); } if (String(u).includes("apis.aligo.in/send")) sms.push(new URLSearchParams(String(i.body)).get("msg")); return new Response("{}", { status: 404 }); };
   m.set("mailead:cfg", JSON.stringify({ hash: createHash("sha256").update(KEY).digest("hex"), at: T }));
   const call = (path, body, headers = {}) => worker.fetch(new Request("https://ur-team.com" + path, { method: "POST", body: JSON.stringify(body), headers }), env, { waitUntil() {}, passThroughOnException() {} });
   const raw = (path, body, headers = {}) => worker.fetch(new Request("https://ur-team.com" + path, { method: "POST", body, headers }), env, { waitUntil() {}, passThroughOnException() {} });
@@ -365,20 +365,27 @@ test("연결: 30분이 지나면 요청이 사라지고 스크립트는 스스�
 });
 // ── 사장님 알림 끝의 관리자 주소 ──
 const ADM = "https://ur-team.com/admin/", end = (s) => s.split("\n").pop();
-test("알림마다 맨 아랫줄에 온전한 관리자 주소 하나: 한 건이면 그 문의, 여럿이면 목록, 시험 알림은 설정, 미리 보기는 끔", async () => {
+test("알림은 굵은 제목 한 줄 + 내용이고, 주소는 글에 없이 맨 아래 단추 하나: 한 건이면 그 문의, 여럿이면 목록, 시험 알림은 설정, 미리 보기는 끔", async () => {
   const w = setup(), g = gmail(w); await g.run("setup"); T += 6e5; g.mk("thread-81", [cust({ at: T - 60e3 })]); await g.run("scan"); const id = w.leads()[0].id;
   assert.equal(end(w.sent[0]), ADM + "#inbox/" + id); T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(end(w.un()[0]), ADM + "#inbox/" + id); assert.match(w.un()[0], /https:\/\/ur-team\.com\/api\/lq\?\S+a=ans\S*&t=[\w-]{40,}\n/, "한 번 누르기 주소는 그대로");
   const n = w.sent.length; T += 6e5; for (const i of [1, 2, 3]) g.mk("thread-9" + i, [cust({ from: `"${"긴이름".repeat(26)}" <c${i}@example.com>`, subject: "견적 문의 " + "가나다라".repeat(12), at: T - 60e3 })]); await g.run("scan");
-  const s = w.sent[n]; assert.match(s, /…\nhttps:\/\/ur-team\.com\/admin\/#inbox\/need$/, "글만 자르고 주소는 남긴다"); assert.ok(s.length < 360);
+  const s = w.sent[n]; assert.match(s, /…\n목록 보기\nhttps:\/\/ur-team\.com\/admin\/#inbox\/need$/, "글만 자르고 단추는 남긴다"); assert.ok(s.length < 370);
   assert.equal((await (await own(w, "POST", "/api/admin/alert")).json()).ok, true); assert.equal(end(w.sent.at(-1)), ADM + "#set/alert");
-  for (const x of w.tg) { assert.deepEqual(x.link_preview_options, { is_disabled: true }); assert.equal(x.text.match(/ur-team\.com\/admin/g).length, 1); }
+  for (const x of w.tg) { assert.deepEqual(x.link_preview_options, { is_disabled: true }); assert.ok(!/https?:/.test(x.text), "글에는 주소가 없다"); assert.equal(x.reply_markup.inline_keyboard.at(-1).length, 1); assert.deepEqual(x.entities, [{ type: "bold", offset: 0, length: x.text.split("\n")[0].length }]); }
 });
-test("답 없는 손님이 여럿이어도 한 번 누르기 주소와 관리자 주소가 잘리지 않고, 문자는 2,000바이트 안에서 주소를 지킨다", async () => {
+test("답 없는 손님 알림은 짧게: 주소 없이 이름만, 같은 손님은 한 분으로, 이미 알린 분은 다시 알리지 않는다", async () => {
   const w = setup(); Object.assign(w.env, { ALIGO_API_KEY: "k", ALIGO_USER_ID: "u", ALIGO_SENDER: "0212345678", ALERT_PHONE: "0212345678" });
-  for (let i = 0; i < 5; i++) w.m.set(`lead:2026121010000${i}-aaaaa${i}`, JSON.stringify({ status: "quoted", at: T - 9 * DAY, quotedAt: T - 5 * DAY, name: "손님" + i, no: "1210-000" + i }));
-  await w.call("/api/sub/renew", {}, { "x-cron-key": "cron" }); const s = w.sent.find((x) => x.includes("답이 없는 손님")), m = w.sms.find((x) => x.includes("답이 없는 손님"));
-  assert.equal((s.match(/\/api\/lq\?i=\S+&t=[\w-]{40,}(?=\n)/g) || []).length, 15); assert.equal(end(s), ADM + "#inbox/stale"); assert.ok(s.length < 4096, "텔레그램 한도");
-  assert.equal(end(m), ADM + "#inbox/stale"); assert.ok([...m].reduce((b, c) => b + (c.charCodeAt(0) > 127 ? 2 : 1), 0) <= 2000);
+  const put = (i, o) => w.m.set(`lead:2026121010000${i}-aaaaa${i}`, JSON.stringify({ status: "quoted", at: T - 9 * DAY, quotedAt: T - 5 * DAY, name: "손님" + i, no: "1210-000" + i, ...o })), run = () => w.call("/api/sub/renew", {}, { "x-cron-key": "cron" });
+  for (let i = 0; i < 6; i++) put(i, {}); put(6, { name: "혜지", email: "H@example.com" }); put(7, { name: "혜지", email: "h@example.com", phone: "010-2222-3333" }); put(8, { name: "손님0" });
+  await run(); const all = () => w.tg.filter((x) => x.text.includes("답이 없는 손님")), s = all()[0].text, m = w.sms.find((x) => x.includes("답이 없는 손님"));
+  assert.match(s, /^답이 없는 손님 8명\n/, "혜지 두 건은 한 분, 이름만 같은 손님0 은 따로"); assert.ok(!/https?:|api\/lq/.test(s)); assert.ok(s.length < 200, s); assert.equal(all()[0].reply_markup.inline_keyboard.length, 1); assert.equal(end(w.sent.find((x) => x.includes("답이 없는 손님"))), ADM + "#inbox/stale");
+  assert.equal(end(m), ADM + "#inbox/stale"); T += DAY; await run(); assert.equal(all().length, 1, "새로 조용해진 분이 없으면 조용");
+  put(9, { name: "새손님", quotedAt: T - 4 * DAY }); T += DAY; await run(); assert.equal(all().length, 2); assert.match(all()[1].text, /^답이 없는 손님 1명\n[^]*새손님[^]*모두 9명/);
+});
+test("텔레그램이 단추를 받지 않으면 글과 주소로 다시 보내고, 화면 오류 알림은 같은 오류를 7일에 한 번만", async () => {
+  const w = setup(), f = globalThis.fetch; globalThis.fetch = async (u, i) => (String(u).includes("api.telegram.org") && JSON.parse(i.body).reply_markup ? new Response("", { status: 400 }) : f(u, i));
+  const err = (t) => w.raw(`/api/t?e=jserr&p=/3d-tools/x/&w=${encodeURIComponent(t)}`, ""); await err("a.js:1 boom"); globalThis.fetch = f; assert.equal(w.tg.length, 1); assert.equal(end(w.tg[0].text), ADM + "#stats"); assert.match(w.tg[0].text, /^사이트 화면에 오류가 났어요\n/);
+  w.m.delete("alert:jserr"); await err("a.js:1 boom"); assert.equal(w.tg.length, 1); await err("b.js:2 other"); assert.equal(w.tg.length, 2);
 });
 test("서버가 알림에 쓰는 '자세히' 말은 모두 관리자 화면이 안다", () => {
   const src = readFileSync(new URL("_worker.js", st), "utf8"), go = Function("return " + readFileSync(new URL("admin/index.html", st), "utf8").match(/const GO_SUB = (\{[\s\S]*?\});\n/)[1])();
