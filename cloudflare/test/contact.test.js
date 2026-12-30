@@ -261,3 +261,19 @@ test("어느 화면에서 복사하든 같은 기록: 묶인 매체에도 적고
   const h = alertsBlock({ generatedAt: new Date(now).toISOString(), alerts: [{ type: "stopped", level: "높음", days: 5, title: "멈춤", detail: "확인" }] }, "google", "가게", { key: "g1112223333", csrf: "tk", rec: m.g1112223333 });
   assert.match(h, /data-asked="g1112223333"[^>]*data-csrf="tk"/); assert.match(h, /답을 기다리는 중/);
 });
+test("오늘 할 일 · 첫 화면 숫자: 이미 물어본 고객은 빼고 한 줄로, 기한이 지나면 다시", async () => {
+  const { todoItems, todoCounts, homeSummary } = await import("../src/channelsPage.js"), { rowWaits } = await import("../src/contactSent.js");
+  const now = Date.now(), at = (d) => new Date(now - d * 86400000).toISOString(), cell = (x) => ({ link: "/l", cost: 1000, daily: [], ai: true, tracked: true, profit: null, ...x });
+  const row = (rec, x) => { const r = { name: "가상 꽃집", cost: 1000, profit: null, naver: null, google: null, meta: null, ...x }; r.waits = rowWaits(rec, r, now); return r; };
+  const stop = { stopped: true, google: cell({ alert: { type: "stopped", days: 6 } }) };
+  const a = [row({ "구글 광고 멈춤": at(1) }, stop)];
+  assert.deepEqual(todoCounts(a), [0, 0, 0, 0]); assert.doesNotMatch(todoItems(a).join(), /광고가 멈춘 광고주/); assert.match(todoItems(a).join(), /답을 기다리는 광고주 1곳/);
+  assert.match(homeSummary(a).list[0].why, /답을 기다려요/);
+  const b = [row({ "구글 광고 멈춤": at(3) }, stop)]; assert.equal(todoCounts(b)[0], 1); assert.match(todoItems(b).join(), /광고가 멈춘 광고주 1곳/); assert.doesNotMatch(todoItems(b).join(), /답을 기다리는/);
+  // 두 매체 중 하나만 물었으면 아직 할 일. 충전은 더 급해지면 다시
+  assert.equal(row({ "구글 광고 멈춤": at(1) }, { ...stop, meta: cell({ alert: { type: "stopped", days: 2 } }) }).waits.alert, false);
+  const low = (days) => ({ low: true, naver: cell({ track: "ok", alert: { type: "balance", days } }) });
+  assert.equal(row({ [sameAsk("충전금 2일 뒤 바닥")]: at(1) }, low(1.4)).waits.alert, true); assert.equal(row({ [sameAsk("충전금 2일 뒤 바닥")]: at(1) }, low(0.4)).waits.alert, false);
+  const m = [row({ "마진율": at(1) }, { naver: cell({ track: "ok", why: "마진 확인 전" }) })]; assert.doesNotMatch(todoItems(m).join(), /마진율을 물어볼/); assert.match(todoItems(m).join(), /답을 기다리는/);
+  const t = [row({ "추적 코드": at(1) }, { naver: cell({ track: "install", tracked: false }) })]; assert.doesNotMatch(todoItems(t).join(), /고칠 수 있는/);
+});

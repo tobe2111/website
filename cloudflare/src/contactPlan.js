@@ -143,6 +143,7 @@ const restKey = (c, kind) => (c.kind ? `${kind[0]}${c.id}` : kind === "naver" ? 
 // 열쇠(n · g · m + 번호)의 고객 · 계정. 없으면 null
 const ownerOf = async (db, m) => (!m ? null : m[1] === "n" ? A.getClient(db, m[2]) : m[1] === "g" ? (await G.listAccounts(db)).find((a) => G.digits(a.customer_id) === m[2]) : M.getAccount(db, m[2]));
 const KEY_RE = /^([ngm])(\d{1,20})$/;
+const fresh = (db) => D.run(db, "DELETE FROM settings WHERE key='ads_todo_cache'").catch(() => {});      // 콘솔 첫 화면 숫자를 다시 세게
 // [카톡 문구 복사]를 누르면: 무엇을 언제 보냈는지 적는다
 export async function superAsked(ctx) {
   const { db, form: f } = ctx, m = KEY_RE.exec(String(f.get("key") || "")), own = sameOrigin(ctx) ? await ownerOf(db, m) : null;
@@ -150,6 +151,7 @@ export async function superAsked(ctx) {
   let kinds = [];
   try { kinds = JSON.parse(f.get("kinds") || "[]"); } catch {}
   await markSent(db, m[1] === "n" ? linkedKeys(own) : m[0], kinds);
+  await fresh(db);
   if (m[1] === "n") await D.run(db, "UPDATE ads_clients SET asked_at=? WHERE customer_id=?", new Date().toISOString(), own.customer_id);
   return json({ ok: true });
 }
@@ -159,6 +161,7 @@ export async function superRest(ctx) {
   const m = KEY_RE.exec(String(f.get("key") || "")), id = m && m[2], own = await ownerOf(db, m);
   if (!own) return back(to, "고객을 찾지 못했습니다. 새로고침한 뒤 다시 해 주세요.", true);
   await setRest(db, m[0], !undo);
+  await fresh(db);
   await D.logAudit(db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.rest", detail: `${m[0]} ${undo ? "표시 풂" : "쉬는 중"}` }).catch(() => {});
   const who = `${own.name || own.naver_name || id} (${SHORT[{ n: "naver", g: "google", m: "meta" }[m[1]]]})`;
   return back(to, undo ? `${who}: 쉬는 중 표시를 풀었습니다. 광고가 멈춰 있으면 다시 알려 드립니다.` : `${who}: 쉬는 중으로 표시했습니다. 멈춤 알림을 띄우지 않고, 광고가 다시 나가면 저절로 풀립니다.`);
