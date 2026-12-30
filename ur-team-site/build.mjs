@@ -651,7 +651,7 @@ const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post_
       <div class="post__cta-tx"><b>${title}</b>
         <p>${text} 영업일 기준 1일 안에 연락드려요.</p>
         <p class="qform__file">${/^(?:풀컬러|나일론|금속) 3D프린팅$|^FDM 출력 대행$/.test(from) ? "3D 파일이 있다면 함께 붙여 주세요. 확인하고 무료로 견적해 드립니다." // 즉시 견적은 레진 시작 금액만 나온다
-          : `3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a>`}${/^(?:풀컬러|나일론|금속) 3D프린팅$|^FDM 출력 대행$/.test(from) || from === "3D프린팅 견적 계산기" ? "" : `<br>파일이 없다면 <a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a>`}</p></div>
+          : `3D 파일이 있다면 <a href="/3d-printing/price/">시작 금액 보기</a>`}${/^(?:풀컬러|나일론|금속) 3D프린팅$|^FDM 출력 대행$/.test(from) || from === "3D프린팅 견적 계산기" ? "" : `<br>파일이 없다면 <a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a>`}</p></div>
       <form class="qform" method="post" action="${esc(site.form?.endpoint || "#")}" data-lead novalidate>
         <input type="hidden" name="message" value="">
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
@@ -1190,6 +1190,8 @@ function renderPosts(lang) {
     [/support-program/, "slug", "사업계획서에 넣을 견적이 필요하세요?", "만들 시제품을 적어 주시면 모델링, 출력, 후가공을 나눈 견적서를 무료로 보내 드립니다.", "예: 손에 쥐는 측정기 케이스 3개, 스케치 있음, 예비창업패키지 신청용"],
     [/stl-to-step/, "slug", "STL만 남은 부품이 있으세요?", "파일을 붙이고 바꾸고 싶은 치수를 적어 주세요. 다시 모델링이 필요한지와 금액을 무료로 알려 드립니다.", "예: 모터 받침 STL, 가운데 구멍을 22mm로 키우고 2개 출력, STEP 파일도 필요"],
     [/building-miniature/, "slug", "모형으로 남기고 싶은 건물이 있으세요?", "건물 사진 몇 장과 원하는 가로 길이만 알려 주세요. 모델링과 출력 금액을 나눠 무료로 견적해 드립니다.", "예: 부모님 댁 단층 주택, 모형 가로 12cm, 풀컬러 1개, 파란 대문 포함"],
+    [/bulk-keyring/, "slug", "키링을 여러 개 만드실 계획인가요?", "그림과 크기, 수량, 받을 날짜만 보내 주세요. 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 마스코트 키링, 가로 4.5cm, 풀컬러, 견본 1개 뒤 200개, 3월 20일까지"],
+    [/custom-music-box/, "slug", "어떤 모양의 오르골을 생각하고 계세요?", "원하는 모양과 태엽 장치 치수를 보내 주세요. 되는 모양인지와 금액을 무료로 알려 드립니다.", "예: 부모님 결혼기념일 오르골, 상자 9cm, 위에 두 분 피규어 7cm"],
     [/original-character/, "slug", "피규어로 만들고 싶은 캐릭터가 있으세요?", "그림이나 아바타 파일과 원하는 높이만 보내 주세요. 고칠 곳과 금액을 무료로 알려 드립니다.", "예: 제가 만든 캐릭터, SD 비율 9cm, 풀컬러 1개, 우산을 든 자세"],
     [/custom-motorcycle/, "slug", "모형으로 남기고 싶은 바이크가 있으세요?", "바이크 사진 몇 장과 원하는 길이만 알려 주세요. 모델링과 출력 금액을 나눠 무료로 견적해 드립니다.", "예: 검정 네이키드 바이크, 길이 18cm, 풀컬러 1개, 받침판에 이름"],
     [/custom-car-model/, "slug", "모형으로 남기고 싶은 차가 있으세요?", "차 사진 몇 장과 원하는 길이만 알려 주세요. 모델링과 출력 금액을 나눠 무료로 견적해 드립니다.", "예: 2010년식 은색 SUV, 길이 18cm, 풀컬러 1개, 번호판 포함"],
@@ -1263,7 +1265,7 @@ function renderPosts(lang) {
     const [h, sub] = askOf(p), p3 = !EN_ && p.category === "3D프린팅";
     const box = `<aside class="ask-in" aria-label="${EN_ ? "Consultation" : "상담 안내"}"><div><b>${esc(h)}</b><span>${esc(sub)}</span></div>` +
       `<p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)} <span class="arr">→</span></a>` +
-      (EN_ ? "" : `<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카카오톡</a>`) + `</p>` + (p3 ? `<p class="ask-in__file"><a href="/3d-printing/price/">3D 파일이 있다면 금액 바로 보기 →</a></p>` : "") + `</aside>`;
+      (EN_ ? "" : `<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카카오톡</a>`) + `</p>` + (p3 ? `<p class="ask-in__file"><a href="/3d-printing/price/">3D 파일이 있다면 시작 금액 보기 →</a></p>` : "") + `</aside>`;
     const m = html.match(/<p><strong>(?:핵심 요약|Key points|In short|Summary)<\/strong><\/p>\s*<(ul|ol)>[\s\S]*?<\/\1>/);
     if (m) return html.slice(0, m.index + m[0].length) + "\n" + box + html.slice(m.index + m[0].length);
     let n = 0; const at = html.replace(/<h2[\s>]/g, (x) => (++n === 2 ? "\u0000" : x)).indexOf("\u0000");
