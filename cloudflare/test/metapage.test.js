@@ -675,3 +675,18 @@ test("자동 관리 준비: 무엇이 남았는지 계정마다 보이고, 켰�
   assert.equal((await M.writeState(db)).ok, true);
   await M.deleteAccount(db, ID);
 });
+
+test("다시 시작 계획: 메타에 그대로 넣는 설정표, 예산은 부가세를 뺀 금액", async () => {
+  const { setupRows, startBlock } = await import("../src/metaPages.js");
+  const s = { kind: "sale", checks: [{ ok: false, title: "픽셀이 없습니다", how: "" }], best: [{ name: "후기 <b>", cost: 1, results: 9, cpr: 11000 }], budget: { cpr: 11000, perDay: 77000 } };
+  const of = (a, v) => Object.fromEntries(setupRows(a, v).map((r) => [r[0], r[1]]));
+  assert.equal(of({ vat: 1 }, s)["하루 예산"], "약 70,000원");
+  assert.equal(of({ vat: 0 }, s)["하루 예산"], "약 77,000원");
+  assert.equal(of({ vat: 1 }, s)["캠페인 목표"], "판매");
+  const lead = of({ vat: 1 }, { kind: "lead", best: [], budget: null });
+  assert.equal(lead["캠페인 목표"], "잠재 고객"); assert.equal(lead["소재"], "서로 다른 것 3개"); assert.doesNotMatch(lead["하루 예산"], /원$|NaN/);
+  const h = startBlock({ account_id: "1", vat: 1 }, s);
+  assert.match(h, /77,000원 \(부가세 포함\)/);
+  assert.match(h, /그것부터 고친 뒤/); assert.match(h, /후기 &lt;b&gt;/); assert.match(h, /data-copy="utm_source=\{\{site_source_name\}\}&amp;/); assert.doesNotMatch(h, /undefined|NaN/);
+  assert.doesNotMatch(startBlock({ account_id: "1", vat: 1 }, { ...s, checks: [{ ok: true, title: "정상" }] }), /그것부터/);
+});

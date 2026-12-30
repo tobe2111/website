@@ -167,6 +167,37 @@ export function ideasBlock(a, v) {
       <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(`${x.headline}\n\n${x.body}`)}">문구 복사</button>
       <a class="btn btn-ghost btn-xs" href="${HERE}/${esc(a.account_id)}/campaigns?${esc(new URLSearchParams({ headline: x.headline, message: x.body }).toString())}#new-ad">꺼진 광고로 만들기</a></li>`).join("")}</ol>`;
 }
+// 메타 광고 관리자에 그대로 따라 넣는 설정표. 계획의 예산은 부가세를 더한 값이라, 메타 칸에 넣을 금액은 뺀 값으로 적는다
+export const URL_PARAMS = "utm_source={{site_source_name}}&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_content={{ad.name}}";
+export function setupRows(a, s) {
+  const lead = s.kind === "lead", best = list(s.best)[0], ideas = list(s.ideas && s.ideas.ideas).length;
+  const day = s.budget && Number(s.budget.perDay) > 0 ? Math.round(Number(s.budget.perDay) / (Number(a.vat) ? 1.1 : 1) / 1000) * 1000 : 0;
+  return [
+    ["캠페인 목표", lead ? "잠재 고객" : "판매", "'트래픽'이나 '참여'를 고르면 누르기만 하는 사람을 찾아옵니다."],
+    ["성과 목표", lead ? "잠재 고객 수 늘리기" : "전환수 늘리기, 전환 이벤트는 '구매'", lead ? "" : "'구매'가 목록에 없으면 픽셀부터 달아야 합니다."],
+    ["캠페인 · 광고세트", "하나씩만", "여러 개로 나누면 결과가 흩어져 메타가 배우지 못합니다."],
+    ["하루 예산", day ? `약 ${M.won(day)}` : "일주일 동안 그대로 둘 수 있는 금액", `${day && Number(a.vat) ? "부가세를 뺀 금액입니다. 메타 화면에는 이 금액을 넣습니다. " : ""}부담되면 줄여도 되지만 자주 바꾸지 마세요.`],
+    ["타겟", "지역 · 나이만 정하고 나머지는 자동(어드밴티지+)", "실제로 팔 수 없는 지역만 빼세요. 관심사는 좁히지 않는 편이 낫습니다."],
+    ["노출 위치", "자동(어드밴티지+)", ""],
+    ["소재", best ? `'${best.name}'${ideas ? `와 아래 새 문구로 만든 것 ${Math.min(ideas, 2)}개` : "와 모양이 다른 것 2개"}` : "서로 다른 것 3개", "사진 · 영상 · 후기처럼 모양이 다르면 좋습니다."],
+    ["URL 매개변수", URL_PARAMS, "광고 만들기의 '추적' 칸에 붙여 넣으면 홈페이지 통계에서 어느 광고로 왔는지 보입니다."],
+  ];
+}
+const FIRST_WEEK = [
+  ["켜기 전", "휴대폰으로 광고 링크를 눌러 끝까지 주문(신청)해 보고, 픽셀에 잡히는지 봅니다."],
+  ["1일째", "광고가 승인됐는지, 돈이 나가기 시작했는지만 봅니다."],
+  ["3일째", "누르는 사람은 있는데 페이지 도착이 거의 없으면 홈페이지 속도와 픽셀을 봅니다. 예산과 타겟은 건드리지 않습니다."],
+  ["7일째", "이 화면의 진단과 새 소재 성적표를 보고 줄일 것 · 키울 것을 정합니다."],
+];
+function setupBlock(a, s) {
+  const rows = setupRows(a, s), blocked = list(s.checks).some((c) => c.ok === false);
+  return `<details class="ads-diag"><summary>메타에 그대로 넣는 설정표</summary>
+    ${blocked ? `<p class="honest-line">위 점검에서 ⚠️ 표시가 남아 있습니다. 그것부터 고친 뒤 켜 주세요.</p>` : ""}
+    <div class="table-scroll"><table class="ads-table ads-stack ads-left"><thead><tr><th class="ads-l">칸</th><th class="ads-l">넣을 것</th></tr></thead><tbody>${rows.map(([k, v, why]) => `<tr><td class="ads-l"><b>${esc(k)}</b></td>
+      <td class="ads-l" style="overflow-wrap:anywhere">${esc(v)}${why ? `<span class="ads-sub2">${esc(why)}</span>` : ""}${v === URL_PARAMS ? ` <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(v)}">복사</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
+    <p class="ads-small"><b>첫 주에 볼 것</b></p><ul class="ads-small">${FIRST_WEEK.map(([d, t]) => `<li><b>${d}</b> ${t}</li>`).join("")}</ul>
+    <p class="ads-small ads-muted">메타 화면은 자주 바뀌어 칸 이름이 조금 다를 수 있습니다.</p></details>`;
+}
 // 다시 시작 계획: 쉬는 계정에서 켜기 전에 고칠 것 → 무엇부터 → 얼마로
 export function startBlock(a, s) {
   if (!s) return "";
@@ -177,7 +208,8 @@ export function startBlock(a, s) {
       <div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">소재</th><th>광고비</th><th>${word}</th><th>1건 비용</th></tr></thead><tbody>${best.map((x) => `<tr><td class="ads-l">${esc(x.name)}<span class="ads-sub2">${esc(x.adset || "")}</span></td>
         <td data-l="광고비">${M.won(x.cost)}</td><td data-l="${word}">${esc(x.results)}건</td><td data-l="1건 비용">${M.won(x.cpr)}</td></tr>`).join("")}</tbody></table></div>`
       : `<p class="ads-small">지난 1년 동안 성과를 말할 만큼 결과가 쌓인 소재가 없습니다. 캠페인 하나, 광고세트 하나에 서로 다른 소재 3개로 작게 시작해 비교하는 것을 권합니다.</p>`}
-    ${b && b.perDay ? `<p class="ads-small" style="margin-top:12px"><b>하루 예산 기준: 약 ${M.won(b.perDay)}.</b> 지난번처럼 1건에 ${M.won(b.cpr)}이 든다면, 메타가 안정되는 데 필요한 일주일 약 50건을 채우는 금액입니다. 부담되면 더 적게 시작해도 되지만 자리 잡는 데 오래 걸립니다. 광고세트는 하나로 모으세요. 지난 숫자로 한 셈이라 같은 결과를 약속하지는 않습니다.</p>` : ""}
+    ${b && b.perDay ? `<p class="ads-small" style="margin-top:12px"><b>하루 예산 기준: 약 ${M.won(b.perDay)}${Number(a.vat) ? " (부가세 포함)" : ""}.</b> 지난번처럼 1건에 ${M.won(b.cpr)}이 든다면, 메타가 안정되는 데 필요한 일주일 약 50건을 채우는 금액입니다. 부담되면 더 적게 시작해도 되지만 자리 잡는 데 오래 걸립니다. 광고세트는 하나로 모으세요. 지난 숫자로 한 셈이라 같은 결과를 약속하지는 않습니다.</p>` : ""}
+    ${setupBlock(a, s)}
     ${ideasBlock(a, s.ideas)}`;
 }
 const SEG_NOTE = "평균 비용이 비싸다고 그 자리나 나이를 빼는 것은 권하지 않습니다. 메타는 다음 1건이 싸게 나올 곳에 돈을 쓰기 때문에, 평균만 보고 빼면 전체 비용이 오히려 오를 수 있습니다.";
