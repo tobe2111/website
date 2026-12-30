@@ -1850,7 +1850,7 @@ export async function superAdsAlimtalk(ctx) {
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
-  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "확장소재 등록", add_ad: "새 광고 문구 추가", del_ad: "진 문구 지움", device_weight: "기기 입찰 가중치 낮춤", setup_create: "세팅안으로 새로 만듦" };
+  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "확장소재 등록", add_ad: "새 광고 문구 추가", del_ad: "꺼 둔 AI 문구 지움", device_weight: "기기 입찰 가중치 낮춤", setup_create: "세팅안으로 새로 만듦" };
 // 기기 입찰 가중치, 네이버 API 명세(ncc-heroes-ncc.json): PUT /ncc/adgroups/{id}?fields=networkBidWeight, 10~500%
 const WEIGHT_FIELD = { PC: "pcNetworkBidWeight", MOBILE: "mobileNetworkBidWeight" };
 const WEIGHT_MIN = 10;
@@ -2580,25 +2580,30 @@ async function sweepRejected(env, db, client, opts, ops) {
 }
 // 네이버 문구 자리(반응형 3 · 단일형 5)가 다 찬 광고그룹에서 자리 하나를 비움 (12-28 사용자 허락).
 // 지우는 것은 되살릴 수 없으므로: 자동 운영이 만들었고, 자동 운영이 져서 껐고, 끈 지 4주가 지났고, 네이버에서 지금도 꺼져 있는 것만. 한 번에 하나.
+// 네이버 심사에서 거절되어 자동 운영이 끈 것도 같은 조건으로 지움, 지금도 거절 상태일 때만 (12-30 사용자 허락)
 // 돌려주는 값: null = 지울 것이 없음
 const LOST_AD_DAYS = 28;
 async function dropLostAd(env, db, client, gid, report, opts) {
   const parse = (a) => { try { return JSON.parse(a.apply_json || "{}") || {}; } catch { return {}; } };
-  const made = await D.all(db, "SELECT item_name, campaign, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op='add_ad' AND applied=1 AND undone_at='' ORDER BY id", client.customer_id);
+  const made = await D.all(db, "SELECT item_name, campaign, apply_json, undone_at FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op='add_ad' AND applied=1 ORDER BY id", client.customer_id);
+  let failed = null;
   for (const m of made) {
-    const ap = parse(m), id = String(ap.objId || "");
-    if (!id || String(ap.adgroupId || "") !== gid) continue;
+    const ap = parse(m), id = String(ap.objId || ""), refused = !!m.undone_at && ap.rejected === true && !ap.byHuman;
+    if (!id || String(ap.adgroupId || "") !== gid || (m.undone_at && !refused)) continue;
     const acts = await D.all(db, "SELECT op, by_who, done_at, undone_at, apply_json FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 ORDER BY id DESC", client.customer_id, id), last = acts[0];
-    if (!last || last.op !== "off" || acts.some((x) => x.by_who !== "auto" || x.undone_at || parse(x).driftAt)) continue;      // 사람이 한 번이라도 손댔거나 다시 켠 문구는 지우지 않음
-    if (!(Date.now() - Date.parse(last.done_at) > LOST_AD_DAYS * DAY)) continue;
+    if ((refused ? !!last : !last || last.op !== "off") || acts.some((x) => x.by_who !== "auto" || x.undone_at || parse(x).driftAt)) continue;      // 사람이 한 번이라도 손댔거나 다시 켠 문구는 지우지 않음
+    if (!(Date.now() - Date.parse(refused ? m.undone_at : last.done_at) > LOST_AD_DAYS * DAY)) continue;
     const got = await getObject(env, client.customer_id, "ad", id, opts).catch(() => null);
     if (!got || !got.ok || !got.data || got.data.nccAdId !== id || got.data.nccAdgroupId !== gid || fieldValue(got.data, "userLock") !== 1) continue;      // 사람이 다시 켰거나 이미 지움
+    if (refused && !(isRejected(got.data) || newTextsRejected(got.data, ap.fresh))) continue;      // 다시 심사해 통과한 것은 쓸 수 있는 문구
     const r = await applyLogged(db, client, { by: "auto", itemId: id, name: m.item_name, level: "ad", campaign: m.campaign, op: "del_ad", stats: {}, report,
       apply: { level: "ad", objId: id, adgroupId: gid, text: got.data.ad || null, assets: (Array.isArray(got.data.assets) ? got.data.assets : []).map((x) => [x && x.linkType, x && x.assetData && x.assetData.text]) } },
       () => deleteAd(env, client.customer_id, id, opts));
-    return r.ok ? { ok: true, name: m.item_name } : { name: m.item_name, error: r.error || "진 문구를 지우지 못함" };
+    if (r.ok) return { ok: true, name: m.item_name };
+    failed ||= { name: m.item_name, error: r.error || "꺼 둔 문구를 지우지 못함" };
+    if (!(Number(r.status) >= 400 && Number(r.status) < 500) || [401, 403, 429].includes(Number(r.status))) return failed;      // 답이 끊겼으면(지워졌을 수 있음) 하나 더 지우지 않음
   }
-  return null;
+  return failed;
 }
 const COPY_TEST_DAYS = 28, MAX_GROUP_ADS = 4;   // 새 문구는 그룹마다 4주에 하나 · 문구 4개까지
 const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2, stop: 10 };
@@ -3201,7 +3206,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
         if (del && del.ok) { done.push({ name: del.name, op: "del_ad" }); continue; }      // 빈자리에 넣을 새 문구는 다음 리포트에서
         if (del) { skipped.push({ name: del.name, reason: del.error }); continue; }
       }
-      if (ac.slotsFull) { skipped.push({ name: ac.headline || ac.adId, reason: "이 광고그룹에 네이버가 받는 문구 자리가 다 참 (꺼 둔 문구도 자리를 차지), AI 가 만들어 진 문구는 끈 지 4주 뒤 스스로 지움, 사람이 만든 것은 직접 지워야 함" }); continue; }
+      if (ac.slotsFull) { skipped.push({ name: ac.headline || ac.adId, reason: "이 광고그룹에 네이버가 받는 문구 자리가 다 참 (꺼 둔 문구도 자리를 차지), AI 가 만들었다가 지거나 심사에서 거절된 문구는 끈 지 4주 뒤 스스로 지움, 사람이 만든 것은 직접 지워야 함" }); continue; }
       const k = ac.suggestions.findIndex((x) => x && x.headline && !bad.texts.has(String(x.headline)));
       if (k < 0 || k > 9) { skipped.push({ name: ac.headline || ac.adId, reason: "제안이 모두 전에 반려된 문구라 새 제안을 기다림" }); continue; }
       if (await run(`copy:${ac.adId}|${k}`, "add_ad", ac.suggestions[k].headline) !== true && gid && !authFail) fails.add(`copyg:${gid}`);
