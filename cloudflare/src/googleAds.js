@@ -885,6 +885,27 @@ export async function clientLinks(env, opts = {}) {
 // 분석에서 뺄 계정: 연결 기록이 있는데 '연결됨'이 아닌 것 (기록이 아예 없으면 하위 관리자 계정 아래일 수 있어 그대로 둠)
 export const linkBlocked = (links, cid) => !!(links && links.has(digits(cid)) && links.get(digits(cid)) !== "ACTIVE");
 
+// 분석이 막힌 계정과 그렇게 된 때 {고객 ID: {st, at}}. 예전엔 점검이 조용히 건너뛰어, 수락을 잊었거나 연결이 끊긴 것을 아무도 몰랐다.
+// 상태를 읽지 못했으면(links null) 전에 적은 것을 그대로 둔다
+const WAITS_KEY = "gads_waits";
+export async function linkWaits(db) {
+  try { const v = JSON.parse((await D.getSetting(db, WAITS_KEY)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+export async function saveWaits(db, accounts, links, now = Date.now()) {
+  const old = await linkWaits(db);
+  if (!links) return { now: old, lost: [] };
+  const out = {}, lost = [];
+  for (const a of accounts) {
+    const id = digits(a.customer_id), st = links.get(id);
+    if (!Number(a.managed) || !linkBlocked(links, id)) continue;
+    if (old[id] && old[id].st === st) { out[id] = old[id]; continue; }
+    out[id] = { st, at: new Date(now).toISOString() };
+    if (st === "INACTIVE" || st === "REFUSED") lost.push({ name: a.name || dashed(id), st });
+  }
+  if (JSON.stringify(out) !== JSON.stringify(old)) await D.setSetting(db, WAITS_KEY, JSON.stringify(out));
+  return { now: out, lost };
+}
+
 export async function inviteClient(env, cid, opts = {}) {
   const login = digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
   if (!googleAdsReady(env)) return { error: `구글 열쇠가 없습니다 (${missingKeys(env).join(", ")}).` };
@@ -952,6 +973,8 @@ export async function watchGads(env, now = Date.now(), send = null, opts = {}) {
     }
     let links = null;
     if (!out.problems.length) { try { links = await clientLinks(env2, opts); } catch { links = null; } }
+    // 연결이 새로 끊겼거나 거절된 계정은 그날 한 번 메일로 (그 뒤로는 '오늘 할 일'에 남음)
+    for (const x of (await saveWaits(db, accounts, links, now)).lost) out.problems.push(`${x.name}: ${x.st === "REFUSED" ? "광고주가 연결 초대를 거절해" : "관리자 계정과의 연결이 끊겨"} 분석하지 못합니다. 광고주에게 확인한 뒤 구글 광고 화면에서 연결 초대를 다시 보내 주세요.`);
     const stale = [];
     for (const a of accounts) {
       if (linkBlocked(links, a.customer_id)) continue;     // 광고주 수락 전이면 리포트가 안 오는 게 정상
