@@ -546,6 +546,11 @@ export async function superMetaMonth(ctx) {
   return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, product: PRODUCT, noIndex: true, head: REPORT_CSS(),
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, NOSTORE);
 }
+// 바꾼 것 표의 줄 (월간 결산 · 고객 화면이 같은 말로)
+export function changeRows(acts) {
+  const val = (x, v) => M.showVal(x.kind, x.kind === "pause" ? v : Number(v));
+  return acts.map((x) => `<tr><td style="white-space:nowrap">${esc(kstStamp(x.done_at, { year: false }).split(" ")[0])}</td><td class="ads-name">${esc(x.name)}</td><td class="ads-l">${x.kind === "pause" ? "끔" : `하루 예산 ${esc(val(x, x.before_v))} → ${esc(val(x, x.after_v))}`}</td></tr>`).join("");
+}
 // pub: 고객이 자기 링크로 여는 화면 {back, others: [[주소, 매체]]}. 운영사 콘솔로 가는 길과 운영사용 안내를 뺀다
 export function monthBody(a, m, acts, title, pub = null) {
   const t = m.totals || {}, p = m.prevMonth || null, all = a.basis === "all", prof = m.mode === "profit";
@@ -564,8 +569,7 @@ export function monthBody(a, m, acts, title, pub = null) {
   const adRow = (x) => `<tr><td class="ads-name">${esc(x.name)}<span class="ads-sub2">${esc(x.adgroup || "")}</span></td><td>${M.won(x.cost)}</td><td>${n(x.clk)}</td>
     <td>${x.isLead ? `신청 ${n(Math.round(x.leads))}건` : prof ? M.won(x.sales) : "-"}</td><td>${x.isLead ? (x.cpl ? `1건 ${M.won(x.cpl)}` : "-") : prof ? `${(Number(x.realRoas) || 0).toFixed(1)}배` : "-"}</td></tr>`;
   const adTable = (rows) => (list(rows).length ? `<table class="ads-table"><thead><tr><th>소재</th><th>광고비</th><th>클릭</th><th>결과</th><th>효율</th></tr></thead><tbody>${list(rows).map(adRow).join("")}</tbody></table>` : "");
-  const val = (x, v) => M.showVal(x.kind, x.kind === "pause" ? v : Number(v));
-  const actRows = acts.map((x) => `<tr><td>${esc(kstStamp(x.done_at, { year: false }).split(" ")[0])}</td><td class="ads-name">${esc(x.name)}</td><td class="ads-l">${x.kind === "pause" ? "끔" : `하루 예산 ${esc(val(x, x.before_v))} → ${esc(val(x, x.after_v))}`}</td></tr>`).join("");
+  const actRows = changeRows(acts);
   const cause = m.cause && m.cause.title ? `<p><b>${esc(m.cause.title)}</b></p><p>${esc(m.cause.why)} ${esc(m.cause.how)}</p>` : "";
   const next = list(m.next), daily = list(m.daily);
   const seg = segmentTable("보인 자리", m.place, m.kind, m.placeNote) + segmentTable("본 사람", m.people, m.kind, m.peopleNote);

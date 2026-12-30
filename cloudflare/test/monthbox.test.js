@@ -167,6 +167,21 @@ test("광고비를 썼는데 결산이 없는 고객은 드러나고, 분석 쪽
   assert.equal(c["1"].noMonth, ym); assert.equal(c["2"].noMonth, undefined); assert.equal(c["4"].noMonth, undefined);
 });
 
+test("고객 화면: 날짜별 광고비 · 바꿔 드린 것(되돌린 것 · 오래된 것은 빼고) · 구글이 센 문의", async () => {
+  const S = await import("../src/mediaShare.js"), e = makeEnv(), d = e.DB, url = new URL("http://localhost/x"); await ensureSchema(d);
+  const request = new Request(url, { method: "POST", headers: { origin: "http://localhost" } }), iso = (n) => new Date(Date.now() - n * 864e5).toISOString();
+  await G.saveAccount(d, "2223334444", G.normalizeAccount((k) => ({ name: "꽃집" })[k])); await D.run(d, "INSERT INTO meta_accounts (account_id, name) VALUES ('777777', '옷집')");
+  const open = async (key) => { await S.superShare({ db: d, request, url, form: new URLSearchParams({ key }) }); const r = await S.mediaHome({ db: d, env: {}, url, request, params: { token: (await S.shareTokens(d)).get(key) } }); assert.equal(r.status, 200); return r.text(); };
+  assert.doesNotMatch(await open("g2223334444"), /바꿔 드린 것|날짜별/, "리포트가 없으면 빈 칸을 보이지 않음");
+  const act = (name, status, at) => D.run(d, "INSERT INTO gads_actions (customer_id, proposal_id, item_key, op, name, target, before_v, after_v, resource, status, by_name, done_at) VALUES ('2223334444',?,'k','negative',?,'{}','','공짜','r',?,'x',?)", name, name, status, at);
+  await act("캠페인<b>1", "applied", iso(2)); await act("되돌린것", "undone", iso(2)); await act("오래된것", "applied", iso(60));
+  await D.run(d, "INSERT INTO gads_reports (customer_id, json, updated_at) VALUES ('2223334444',?,'x')", JSON.stringify({ generatedAt: iso(0), mode: "efficiency", totals: { cost: 5000, clk: 9 }, daily: [{ date: "2026-12-20", cost: 5000 }], effects: [{}, {}, {}], effectsSummary: { better: 2 } }));
+  const g = await open("g2223334444");
+  assert.match(g, /날짜별 광고비/); assert.match(g, /바꿔 드린 것 1건/); assert.match(g, /캠페인&lt;b&gt;1/); assert.match(g, /공짜&#39; 검색에는 안 나가게 함/); assert.doesNotMatch(g, /되돌린것|오래된것|\/super\/|\u2014/); assert.match(g, /3건을[^<]*<b>2건이 좋아졌습니다/);
+  await D.run(d, "INSERT INTO meta_reports (account_id, json, updated_at) VALUES ('777777',?,'x')", JSON.stringify({ generatedAt: iso(0), mode: "profit", totals: { cost: 5000, clk: 9 }, daily: [] }));
+  const m = await open("m777777"); assert.match(m, /이 기간에는 바꾼 것이 없습니다/); assert.doesNotMatch(m, /날짜별/);
+});
+
 test("남은 돈의 변화: 손해인데 좋아진 것처럼 % 로 말하지 않는다", async () => {
   const { profitDelta: d } = await import("../src/adsPages.js"), t = (a, b) => d(a, b).replace(/<[^>]+>/g, "");
   assert.equal(t(120, 100), "▲ 20%"); assert.equal(t(80, 100), "▼ 20%"); assert.equal(t(100, 0), "");
