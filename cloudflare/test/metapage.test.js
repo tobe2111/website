@@ -926,3 +926,14 @@ test("광고 링크 점검: 없는 페이지 · 광고 번호 빠진 광고를 �
   assert.match(h, /확인할 광고 5개/); assert.match(h, /품절&lt;b&gt;/); assert.doesNotMatch(h, /undefined|—/); assert.match(linksBlock(a, null, "c"), /아직 안 함/);
   await M.deleteAccount(db, ID); assert.equal(await L.linksState(db, ID), null);
 });
+
+test("소재 성적표: 모양 비교 · 영상이 놓치는 곳 · 이름은 글자로만", async () => {
+  const { diagnosisBlock, creativeTable } = await import("../src/metaPages.js");
+  const c = { kind: "lead", best: { name: "영상" }, peers: true, formats: [{ name: "영상", ads: 2, cost: 200000, results: 20, cpr: 10000 }, { name: "사진", ads: 1, cost: 50000, results: 0, cpr: null }],
+    videos: [{ name: "<b>첫영상", adset: "묶음", state: "hook", label: "첫 장면이 약함", note: "첫 장면만 바꿔 보세요.", hook: 0.1, hold: 0.3, ctr: 0.012 }] };
+  const h = diagnosisBlock({ diagnosis: { todo: [], creative: c } });
+  assert.match(h, /소재 성적표/); assert.match(h, /영상 <span class="badge badge-ok">잘됨/); assert.match(h, /&lt;b&gt;첫영상/); assert.doesNotMatch(h, /<b>첫영상/);
+  assert.match(h, /첫 장면이 약함/); assert.match(h, /10\.0%/); assert.match(h, /1건 비용/);
+  assert.match(creativeTable({ ...c, kind: "sale", peers: false, formats: [{ name: "사진", ads: 1, cost: 1, results: 2, roas: 2.5 }] }), /2\.50배[\s\S]*3개가 안 돼/);
+  assert.equal(creativeTable(null), ""); assert.equal(creativeTable({ formats: [], videos: [] }), "");
+});
