@@ -2,6 +2,7 @@
 // 10시부터 22시까지 두 시간마다 '지금'을 평소 같은 시각과 견줘, 새로 생긴 일만 운영사에게 메일로 알린다.
 // 읽기만 한다. 광고를 끄거나 예산을 바꾸지 않는다.
 import * as D from "./db.js";
+import { readChanges, changesState, causeText } from "./metaChanges.js";
 import { getBudget, pace, paceItem, savePace } from "./metaPace.js";
 import { graph, listAccounts, idleAt, getReport, missingKeys, digits, ACCT_STATUS, META_WATCH_KEY } from "./metaAds.js";
 
@@ -75,7 +76,10 @@ async function look(env, db, account, now, opts) {
     time_range: JSON.stringify({ since: day(t.date, -PAST), until: t.date }) }, opts);
   const cur = String(info.currency || "KRW");
   const rows = Array.isArray(j.data) ? j.data : [];
-  return [...judge(rows, t, moneyOf(cur)), ...await lookPace(env, db, account, act, rows, t, cur, now, opts)];
+  const found = [...judge(rows, t, moneyOf(cur)), ...await lookPace(env, db, account, act, rows, t, cur, now, opts)];
+  // 바뀐 것도 함께 읽어 원인을 붙인다 (못 읽어도 알림은 그대로 나감)
+  const ch = await readChanges(env, db, account, opts, now).catch(() => null) || await changesState(db, account.account_id);
+  return found.map((x) => ["stopped", "surge", "fast"].includes(x.type) && ch ? { ...x, text: x.text + causeText(x.type, ch.items, info.timezone_name, now) } : x);
 }
 
 export async function pulseState(db, now = Date.now()) {

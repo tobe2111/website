@@ -8,6 +8,7 @@ import * as D from "./db.js";
 import { stoppedNote, clientName } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
+import { readChanges, changesState, changesKey, touchedByHand } from "./metaChanges.js";
 import { budgetKey, paceKey, getPace } from "./metaPace.js";
 import { URL_PARAMS, checkLinks, linksState, linkTodos, linksKey } from "./metaLinks.js";
 import { contractStats, contractHold, contractTodos, monthDeals } from "./metaContracts.js";
@@ -60,7 +61,7 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?)", autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?,?)", changesKey(id), autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
 }
 // 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
 // (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
@@ -435,6 +436,7 @@ export async function autoApply(env, db, account, report, opts = {}) {
   const mp = await getPace(db, account.account_id, now), tight = mp && (mp.state === "over" || mp.state === "fast");
   // 줄이기를 먼저 끝내야 옮길 돈이 정해진다
   const items = planItems(report).slice().sort((a, b) => Number(up(a)) - Number(up(b)));
+  const ch = items.length ? await readChanges(env, db, account, opts, now).catch(() => null) || await changesState(db, account.account_id) : null;
   for (const x of items) {
     const hold = (why) => out.held.push({ id: pid(x), name: str(x.name).slice(0, 100), why: str(why).slice(0, 200) });
     const mine = recent.filter((r) => r.obj_id === str(x.id));
@@ -445,6 +447,8 @@ export async function autoApply(env, db, account, report, opts = {}) {
     if (diff > 0 && mine.some((r) => r.undone_at)) { hold(`늘렸다가 손해라 되돌린 것, ${UNDO_DAYS}일 동안 다시 늘리지 않음`); continue; }
     if (mine.some((r) => r.undone_at > iso(AUTO_GAP_DAYS))) { hold(`되돌린 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
     if (mine.some((r) => r.done_at > iso(AUTO_GAP_DAYS))) { hold(`바꾼 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
+    const hand = ch && touchedByHand(ch.items, x.id);
+    if (hand && now - Date.parse(hand.at) < AUTO_GAP_DAYS * DAY) { hold(`메타에서 사람이 직접 바꾼 지 ${AUTO_GAP_DAYS}일이 안 됨 (${hand.text})`); continue; }
     if (diff && noUp) { hold(noUp); continue; }
     if (diff > 0 && tight) { hold("이번 달 예산을 넘길 속도라 늘리지 않음"); continue; }
     const deal = contractHold(deals, x, up(x));

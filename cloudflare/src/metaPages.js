@@ -6,6 +6,7 @@ import { restMap, quietReport } from "./adsRest.js";
 import * as C from "./metaContracts.js";
 import * as L from "./metaLinks.js";
 import { pulseState, moneyOf } from "./metaPulse.js";
+import { changesState, changeLine, restless } from "./metaChanges.js";
 import { getBudget, saveBudget, getPace } from "./metaPace.js";
 import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
@@ -301,6 +302,15 @@ export function paceBlock(budget, p) {
     <div class="progress" style="margin:6px 0"><span style="width:${Math.min(100, Math.max(0, pct))}%"></span></div>
     <span class="ads-muted">한 달 ${p.days}일 중 ${p.day}일째.</span> ${say}</div>`;
 }
+// 메타에서 바뀐 것 (최근 7일): 콘솔 밖에서 손댄 것까지. 바꾼 사람 이름은 남기지 않음
+export function changesBlock(st, now = Date.now()) {
+  if (!st) return "";
+  const rows = st.items.filter((x) => now - Date.parse(x.at) < 7 * 86400000), hand = rows.filter((x) => !x.console).length, busy = restless(rows);
+  return `<details class="ads-diag"><summary>최근 7일 동안 메타에서 바뀐 것 <span class="badge badge-muted">${rows.length}건${rows.length ? ` · 메타에서 직접 ${hand}건` : ""}</span></summary>
+    ${busy.length ? `<p class="ads-small"><b>자주 손댄 광고세트:</b> ${busy.slice(0, 3).map((x) => `${esc(x.name)} ${x.n}번`).join(", ")}. 크게 바꿀 때마다 메타가 다시 배우기 시작해 성과가 흔들릴 수 있습니다. 한 번 바꾸면 일주일쯤 지켜봐 주세요.</p>` : ""}
+    ${rows.length ? `<ul class="ads-small">${rows.slice(0, 20).map((x) => `<li>${esc(changeLine(x, "Asia/Seoul", now))} <span class="ads-muted">${x.type === "pay" || x.type === "review" ? "" : x.console ? "(콘솔에서)" : "(메타에서 직접)"}</span></li>`).join("")}</ul>${rows.length > 20 ? `<p class="ads-small ads-muted">앞의 20건만 보입니다.</p>` : ""}` : `<p class="ads-small ads-muted">바뀐 것이 없습니다.</p>`}
+    <p class="ads-small ads-muted">${esc(kstStamp(st.at, { year: false }))} 확인. 메타에서 직접 바꾼 광고는 7일 동안 자동 운영이 건드리지 않습니다.</p></details>`;
+}
 // 광고 링크 점검: 없는 페이지로 보내는 광고 · 광고 번호를 안 붙인 광고
 export function linksBlock(a, st, csrf) {
   const btn = `<form method="post" action="${HERE}/${esc(a.account_id)}/links" class="inline-form">${hidden(csrf)}<button class="btn btn-ghost btn-sm">지금 점검</button></form>`;
@@ -387,7 +397,7 @@ export async function superMeta(ctx) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
-    const [mb, mp] = await Promise.all([getBudget(db, a.account_id), getPace(db, a.account_id)]);
+    const [mb, mp, ch] = await Promise.all([getBudget(db, a.account_id), getPace(db, a.account_id), changesState(db, a.account_id)]);
     a.month_budget = mb;
     const [deals, links] = await Promise.all([C.contractStats(db, a, report), L.linksState(db, a.account_id)]);
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
@@ -399,6 +409,7 @@ export async function superMeta(ctx) {
       ${autoBlock(a, auto)}
       ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`], deals)}
       ${a.managed && !idle && !missing.length ? linksBlock(a, links, csrf) : ""}
+      ${a.managed && !idle ? changesBlock(ch) : ""}
       ${historyRows(a, actions, csrf)}
       ${shareLine(share, a, origin, csrf, "meta")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/month/${esc(m)}" target="_blank" rel="noopener">${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월</a>`).join(" ")
