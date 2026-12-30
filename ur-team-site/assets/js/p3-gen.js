@@ -118,7 +118,7 @@
   const fmt = (n) => Math.round(n * 10) / 10;
 
   let t = 0;
-  const run = () => { clearTimeout(t); t = setTimeout(() => { try { kind === "litho" ? litho() : keychain(); } catch (e) { say((EN ? "Could not make it: " : "만들지 못했습니다: ") + (e.message || e)); } }, 250); };
+  const run = () => { clearTimeout(t); t = setTimeout(() => { try { kind === "litho" ? litho() : keychain(); } catch (e) { say((EN ? "Could not make it: " : "만들지 못했습니다: ") + window.p3Why(e)); } }, 250); };
   form.addEventListener("input", (e) => { if (e.target.type !== "file") run(); });
   form.addEventListener("submit", (e) => { e.preventDefault(); run(); });
   if (kind === "litho") form.elements.photo.addEventListener("change", () => {

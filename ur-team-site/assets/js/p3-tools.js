@@ -23,6 +23,10 @@
   // 모델에 딸린 파일: 재질(.mtl) · 데이터(.bin) · 겉면 그림. 모델과 함께 고르거나 ZIP으로 묶어 올린다
   const IMGX = ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tga"], SIDEX = ["mtl", "bin", ...IMGX];
   const SIMPLE = root.hasAttribute("data-simple"); // 화면을 줄인 도구: 결과 창은 짧게(무게 · 금액 단추 · 문의 단추) 늘 띄우고, 견적 권유 상자를 겹쳐 띄우지 않는다
+  // 손님에게 보일 오류 글: 우리가 쓴 안내는 그대로, 브라우저가 낸 영어 오류(깨진 파일)는 쉬운 말로 바꾼다
+  const why = window.p3Why = (e) => { const m = String((e && e.message) || e || ""), own = !(e instanceof Error) || e.constructor === Error;
+    return m && own && (EN ? !/is not (?:a function|iterable|defined)|cannot read|undefined|^\d+$|out of (?:range|bounds)|call stack|array (?:length|buffer)/i.test(m) : /[가-힣]/.test(m)) ? m
+      : EN ? "The file seems to be damaged or only partly saved. Export it again, or send it to us and we will check it for free." : "파일이 깨졌거나 끝까지 저장되지 않은 것 같습니다. 다시 내보내 보시거나, 문의로 보내 주시면 무료로 확인해 드립니다."; };
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
   // ── zip 읽기 · 쓰기 (3MF는 zip 이다) ─────────────────────────────
@@ -1836,7 +1840,7 @@
     } g.globalAlpha = 1; };
     const copy = (g, x, y, w, h) => {
       const W = cv.clientWidth, H = cv.clientHeight, k = Math.min(w / W, h / H); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = view.classList.contains("is-dark") ? "#3a3c43" : "#f1f4f8"; g.fillRect(x, y, w, h);
-      g.translate(x + (w - W * k) / 2, y + (h - H * k) / 2); g.scale(k, k); ink(g, dm.floor); if (xt.was) xt.was.copy(g, W, H); g.drawImage(cv, 0, 0, W, H); for (const s of [dm.ov, view.querySelector(".tl__ov"), pins]) ink(g, s); g.restore();
+      g.translate(x + (w - W * k) / 2, y + (h - H * k) / 2); g.scale(k, k); ink(g, dm.floor); if (xt.was) xt.was.copy(g, W, H); if (cv.width && cv.height) g.drawImage(cv, 0, 0, W, H); for (const s of [dm.ov, view.querySelector(".tl__ov"), pins]) ink(g, s); g.restore();
     };
     const cam = () => [yaw, pitch, zoom, ox, oy, flat], aim = (c) => { [yaw, pitch, zoom, ox, oy, flat] = c; };
     // 정해진 방향마다 한 번씩 그려서 옮기고, 끝나면 보던 화면으로 되돌린다
@@ -1852,7 +1856,7 @@
     const facts = () => `${T.size} ${info.size.map((v) => fmt(v, 1)).join(" × ")} mm`;
 
     // 보던 화면 그대로 저장할 때도 치수선을 함께 담는다
-    xt.png = async () => { const r = Math.max(2, Math.min(devicePixelRatio || 1, 3)), [c, g] = paper(Math.round(cv.clientWidth * r), Math.round(cv.clientHeight * r)); xt.res = r; moved = lastT = slow = 0; draw(); copy(g, 0, 0, c.width, c.height); xt.res = 0; draw(); save(await blobOf(c, "image/png"), baseName + ".png"); };
+    xt.png = async () => { if (!cv.clientWidth || !cv.clientHeight) return; const r = Math.max(2, Math.min(devicePixelRatio || 1, 3)), [c, g] = paper(Math.round(cv.clientWidth * r), Math.round(cv.clientHeight * r)); xt.res = r; moved = lastT = slow = 0; draw(); copy(g, 0, 0, c.width, c.height); xt.res = 0; draw(); save(await blobOf(c, "image/png"), baseName + ".png"); };
     // 치수 그림: 앞 · 옆 · 위 · 입체를 한 장에
     const pngB = $("[data-png]");
     if (pngB) { const b = mkE("button", "btn btn--ghost", T.sheet); b.dataset.sheet = ""; pngB.after(b); b.addEventListener("click", async () => {
@@ -1919,7 +1923,7 @@
       const pic = mkE("canvas", "tl__wasc"), g = pic.getContext("2d"), bar = mkE("div", "tl__was"), rg = mkE("input"), xB = mkE("button", "", T.wasX), lab = mkE("div", "tl__wasb"), edge = mkE("i", "tl__wasl"); let x = .5;
       rg.type = "range"; rg.min = 0; rg.max = 100; rg.value = 50; rg.setAttribute("aria-label", T.wasT); lab.append(mkE("span", "", T.was), rg, mkE("span", "", T.now)); bar.append(mkE("b", "", T.wasT), lab, mkE("p", "", T.wasN), xB); cv.after(pic); view.append(edge); side.prepend(bar);
       const set = () => { x = rg.value / 100; pic.style.clipPath = `inset(0 ${(1 - x) * 100}% 0 0)`; edge.style.left = x * 100 + "%"; }; set(); rg.addEventListener("input", () => { set(); kick(); }); xB.addEventListener("click", () => { xt.was?.off(); kick(); });
-      xt.was = { add, draw() { if (glGen !== gen) return xt.was.off(); const c = take(), b = { ...bad }; put(was); Object.assign(bad, L); xt.old = true; try { draw(); if (pic.width !== cv.width || pic.height !== cv.height) { pic.width = cv.width; pic.height = cv.height; } g.clearRect(0, 0, pic.width, pic.height); g.drawImage(cv, 0, 0); } finally { was = take(); L.vao = bad.vao; L.gen = bad.gen; Object.assign(bad, { vao: null, gen: -1 }, b); put(c); xt.old = false; } },
+      xt.was = { add, draw() { if (glGen !== gen) return xt.was.off(); const c = take(), b = { ...bad }; put(was); Object.assign(bad, L); xt.old = true; try { draw(); if (pic.width !== cv.width || pic.height !== cv.height) { pic.width = cv.width; pic.height = cv.height; } g.clearRect(0, 0, pic.width, pic.height); if (cv.width && cv.height) g.drawImage(cv, 0, 0); } finally { was = take(); L.vao = bad.vao; L.gen = bad.gen; Object.assign(bad, { vao: null, gen: -1 }, b); put(c); xt.old = false; } },
         wipe(w, h) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, Math.round(w * x), h); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); }, copy(g2, W, H) { g2.drawImage(pic, 0, 0, pic.width * x, pic.height, 0, 0, W * x, H); },
         off() { xt.was = null; pic.remove(); bar.remove(); edge.remove(); dropGl(add); if (glGen === gen) { was.glBufs.forEach((b) => gl.deleteBuffer(b)); was.fx.forEach((f) => f && gl.deleteVertexArray(f.vao)); gl.deleteVertexArray(was.vao); } } };
       vm.mode = ""; kick();
@@ -2119,7 +2123,7 @@
       busy(false); showView();
       root.dispatchEvent(new CustomEvent("p3:ready"));
       if (!root.hasAttribute("data-compare")) { if (QCHECK || QBAD) popLater = false; else if (root.querySelector(".tl__unit")) { popLater = true; if (SIMPLE) setTimeout(popNow, 8000); } else { popLater = false; setTimeout(popResult, 350); } }
-    } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
+    } catch (e) { busy(false); say(L.fail + why(e), true); }
   }
   function showView() { // 파일을 열면 3D 화면이 보이게 올린다 (휴대폰에서 모델이 화면 아래에 걸리고 안내 카드에 가리던 것)
     const v = root.querySelector(".tl__view"), m = root.querySelector(".tl__dm"); if (!v || !m || !/\/3d-(viewer|converter|tools)\//.test(location.pathname)) return;
@@ -2265,7 +2269,7 @@
         say(`${L.saved}: ${name}.001 ~ .${String(n).padStart(3, "0")} (${n}${L.files})`); savedTick();
       } else { save(blob, name); say(`${L.saved}: ${name} (${fmt(blob.size / 1048576, 2)} MB)${on.length > 1 && !each && !KEEPS[to] ? " · " + L.merged : ""}`); savedTick(); }
       root.classList.add("is-done"); offer(true); beacon("export");
-    } catch (e) { say(L.fail + (e.message || e), true); }
+    } catch (e) { say(L.fail + why(e), true); }
   }
   // 변환이 끝나면 출력 제안을 띄운다
   // 내려받기가 시작된 뒤 잠깐 있다가 팝업으로 띄운다. 파일을 새로 열 때까지 한 번만
@@ -2295,7 +2299,7 @@
   // 뷰어를 앱으로 설치하면(크롬 · 엣지, app.webmanifest 의 file_handlers) 파일을 두 번 눌러 연다
   if (window.launchQueue) launchQueue.setConsumer(async (p) => {
     if (!p.files || !p.files.length) return;
-    try { load(await Promise.all(p.files.map((h) => h.getFile()))); } catch (e) { say(L.fail + (e.message || e), true); }
+    try { load(await Promise.all(p.files.map((h) => h.getFile()))); } catch (e) { say(L.fail + why(e), true); }
   });
   addEventListener("beforeinstallprompt", (e) => { // 설치할 수 있는 브라우저에서만 단추를 보인다
     const box = d.querySelector("[data-app]"); if (!box) return;
@@ -3260,8 +3264,8 @@
   }
   // 견적 창 안에서도 모델을 보이게: 페이지의 3D 화면(canvas)을 창이 열려 있는 동안 창 안으로 옮긴다 (같은 화면이라 돌리기 · 확대도 그대로)
   let viewSpot = null;
-  function viewInto(dl) { const slot = dl.querySelector(".tl__qview"); if (!cv || !slot || cv.parentNode === slot) return; viewSpot = { p: cv.parentNode, n: cv.nextSibling }; slot.prepend(cv); kick(); }
-  function viewHome() { if (!viewSpot) return; viewSpot.p.insertBefore(cv, viewSpot.n); viewSpot = null; kick(); }
+  function viewInto(dl) { const slot = dl.querySelector(".tl__qview"); if (!cv || !slot || cv.parentNode === slot) return; viewSpot = { p: cv.parentNode, n: [...cv.parentNode.children].slice([...cv.parentNode.children].indexOf(cv) + 1) }; slot.prepend(cv); kick(); }
+  function viewHome() { if (!viewSpot) return; const n = viewSpot.n.find((e) => e.parentNode === viewSpot.p) || null; viewSpot.p.insertBefore(cv, n); viewSpot = null; kick(); }
   function quickInfo() {
     const dl = qdlg && qdlg.querySelector(".tl__qinfo"); if (!dl || !info) return; const s = info.size;
     const rows = [[EN ? "File" : "파일", srcFile ? srcFile.name : baseName], [EN ? "Size" : "크기", `${fmt(s[0], 1)} × ${fmt(s[1], 1)} × ${fmt(s[2], 1)} mm`], [EN ? "Est. weight" : "예상 무게", `${EN ? "about " : "약 "}${fmt(info.est, 1)} g`]];
