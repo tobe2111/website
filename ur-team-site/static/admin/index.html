@@ -1519,6 +1519,12 @@ body.qk-open{overflow:hidden}
     <p id="alertState" class="muted">불러오는 중…</p>
     <div class="row"><button class="btn" type="button" id="alertTest">시험 알림 보내기</button><button class="btn" type="button" id="alertBrief">아침 정리 지금 보기</button><span class="muted" id="alertMsg" role="status"></span></div>
   </div>
+  <div class="card" id="lookCard" hidden><h2>점검용 열쇠</h2>
+    <p class="muted">비밀번호 대신 Claude 에게 주는 보기 전용 열쇠입니다. 저장, 결제, 문자는 안 되고 연락처는 가려집니다. 7일 뒤 저절로 꺼집니다.</p>
+    <p id="lookSt" role="status">확인하는 중</p>
+    <div class="row" id="lookNew" hidden><input id="lookKey" readonly aria-label="점검용 열쇠" style="flex:1 1 260px"><button class="btn pri" type="button" id="lookCopy">복사</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" type="button" id="lookMake">점검용 열쇠 만들기</button><button class="btn" type="button" id="lookOff" hidden>지금 끄기</button></div>
+  </div>
   <div class="card" id="usersCard" hidden><h2>관리자 계정</h2>
     <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 계정마다 쓸 수 있는 메뉴를 체크해 주세요. 체크하지 않은 메뉴는 그 계정에 보이지 않고 서버도 막습니다. '관리자 계정' · '모델 보관함' · 'JLC 연결 확인'은 사장님 계정만 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
     <div class="scroll"><table><thead><tr><th>아이디</th><th>이름</th><th>만든 날</th><th>쓸 수 있는 메뉴</th><th></th></tr></thead><tbody id="urows"></tbody></table></div>
@@ -1575,7 +1581,7 @@ const TREE = {
     ["설정", [["배송비, 자동 처리", "shop", ["배송비"]], ["손님 알림", "shop", ["손님 알림"]], ["출시 점검표", "shop", ["#ckCard"]]]]],
   adsai: [["고객사", [["고객사", "adsai", ["#agKpi", "#agList", "#agCu", "#agEmb"]]]], ["보고서", [["보고서", "adsai", ["#agRep"]]]], ["매체별 전체", [["네이버", "adsai", ["#agNv"]], ["구글", "adsai", ["#agGg"]], ["메타", "adsai", ["#agMt"]]]]],
   site: [["고객사", [["고객사", "site", ["#stKpi", "#stList", "#stOrg"]]]], ["신청", [["신청", "site", ["#stApp"]]]], ["정산", [["정산", "site", ["#stMon"]]]]],
-  set: [["계정", [["계정", "set", ["#pwCard", "#usersCard", "#passCard"]]]], ["알림", [["알림", "set", ["#alertCard", "#lkCard", "#mlCard"]]]], ["입금 안내", [["입금 안내", "inbox", ["입금 안내"]]]], ["백업", [["백업", "set", ["#bkCard", "#abCard"]]]], ["연결 확인", [["토스 키", "set", ["#tkCard"]], ["토스가 보낸 알림", "shop", ["#hkCard"]], ["JLC", "set", ["#jlcCard"]]]]],
+  set: [["계정", [["계정", "set", ["#pwCard", "#usersCard", "#passCard", "#lookCard"]]]], ["알림", [["알림", "set", ["#alertCard", "#lkCard", "#mlCard"]]]], ["입금 안내", [["입금 안내", "inbox", ["입금 안내"]]]], ["백업", [["백업", "set", ["#bkCard", "#abCard"]]]], ["연결 확인", [["토스 키", "set", ["#tkCard"]], ["토스가 보낸 알림", "shop", ["#hkCard"]], ["JLC", "set", ["#jlcCard"]]]]],
 };
 const rootOf = (k) => (TREE[k] ? k : k === "vault" ? "shop" : Object.keys(TREE).find((r) => TREE[r].some((g) => g[1].some((x) => x[1] === k)))); // 이 묶음이 속한 메뉴 (add · tax → 장부, quote → 3D 작업, subs → 3D 도구, vault → 쇼핑몰)
 let CUR = null, PEND = null, WROTE = ""; // 지금 보는 화면, 곧 열 화면
@@ -1790,6 +1796,17 @@ $("#uadd").addEventListener("submit", async (e) => { e.preventDefault(); const f
   $("#uMsg").textContent = "만들었습니다. 아이디와 비밀번호를 그 사람에게 직접 전해 주세요."; f.reset(); $("#uaddP").dataset.done = ""; drawUsers(j); });
 $("#urows").addEventListener("click", async (e) => { const b = e.target.closest("[data-udel]"); if (!b) return;
   if (!confirm(b.dataset.udel + " 계정을 지울까요? 그 사람은 바로 로그아웃됩니다.")) return; drawUsers(await users("DELETE", null, "?id=" + encodeURIComponent(b.dataset.udel))); });
+// 점검용 열쇠 (사장님 계정만). 열쇠는 만든 때 한 번만 보인다
+async function lookGo(method) {
+  const r = await fetch("/api/admin/look", { method: method || "GET", credentials: "same-origin" }).catch(() => null), j = r && r.ok ? await r.json().catch(() => null) : null; $("#lookCard").hidden = !ME.owner;
+  if (!j || j.kv === false) { $("#lookSt").textContent = method ? "처리하지 못했습니다. 잠시 후 다시 눌러 주세요." : "상태를 확인하지 못했습니다."; return; }
+  const d = (t) => new Date(t).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+  $("#lookSt").textContent = j.exp ? `켜져 있음, ${d(j.exp)}까지` + (j.key ? ". 아래 열쇠는 지금 한 번만 보입니다." : j.seen ? `, 마지막 사용 ${d(j.seen)}` : ", 아직 쓰지 않음") : "꺼져 있음";
+  $("#lookNew").hidden = !j.key; $("#lookKey").value = j.key || ""; $("#lookOff").hidden = !j.exp; $("#lookMake").textContent = j.exp ? "새로 만들기" : "점검용 열쇠 만들기";
+}
+$("#lookMake").addEventListener("click", () => { if ($("#lookOff").hidden || confirm("새로 만들면 지금 열쇠는 못 쓰게 됩니다. 만들까요?")) lookGo("POST"); });
+$("#lookOff").addEventListener("click", () => lookGo("DELETE"));
+$("#lookCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("#lookKey").value); $("#lookCopy").textContent = "복사됨"; } catch (e) { $("#lookKey").select(); } setTimeout(() => { $("#lookCopy").textContent = "복사"; }, 2000); });
 // ── 문의함 새 글 배지 · 휴대폰 알림 ─────────────────────────
 let LEAD1 = null; // 처음 받은 문의 목록은 한눈에 화면이 다시 묻지 않고 한 번 쓴다
 function inN(n) { if (n != null) inN.v = n; const s = (inN.v || 0) + (ME.owner && ENG && ENG.chat ? ENG.chat.open : 0), b = $("#inboxBadge"); b.textContent = s > 99 ? "99+" : String(s); b.hidden = !s; return s; } // 문의함 숫자 = 답을 기다리는 문의 + 상담창에 남은 글
@@ -4292,7 +4309,7 @@ window.QK = { // 빠른 찾기가 쓰는 손님, 장부 자료 (화면에서만 
 addEventListener("hashchange", () => goTo(location.hash.slice(1))); // 이미 열어 둔 화면에서 다른 알림 주소를 눌렀을 때 (메뉴를 누를 때의 replaceState 는 이 일을 부르지 않는다)
 const H0 = location.hash.slice(1) || (() => { try { return sessionStorage.getItem("adm-go") || ""; } catch (e) { return ""; } })(); // 로그인을 거쳐 왔으면 로그인 화면이 적어 둔 곳
 try { sessionStorage.removeItem("adm-go"); } catch (e) {} if (location.search.includes("in=1")) try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
-boot().then(() => { if (ME.owner) lazy("set", () => users().then(drawUsers).catch(() => {})); const first = $$("[data-tab]").find((b) => !b.hidden); if (can("dash")) { tab("dash"); dash(); } else if (first) first.click(); if (H0 && H0 !== "dash") goTo(H0); }); // 새로고침해도 보던 메뉴 그대로
+boot().then(() => { if (ME.owner) lazy("set", () => { users().then(drawUsers).catch(() => {}); lookGo(); }); const first = $$("[data-tab]").find((b) => !b.hidden); if (can("dash")) { tab("dash"); dash(); } else if (first) first.click(); if (H0 && H0 !== "dash") goTo(H0); }); // 새로고침해도 보던 메뉴 그대로
 })();
 
 // ── 버튼 종류 저절로 맞추기: 지우기 · 환불 같은 되돌릴 수 없는 버튼은 빨강, 닫기 · 취소는 글자만 (화면에 새로 그려지는 버튼까지) ──

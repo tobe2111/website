@@ -174,7 +174,34 @@ input{min-height:44px;padding:0 12px;border:1px solid #c9ced6;border-radius:4px;
 p{color:#a32020;font-size:14px;margin:0 0 12px}</style></head><body><form method="post" action="/admin/login"><h1><img src="/assets/img/urteam_black.webp" alt="유어팀" width="137" height="26">관리자</h1>${msg ? `<p role="alert">${msg}</p>` : ""}
 <label>아이디<input name="id" autocomplete="username" required autofocus></label><label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label>${ADM_NEXT.test(next) ? `<input type="hidden" name="next" value="${next}">` : ""}<button>로그인</button></form><script>${LOGIN_JS}</script></body></html>`,
   { status: msg ? 401 : 200, headers: HTML_HEAD });
-async function admin(req, env, url) {
+// ── 점검용 열쇠: 사장님이 만들어 준 7일짜리 '보기 전용' 출입증 (머리글 X-Check-Token) ──────────
+// 비밀번호 대신 쓴다. 아래 목록에 있는 화면 자료를 보기(GET)만 되고, 서버가 저장 기능과 바깥 열쇠(결제 · 문자 · JLC)를 아예 못 보는 env 로 돌린다.
+// 답에서는 연락처 · 주소 · 계좌 · 긴 열쇠(링크)를 가린다. 파일 · 백업 내려받기 · 광고 서버 입장(ads-go)은 목록에 없다.
+// KV admin:look 에는 열쇠 자체가 아니라 서명만 둔다. 비밀번호를 바꾸거나 '끄기'를 누르면 못 쓴다. 새 주소를 목록에 넣을 때는 보기만 하는지 꼭 확인할 것.
+const LOOK_DAYS = 7, LOOK_KEY = /^utlook_[0-9a-f]{48}$/;
+const LOOK_GET = new Set(["/api/admin/me", "/api/admin/users", "/api/admin/look", "/api/admin/data", "/api/admin/leads", "/api/admin/stats", "/api/admin/flow", "/api/admin/price", "/api/admin/p3reviews", "/api/admin/qdocs", "/api/admin/bank", "/api/admin/quote", "/api/admin/quotes", "/api/admin/qdigest", "/api/admin/subs", "/api/admin/products", "/api/admin/vault", "/api/admin/brands", "/api/admin/shop", "/api/admin/shop/partners", "/api/admin/shop/settle", "/api/admin/vendors", "/api/admin/mk", "/api/admin/models", "/api/admin/ai3d", "/api/admin/mailleads", "/api/admin/leadkakao", "/api/admin/alert", "/api/admin/backup", "/api/admin/eng", "/api/admin/tosskey", "/api/admin/jlc/balance", "/api/admin/jlcorder"]);
+const lookSig = async (env, key) => hmac(await sessKey(env), "look|" + key);
+async function lookOk(req, env) {
+  const key = req.headers.get("x-check-token") || "", kv = store(env); if (!kv || !LOOK_KEY.test(key)) return false;
+  const c = await kv.get("admin:look", "json").catch(() => null); if (!c || !c.h || !(c.exp > Date.now()) || !same(c.h, await lookSig(env, key))) return false;
+  const seen = +((await kv.get("admin:look:seen").catch(() => 0)) || 0); if (Date.now() - seen > 10 * 60e3) await kv.put("admin:look:seen", String(Date.now()), { expirationTtl: 30 * 86400 }).catch(() => {});
+  return true;
+}
+const lookKV = (kv) => kv && { get: (...a) => kv.get(...a), getWithMetadata: (...a) => kv.getWithMetadata(...a), list: (...a) => kv.list(...a), put: async () => {}, delete: async () => {} };
+const lookEnv = (env) => ({ ADMIN: lookKV(env.ADMIN), VIEWS: lookKV(env.VIEWS), ACCOUNTS: lookKV(env.ACCOUNTS), ASSETS: env.ASSETS });
+const LOOK_HIDE = /phone|tel$|mobile|addr|street|postcode|zip$|bank|holder|account(?:no|num)|acctno|paymentkey|secret|token|passw|verify|salt|taxvat/i;
+const lookText = (s) => s.replace(/([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g, "$1***@$2")
+  .replace(/(?<!\d)((?:\+?82[-. ]?)?0?1[016789])[-. ]?\d{3,4}[-. ]?(\d{2})\d{2}(?!\d)/g, "$1-****-$2**").replace(/(?<!\d)(0(?:2|[3-7]\d|50\d))[-. ]\d{3,4}[-. ]\d{4}(?!\d)/g, "$1-****-****")
+  .replace(/(?<!\d)\d{2,6}-\d{2,6}-\d{4,8}(?!\d)/g, "***-***").replace(/[A-Za-z0-9_-]{20,}/g, (x) => (/\d/.test(x) && (/[A-Z]/.test(x) && /[a-z]/.test(x) || !/[-_]/.test(x) || /^[0-9a-f-]{32,36}$/.test(x)) ? x.slice(0, 4) + "…" : x));
+const lookMask = (v, k) => (typeof v === "string" ? (v && k && LOOK_HIDE.test(k) ? v.slice(0, 2) + "***" : lookText(v)) : Array.isArray(v) ? v.map((x) => lookMask(x, k)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [lookText(a), lookMask(b, a)])) : typeof v === "number" && k && LOOK_HIDE.test(k) && v > 99999 ? 0 : v);
+async function adminLook(req, env, url) {
+  const p = url.pathname, no = () => new Response('{"error":"look"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  if (req.method !== "GET" || !(p === "/admin/" || LOOK_GET.has(p))) return no();
+  const r = await admin(new Request(url, { headers: { accept: req.headers.get("accept") || "*/*" } }), lookEnv(env), url, true); if (p === "/admin/") return r;
+  if (r.headers.get("content-disposition") || !/json/.test(r.headers.get("content-type") || "")) return no();
+  const j = await r.json().catch(() => null); return new Response(JSON.stringify(lookMask(j)), { status: r.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+}
+async function admin(req, env, url, look) {
   const kv = store(env), p = url.pathname, ip = req.headers.get("cf-connecting-ip") || "0";
   if (p === "/admin/login" && req.method === "POST") {
     const now = Date.now(), t = (tries.get(ip) || []).filter((x) => now - x < 15 * 60e3);
@@ -203,14 +230,15 @@ async function admin(req, env, url) {
     return new Response(null, { status: 303, headers: h });
   }
   if (p === "/admin/logout") return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": "ut_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0", "cache-control": "no-store" } });
-  const who = await authed(req, env), owner = who === ADMIN_ID;
+  const who = look ? ADMIN_ID : await authed(req, env), owner = who === ADMIN_ID;
+  if (!who && await lookOk(req, env)) return adminLook(req, env, url);
   if (!who) return p.startsWith("/api/") ? new Response('{"error":"login"}', { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } }) : loginPage("", p);
   const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/p3board": ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/leadmailfile": ["inbox", "p3"], "/api/admin/leadmailatt": ["inbox", "p3"], "/api/admin/leadquote": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/eng": "owner", "/api/admin/tosskey": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/eng": "owner", "/api/admin/tosskey": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/look": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -693,6 +721,12 @@ async function admin(req, env, url) {
       await kv.put("admin:users", JSON.stringify({ list }));
     }
     return J({ kv: true, owner: ADMIN_ID, all: PERMS, list: list.map((u) => ({ id: u.id, name: u.name || "", at: u.at || "", perms: permsOf(u) })) });
+  }
+  if (p === "/api/admin/look") { // 점검용 열쇠: GET 상태 · POST 만들기(열쇠는 이때 한 번만 보인다, 예전 열쇠는 못 쓴다) · DELETE 끄기 (사장님만)
+    if (!kv) return J({ kv: false });
+    let key; if (req.method === "POST") { key = "utlook_" + hex(crypto.getRandomValues(new Uint8Array(24))); await kv.put("admin:look", JSON.stringify({ h: await lookSig(env, key), exp: Date.now() + LOOK_DAYS * 86400e3 }), { expirationTtl: LOOK_DAYS * 86400 }); await kv.delete("admin:look:seen"); return J({ kv: true, key, exp: Date.now() + LOOK_DAYS * 86400e3, seen: 0 }); }
+    if (req.method === "DELETE") { await kv.delete("admin:look"); return J({ kv: true, exp: 0, seen: 0 }); }
+    const c = (await kv.get("admin:look", "json").catch(() => null)) || {}; return J({ kv: true, exp: c.exp > Date.now() ? c.exp : 0, seen: +((await kv.get("admin:look:seen")) || 0) });
   }
   if (p === "/api/admin/password" && req.method === "POST") {
     if (!kv) return new Response('{"error":"kv"}', { status: 400, headers: { "content-type": "application/json" } });
