@@ -77,6 +77,22 @@ jobs:
           apiToken: ${{ secrets.CF_NEW_API_TOKEN }}
           accountId: ${{ secrets.CF_NEW_ACCOUNT_ID }}
 
+      # 2026-12-14 이전 때 이 엔진 주소가 바뀌었는데 ur-team.com 이 옛 주소로 물어 상담창이 16일 동안 먹통이었다.
+      # 배포할 때마다 손님이 쓰는 주소로 직접 열어 본다. 다른 주소로 넘어가도(-L 없음) 고장으로 친다 — 브라우저가 막는다.
+      - name: 손님 쪽에서 열리는지 (상담창 · 광고 리포트)
+        run: |
+          look() {
+            for i in 1 2 3 4 5; do
+              if curl -sS --max-time 20 "$1" | grep -q "$2"; then echo "정상: $1"; return 0; fi
+              echo "응답 이상($i/5): $1"; sleep 12
+            done
+            echo "::error::배포는 됐지만 손님 쪽에서 안 열립니다: $1"; return 1
+          }
+          ok=0
+          look "https://ur-team.com/chat/config?site=urteam" '"enabled"' || ok=1
+          look https://ads.ur-team.com/ads/demo "</html>" || ok=1
+          exit $ok
+
       - name: 무엇이 올라갔는지 남긴다
         run: |
           echo "### 배포 완료" >> $GITHUB_STEP_SUMMARY
