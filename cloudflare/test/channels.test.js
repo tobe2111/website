@@ -299,3 +299,30 @@ test("리포트를 묶어 읽어도 하나씩 읽은 것과 같고, 고객이 �
   const { halted, ...one } = await A.getReport(e.DB, "7"); assert.deepEqual(all.get("7"), one); assert.deepEqual(halted, []);
   assert.equal((await A.getReports(e.DB, [])).size, 0);
 });
+
+test("묶은 짝 확인: 이름이 비슷하거나 홈페이지가 같으면 조용하고, 다르거나 여러 고객에게 묶이면 묻는다", async () => {
+  const { siteKey, linkDoubt } = await import("../src/linkCheck.js");
+  assert.deepEqual(["https://www.a-shop.kr/x", "https://m.a-shop.kr", "https://smartstore.naver.com/Flower/products/1", "https://smartstore.naver.com/", "https://naver.me/abc", "https://map.naver.com/p/1", "javascript:alert(1)", "", null].map(siteKey),
+    ["a-shop.kr", "a-shop.kr", "smartstore.naver.com/flower", "", "", "", "", "", ""]);
+  const d = (o) => linkDoubt({ names: ["가상꽃집", ""], acct: "딴이름", ...o });
+  assert.equal(d({ acct: "가상 꽃집 구글 광고" }), ""); assert.equal(d({ a: ["x.kr"], b: ["x.kr"] }), ""); assert.equal(d({ a: ["x.kr"], b: ["y.kr"] }), "site"); assert.equal(d({}), "name"); assert.equal(d({ ok: 1 }), "");
+  assert.equal(d({ acct: "가상꽃집", owners: 2 }), "dup"); assert.equal(d({ owners: 2, ok: 1 }), "dup", "한 곳일 때 확인한 것은 두 곳이 되면 다시 물음"); assert.equal(d({ owners: 2, ok: 2 }), "");
+
+  const e = makeEnv(), C = await import("../src/channelsPage.js"), now = new Date().toISOString(); await ensureSchema(e.DB);
+  const url = new URL("http://localhost/super/channels"), post = (o) => C.superChannelsLink({ db: e.DB, form: new URLSearchParams(o), url, user: { id: null, name: "운영" }, request: new Request(url, { method: "POST" }) });
+  const nv = (host) => JSON.stringify({ generatedAt: now, mode: "profit", totals: { cost: 1000, sales: 0 }, daily: [], tracking: { status: "ok", pages: [{ url: `https://${host}/`, status: 200 }] } });
+  const add = async (id, name, host, g) => { await D.run(e.DB, "INSERT INTO ads_clients (customer_id,name,added_at,token,google_customer_id) VALUES (?,?,'2026-12-01',?,?)", id, name, `tk${id}`, g); await D.run(e.DB, "INSERT INTO ads_reports (customer_id,json,updated_at) VALUES (?,?,?)", id, nv(host), now); };
+  const goog = async (id, name, host) => { await G.saveAccount(e.DB, id, G.normalizeAccount((k) => ({ name })[k])); await G.saveReport(e.DB, id, { generatedAt: now, mode: "profit", totals: { cost: 5, sales: 0, profit: 0 }, landing: [{ url: `https://www.${host}/a` }] }); };
+  await goog("1111111111", "내부이름<b>", "same.kr"); await goog("2222222222", "엉뚱한곳", "other.kr");
+  await add("1", "가상안경", "same.kr", "111-111-1111"); await add("2", "가상치과", "mine.kr", "222-222-2222");
+  const doubt = async () => Object.fromEntries((await C.channelRows(e.DB)).filter((r) => r.client).map((r) => [r.client, r.doubt.google]));
+  assert.deepEqual(await doubt(), { 1: "", 2: "site" });
+  const view = async () => (await C.superChannels({ db: e.DB, user: { name: "운영" }, csrf: "c", query: new URLSearchParams() })).text();
+  const h = await view(); assert.match(h, /같은 업체인지 볼 광고주 1곳/); assert.match(h, /id="doubt-google-2"/); assert.match(h, /홈페이지 주소도 다릅니다/); assert.doesNotMatch(h, /내부이름<b>|\u2014/);
+  await post({ kind: "google", id: "2222222222", client: "2", ok: "1" }); assert.deepEqual(await doubt(), { 1: "", 2: "" }); assert.doesNotMatch(await view(), /같은 업체인지 볼/);
+  await post({ kind: "google", id: "2222222222", client: "1", ok: "1" }); assert.equal(Object.keys(JSON.parse(await D.getSetting(e.DB, "ads_link_ok"))).length, 1, "묶이지 않은 짝은 확인해 주지 않음");
+  await D.run(e.DB, "UPDATE ads_clients SET google_customer_id='222-222-2222' WHERE customer_id='1'"); assert.deepEqual(await doubt(), { 1: "dup", 2: "dup" });
+  await post({ kind: "google", id: "2222222222", client: "1", unlink: "1" }); assert.equal((await D.first(e.DB, "SELECT google_customer_id AS g FROM ads_clients WHERE customer_id='2'")).g, "222-222-2222", "누른 고객의 묶음만 풂"); assert.deepEqual(await doubt(), { 1: "", 2: "" });
+  await post({ kind: "google", id: "2222222222", client: "2", unlink: "1" }); assert.deepEqual(JSON.parse(await D.getSetting(e.DB, "ads_link_ok")), {}, "풀면 확인도 지움");
+  await post({ kind: "google", id: "2222222222", client: "2" }); assert.equal((await doubt())[2], "", "묻고 묶은 것은 다시 묻지 않음");
+});

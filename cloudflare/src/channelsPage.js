@@ -17,6 +17,7 @@ import * as M from "./metaAds.js";
 import { contactList, contactPanel, restPanel } from "./contactPlan.js";
 import { publicOrigin } from "./adsPages.js";
 import { monthRows, monthBox } from "./monthBox.js";
+import { plain, linkKey, linkOks, setLinkOk, siteKeys, linkDoubt, DOUBT } from "./linkCheck.js";
 
 const NOSTORE = { "cache-control": "no-store" };
 const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
@@ -69,7 +70,7 @@ export async function channelRows(db, now = Date.now()) {
     if (!c) return null;
     const applied = await G.appliedProposalIds(db, a.customer_id, rep.generatedAt ? new Date(Date.parse(rep.generatedAt) - DAY).toISOString() : "");
     c.pending = (rep.proposals || []).filter((p) => !applied.has(p.id)).length;
-    c.ai = true;
+    c.ai = true; c.sites = siteKeys(rep.landing);
     // 신청 · 문의로 성과를 보는 업체: 매출은 없어도 건수가 잡히면 추적은 되는 것
     if (!c.tracked && (rep.insights || []).some((x) => x && x.type === "tag_silent")) c.silent = Number(rep.totals.clk) || 0;
     const lead = c.tracked ? null : leadConv(rep.conversionSetup);
@@ -91,6 +92,9 @@ export async function channelRows(db, now = Date.now()) {
   }
   // 고객마다 리포트를 차례로 읽으면 고객 수만큼 기다림이 쌓인다(12곳이면 12번). 모두 한꺼번에 읽고, 순서는 그대로 둔다.
   const reps = await A.getReports(db, clients.slice(0, 300).map((c) => c.customer_id));
+  // 한 계정을 몇 고객에게 묶어 두었는지 · 운영자가 이미 맞다고 한 짝
+  const oks = await linkOks(db), owners = new Map();
+  for (const c of clients) for (const [k, id] of [["google", G.digits(c.google_customer_id || "")], ["meta", M.digits(c.meta_account_id || "")]]) if (id) owners.set(k + id, (owners.get(k + id) || 0) + 1);
   const perClient = await Promise.all(clients.slice(0, 300).map(async (c) => {
     const gid = G.digits(c.google_customer_id || ""), mid = M.digits(c.meta_account_id || "");
     const gLinked = !!(gid && gById.has(gid)), mLinked = !!(mid && mById.has(mid));
@@ -114,7 +118,10 @@ export async function channelRows(db, now = Date.now()) {
     quiet(naver, `n${c.customer_id}`, live[String(c.customer_id)]);
     if (gCell) quiet(gCell, `g${gid}`);
     if (mCell) quiet(mCell, `m${mid}`);
+    const doubt = (kind, id, a) => (a ? linkDoubt({ names: [c.name, c.naver_name], acct: a.name || "", a: siteKeys(rep && rep.tracking && rep.tracking.pages), b: (kind === "google" && gCell && gCell.sites) || [],
+      owners: owners.get(kind + id) || 1, ok: Number(oks[linkKey(c.customer_id, kind, id)]) || 0 }) : "");
     return { name: c.name || c.naver_name || c.customer_id, naver, google, meta, client: c.customer_id,
+      doubt: { google: doubt("google", gid, gLinked && gById.get(gid)), meta: doubt("meta", mid, mLinked && mById.get(mid)) },
       linked: { google: gLinked ? gid : "", meta: mLinked ? mid : "" },
       linkedName: { google: gLinked ? gById.get(gid).name : "", meta: mLinked ? mById.get(mid).name : "" } };
   }));
@@ -170,15 +177,22 @@ export async function superChannelsLink(ctx) {
   const value = kind === "google" ? G.dashed(id) : `act_${id}`;
   const col = LINK_COL[kind];
   const owners = (await A.listClients(ctx.db)).filter((c) => (kind === "google" ? G.digits(c[col] || "") : M.digits(c[col] || "")) === id);
+  if (f.get("ok") === "1") {
+    if (!owners.some((c) => String(c.customer_id) === client)) return back("/super/channels", "이미 바뀐 묶음입니다. 다시 확인해 주세요.", true);
+    await setLinkOk(ctx.db, linkKey(client, kind, id), owners.length);
+    return back("/super/channels", "같은 업체로 확인했습니다. 다시 묻지 않습니다.");
+  }
   if (f.get("unlink") === "1") {
-    for (const c of owners) await D.run(ctx.db, `UPDATE ads_clients SET ${col}='' WHERE customer_id=?`, c.customer_id);
+    const only = client ? owners.filter((c) => String(c.customer_id) === client) : owners;      // 여러 고객에게 묶였으면 누른 고객의 것만
+    for (const c of only) { await D.run(ctx.db, `UPDATE ads_clients SET ${col}='' WHERE customer_id=?`, c.customer_id); await setLinkOk(ctx.db, linkKey(c.customer_id, kind, id), 0); }
     await D.logAudit(ctx.db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.channel.unlink", detail: `${LINK_NAME[kind]} ${value}` }).catch(() => {});
     return back("/super/channels", `${LINK_NAME[kind]} 계정 묶음을 풀었습니다. 이제 따로 한 줄로 보입니다.`);
   }
   const c = client ? await A.getClient(ctx.db, client) : null;
   if (!c) return back("/super/channels", "묶을 네이버 고객을 골라 주세요.", true);
-  for (const o of owners) if (o.customer_id !== c.customer_id) await D.run(ctx.db, `UPDATE ads_clients SET ${col}='' WHERE customer_id=?`, o.customer_id);
+  for (const o of owners) if (o.customer_id !== c.customer_id) { await D.run(ctx.db, `UPDATE ads_clients SET ${col}='' WHERE customer_id=?`, o.customer_id); await setLinkOk(ctx.db, linkKey(o.customer_id, kind, id), 0); }
   await D.run(ctx.db, `UPDATE ads_clients SET ${col}=? WHERE customer_id=?`, value, c.customer_id);
+  await setLinkOk(ctx.db, linkKey(c.customer_id, kind, id), 1);      // 여기서는 같은 업체인지 묻고 묶었으므로 다시 묻지 않음
   await D.logAudit(ctx.db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.channel.link", detail: `${LINK_NAME[kind]} ${value} → 네이버 고객 ${c.customer_id}` }).catch(() => {});
   return back("/super/channels", `${acct.name || value} 를 ${c.name || c.customer_id} 에 묶었습니다. 이제 한 줄로 보입니다.`);
 }
@@ -197,6 +211,8 @@ export function todoItems(rows) {
   if (stopped.length) out.push(`<b>광고가 멈춘 광고주 ${stopped.length}곳</b>: 일부러 끈 것인지 물어보세요. ${names(stopped, cellBy((c) => c.alert && c.alert.type === "stopped"))}`);
   if (low.length) out.push(`<b>충전금이 떨어졌거나 곧 떨어질 광고주 ${low.length}곳</b>: ${names(low, cellBy((c) => c.alert && c.alert.type === "balance"))}`);
   if ([...stopped, ...low].some((r) => r.naver && r.naver.alert)) out[out.length - 1] += ` · <a href="/super/ads">보낼 안내 문구 보기</a>`;
+  const odd = rows.filter((r) => r.doubt && (r.doubt.google || r.doubt.meta));
+  if (odd.length) out.push(`<b>묶은 계정이 같은 업체인지 볼 광고주 ${odd.length}곳</b>: 잘못 묶였으면 남의 성과가 고객에게 보입니다. ${names(odd, (r) => `/super/channels#doubt-${r.doubt.google ? "google" : "meta"}-${r.client}`)}`);
   const worse = rows.filter((r) => r.worse);
   if (worse.length) out.push(`<b>되돌릴지 볼 변경 ${worse.reduce((s, r) => s + r.worse, 0)}건</b>: 승인해 바꾼 뒤 나빠졌습니다. ${names(worse)}`);
   const pend = rows.filter((r) => r.pending);
@@ -254,8 +270,6 @@ export function homeSummary(rows) {
 }
 
 // 이름으로 같은 업체 찾기: 광고 매체 이름 · 회사 꼴 · '계정 B' 같은 꼬리를 떼고 견준다. 여럿이 맞으면 고르지 않는다(잘못 묶으면 남의 보고서가 보임)
-const plain = (v) => String(v || "").toLowerCase().normalize("NFC").replace(/\s*계정\s*[a-z0-9]*\s*$/, "")
-  .replace(/주식회사|유한회사|\(주\)|㈜|구글|네이버|메타|인스타그램|페이스북|google|naver|meta|ads|광고|공식/g, "").replace(/[^\p{L}\p{N}]/gu, "");
 export function guessClient(name, clients, kind) {
   const n = plain(name), free = clients.filter((c) => !c[LINK_COL[kind]]);
   if (n.length < 2) return null;
@@ -280,7 +294,8 @@ function linkForm(r, clients, csrf) {
   }
   const kinds = Object.keys(LINK_COL).filter((k) => r.linked && r.linked[k]);
   if (!kinds.length) return "";
-  return `<span class="ads-sub2">묶음: 네이버${kinds.map((k) => ` · ${LINK_NAME[k]}${r.linkedName && r.linkedName[k] ? ` (${esc(r.linkedName[k])})` : ""}`).join("")}${kinds.map((k) => ` <form method="post" action="/super/channels/link" class="inline-form" data-confirm="${LINK_NAME[k]} 계정 묶음을 풀까요? 따로 한 줄로 보입니다.">${hiddenCsrf(csrf)}<input type="hidden" name="kind" value="${k}" /><input type="hidden" name="id" value="${esc(r.linked[k])}" /><input type="hidden" name="unlink" value="1" /><button class="btn-linkish">${LINK_NAME[k]} 풀기</button></form>`).join("")}</span>`;
+  return `<span class="ads-sub2">묶음: 네이버${kinds.map((k) => ` · ${LINK_NAME[k]}${r.linkedName && r.linkedName[k] ? ` (${esc(r.linkedName[k])})` : ""}`).join("")}${kinds.map((k) => ` <form method="post" action="/super/channels/link" class="inline-form" data-confirm="${LINK_NAME[k]} 계정 묶음을 풀까요? 따로 한 줄로 보입니다.">${hiddenCsrf(csrf)}<input type="hidden" name="kind" value="${k}" /><input type="hidden" name="id" value="${esc(r.linked[k])}" /><input type="hidden" name="client" value="${esc(r.client)}" /><input type="hidden" name="unlink" value="1" /><button class="btn-linkish">${LINK_NAME[k]} 풀기</button></form>`).join("")}</span>${kinds.filter((k) => r.doubt && r.doubt[k]).map((k) => `<span class="ads-sub2" style="white-space:normal;max-width:26rem;line-height:1.6" id="doubt-${k}-${esc(r.client)}"><b class="ch-loss">${LINK_NAME[k]} 짝 확인: ${DOUBT[r.doubt[k]]}.</b> 이 고객의 리포트 주소에서 이 계정의 성과가 보입니다. 다른 업체면 '${LINK_NAME[k]} 풀기'를 누르세요.
+    <form method="post" action="/super/channels/link" class="inline-form">${hiddenCsrf(csrf)}<input type="hidden" name="kind" value="${k}" /><input type="hidden" name="id" value="${esc(r.linked[k])}" /><input type="hidden" name="client" value="${esc(r.client)}" /><input type="hidden" name="ok" value="1" /><button class="btn btn-ghost btn-xs">같은 업체가 맞습니다</button></form></span>`).join("")}`;
 }
 
 export async function superChannels(ctx) {
@@ -293,7 +308,7 @@ export async function superChannels(ctx) {
   const cost = sum("cost"), tCost = sum("trackedCost"), tSales = sum("trackedSales"), trackedN = rows.filter((r) => r.trackedCost > 0).length;
   const counts = todoCounts(rows);
   // 광고비도 할 일도 없는 광고주는 표 아래에 이름만. 결과가 하나도 없는 매체는 칸을 만들지 않는다
-  const quiet = rows.filter((r) => !r.cost && !r.unlinked && !r.pending && !r.worse && !r.stopped && !r.low && !r.stale), main = rows.filter((r) => !quiet.includes(r));
+  const quiet = rows.filter((r) => !r.cost && !r.unlinked && !r.pending && !r.worse && !r.stopped && !r.low && !r.stale && !(r.doubt && (r.doubt.google || r.doubt.meta))), main = rows.filter((r) => !quiet.includes(r));
   const kinds = [["naver", "네이버"], ["google", "구글"], ["meta", "메타"]].filter(([k]) => main.some((r) => r[k])), multi = kinds.length > 1;
   const missing = [["google", "구글"], ["meta", "메타"]].filter(([k]) => !rows.some((r) => r[k])).map((x) => x[1]);
   // 운영사 첫 화면 '할 일' 숫자도 방금 센 값으로 바꿔 둔다 (pages.js 가 10분 동안 재사용)
