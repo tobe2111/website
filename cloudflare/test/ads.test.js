@@ -865,6 +865,8 @@ test("월간 보고서: 다음 달에 먼저 할 일은 그 보고서 것, 없�
   const { nextTodos, lastMonthKst, settleLine } = await import("../src/adsPages.js");
   assert.equal(lastMonthKst(Date.parse("2026-12-31T15:30:00Z")), "2026-12", "한국 시각으로 1월 1일이면 12월");
   assert.equal(nextTodos([], true), "");
+  // 한 달 결산에는 하루하루 바뀌는 충전 잔액을 적지 않는다
+  assert.equal(nextTodos([{ id: "money:bizmoney", title: "비즈머니 충전, 잔액 2,000원", why: "내일쯤" }, { title: "비즈머니 충전, 잔액 9원" }], false), "");
   const plan = [{ title: "광고 <b>충전</b>하기", why: "이틀치 남음", how: "manual" }, { title: "입찰가 낮추기", effect: "한 달 약 1만원 절약", how: "auto" }];
   assert.match(nextTodos(plan, true), /&lt;b&gt;충전[\s\S]*담당자와 상의[\s\S]*한 달 약 1만원 절약 · 자동 운영이 알아서/);
   assert.doesNotMatch(nextTodos(plan, false), /자동 운영이/);

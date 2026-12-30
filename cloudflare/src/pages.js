@@ -6536,14 +6536,14 @@ export async function superOrg(ctx) {
           <input type="text" name="slug" value="${esc(a.slug)}" pattern="[a-z0-9\-]+" maxlength="40" required /></span></label>
         <button class="btn btn-ghost btn-sm">주소 바꾸기</button></form>
       ${myAliases.length ? `<p class="panel-hint">옛 주소 ${myAliases.map((x) => `<code>${esc(prettyPath("/t/" + x))}</code>`).join(" · ")} 로 들어와도 자동으로 넘어옵니다.</p>`
-        : `<p class="panel-hint">주소를 바꿔도 옛 주소로 들어온 사람은 새 주소로 자동 이동합니다, 이미 나간 링크가 죽지 않습니다.</p>`}
-      <div class="form-divider">개별 도메인</div>
+        : `<p class="panel-hint">주소를 바꿔도 옛 주소로 들어온 분은 새 주소로 저절로 넘어가요.</p>`}
+      <div class="form-divider">고객사 전용 주소</div>
       <form method="post" action="/super/association/${a.id}/domain" class="stack-form compact">${ret}
-        <label class="mini-label">이 조직만 쓰는 도메인 <small>(Cloudflare 에 Custom Domain 먼저 연결 · 한글 도메인 가능)</small>
+        <label class="mini-label">이 고객사만 쓰는 주소 <small>(한글 주소도 돼요. Cloudflare 에 먼저 연결해 주세요)</small>
           <input type="text" name="domain" value="${esc(prettyDomain(a.custom_domain || ""))}" placeholder="예: seocho-market.kr, 방배카페골목.kr" /></label>
         <button class="btn btn-ghost btn-sm">저장</button></form>
       ${a.custom_domain ? `<p class="panel-hint">연결됨 · <a href="https://${esc(a.custom_domain)}" target="_blank">${esc(prettyDomain(a.custom_domain))}</a>${
-        prettyDomain(a.custom_domain) !== a.custom_domain ? ` · 영문 변환형 <code>${esc(a.custom_domain)}</code> (Cloudflare·네이버 콘솔에는 이걸로 등록)` : ""} · www 붙은 주소도 여기로 옵니다</p>` : ""}
+        prettyDomain(a.custom_domain) !== a.custom_domain ? ` · 영문으로는 <code>${esc(a.custom_domain)}</code> (Cloudflare 와 네이버에는 이 주소로 등록)` : ""} · www 붙은 주소도 여기로 옵니다</p>` : ""}
     </section>
 
     <section class="panel"><h2 class="panel-title">유형·요금제</h2>
@@ -6563,14 +6563,13 @@ export async function superOrg(ctx) {
     ${await superBillingPanel(db, a, ret)}
 
     <section class="panel"><h2 class="panel-title">알림톡 <span class="badge ${autoNotifyOn(a) ? "badge-ok" : "badge-muted"}">자동화 ${autoNotifyOn(a) ? "켜짐" : "꺼짐"}</span> <span class="badge ${balance > 0 ? "badge-ok" : "badge-no"}">잔액 ${balance.toLocaleString()}원</span></h2>
-      ${autoNotifyOn(a) ? "" : `<p class="panel-hint"><b>이 조직은 자동 발송을 쓰지 않습니다.</b> 관리자가 서명 링크를 카톡·문자로 직접 보내 계약을 진행합니다,
-        정상 상태이며, 켜고 끄는 것은 그 조직 관리자가 자기 관리 화면에서 정합니다(운영사가 대신 켜지 않습니다).</p>`}
+      ${autoNotifyOn(a) ? "" : `<p class="panel-hint"><b>자동으로 보내지 않는 곳이에요.</b> 관리자가 서명 링크를 카톡이나 문자로 직접 보내요. 고장이 아니고, 켜는 것은 고객사 관리자가 자기 화면에서 정해요.</p>`}
       <p class="panel-hint">${balance > 0
-        ? `현재 단가로 약 <b>${Math.floor(balance / Math.max(1, ownPrice || basePrice)).toLocaleString()}건</b> 보낼 수 있습니다.`
-        : "<b>잔액이 없어 발송이 되지 않습니다.</b> 충전 신청은 정산 화면에서 승인합니다."}
-        충전 승인은 <a href="/super#s-money" data-goto="money">알림톡·정산</a> 에서 합니다.</p>
+        ? `지금 단가로 약 <b>${Math.floor(balance / Math.max(1, ownPrice || basePrice)).toLocaleString()}건</b> 보낼 수 있어요.`
+        : "<b>잔액이 없어 알림톡이 나가지 않아요.</b>"}
+        충전 신청이 들어오면 <a href="/super#s-money" data-goto="money">알림톡·정산</a>에서 승인해요.</p>
       <form method="post" action="/super/association/${a.id}/unit-price" class="stack-form compact">${ret}
-        <label class="mini-label">이 조직 전용 단가 (원/건) <small>(0 이면 기본가 ${basePrice.toLocaleString()}원)</small>
+        <label class="mini-label">이 고객사만의 한 건 값 (원) <small>(0이면 기본 ${basePrice.toLocaleString()}원)</small>
           <input type="number" name="unit_price" value="${ownPrice || 0}" min="0" max="1000" /></label>
         <button class="btn btn-ghost btn-sm">단가 저장</button></form>
     </section>
@@ -6597,16 +6596,16 @@ export async function superOrg(ctx) {
         : '<span class="demo-stamp is-none">데모 미적용</span>'}</p>
       ${`<div class="form-divider">지도 키</div>
       <form method="post" action="/super/association/${a.id}/mapkey" class="stack-form compact">${ret}
-        <label class="mini-label">이 조직만 다른 Maps 앱 쓰기 <small>(비우면 공용 키)</small>
+        <label class="mini-label">이 고객사만 다른 지도 키 쓰기 <small>(비우면 함께 쓰는 키)</small>
           <input type="text" name="map_client_id" value="${esc(a.map_client_id || "")}" placeholder="공용이면 비워 두세요" /></label>
         <button class="btn btn-ghost btn-sm">저장</button></form>`}
     </section>` : ""}
 
-    <section class="panel panel-warn"><h2 class="panel-title">되돌릴 수 없는 것</h2>
+    <section class="panel panel-warn"><h2 class="panel-title">닫기와 삭제</h2>
       <form method="post" action="/super/association/${a.id}/toggle" class="inline-form"
-        data-confirm="${a.active ? `'${esc(a.name)}' 을(를) 비활성화하면 고객이 보는 화면이 닫힙니다. 계속할까요?` : `'${esc(a.name)}' 을(를) 다시 열까요?`}">${ret}
-        <button class="btn btn-ghost btn-sm">${a.active ? "비활성화 (화면 닫기)" : "다시 활성화"}</button></form>
-      <p class="panel-hint">비활성화는 되돌릴 수 있습니다, 데이터는 그대로 두고 화면만 닫습니다.</p>
+        data-confirm="${a.active ? `'${esc(a.name)}' 을(를) 닫으면 고객이 보는 화면이 열리지 않습니다. 계속할까요?` : `'${esc(a.name)}' 을(를) 다시 열까요?`}">${ret}
+        <button class="btn btn-ghost btn-sm">${a.active ? "화면 닫기" : "다시 열기"}</button></form>
+      <p class="panel-hint">화면 닫기는 언제든 되돌릴 수 있어요. 자료는 그대로 두고 화면만 닫아요.</p>
       <details class="danger-del"><summary class="btn btn-ghost btn-sm">영구 삭제</summary>
         <form method="post" action="/super/association/${a.id}/delete"
           data-confirm="정말 '${esc(a.name)}' 을(를) 삭제할까요?&#10;&#10;점포·회원 계정·공지·게시글·서명 기록이 모두 사라지며 되돌릴 수 없습니다.">
@@ -6679,13 +6678,13 @@ export async function superConsole(ctx) {
 
   ];
   const supers = await soft("슈퍼 계정 목록", () => pre.supers, []);
-  const superPanel = `<section class="panel"><h2 class="panel-title">이 콘솔에 접근 가능한 계정 <span class="badge ${supers.length > 1 ? "badge-wait" : "badge-ok"}">${supers.length}개</span></h2>
-    <p class="panel-hint">운영사 계정만 이 화면과 조직 생성·삭제를 쓸 수 있습니다. 고객사 관리자·사장님 계정으로는 주소를 직접 입력해도 들어올 수 없습니다.
+  const superPanel = `<section class="panel"><h2 class="panel-title">이 콘솔에 들어올 수 있는 계정 <span class="badge ${supers.length > 1 ? "badge-wait" : "badge-ok"}">${supers.length}개</span></h2>
+    <p class="panel-hint">운영사 계정만 들어올 수 있어요. 고객사 관리자나 사장님 계정으로는 주소를 직접 넣어도 열리지 않아요.
       ${supers.length > 1 ? " <b>계정이 둘 이상입니다, 모르는 계정이 있으면 즉시 확인하세요.</b>" : ""}</p>
     <ul class="wire-list">${supers.map((u) => `<li class="is-on"><span class="wire-dot" aria-hidden="true"></span>
       <div><b>${esc(u.email)}</b> <span class="badge ${u.totp_enabled ? "badge-ok" : "badge-muted"}">${u.totp_enabled ? "2단계 인증 사용" : "2단계 인증 없음"}</span>
         <p>${esc(u.name || "")} · 생성 ${esc(kstDate(u.created_at))}</p></div></li>`).join("")}</ul>
-    ${supers.some((u) => !u.totp_enabled) ? `<p class="panel-hint">이 계정 하나가 뚫리면 <b>모든 고객사</b>의 데이터가 열립니다. <a href="/account">계정 설정</a>에서 2단계 인증을 켜 두시길 권합니다.</p>` : ""}</section>`;
+    ${supers.some((u) => !u.totp_enabled) ? `<p class="panel-hint">이 계정이 뚫리면 <b>모든 고객사</b>의 자료가 열려요. <a href="/account">계정 설정</a>에서 2단계 인증을 켜 두는 것이 좋아요.</p>` : ""}</section>`;
   const keyRows = await Promise.all(STORED_KEYS.map(async (k) => [...k, await storedKeyHint(db, k[0]).catch(() => "")]));
   const wiredPanel = `<details class="panel panel-fold"><summary class="panel-title">있으면 좋은 것 <span class="badge ${wired.every((w) => w[1]) ? "badge-ok" : "badge-muted"}">${wired.filter((w) => w[1]).length}/${wired.length} 켜짐</span></summary>
     <p class="panel-hint">모두 선택 사항입니다. 꺼져 있어도 사이트는 정상 동작합니다. <b>열쇠는 <a href="#s-keys" data-goto="keys">키와 연결</a> 에서 붙여넣습니다.</b>
@@ -6779,18 +6778,17 @@ export async function superConsole(ctx) {
 
   const cronPanel = `<${cronAlive ? "details" : "section"} class="panel ${cronAlive ? "panel-fold" : "panel-warn"}" id="cron-panel"><${cronAlive ? "summary" : "h2"} class="panel-title">정기 작업
       <span class="badge ${cronAlive ? "badge-ok" : "badge-no"}">${cronAlive ? "돌고 있음" : "멈춰 있음"}</span></${cronAlive ? "summary" : "h2"}>
-    <p class="panel-hint">사람이 누르지 않아도 저절로 돌아야 하는 일들입니다. ${cronAlive
-      ? "마지막으로 돈 시각이 계속 갱신되면 정상입니다."
+    <p class="panel-hint">사람이 누르지 않아도 저절로 하는 일들이에요. ${cronAlive
+      ? "마지막 시각이 계속 바뀌면 잘 돌고 있는 거예요."
       : "<b>크론이 등록되지 않으면 아무 일도 일어나지 않는데 사이트는 멀쩡해 보입니다.</b> 그래서 여기에 시각을 남깁니다."}</p>
     <table class="verify-table">${Object.entries(CRON_JOBS).map(([job, label]) => {
       const r = cronRuns[job];
       return `<tr><th>${esc(label)}</th><td>${r
-        ? `${agoText(r.at)} <small class="muted">(${esc(String(r.at).replace("T", " ").slice(0, 16))} UTC)</small>${
+        ? `${agoText(r.at)} <small class="muted">(${esc(kstStamp(r.at, { year: false }))})</small>${
             r.error ? ` <span class="badge badge-no">오류</span> <code>${esc(r.error)}</code>` : ""}`
         : '<span class="txt-warn">한 번도 안 돌았습니다</span>'}</td></tr>`;
     }).join("")}</table>
-    <p class="panel-hint">주간 작업은 월요일 새벽 3시(KST)에 백업을 만듭니다. 일일 작업은 매일 아침 9시에
-      기한이 다가온 계약의 미서명자에게 재알림을 보냅니다. 웹훅은 5분마다 밀린 전송을 재시도합니다.</p>
+    <p class="panel-hint">월요일 새벽 3시에 백업을 만들고, 매일 아침 9시에 아직 서명하지 않은 분께 다시 알려요. 못 보낸 것은 5분마다 다시 보내요.</p>
   </${cronAlive ? "details" : "section"}>`;
 
   // ----- 시크릿 이전 (D1 → 워커 Secret) -----
@@ -6815,9 +6813,7 @@ export async function superConsole(ctx) {
       blockDrop: !chain.ok, blockWhy: "서명 사슬 검증이 통과해야 사본을 지울 수 있습니다, 지금 워커 키로 기존 서명이 확인되지 않습니다." },
   ];
   const migrateDone = migrate.every((m) => m.onWorker && !m.inDb);
-  const deployLine = `<p class="panel-hint">지금 돌고 있는 배포:
-    <code>${esc((env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.id ? String(env.CF_VERSION_METADATA.id) : "").slice(0, 8) || "확인 불가")}</code>
-   , 대시보드 <b>Deployments</b> 맨 위 버전과 같으면 최신입니다. 다르면 아직 반영 전이니 잠시 뒤 새로고침하세요.</p>`;
+  const deployLine = `<p class="panel-hint">지금 사이트 버전 <code>${esc((env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.id ? String(env.CF_VERSION_METADATA.id) : "").slice(0, 8) || "확인 불가")}</code>. Cloudflare 의 <b>Deployments</b> 맨 위 번호와 같으면 최신이에요.</p>`;
   const migratePanel = migrateDone ? "" : `<section class="panel panel-warn" id="s-secret"><h2 class="panel-title">시크릿 옮기기
       <span class="badge badge-no">${migrate.filter((m) => !(m.onWorker && !m.inDb)).length}건 남음</span></h2>
     <p class="panel-hint">두 값을 데이터베이스에서 <b>워커 Secret</b> 으로 옮깁니다.
@@ -6862,29 +6858,30 @@ export async function superConsole(ctx) {
     ${deployLine}
   </section>`;
 
-  const securityPanel = `<section class="panel ${keyMode === "secret" ? "" : "panel-warn"}"><h2 class="panel-title">전자서명 보안
+  const securityPanel = `<section class="panel ${keyMode === "secret" ? "" : "panel-warn"}"><h2 class="panel-title">전자서명 지키기
       ${keyMode === "secret" ? '<span class="badge badge-ok">키 안전 보관</span>' : '<span class="badge badge-no">키가 DB에 있음</span>'}
-      ${chain.ok ? '<span class="badge badge-ok">서명 사슬 정상</span>' : '<span class="badge badge-no">사슬 끊김</span>'}</h2>
+      ${chain.ok ? '<span class="badge badge-ok">기록 이상 없음</span>' : '<span class="badge badge-no">사슬 끊김</span>'}</h2>
     ${keyMode === "secret"
-      ? '<p class="panel-hint">서명 개인키가 Cloudflare Secret 에 있습니다. DB 가 유출되어도 봉인을 위조할 수 없습니다.</p>'
+      ? '<p class="panel-hint">서명을 만드는 열쇠가 자료와 <b>따로 떨어진 곳</b>에 있어요. 자료가 새어 나가도 가짜 서명을 만들 수 없어요.</p>'
       : `<div class="flash flash-warn"><b>서명 개인키가 데이터베이스에 저장되어 있습니다.</b>
           D1 을 읽을 수 있는 사람은 과거 서명을 위조할 수 있습니다.
           <b>이 화면 맨 위 <a href="#s-secret">시크릿 옮기기</a></b> 에서 복사 버튼으로 현행 값을 그대로 옮기세요,
           거기에 값 복사·등록·사본 삭제까지 순서대로 있습니다.
           ${chain.length ? `<br /><b>지금 받아 둔 서명이 ${chain.length}건 있습니다.</b> 키를 새로 만들면 이 ${chain.length}건이 전부 검증에 실패합니다.`
             : "<br />받아 둔 서명이 아직 없어 지금은 키를 새로 만들어도 잃을 것이 없지만, 옮기는 편이 더 간단합니다."}</div>`}
-    <table class="verify-table"><tr><th>공개키 지문</th><td><code>${esc(keyFp)}</code></td></tr>
-      <tr><th>공개키 배포</th><td><a href="/.well-known/esign-public-key" target="_blank"><code>/.well-known/esign-public-key</code></a>, 제3자 독립 검증용</td></tr>
-      <tr><th>서명 사슬</th><td>${chain.ok ? `연결 정상 (${chain.length}건)` : `<b class="txt-warn">id ${esc(String(chain.brokenAt))} 지점에서 끊김, 기록이 삭제·변조되었을 수 있습니다</b>`}</td></tr>
-      <tr><th>시점 앵커</th><td>${anchor
-        ? `${esc(kstStamp(anchor.anchored_at))} · 서명 ${anchor.sig_count}건 ${anchor.external ? '<span class="badge badge-ok">외부 TSA</span>' : '<span class="badge badge-muted">자체 봉인</span>'}
+    <details class="nx-tech"><summary>자세한 기록 보기</summary>
+    <table class="verify-table"><tr><th>열쇠 확인 번호</th><td><code>${esc(keyFp)}</code></td></tr>
+      <tr><th>누구나 확인하는 주소</th><td><a href="/.well-known/esign-public-key" target="_blank"><code>/.well-known/esign-public-key</code></a>, 받은 서명이 진짜인지 밖에서도 확인할 수 있어요</td></tr>
+      <tr><th>서명 기록</th><td>${chain.ok ? `빠지거나 바뀐 것 없음 (${chain.length}건)` : `<b class="txt-warn">id ${esc(String(chain.brokenAt))} 지점에서 끊김, 기록이 삭제·변조되었을 수 있습니다</b>`}</td></tr>
+      <tr><th>마지막으로 잠근 때</th><td>${anchor
+        ? `${esc(kstStamp(anchor.anchored_at))} · 서명 ${anchor.sig_count}건 ${anchor.external ? '<span class="badge badge-ok">밖의 기관이 확인</span>' : '<span class="badge badge-muted">우리 쪽 기록</span>'}
            · <a href="/.well-known/esign-anchors" target="_blank">공개 목록</a>`
         : '아직 없음, 서명이 생기면 매일 자동으로 남습니다'}</td></tr></table>
+    <p class="panel-hint">열쇠 확인 번호를 따로 적어 두면 열쇠가 몰래 바뀌었는지 알 수 있어요. 서명은 바로 앞 서명과 이어져 있어서 중간 기록을 지우면 바로 드러나요.</p></details>
     <form method="post" action="/super/esign-settings" class="stack-form compact otp-toggle">
-      <label class="check"><input type="checkbox" name="esign_otp" value="1"${otpOn ? " checked" : ""} data-autosubmit /> 서명 시 <b>휴대폰 본인확인(인증번호)</b> 요구</label>
-      <p class="panel-hint">켜면 서명 직전 회원 휴대폰으로 6자리 인증번호를 보내고, 확인해야 서명이 완료됩니다.
-        인증번호 1건도 알림톡 크레딧에서 차감됩니다(고객사 부담). 계정 도용·대리 서명을 막는 가장 효과적인 수단입니다.</p></form>
-    <p class="panel-hint">지문을 따로 적어 두면, 키가 몰래 교체됐는지 확인할 수 있습니다. 서명 사슬은 각 서명이 직전 서명의 봉인값을 포함해 엮인 구조라 중간 기록을 지우면 끊깁니다.</p></section>`;
+      <label class="check"><input type="checkbox" name="esign_otp" value="1"${otpOn ? " checked" : ""} data-autosubmit /> 서명하기 전에 <b>휴대폰 인증번호</b> 받기</label>
+      <p class="panel-hint">켜면 휴대폰으로 받은 6자리 번호를 넣어야 서명이 끝나요. 남이 대신 서명하는 것을 막는 가장 좋은 방법이에요.
+        번호 한 건도 고객사 알림톡 충전금에서 빠져요.</p></form></section>`;
 
   // ----- 월별 정산 (마진 계산 + 공유 계정 대사) -----
   const months = await pre.months;
@@ -6901,53 +6898,52 @@ export async function superConsole(ctx) {
     return `<tr><td>${esc(r.name)}</td><td>${r.sent.toLocaleString()}건</td>
       <td>${r.revenue.toLocaleString()}원</td><td>${cb.toLocaleString()}원</td>
       <td><b>${m.toLocaleString()}원</b></td><td>${r.revenue > 0 ? Math.round((m / r.revenue) * 100) : 0}%</td></tr>`;
-  }).join("") : `<tr><td colspan="6" class="empty">이 달 발송 내역이 없습니다.</td></tr>`;
+  }).join("") : `<tr><td colspan="6" class="empty">이 달에 보낸 알림톡이 없어요.</td></tr>`;
+  const monthKo = (m) => `${m.slice(0, 4)}년 ${Number(m.slice(5, 7))}월`;
   const monthOpts = (months.length ? months.map((x) => x.m) : [selMonth]).map((m) =>
-    `<option value="${esc(m)}"${m === selMonth ? " selected" : ""}>${esc(m)}</option>`).join("");
+    `<option value="${esc(m)}"${m === selMonth ? " selected" : ""}>${esc(monthKo(m))}</option>`).join("");
   const settlementPanel = `<section class="panel" id="p-settle"><div class="panel-head">
-      <h2 class="panel-title">월별 정산 · 마진 <span class="badge ${margin > 0 ? "badge-ok" : "badge-muted"}">${margin.toLocaleString()}원${sT.rev > 0 ? ` (${marginPct}%)` : ""}</span></h2>
+      <h2 class="panel-title">달마다 남은 돈 <span class="badge ${margin > 0 ? "badge-ok" : "badge-muted"}">${margin.toLocaleString()}원${sT.rev > 0 ? ` (${marginPct}%)` : ""}</span></h2>
       <form method="get" action="/super" class="inline-form"><select name="m" data-autosubmit aria-label="볼 달">${monthOpts}</select><button class="btn btn-xs btn-ghost">이동</button></form></div>
     <div class="stat-cards">
-      <div class="stat-card left"><div class="stat-top"><span class="stat-label">발송</span></div><span class="stat-num">${sT.sent.toLocaleString()}</span><div class="stat-delta mut">건 (성공분만)</div></div>
-      <div class="stat-card left"><div class="stat-top"><span class="stat-label">매출</span></div><span class="stat-num">${sT.rev.toLocaleString()}</span><div class="stat-delta mut">원 · 고객사 차감액</div></div>
-      <div class="stat-card left"><div class="stat-top"><span class="stat-label">원가</span></div><span class="stat-num">${sT.base.toLocaleString()}</span><div class="stat-delta mut">원 · 건당 ${unitCost}원 기준</div></div>
-      <div class="stat-card left"><div class="stat-top"><span class="stat-label">마진</span></div><span class="stat-num">${margin.toLocaleString()}</span><div class="stat-delta ${margin > 0 ? "up" : "mut"}">원 (${marginPct}%)</div></div>
+      <div class="stat-card left"><div class="stat-top"><span class="stat-label">보낸 알림톡</span></div><span class="stat-num">${sT.sent.toLocaleString()}</span><div class="stat-delta mut">건 · 잘 도착한 것만</div></div>
+      <div class="stat-card left"><div class="stat-top"><span class="stat-label">받은 돈</span></div><span class="stat-num">${sT.rev.toLocaleString()}</span><div class="stat-delta mut">원 · 고객사 충전금에서 빠진 금액</div></div>
+      <div class="stat-card left"><div class="stat-top"><span class="stat-label">나간 돈</span></div><span class="stat-num">${sT.base.toLocaleString()}</span><div class="stat-delta mut">원 · 한 건에 ${unitCost}원</div></div>
+      <div class="stat-card left"><div class="stat-top"><span class="stat-label">남은 돈</span></div><span class="stat-num">${margin.toLocaleString()}</span><div class="stat-delta ${margin > 0 ? "up" : "mut"}">원${sT.rev > 0 ? ` · 마진율 ${marginPct}%` : ""}</div></div>
     </div>
-    <div class="table-scroll"><table class="admin-table"><thead><tr><th>조직</th><th>발송</th><th>매출</th><th>원가</th><th>마진</th><th>마진율</th></tr></thead><tbody>${settleRows}</tbody></table></div>
-    <div class="form-divider">원가 설정 (CPaaS 실제 계약가)</div>
+    <div class="table-scroll"><table class="admin-table"><thead><tr><th>고객사</th><th>보낸 알림톡</th><th>받은 돈</th><th>나간 돈</th><th>남은 돈</th><th>마진율</th></tr></thead><tbody>${settleRows}</tbody></table></div>
+    <div class="form-divider">알림톡 한 건을 보낼 때 우리가 내는 돈</div>
     <form method="post" action="/super/notify-cost" class="stack-form compact">
-      <label class="mini-label">알림톡 원가 (원/건)<input type="number" name="cost_alimtalk" value="${unitCost}" min="0" max="1000" step="0.1" required /></label>
-      <p class="panel-hint">알리고 청구서의 실제 건당 단가를 넣으세요. <b>소수점 입력 가능</b>(알림톡은 보통 6.5원). <b>발송 시점의 원가가 로그에 함께 저장</b>되므로,
-        나중에 원가를 바꿔도 지난 달 마진은 그대로 유지됩니다.</p>
-      <button class="btn btn-primary btn-sm">원가 저장</button></form>
-    <div class="form-divider">공유 계정 대사(對査)</div>
-    <p class="panel-hint">알리고 계정을 다른 서비스와 함께 쓰신다면, 알리고 대시보드에서 <b>이 플랫폼 템플릿 코드</b>로 필터해
-      건수를 맞춰 보세요. ${selMonth} 기준 이 플랫폼 발송은 <b>${sT.sent.toLocaleString()}건</b>입니다.
-      차이가 나면 그만큼이 다른 서비스 발송분입니다.</p>
-    <table class="verify-table"><tr><th>이 플랫폼 템플릿</th><td>${
+      <label class="mini-label">한 건에 내는 돈 (원)<input type="number" name="cost_alimtalk" value="${unitCost}" min="0" max="1000" step="0.1" required /></label>
+      <p class="panel-hint">알리고 청구서에 적힌 한 건 값을 넣으세요(보통 6.5원, 소수점도 돼요). 값을 바꿔도 <b>지난달 계산은 그대로</b>예요.</p>
+      <button class="btn btn-primary btn-sm">저장</button></form>
+    <details class="nx-tech"><summary>알리고 청구서와 건수 맞춰 보기</summary>
+    <p class="panel-hint">알리고 계정을 다른 서비스와 함께 쓸 때만 필요해요. 알리고 화면에서 아래 <b>문구 코드</b>로 걸러 보면
+      여기서 보낸 건수가 나와요. ${monthKo(selMonth)}에 여기서 보낸 것은 <b>${sT.sent.toLocaleString()}건</b>이고, 나머지는 다른 서비스가 보낸 거예요.</p>
+    <table class="verify-table"><tr><th>문구 코드</th><td>${
       (await Promise.all(Object.values(TEMPLATE_KEYS).map((k) => D.getSetting(db, k)))).filter(Boolean).map((c) => `<code>${esc(c)}</code>`).join(" · ") || "<span class=\"muted\">아직 등록되지 않음</span>"
     }</td></tr>
-    <tr><th>발송 참조 코드</th><td><code>SCM-{조직id}-{템플릿}</code>, 발송 로그에 함께 기록됩니다</td></tr></table></section>`;
+    <tr><th>기록에 붙는 이름</th><td><code>SCM-{조직id}-{템플릿}</code></td></tr></table></details></section>`;
 
   const notifySuperPanel = `<section class="panel panel-accent"><h2 class="panel-title">알림톡 판매 <span class="badge badge-brand">건당 ${unitPrice.toLocaleString()}원</span>${pendCredits.length ? ` <span class="badge badge-wait">충전 대기 ${pendCredits.length}</span>` : ""}</h2>
-    <p class="panel-hint">고객사가 선불로 충전하고 발송할 때마다 차감됩니다. <b>판매단가 − 원가 = 마진</b>이며, 발송 실패는 자동 환불되어 매출로 잡히지 않습니다.
-      ${notifyEnabled(env) ? "" : '<b class="txt-warn">아직 알리고 키가 설정되지 않아 실제 발송은 되지 않습니다.</b>'}</p>
+    <p class="panel-hint">고객사가 미리 충전하고, 한 건 보낼 때마다 거기서 빠져요. 보내지 못한 것은 저절로 돌려줘요.
+      ${notifyEnabled(env) ? "" : '<b class="txt-warn">알리고 키가 없어 아직 실제로는 나가지 않아요.</b>'}</p>
     ${notifyEnabled(env) ? "" : `<div class="flash flash-warn">
-      <b>넷이 모두 있어야 발송이 켜집니다, 하나라도 비면 한 통도 안 나갑니다.</b>
-      <p>다만 <b>서비스가 멈추지는 않습니다.</b> 고객사 관리자는 문서 화면의 [보내기 · 복사] 로
-        서명 링크를 카톡·문자로 직접 보내 계약을 끝까지 진행할 수 있습니다, 심사가 끝날 때까지 이렇게 씁니다.</p>
+      <b>아래 네 가지가 모두 있어야 알림톡이 나가요.</b>
+      <p>없어도 <b>다른 기능은 멈추지 않아요.</b> 고객사 관리자가 문서 화면의 [보내기 · 복사]로 서명 링크를 카톡이나 문자로 직접 보내면 계약을 끝까지 할 수 있어요.</p>
       <div class="envcheck">${ALIGO_VARS.map((k) => `<span class="${hasCfg(env, k) ? "is-on" : ""}"><b>${hasCfg(env, k) ? "있음" : "없음"}</b> <code>${k}</code></span>`).join("")}</div>
+      <details class="nx-tech"><summary>넣는 곳과, 넣었는데도 '없음'일 때 볼 것</summary>
       <p><b>없음</b> 은 이 워커가 그 이름을 못 받고 있다는 뜻입니다. 대시보드에 보이는데 여기가 없음이라면
         ① 이름 철자·앞뒤 공백, ② <b>Deploy</b> 를 안 누름, ③ Preview 환경에 넣음,
         ④ <b>Text 로 넣어서 배포 때 지워짐</b>(<code>wrangler.toml</code> 의 <code>[vars]</code> 가 평문 변수를 덮어씁니다, 반드시 <b>Secret</b>) 중 하나입니다.</p>
-      <p>넣는 곳: Workers &amp; Pages → <b>website</b> → Settings → Variables and Secrets → ＋ Add → Type <b>Secret</b> → Deploy</p></div>`}
+      <p>넣는 곳: Workers &amp; Pages → <b>website</b> → Settings → Variables and Secrets → ＋ Add → Type <b>Secret</b> → Deploy</p></details></div>`}
     <div class="stat-cards">
       <div class="stat-card left"><div class="stat-top"><span class="stat-label">누적 발송</span></div><span class="stat-num">${totalSent.toLocaleString()}</span><div class="stat-delta mut">건</div></div>
-      <div class="stat-card left"><div class="stat-top"><span class="stat-label">발송 매출</span></div><span class="stat-num">${totalRevenue.toLocaleString()}</span><div class="stat-delta mut">원 (차감 확정분)</div></div>
-      <div class="stat-card left"><div class="stat-top"><span class="stat-label">누적 충전</span></div><span class="stat-num">${totalCharged.toLocaleString()}</span><div class="stat-delta mut">원 (입금 기준)</div></div>
+      <div class="stat-card left"><div class="stat-top"><span class="stat-label">알림톡으로 받은 돈</span></div><span class="stat-num">${totalRevenue.toLocaleString()}</span><div class="stat-delta mut">원 · 충전금에서 빠진 금액</div></div>
+      <div class="stat-card left"><div class="stat-top"><span class="stat-label">누적 충전</span></div><span class="stat-num">${totalCharged.toLocaleString()}</span><div class="stat-delta mut">원 · 입금된 금액</div></div>
     </div>
-    <div class="form-divider">충전 신청 (입금 확인 후 승인)</div>
-    <div class="table-scroll"><table class="admin-table"><thead><tr><th>조직</th><th>금액</th><th>입금자·신청</th><th>처리</th></tr></thead><tbody>${creditRows}</tbody></table></div>
+    <div class="form-divider">충전 신청 <small class="muted">통장에 입금된 것을 보고 승인해 주세요</small></div>
+    <div class="table-scroll"><table class="admin-table"><thead><tr><th>고객사</th><th>금액</th><th>입금자 · 신청한 때</th><th>처리</th></tr></thead><tbody>${creditRows}</tbody></table></div>
     </section>
 
     <details class="panel panel-fold"><summary class="panel-title">알림톡 설정
@@ -7033,8 +7029,8 @@ export async function superConsole(ctx) {
       : `<p class="panel-hint">발송당 과금은 인원이 늘어도 마진율이 일정합니다(${unitPrice ? Math.round(((unitPrice - baseCost) / unitPrice) * 100) : 0}%).</p>`}
     </details>`;
 
-  const usagePanel = `<details class="panel panel-fold"><summary class="panel-title">저장용량 <span class="badge badge-muted">R2 총 ${fmtBytes(ps.storage)}</span></summary>
-    <p class="panel-hint">무료 한도 10GB 기준입니다. 조직별 사용량은 그 조직 화면에서 봅니다.</p></details>`;
+  const usagePanel = `<details class="panel panel-fold"><summary class="panel-title">사진·파일이 쓰는 자리 <span class="badge badge-muted">모두 ${fmtBytes(ps.storage)}</span></summary>
+    <p class="panel-hint">10GB까지 무료예요. 고객사마다 쓰는 양은 그 고객사 화면에서 봐요.</p></details>`;
   // 영업 파이프라인, 신청/발굴 건을 단계별로 굴리고, 연락 기록을 그 자리에 남깁니다.
   const noteMap = new Map();
   for (const n of appNotes) { if (!noteMap.has(n.application_id)) noteMap.set(n.application_id, []); noteMap.get(n.application_id).push(n); }
@@ -7252,19 +7248,19 @@ export async function superConsole(ctx) {
         ${cronAlive ? "" : cronPanel}
         ${migratePanel}
         ${securityPanel}
-    <section class="panel"><h2 class="panel-title">플랫폼 설정</h2>
+    <section class="panel"><h2 class="panel-title">사이트 기본 정보</h2>
       <form method="post" action="/super/platform-mode" class="stack-form compact">
         <div class="row-toggle"><label class="switch"><input type="checkbox" name="on" value="1"${platformMode ? " checked" : ""} /><span class="track"></span></label>
-          <span>루트(첫 화면)를 <b>플랫폼 소개 랜딩</b>으로 표시 <small style="color:var(--muted)">(끄면 조직이 1곳일 때 그 홈으로 바로 이동)</small></span></div>
+          <span>첫 화면에 <b>서비스 소개</b> 보여 주기 <small style="color:var(--muted)">(끄면 고객사가 한 곳일 때 그 화면으로 바로 가요)</small></span></div>
         <button class="btn btn-ghost btn-sm">저장</button></form>
-      <div class="form-divider">플랫폼/운영자 정보 (약관·개인정보처리방침·푸터에 표시)</div>
+      <div class="form-divider">약관과 화면 맨 아래에 나오는 정보</div>
       <form method="post" action="/super/platform-info" class="stack-form compact">
-        <div class="form-two"><label>플랫폼/서비스명<input type="text" name="site_name" value="${esc(siteName)}" maxlength="60" /></label>
-          <label>운영자(사업자)명<input type="text" name="operator" value="${esc(operator)}" maxlength="80" /></label></div>
+        <div class="form-two"><label>서비스 이름<input type="text" name="site_name" value="${esc(siteName)}" maxlength="60" /></label>
+          <label>사업자 이름<input type="text" name="operator" value="${esc(operator)}" maxlength="80" /></label></div>
         <div class="form-two"><label>문의 이메일<input type="email" name="contact_email" value="${esc(contactEmail)}" autocomplete="email" /></label>
           <label>문의 전화(선택)<input type="text" name="contact_phone" value="${esc(contactPhone)}" maxlength="40" autocomplete="tel" /></label></div>
         <button class="btn btn-ghost btn-sm">정보 저장</button></form>
-      <p class="panel-hint">공개 신청: <a href="/apply" target="_blank">/apply</a> · 약관: <a href="/terms" target="_blank">/terms</a> · 개인정보처리방침: <a href="/privacy" target="_blank">/privacy</a></p>    ${deployLine}
+      <p class="panel-hint">고객이 보는 화면: <a href="/apply" target="_blank">신청</a> · <a href="/terms" target="_blank">약관</a> · <a href="/privacy" target="_blank">개인정보처리방침</a></p>    ${deployLine}
   </section>
         ${superPanel}
     <p class="section-eyebrow group-div">시스템, 평소엔 열어 볼 일이 없습니다</p>
@@ -7309,7 +7305,7 @@ export async function superConsole(ctx) {
       <h3>사진 직접 서빙 (설정 완료)</h3>
       <p>R2 버킷 공개 도메인(r2.dev) → 워커 변수 <code>MEDIA_PUBLIC_BASE</code>. 트래픽 커지면 커스텀 도메인으로 값만 교체.</p>
       </div></details>
-    <details class="panel panel-fold"><summary class="panel-title">감사 로그 (플랫폼)</summary>
+    <details class="panel panel-fold"><summary class="panel-title">누가 무엇을 바꿨는지 기록</summary>
       <ul class="audit-list">${auditLog.length ? auditLog.map((a) => `<li><span class="audit-action">${esc(a.action)}</span> <span class="audit-detail">${esc(a.detail)}</span><span class="audit-meta">${esc(a.actor_name)} · ${esc(kstStamp(a.created_at, { year: false }))}</span></li>`).join("") : `<li class="empty">기록이 없습니다.</li>`}</ul></details>
       </div>
 
@@ -8280,7 +8276,7 @@ export async function superBillingPanel(db, a, ret) {
       <div class="form-two">
         <label class="mini-label">요금제<select name="plan">${planOpts}</select></label>
         <label class="mini-label">월 이용료 (원, 부가세 포함)<input type="text" inputmode="numeric" name="monthly" value="${sub ? sub.monthly_amount : ""}" placeholder="예: 55000" required /></label></div>
-      <label class="mini-label">초기 제작비 (원, 한 번) <small>, 계좌이체 등으로 따로 받으셨으면 0</small>
+      <label class="mini-label">초기 제작비 (원, 한 번) <small>(계좌이체로 따로 받았으면 0)</small>
         <input type="text" inputmode="numeric" name="setup" value="${sub ? sub.setup_amount : ""}" placeholder="예: 330000"${sub && sub.setup_paid_at ? " disabled" : ""} /></label>
       ${sub && sub.setup_paid_at ? `<input type="hidden" name="setup" value="${sub.setup_amount}" />` : ""}
       <button class="btn btn-ghost btn-sm">${sub ? "금액 저장" : "결제 안내 열기"}</button>

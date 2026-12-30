@@ -989,7 +989,8 @@ export function profitDelta(cur, prev) {
 export const lastMonthKst = (now = Date.now()) => { const d = new Date(now + 9 * 3600e3); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7); };
 // 월간 보고서의 '다음 달에 먼저 할 일' (앞의 4가지)
 export function nextTodos(list, autopilot) {
-  const rows = (Array.isArray(list) ? list : []).filter((x) => x && x.title).slice(0, 4);
+  // 충전 잔액은 하루하루 바뀌어 한 달 결산에 적으면 곧 틀린 말이 된다: 대시보드가 지금 잔액으로 알리므로 여기서는 뺀다
+  const rows = (Array.isArray(list) ? list : []).filter((x) => x && x.title && x.id !== "money:bizmoney" && !/^비즈머니 충전, 잔액/.test(String(x.title))).slice(0, 4);
   if (!rows.length) return "";
   return `<section class="ads-print-sec"><h2 class="ads-h3">다음 달에 먼저 할 일</h2><ol class="ads-print-next">${rows.map((x) => `<li><b>${esc(x.title)}</b>
     ${x.why ? `<span class="ads-sub2">${esc(x.why)}</span>` : ""}<span class="ads-sub2">${[x.effect ? esc(x.effect) : "", x.how === "auto" && autopilot ? "자동 운영이 알아서 합니다" : "담당자와 상의해 진행합니다"].filter(Boolean).join(" · ")}</span></li>`).join("")}</ol></section>`;

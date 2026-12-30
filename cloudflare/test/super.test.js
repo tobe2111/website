@@ -370,7 +370,7 @@ test("상인회 관리자 계정으로도 슈퍼 콘솔에 들어갈 수 없다"
 
 test("슈퍼 계정이 몇 개인지 콘솔에서 확인할 수 있다", async () => {
   const html = await (await req("GET", "/super", { cookie })).text();
-  assert.match(html, /이 콘솔에 접근 가능한 계정/);
+  assert.match(html, /이 콘솔에 들어올 수 있는 계정/);
   assert.match(html, /super@platform\.kr/);
   assert.match(html, /2단계 인증 없음/, "2FA 미설정이면 그렇게 표시");
 });
@@ -629,7 +629,7 @@ test("조직 한 곳의 정보가 한 화면에 모여 있다", async () => {
   await D.addCredit(S.env.DB, a.id, 5000);
   const html = await S.get(`/super/org/${a.id}`);
   assert.match(html, /한빛법무법인/);
-  for (const section of ["주소", "유형·요금제", "알림톡", "관리자 계정", "되돌릴 수 없는 것"])
+  for (const section of ["주소", "유형·요금제", "알림톡", "관리자 계정", "닫기와 삭제"])
     assert.match(html, new RegExp(section), `${section} 가 한 화면에 있어야`);
   assert.match(html, /잔액 5,000원/, "크레딧을 보려고 정산 탭으로 갈 필요가 없어야");
   assert.match(html, /관리자 계정이 없습니다/, "아무도 로그인 못 하는 상태는 말해 줘야");
@@ -831,7 +831,7 @@ test("워커 Secret 이 확인되면 지우기 버튼이 나타난다", async ()
 // 배포 버전은 체크리스트와 함께 사라지면 안 된다, "지금 보는 게 최신인가"는 계속 필요하다
 test("지금 돌고 있는 배포 버전을 볼 수 있다", async () => {
   const html = await superHtml();
-  assert.match(html, /지금 돌고 있는 배포/);
+  assert.match(html, /지금 사이트 버전/);
 });
 
 // "새 조직이 뭘 만드는 건지", "업종 문구는 상인회면 뭘 골라야 하는지",
