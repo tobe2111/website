@@ -2133,6 +2133,36 @@ test("세팅안 → 네이버에 만들기: 비즈채널 · 캠페인(꺼짐) ·
   assert.match(r1.error, /그룹 오류.*만들던 캠페인은 지웠습니다/);
   assert.ok(bad.calls.some((x) => x.m === "DELETE" && x.path === "/ncc/campaigns/cmp-new1"));
   assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id='1001' AND op='setup_create'").first()).n, 0);
+  // 지우기까지 실패: '지웠습니다'라고 하지 않고 기록을 남겨 되돌리기로 지움, 지우면 바로 다시 만들 수 있음
+  const rows = async () => (await env.DB.prepare("SELECT id, undone_at, apply_json FROM ads_actions WHERE customer_id='1001' AND op='setup_create'").all()).results;
+  const wrap = (b, hit) => ({ fetchImpl: async (u, i) => (await hit(new URL(String(u)).pathname, i)) || b.o.fetchImpl(u, i) });
+  const J = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+  const r2 = await go(wrap(mk("adgroup"), (p, i) => i.method === "DELETE" && J(500, {})));
+  assert.match(r2.error, /남아 있을 수 있습니다/); assert.doesNotMatch(r2.error, /지웠습니다/);
+  let left = await rows();
+  assert.equal(left.length, 1); assert.equal(JSON.parse(left[0].apply_json).objId, "cmp-new1");
+  assert.match((await go(mk().o)).error, /최근 7일/);
+  assert.equal((await A.undoAction(env2, env.DB, c, left[0].id, mk().o)).ok, true);
+  assert.equal((await rows()).length, 0);
+  // 캠페인 만들기 응답이 끊김: 이름으로 찾아 꺼진 것만 지움, 목록도 못 읽으면 기록을 남겨 나중에 지움
+  for (const list of ["있음", "없음", "켜짐", "못읽음"]) {
+    let nm = "", dead = list === "못읽음"; const b = mk();
+    const o = wrap(b, (p, i) => {
+      if (p !== "/ncc/campaigns") return null;
+      if (i.method === "POST") { nm = JSON.parse(i.body).name; return J(502, {}); }
+      return dead ? J(500, {}) : J(200, list === "없음" ? [] : [{ nccCampaignId: "cmp-man", name: "사람 것", userLock: true }, { nccCampaignId: "cmp-lost", name: nm, userLock: list !== "켜짐" }]);
+    });
+    const e = (await go(o)).error, dels = () => b.calls.filter((x) => x.m === "DELETE").map((x) => x.path);
+    left = await rows();
+    if (list === "못읽음") {
+      assert.match(e, /남아 있을 수 있습니다/); assert.equal(left.length, 1);
+      assert.match((await A.undoAction(env2, env.DB, c, left[0].id, o)).error, /목록을 읽지 못/);
+      dead = false;
+      assert.equal((await A.undoAction(env2, env.DB, c, left[0].id, o)).ok, true);
+    }
+    assert.equal((await rows()).length, 0, list);
+    assert.deepEqual(dels(), list === "있음" || list === "못읽음" ? ["/ncc/campaigns/cmp-lost"] : [], list);
+  }
   // 정상
   const ok = mk();
   const pv = await A.applyAction(env2, env.DB, c, { itemId: A.SETUP_ITEM, op: "setup_create", preview: true }, rep, ok.o);
