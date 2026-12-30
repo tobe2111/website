@@ -1,0 +1,136 @@
+<!-- {"title": "3D 상자 만들기 · 맞춤 케이스 STL 무료 생성기", "name": "무료 맞춤 상자 · 케이스 만들기", "description": "3D 상자 만들기 무료 도구입니다. 안쪽 가로, 세로, 높이만 넣으면 뚜껑까지 맞는 상자 STL이 나옵니다. 나사 뚜껑, 칸막이, 전선 구멍, 환기 구멍도 됩니다. 그대로 3D프린팅까지 맡길 수 있습니다.", "nav": "print3d", "image": "/assets/img/p3/tools/box-maker.webp", "app": true, "keywords": ["3D 상자 만들기", "케이스 STL", "맞춤 상자 3D프린팅", "전자기기 케이스 만들기", "칸막이 정리함"], "features": ["안쪽 치수 기준 상자와 뚜껑", "끼우는 뚜껑과 M3 나사 뚜껑", "칸막이, 전선 구멍, 환기 구멍, 뚜껑 글자", "STL · 3MF · OBJ 내려받기"]} -->
+<section class="tl-top" id="top">
+  <div class="wrap">
+    <h1 class="h1">3D 상자 만들기: 크기만 넣으면 뚜껑까지</h1>
+    <p class="lead">넣을 물건의 크기를 적으면 꼭 맞는 상자와 뚜껑이 3D 모델로 나옵니다. 케이스 STL을 바로 내려받거나, 맞춤 상자 3D프린팅까지 그대로 맡기셔도 됩니다.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="box">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.x3d,.dae,.step,.stp,.iges,.igs,.zip">
+          <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
+          <span>STL · OBJ · 3MF · STEP</span>
+        </label>
+        <form class="tl__gen" data-make>
+          <div class="tl__sets"><button type="button" data-set="x=80&y=50&z=30">기본 상자</button><button type="button" data-set="x=100&y=60&z=25&lid=screw&cable=8&vent=1">기판 케이스</button><button type="button" data-set="x=150&y=100&z=40&nx=3&ny=2&lid=none">칸 정리함</button><button type="button" data-set="x=93&y=53&z=30&wall=1.6">명함 상자</button></div>
+          <label>안쪽 가로 (mm)<input name="x" type="number" value="80" min="5" max="400" inputmode="decimal"></label>
+          <label>안쪽 세로 (mm)<input name="y" type="number" value="50" min="5" max="400" inputmode="decimal"></label>
+          <label>안쪽 높이 (mm)<input name="z" type="number" value="30" min="4" max="300" inputmode="decimal"></label>
+          <label>뚜껑<select name="lid"><option value="snap">끼우는 뚜껑</option><option value="screw">나사 뚜껑 (M3 4개)</option><option value="none">뚜껑 없음</option></select></label>
+          <label>벽 두께 (mm)<input name="wall" type="number" value="2" min="1" max="8" step="0.2" inputmode="decimal"></label>
+          <label>안쪽 모서리 둥글기 (mm)<input name="r" type="number" value="3" min="0" max="60" step="0.5" inputmode="decimal"></label>
+          <details class="tl__gen-more"><summary>칸막이, 구멍, 뚜껑 글자</summary><div>
+          <label>가로로 나눌 칸<input name="nx" type="number" value="1" min="1" max="10" inputmode="decimal"></label>
+          <label>세로로 나눌 칸<input name="ny" type="number" value="1" min="1" max="10" inputmode="decimal"></label>
+          <label>전선 구멍 지름 (mm)<input name="cable" type="number" value="0" min="0" max="60" step="0.5" inputmode="decimal"></label>
+          <label>뚜껑에 새길 글자<input name="text" maxlength="24" autocomplete="off"></label>
+          <label>뚜껑 끼움<select name="gap"><option value="0.2">보통 (필라멘트)</option><option value="0.1">꼭 맞게 (레진)</option><option value="0.35">헐겁게</option></select></label>
+          <label class="tl__gen-chk"><input name="vent" type="checkbox" value="1"> 환기 구멍 내기</label>
+          </div></details>
+        </form>
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠이나 두 손가락으로 확대</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">크기를 바꾸면 바로 다시 그립니다. 입력한 값은 서버로 보내지 않습니다.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">부품 <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">모델 정보</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>크기</dt><dd>만들면 표시됩니다</dd></div></dl>
+        <h2 class="tl__h">내려받기</h2>
+        <div class="tl__form">
+          <label>바꿀 형식<select data-to><option value="stl" selected>STL (이진, 3D프린팅 표준)</option><option value="stla">STL (문자)</option><option value="obj">OBJ</option><option value="3mf">3MF (3D프린팅용, 압축됨)</option><option value="glb">GLB (웹 · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>부품<select data-each><option value="one">한 파일에 모두 담기</option><option value="each">부품마다 따로 (ZIP 하나로 묶음)</option></select></label>
+          <label>원본 단위<select data-scale><option value="1">mm (대부분의 STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>크기 (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>가장 긴 변 (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="파일을 열면 표시"></label></div>
+          <label>압축<select data-pack><option value="none">압축 안 함</option><option value="zip">ZIP으로 압축</option></select></label>
+          <label>분할 <small>(큰 파일을 나눠 받기)</small><select data-split><option value="0">나누지 않음</option><option value="10">10 MB 씩</option><option value="25">25 MB 씩</option><option value="50">50 MB 씩</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>내려받기</button>
+          <button type="button" class="btn btn--ghost" data-png>화면을 PNG로 저장</button>
+        </div>
+        <div class="tl__next">
+          <b>이 상자, 실물로 만들어 드립니다</b>
+          <p>1개부터 만듭니다. 안에 넣을 물건 사진을 함께 보내 주시면 구멍 자리와 여유까지 맞춰 드려요.</p>
+          <a class="btn btn--blue" href="/3d-printing/#quote">무료 출력 견적 받기</a>
+          <p style="margin:10px 0 0"><a href="/3d-printing/enclosure/">전자기기 케이스 제작 안내</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
+<script defer src="/assets/js/p3-make.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">넣을 물건보다 얼마나 크게 만들까요</h2>
+    <p class="lead">물건 크기에 한쪽 0.5 mm씩, 모두 1 mm 정도 더한 값을 안쪽 크기로 넣으면 들어가고 덜 흔들립니다. 완충재를 넣는다면 그 두께도 더하세요.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">넣을 물건</th><th scope="col">더할 여유 (가로 · 세로)</th><th scope="col">알아 둘 점</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">단단한 물건 (기기, 부품)</th><td>1 mm</td><td>가장 튀어나온 곳을 재세요</td></tr>
+        <tr><th scope="row">인쇄 회로 기판</th><td>1~2 mm</td><td>나사 뚜껑은 네 모서리에 기둥이 약 7 mm 들어옵니다</td></tr>
+        <tr><th scope="row">종이, 카드</th><td>2~3 mm</td><td>손가락으로 꺼낼 자리를 남깁니다</td></tr>
+        <tr><th scope="row">완충재를 두르는 물건</th><td>완충재 두께 × 2 + 1 mm</td><td>눌리는 스펀지는 조금 덜 잡아도 됩니다</td></tr>
+      </tbody></table></div></div>
+    <h3 class="tl__h3">쓰는 방법</h3>
+    <ol class="tl__steps">
+      <li>넣을 물건의 가로, 세로, 높이를 재서 여유를 더해 넣습니다. 바깥 크기는 저절로 계산됩니다.</li>
+      <li>뚜껑을 고릅니다. 자주 열면 끼우는 뚜껑, 떨어뜨려도 열리면 안 되면 나사 뚜껑이 맞습니다.</li>
+      <li>칸막이 정리함이나 전자기기 케이스 만들기라면 아래 줄을 펼쳐 칸막이, 전선 구멍, 환기 구멍을 넣습니다.</li>
+      <li>돌려 보고 내려받거나 '이대로 출력 견적 받기'로 맡깁니다. 만든 모델이 문의에 저절로 붙습니다.</li>
+    </ol>
+  </div>
+</section>
+<section class="sec sec--soft" id="spec">
+  <div class="wrap">
+    <h2 class="h2">벽 두께와 뚜껑, 이렇게 정하면 됩니다</h2>
+<div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">상자 크기 (긴 변)</th><th scope="col">벽 두께</th><th scope="col">어울리는 소재</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">8 cm까지</th><td>1.6~2 mm</td><td>PLA, 레진</td></tr>
+        <tr><th scope="row">8~20 cm</th><td>2~2.4 mm</td><td>PETG, ABS</td></tr>
+        <tr><th scope="row">20 cm 이상</th><td>3 mm 이상</td><td>ABS, 나일론</td></tr>
+        <tr><th scope="row">차 안, 햇볕 드는 곳</th><td>2.4 mm 이상</td><td>ASA, ABS</td></tr>
+      </tbody></table></div></div>
+    <ul class="tl__notes">
+      <li>끼우는 뚜껑의 틈은 필라멘트 출력이면 한쪽 0.2 mm, 레진이면 0.1 mm가 출발점입니다. 정확히 맞추려면 <a href="/3d-tools/fit-tolerance/">끼워맞춤 공차 계산기</a>로 시험 조각을 먼저 뽑아 보세요.</li>
+      <li>나사 뚜껑은 M3 자가 태핑 나사 4개 기준입니다. 자주 여닫는 상자는 금속 인서트 너트를 넣는 편이 오래갑니다. 필요하면 문의에 적어 주세요.</li>
+      <li>환기 구멍은 앞뒤 벽에 폭 2 mm 세로 홈으로 냅니다. 받침 없이 뽑히는 모양입니다.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>상자 안쪽 크기로 만드나요, 바깥 크기로 만드나요?</summary><div class="acc__body"><p>안쪽 크기입니다. 넣을 물건이 들어가는지가 중요하기 때문입니다. 벽 두께를 더한 바깥 크기는 결과에 함께 보여 드립니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>뚜껑도 같이 나오나요?</summary><div class="acc__body"><p>네. 상자와 뚜껑이 따로 된 모델 두 개로 나옵니다. 내려받을 때 한 파일에 담거나 따로 받을 수 있고, 색도 다르게 할 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>만든 상자를 1개만 주문할 수 있나요?</summary><div class="acc__body"><p>네. 1개부터 만듭니다. 이 화면에서 견적을 누르면 만든 모델이 문의에 붙고, 저희가 두께와 조립 여유를 먼저 확인한 뒤 금액을 알려 드립니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>버튼 구멍이나 USB 자리도 낼 수 있나요?</summary><div class="acc__body"><p>이 도구는 둥근 전선 구멍과 환기 구멍까지 냅니다. 버튼, USB, 화면 창처럼 자리가 정해진 구멍은 기기 사진과 치수를 보내 주시면 저희가 모델링해 드립니다. 모델링 견적은 무료이고 확정 전 수정 횟수에 제한이 없습니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>물이 새지 않는 상자도 되나요?</summary><div class="acc__body"><p>이 모델만으로는 방수가 되지 않습니다. 고무 패킹 자리와 나사 간격을 따로 설계해야 하니 쓰실 환경을 문의에 적어 주세요.</p></div></details>
+      <details><summary><span class="l">Q6</span>아주 큰 상자도 되나요?</summary><div class="acc__body"><p>안쪽 40 cm까지 모델을 만들 수 있습니다. 30 cm가 넘으면 나눠 뽑아 잇거나 큰 장비로 만듭니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>무료인가요?</summary><div class="acc__body"><p>네. 회원가입 없이 횟수 제한 없이 무료이고, 만든 파일은 상업용으로도 쓰셔도 됩니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">함께 쓰는 무료 도구</h2>
+    <ul class="tl__links"><li><a href="/3d-printing/enclosure/">전자기기 케이스 제작</a></li><li><a href="/3d-tools/fit-tolerance/">끼워맞춤 공차 계산기</a></li><li><a href="/3d-tools/gear-maker/">기어 만들기</a></li><li><a href="/3d-tools/dxf-to-3d/">DXF 도면을 3D로</a></li><li><a href="/3d-tools/photo-measure/">사진에 치수 적어 보내기</a></li><li><a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a></li><li><a href="/3d-tools/">무료 3D 도구 모두 보기</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">이 상자를 실물로 받아 보세요</h2>
+    <p class="lead">만든 모델을 그대로 보내 주세요.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote">무료 출력 견적 받기</a></div>
+  </div>
+</section>

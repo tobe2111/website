@@ -1,0 +1,145 @@
+<!-- {"title": "기어 생성기 · 모듈과 이 개수로 기어 STL 만들기", "name": "무료 기어 만들기", "description": "기어 생성기입니다. 이 개수와 모듈, 또는 자로 잰 바깥지름만 넣으면 맞물리는 기어 STL이 바로 나옵니다. 짝 기어, 축 구멍, 두 축 사이 거리까지 계산합니다. 부러진 기어를 1개만 다시 만드는 일도 맡길 수 있습니다.", "nav": "print3d", "image": "/assets/img/p3/tools/gear-maker.webp", "app": true, "keywords": ["기어 생성기", "기어 STL", "기어 모듈 계산", "스퍼기어", "헬리컬 기어", "부러진 기어"], "features": ["인벌류트 평기어와 헬리컬 기어", "바깥지름으로 모듈 찾기", "짝 기어와 축간거리 계산", "D자 축, 키 홈, 허브"]} -->
+<section class="tl-top" id="top">
+  <div class="wrap">
+    <h1 class="h1">기어 생성기: 이 개수와 크기로 기어 만들기</h1>
+    <p class="lead">이 개수와 모듈을 넣으면 실제로 맞물리는 기어가 나옵니다. 모듈을 모르면 부러진 기어의 바깥지름을 자로 재서 넣으세요. 기어 STL을 내려받거나 1개만 만들어 달라고 맡기셔도 됩니다.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="gear">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.x3d,.dae,.step,.stp,.iges,.igs,.zip">
+          <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
+          <span>STL · OBJ · 3MF · STEP</span>
+        </label>
+        <form class="tl__gen" data-make>
+          <label>만드는 방법<select name="by"><option value="m">모듈을 알아요</option><option value="od">자로 잰 바깥지름으로</option></select></label>
+          <label>이 개수<input name="z" type="number" value="20" min="6" max="160" inputmode="decimal"></label>
+          <label data-for="by=m">모듈<input name="m" type="number" value="2" min="0.2" max="10" step="any" inputmode="decimal"></label>
+          <label data-for="by=od">바깥지름 (mm)<input name="od" type="number" value="44" min="2" max="400" step="any" inputmode="decimal"></label>
+          <label>두께 (mm)<input name="b" type="number" value="8" min="1" max="100" step="any" inputmode="decimal"></label>
+          <label>축 구멍 지름 (mm)<input name="bore" type="number" value="6" min="0" max="200" step="any" inputmode="decimal"></label>
+          <label>축 구멍 모양<select name="shaft"><option value="round">둥근 구멍</option><option value="d">D자 (한쪽이 평평한 축)</option><option value="key">키 홈</option></select></label>
+          <details class="tl__gen-more"><summary>짝 기어, 허브, 비틀린 이</summary><div>
+          <label>짝 기어 이 개수 (0 = 없음)<input name="z2" type="number" value="0" min="0" max="160" inputmode="decimal"></label>
+          <label>허브 지름 (mm)<input name="hub" type="number" value="0" min="0" max="200" step="any" inputmode="decimal"></label>
+          <label>허브 높이 (mm)<input name="hubH" type="number" value="0" min="0" max="60" step="any" inputmode="decimal"></label>
+          <label>이 비틀림 각 (도)<input name="helix" type="number" value="0" min="0" max="40" step="any" inputmode="decimal"></label>
+          <label>압력각<select name="pa"><option value="20">20도 (표준)</option><option value="14.5">14.5도 (옛 규격)</option></select></label>
+          <label>이 사이 여유<select name="back"><option value="0.1">보통 0.1 mm</option><option value="0.2">넉넉히 0.2 mm</option><option value="0">없음</option></select></label>
+          </div></details>
+        </form>
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠이나 두 손가락으로 확대</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">값을 바꾸면 바로 다시 그립니다. 입력한 값은 서버로 보내지 않습니다.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">부품 <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">모델 정보</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>크기</dt><dd>만들면 표시됩니다</dd></div></dl>
+        <h2 class="tl__h">내려받기</h2>
+        <div class="tl__form">
+          <label>바꿀 형식<select data-to><option value="stl" selected>STL (이진, 3D프린팅 표준)</option><option value="stla">STL (문자)</option><option value="obj">OBJ</option><option value="3mf">3MF (3D프린팅용, 압축됨)</option><option value="glb">GLB (웹 · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>부품<select data-each><option value="one">한 파일에 모두 담기</option><option value="each">부품마다 따로 (ZIP 하나로 묶음)</option></select></label>
+          <label>원본 단위<select data-scale><option value="1">mm (대부분의 STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>크기 (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>가장 긴 변 (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="파일을 열면 표시"></label></div>
+          <label>압축<select data-pack><option value="none">압축 안 함</option><option value="zip">ZIP으로 압축</option></select></label>
+          <label>분할 <small>(큰 파일을 나눠 받기)</small><select data-split><option value="0">나누지 않음</option><option value="10">10 MB 씩</option><option value="25">25 MB 씩</option><option value="50">50 MB 씩</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>내려받기</button>
+          <button type="button" class="btn btn--ghost" data-png>화면을 PNG로 저장</button>
+        </div>
+        <div class="tl__next">
+          <b>부러진 기어, 1개만 만들어 드립니다</b>
+          <p>남은 조각 사진과 이 개수, 바깥지름, 축 지름만 알려 주세요. 맞는 소재를 골라 견적을 드립니다.</p>
+          <a class="btn btn--blue" href="/3d-printing/#quote">무료 출력 견적 받기</a>
+          <p style="margin:10px 0 0"><a href="/3d-printing/parts/">단종 부품, 기계 부품 제작 안내</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
+<script defer src="/assets/js/p3-make.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">모듈을 모를 때 재는 방법</h2>
+    <p class="lead">모듈은 이의 크기입니다. 기어 모듈 계산은 바깥지름을 (이 개수 + 2)로 나누면 됩니다. 이가 20개이고 바깥지름이 22 mm라면 22 ÷ 22 = 모듈 1입니다.</p>
+    <ol class="tl__steps">
+      <li>이 개수를 셉니다. 부러진 이도 자리를 보고 함께 셉니다.</li>
+      <li>캘리퍼스나 자로 이 끝에서 맞은편 이 끝까지 바깥지름을 잽니다. 이가 홀수면 가장 먼 두 점을 재고 조금 크게 봅니다.</li>
+      <li>'자로 잰 바깥지름으로'를 고르고 두 값을 넣으면 가장 가까운 표준 모듈을 찾아 줍니다.</li>
+      <li>두께와 축 구멍을 재서 넣습니다. 축 한쪽이 평평하면 D자를 고릅니다.</li>
+    </ol>    <h3 class="tl__h3">표준 모듈과 크기 (이 20개 기준)</h3>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">모듈</th><th scope="col">바깥지름</th><th scope="col">자주 보이는 곳</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">0.5</th><td>11 mm</td><td>장난감, 소형 모터</td></tr>
+        <tr><th scope="row">0.8</th><td>17.6 mm</td><td>소형 가전, 무선 조종차</td></tr>
+        <tr><th scope="row">1</th><td>22 mm</td><td>사무기기, 가전</td></tr>
+        <tr><th scope="row">1.5</th><td>33 mm</td><td>주방 기기, 소형 기계</td></tr>
+        <tr><th scope="row">2</th><td>44 mm</td><td>기계 장치, 자동문</td></tr>
+        <tr><th scope="row">3</th><td>66 mm</td><td>큰 기계 장치</td></tr>
+      </tbody></table></div></div>
+  </div>
+</section>
+<section class="sec sec--soft" id="mate">
+  <div class="wrap">
+    <h2 class="h2">서로 맞물리려면 무엇이 같아야 하나요</h2>
+    <p class="lead">두 기어의 모듈과 압력각이 같아야 합니다. 축 사이 거리는 모듈 × (이 개수의 합) ÷ 2 입니다. 짝 기어 이 개수를 넣으면 거리와 회전비를 바로 보여 드립니다.</p>
+    <ul class="tl__notes">
+      <li>이가 비틀린 헬리컬 기어는 비틀림 각이 같고 방향이 반대여야 맞물립니다. 이 도구는 짝 기어를 반대 방향으로 만들어 줍니다. 여기 넣는 모듈은 정면에서 본 모듈입니다.</li>
+      <li>인치 규격(DP) 기어는 모듈 = 25.4 ÷ DP 로 바꿔 넣으세요. DP 24 는 모듈 약 1.058 입니다.</li>
+      <li>이가 17개보다 적으면 이뿌리가 파여 약해집니다. 두께를 늘리거나 나일론을 고르세요.</li>
+      <li>원래 기어가 아세탈(POM)이어도 저희는 나일론이나 레진으로 만듭니다. 아세탈은 출력하지 않습니다.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec" id="mat">
+  <div class="wrap">
+    <h2 class="h2">3D프린팅 기어, 어떤 소재가 맞나요</h2>
+<div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">쓰는 곳</th><th scope="col">소재</th><th scope="col">이유</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">계속 도는 기어</th><td>나일론</td><td>잘 닳지 않고 충격에 강함</td></tr>
+        <tr><th scope="row">모듈 0.6 아래 작은 기어</th><td>레진 (강화형)</td><td>이 끝까지 또렷함</td></tr>
+        <tr><th scope="row">가끔 도는 손잡이, 교구</th><td>PLA, PETG</td><td>부담 없이 여러 번 고치기 좋음</td></tr>
+        <tr><th scope="row">열이 나는 곳 가까이</th><td>ABS, 나일론</td><td>PLA는 60℃ 근처에서 물러짐</td></tr>
+      </tbody></table></div></div>
+    <p>금속 기어를 플라스틱으로 바꾸면 힘을 덜 견딥니다. 사람이 다칠 수 있는 안전 장치의 기어는 맡지 않습니다.</p>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>부러진 기어를 1개만 만들 수 있나요?</summary><div class="acc__body"><p>네. 1개부터 만듭니다. 이 개수, 바깥지름, 두께, 축 지름을 적어 주시고 사진을 함께 보내 주시면 모델을 확인하고 견적을 드립니다. 도면은 없어도 됩니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>기어 모듈은 어떻게 계산하나요?</summary><div class="acc__body"><p>바깥지름 ÷ (이 개수 + 2)입니다. 이 도구에서 '자로 잰 바깥지름으로'를 고르면 계산하고 가까운 표준 모듈로 맞춰 줍니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>이 기어가 실제로 맞물리나요?</summary><div class="acc__body"><p>네. 톱니 모양을 흉내 낸 그림이 아니라, 기어를 깎는 칼이 구르는 자리를 그대로 계산한 인벌류트 이 모양입니다. 같은 모듈과 압력각이면 맞물립니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>출력하면 뻑뻑한데 어떻게 하나요?</summary><div class="acc__body"><p>'이 사이 여유'를 0.2 mm로 늘리고 축 구멍을 0.2~0.3 mm 크게 해 보세요. 첫 층이 퍼져 이 끝이 닿는 일도 흔하니 바닥 쪽 이를 살짝 다듬어 주세요.</p></div></details>
+      <details><summary><span class="l">Q5</span>베벨 기어나 웜 기어도 되나요?</summary><div class="acc__body"><p>이 도구는 평기어(스퍼기어)와 헬리컬 기어를 만듭니다. 베벨, 웜, 내접 기어는 사진과 치수를 보내 주시면 저희가 모델링해 드립니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>사진만 보내도 되나요?</summary><div class="acc__body"><p>네. <a href="/3d-tools/photo-measure/">사진에 치수 적기</a>에서 바깥지름과 두께를 표시해 보내 주시면 가장 빠르게 답을 드릴 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>무료인가요?</summary><div class="acc__body"><p>네. 회원가입 없이 무료이고 횟수 제한이 없습니다. 만든 파일은 상업용으로도 쓰셔도 됩니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">함께 쓰는 무료 도구</h2>
+    <ul class="tl__links"><li><a href="/3d-printing/parts/">단종 부품 · 기계 부품 제작</a></li><li><a href="/3d-tools/photo-measure/">사진에 치수 적어 보내기</a></li><li><a href="/3d-tools/fit-tolerance/">끼워맞춤 공차 계산기</a></li><li><a href="/3d-tools/box-maker/">맞춤 상자 만들기</a></li><li><a href="/3d-tools/dxf-to-3d/">DXF 도면을 3D로</a></li><li><a href="/3d-printing/nylon/">나일론 출력</a></li><li><a href="/3d-tools/">무료 3D 도구 모두 보기</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">기어를 실물로 받아 보세요</h2>
+    <p class="lead">만든 모델이나 부러진 기어 사진을 보내 주세요.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote">무료 출력 견적 받기</a></div>
+  </div>
+</section>

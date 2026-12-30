@@ -1,0 +1,87 @@
+<!-- {"title": "사진에 치수 표시하기 · 부품 사진에 mm 적어 보내기", "name": "무료 사진 치수 적기", "description": "사진에 치수 표시하기 무료 도구입니다. 부품 사진 위에 선을 긋고 mm만 적으면 치수가 그려진 그림이 됩니다. 하나만 재도 나머지는 비율로 어림해 줍니다. 3D 파일이나 도면이 없어도 그 사진으로 제작 견적을 받습니다.", "nav": "print3d", "image": "/assets/img/p3/tools/photo-measure.webp", "app": true, "keywords": ["사진에 치수 표시", "부품 치수 재는 법", "도면 없이 부품 제작", "부러진 부품"], "features": ["사진 위에 치수선 긋기", "한 치수로 나머지 길이 어림", "동전 · 신용카드 기준으로 맞추기", "치수가 적힌 사진 저장, 문의에 바로 첨부"]} -->
+<section class="tl-top" id="top">
+  <div class="wrap">
+    <h1 class="h1">사진에 치수 표시하기: 도면 없이 부품 맡기는 방법</h1>
+    <p class="lead">부러진 부품이나 똑같이 만들고 싶은 물건을 찍어 올리고, 재고 싶은 곳에 선을 그어 mm를 적으세요. 이 사진 한 장이면 3D 파일이 없어도 만들 수 있는지와 금액을 알려 드립니다.</p>
+  </div>
+</section>
+<section class="ph" data-photo>
+  <div class="wrap">
+    <input type="file" accept="image/*" multiple hidden data-in>
+    <div class="ph__pick">
+      <button type="button" class="btn btn--blue btn--lg" data-again>사진 고르기</button>
+      <p>끌어 놓거나 붙여넣어도 됩니다. 휴대폰에서는 바로 찍을 수 있어요.</p>
+      <button type="button" class="tl__link" data-demo>예시로 먼저 해 보기</button>
+    </div>
+    <div class="ph__work" data-work hidden>
+      <div class="ph__left">
+        <div class="ph__tabs" data-tabs hidden></div>
+        <div class="ph__stage" data-stage><canvas data-cv aria-label="사진. 끌어서 치수선을 긋습니다" role="img"></canvas></div>
+        <p class="ph__cap" data-cap hidden>AI로 만든 예시 그림이며 유어팀 작업 사진이 아닙니다.</p>
+      </div>
+      <div class="ph__side">
+        <h2 class="tl__h">치수</h2>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">재고 싶은 곳의 한쪽 끝에서 다른 쪽 끝까지 끌어 주세요.</p>
+        <p class="ph__empty" data-empty>아직 그은 선이 없습니다.</p>
+        <ol class="ph__list" data-list></ol>
+        <div class="ph__ref" data-ref hidden><p>자가 없으면 옆에 두고 찍은 물건에 선을 긋고 고르세요.</p><button type="button" data-mm="26.5">500원 동전</button><button type="button" data-mm="85.6">신용카드 긴 변</button><button type="button" data-mm="297">A4 긴 변</button></div>
+        <button type="button" class="btn btn--blue ph__go" data-ask>이 사진으로 견적 받기</button>
+        <div class="ph__sub"><button type="button" data-save>사진 저장</button><button type="button" data-undo disabled>되돌리기</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/p3-photo.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">부품 치수 재는 법: 어디를 재서 보내면 되나요</h2>
+    <p class="lead">도면 없이 부품 제작을 맡길 때는 가로, 세로, 두께 세 곳이면 견적을 시작할 수 있습니다. 다른 물건에 끼우는 부품이라면 끼워지는 구멍이나 축의 지름을 꼭 넣어 주세요.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">만들 것</th><th scope="col">꼭 필요한 치수</th><th scope="col">있으면 좋은 것</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">부러진 부품</th><td>전체 가로 · 세로 · 두께</td><td>부러진 자리, 끼워지는 곳의 지름</td></tr>
+        <tr><th scope="row">손잡이, 노브</th><td>바깥지름, 높이</td><td>축 구멍 지름과 모양 (둥근지 D자인지)</td></tr>
+        <tr><th scope="row">뚜껑, 마개</th><td>막을 구멍의 안지름</td><td>나사산이 있는지, 깊이</td></tr>
+        <tr><th scope="row">기어</th><td>바깥지름, 이 개수</td><td>두께, 축 지름</td></tr>
+        <tr><th scope="row">브라켓, 고정대</th><td>나사 구멍 사이 거리</td><td>나사 굵기, 걸리는 무게</td></tr>
+      </tbody></table></div></div>
+  </div>
+</section>
+<section class="sec sec--soft" id="tip">
+  <div class="wrap">
+    <h2 class="h2">치수가 맞게 나오는 사진 찍는 법</h2>
+    <ul class="tl__notes">
+      <li>바로 위나 정면에서 찍으세요. 비스듬하면 먼 쪽이 짧게 보입니다.</li>
+      <li>1 m쯤 떨어져 2배 정도 확대해 찍으면 가까이서 찍을 때보다 덜 휩니다.</li>
+      <li>자가 없으면 신용카드(긴 변 85.6 mm)나 500원 동전(지름 26.5 mm)을 부품과 같은 높이에 놓고 찍으세요.</li>
+      <li>두께를 볼 수 있게 옆에서 찍은 사진을 하나 더 올리세요. 4장까지 됩니다.</li>
+      <li>어림한 값에는 '약'이 붙습니다. 끼워지는 곳은 꼭 직접 잰 값을 적어 주세요.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>3D 파일이나 도면이 없어도 제작이 되나요?</summary><div class="acc__body"><p>네. 사진과 치수 몇 개면 저희가 3D로 모델링합니다. 모델링한 모습을 먼저 보여 드리고 확인을 받은 뒤 만듭니다. 모델링 견적은 무료입니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>사진 속 길이를 자동으로 재 주나요?</summary><div class="acc__body"><p>하나라도 치수를 적으면 그 비율로 다른 선의 길이를 어림합니다. 같은 높이에 있고 정면에서 찍었을 때 맞고, 비스듬한 사진은 차이가 납니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>부러져서 조각만 남았는데 될까요?</summary><div class="acc__body"><p>대부분 됩니다. 조각을 맞대 놓고 찍고, 끼워지는 자리의 사진도 함께 보내 주세요. 원래 모양을 되살려 그려 드립니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>부품을 직접 보내야 하나요?</summary><div class="acc__body"><p>보통은 사진과 치수로 충분합니다. 꼭 맞물려야 하는 복잡한 부품이면 실물을 부탁드릴 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>사진이 서버에 올라가나요?</summary><div class="acc__body"><p>선을 긋고 저장하는 동안에는 올라가지 않습니다. 견적을 받겠다고 문의를 보낼 때만 전송됩니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>얼마나 걸리나요?</summary><div class="acc__body"><p>견적은 영업일 기준 1일 안에 연락드립니다. 제작은 모양을 확정하고 결제한 뒤 보통 8~15일이고, 모델링과 확인 시간은 따로입니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">함께 쓰는 무료 도구</h2>
+    <ul class="tl__links"><li><a href="/3d-printing/parts/">단종 부품 · 기계 부품 제작</a></li><li><a href="/3d-printing/modeling/">3D 모델링 맡기기</a></li><li><a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a></li><li><a href="/3d-tools/gear-maker/">기어 만들기</a></li><li><a href="/3d-tools/box-maker/">맞춤 상자 만들기</a></li><li><a href="/3d-tools/dxf-to-3d/">DXF 도면을 3D로</a></li><li><a href="/3d-tools/">무료 3D 도구 모두 보기</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">치수를 적은 사진으로 견적을 받아 보세요</h2>
+    <p class="lead">사진을 보내 주세요.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote">무료 출력 견적 받기</a></div>
+  </div>
+</section>

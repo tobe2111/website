@@ -2656,16 +2656,16 @@
   }
   // 도구 페이지 끝의 짧은 문의 칸: 적기 시작하면 지금 열어 둔 모델을 붙여 준다 (무엇이 붙었는지 보이고, '빼기'로 뺄 수 있다. 보내기 전에는 어디에도 올라가지 않는다)
   (() => { const f = d.querySelector("#inq form[data-lead]"), fi = f && f.querySelector('input[type="file"][name="attachment"]'); if (!fi || !window.DataTransfer) return;
-    let busy = false, off = false;
+    let busy = false, off = false, used = !MADE; if (MADE) for (const t of ["input", "drop", "click"]) root.addEventListener(t, (e) => { if (t !== "click" || e.target.closest?.("[data-set]")) used = true; }); // 만들기 도구가 처음에 보여 주는 예시는 붙이지 않는다
     fi.addEventListener("change", () => { off = true; }); // 손님이 직접 고른 파일이 먼저
     f.addEventListener("focusin", async (e) => {
       d.querySelector(".p3-nudge")?.classList.remove("is-on"); // 떠 있던 견적 안내 카드가 문의 칸을 가리지 않게
-      if (busy || off || e.target === fi || !parts.length || fi.files.length) return; busy = true;
+      if (busy || off || !used || e.target === fi || !parts.length || fi.files.length) return; busy = true;
       try { const on = chosen(); if (!on.length) return; const blob = await pack3mf(on), name = safe(baseName) + ".3mf"; if (off || fi.files.length || blob.size > AMAX) return;
         const dt = new DataTransfer(); dt.items.add(new File([blob], name, { type: "model/3mf" })); fi.files = dt.files;
         f.querySelector(".p3-attached")?.remove();
-        const note = d.createElement("p"), x = d.createElement("button"); note.className = "p3-attached"; note.setAttribute("role", "status"); note.textContent = `보시던 모델을 함께 보냅니다: ${name} `;
-        x.type = "button"; x.textContent = "빼기"; x.addEventListener("click", () => { fi.value = ""; off = true; note.remove(); }); note.appendChild(x); fi.closest("label").after(note);
+        const note = d.createElement("p"), x = d.createElement("button"); note.className = "p3-attached"; note.setAttribute("role", "status"); note.textContent = EN ? `Sending the model you were viewing: ${name} ` : `보시던 모델을 함께 보냅니다: ${name} `;
+        x.type = "button"; x.textContent = EN ? "Remove" : "빼기"; x.addEventListener("click", () => { fi.value = ""; off = true; note.remove(); }); note.appendChild(x); fi.closest("label").after(note);
       } catch (er) {} finally { busy = false; }
     }); })();
   d.addEventListener("click", (e) => {

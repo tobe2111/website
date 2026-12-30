@@ -50,7 +50,7 @@ async function check(u) {
     const i = setInterval(() => { const n = performance.now(), wait = /읽는 중|Reading /.test(document.querySelector("[data-msg]")?.textContent || "") || !!document.querySelector("[data-p3tool] .tl__busy:not([hidden])"); if ((n - t > ms && !wait) || n - t0 > 40000) { clearInterval(i); o.disconnect(); done(!wait); } }, 50); }), ms); if (!ok) bad("40초가 지나도 파일을 읽는 중에서 멈춰 있음"); };
   const look = async () => { const m = (await p.evaluate(() => [...document.querySelectorAll(".tl, [role=dialog], [data-msg]")].map((e) => e.innerText).join("\n"))).split("\n").find((l) => RAW.test(l)); if (m) bad(`화면에 이상한 글이 보임 "${m.slice(0, 120)}"`); };
   // 도구 안의 보이는 단추를 모두 눌러 본다 (문의 · 결제 보내기는 빼고)
-  const press = () => p.evaluate(() => { for (const e of [...document.querySelectorAll(".tl button, [role=dialog] button")]) if (e.isConnected && e.offsetParent && !e.disabled && !(e.type === "submit" && e.closest("[data-lead]")) && !e.closest("header, .p3x-ask")) e.click(); });
+  const press = () => p.evaluate(() => { for (const e of [...document.querySelectorAll(".tl button, .ph button, [role=dialog] button")]) if (e.isConnected && e.offsetParent && !e.disabled && !(e.type === "submit" && e.closest("[data-lead]")) && !e.closest("header, .p3x-ask")) e.click(); });
   const run = async () => { try {
     await p.goto(HOST + u, { waitUntil: "load", timeout: 30000 });
     const pick = p.locator("[data-p3tool] input[type=file][multiple]").first();
@@ -65,8 +65,10 @@ async function check(u) {
         for (const button of [0, 1, 2]) { const ev = (t, x) => cv.dispatchEvent(new PointerEvent(t, { pointerId: 1, clientX: x, clientY: x, bubbles: true, cancelable: true, button, buttons: 1 })); ev("pointerdown", 100); v.style.display = "none"; ev("pointermove", 100); ev("pointermove", 140); cv.dispatchEvent(new WheelEvent("wheel", { deltaY: 90, bubbles: true, cancelable: true })); v.style.display = ""; ev("pointerup", 140); } });
       await calm(200); await look();
     }
-    const imgs = p.locator("[data-p3tool] input[type=file]:not([multiple]), [data-ai3d] input[type=file]");
-    for (let i = 0; i < await imgs.count(); i++) for (const [n, buffer] of [["깨진 사진", txt("사진이 아님")], ["1픽셀 사진", PNG]]) { now = n; await imgs.nth(i).setInputFiles({ name: "p.png", mimeType: "image/png", buffer }); await calm(); await press(); await calm(200); await look(); }
+    const imgs = p.locator("[data-p3tool] input[type=file]:not([multiple]), [data-ai3d] input[type=file], [data-photo] input[type=file]");
+    for (let i = 0; i < await imgs.count(); i++) for (const [n, buffer] of [["깨진 사진", txt("사진이 아님")], ["1픽셀 사진", PNG]]) { now = n; await imgs.nth(i).setInputFiles({ name: "p.png", mimeType: "image/png", buffer }); await calm();
+      if (await p.evaluate(() => { const cv = document.querySelector("[data-photo].is-on [data-cv]"); if (!cv) return false; cv.setPointerCapture = () => {}; const b = cv.getBoundingClientRect(), ev = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: "touch", clientX: b.left + b.width * x, clientY: b.top + b.height * y, bubbles: true, cancelable: true })); // 사진 위에 선 긋기 · 끊긴 손짓
+        for (const [x, y, X, Y, end] of [[.1, .1, .9, .5, "pointerup"], [.5, .9, .5, .1, "pointerup"], [.2, .8, .7, .8, "pointercancel"], [.4, .4, .4, .4, "pointerup"]]) { ev("pointerdown", x, y); ev("pointermove", (x + X) / 2, (y + Y) / 2); ev("pointermove", X, Y); ev(end, X, Y); } return true; })) opened++; await press(); await calm(200); await look(); }
     for (const v of ["", "0", "-5", "1e30"]) { now = `숫자 칸에 '${v}'`; await p.evaluate((v) => { for (const e of document.querySelectorAll("main input[type=number], main input[inputmode=decimal], main input[inputmode=numeric], main input[type=range]")) if (!e.closest("[data-lead]")) { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); } }, v); await calm(200); await press(); await calm(200); }
     now = "마지막"; await p.waitForTimeout(2600);
   } catch (e) { bad("검사가 끝나지 못함 " + e.message.split("\n")[0]); } };
