@@ -279,11 +279,11 @@ export const deleteLandingAsset = (db, id, aid) =>
 // ----- 가맹 상담 신청 (프랜차이즈 랜딩 DB) -----
 export const LEAD_STATUSES = ["new", "contacted", "visit", "contract", "drop"];
 export const LEAD_STATUS_LABEL = { new: "신규", contacted: "연락 완료", visit: "상담·방문", contract: "계약", drop: "보류·종료" };
-export async function createLead(db, { associationId, name, phone = "", email = "", region = "", budget = "", funnel = "", message = "", agreeMarketing = 0, source = "landing", utmSource = "", utmMedium = "", utmCampaign = "", utmContent = "", referrer = "", variant = "", extra = "" }) {
+export async function createLead(db, { associationId, name, phone = "", email = "", region = "", budget = "", funnel = "", message = "", agreeMarketing = 0, source = "landing", utmSource = "", utmMedium = "", utmCampaign = "", utmContent = "", utmAdId = "", referrer = "", variant = "", extra = "" }) {
   await run(db, `INSERT INTO leads (association_id, name, phone, email, region, budget, funnel, message, agree_marketing, source,
-    utm_source, utm_medium, utm_campaign, utm_content, referrer, variant, extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    utm_source, utm_medium, utm_campaign, utm_content, utm_ad_id, referrer, variant, extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     associationId, name, phone, email, region, budget, funnel, message, agreeMarketing ? 1 : 0, source,
-    utmSource, utmMedium, utmCampaign, utmContent, referrer, variant, extra);
+    utmSource, utmMedium, utmCampaign, utmContent, utmAdId, referrer, variant, extra);
   return first(db, "SELECT * FROM leads WHERE id=?", await lastId(db));
 }
 export const getLead = (db, id, aid) => first(db, "SELECT * FROM leads WHERE id=? AND association_id=?", id, aid);
@@ -2113,6 +2113,7 @@ export async function deleteAssociationDeep(db, aid) {
   for (const t of ["documents", "posts", "polls", "event_rsvps", "notices", "events", "products",
                    "coupons", "updates", "notifications", "dues", "audit_log", "businesses", "users"])
     await run(db, `DELETE FROM ${t} WHERE association_id=?`, aid);
+  await run(db, "UPDATE meta_accounts SET lead_org=0 WHERE lead_org=?", aid);
   await run(db, "DELETE FROM associations WHERE id=?", aid);
 }
 

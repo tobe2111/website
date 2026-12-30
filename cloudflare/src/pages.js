@@ -613,6 +613,7 @@ const utmOf = (query) => ({
   medium: cap(query.get("utm_medium") || "", 60),
   campaign: cap(query.get("utm_campaign") || "", 60),
   content: cap(query.get("utm_content") || "", 100),
+  adId: /^\d{5,25}$/.test(query.get("ad_id") || "") ? query.get("ad_id") : "",
 });
 
 // 랜딩 한 장을 그린다. 기본 랜딩과 캠페인 사본, 편집 미리보기가 모두 이 함수를 지난다.

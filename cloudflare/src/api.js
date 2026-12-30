@@ -4838,6 +4838,7 @@ async function acceptLead(ctx, at, variant = "") {
     utmMedium: cap((form.get("utm_medium") || "").trim(), 60),
     utmCampaign: cap((form.get("utm_campaign") || "").trim(), 60),
     utmContent: cap((form.get("utm_content") || "").trim(), 100),
+    utmAdId: /^\d{5,25}$/.test((form.get("ad_id") || "").trim()) ? form.get("ad_id").trim() : "",
     referrer: cap((form.get("referrer") || "").trim(), 200),
   });
   // 알림함은 파기 대상(leads)이 아니다, 여기에 이름·번호를 적으면 신청 건을 지워도 그대로 남는다.

@@ -240,6 +240,7 @@ export const GLOBAL = [
   ["POST", "/super/meta/found", metaPages.superMetaFound, "SUPERADMIN"],
   ["POST", "/super/meta/account", metaPages.superMetaSave, "SUPERADMIN"],
   ["POST", "/super/meta/account/:id/delete", metaPages.superMetaDelete, "SUPERADMIN"],
+  ["POST", "/super/meta/:id/leadvalue", metaPages.superMetaLeadValue, "SUPERADMIN"],
   ["POST", "/super/meta/:id/apply", metaPages.superMetaApply, "SUPERADMIN"],
   ["POST", "/super/meta/:id/undo/:aid", metaPages.superMetaUndo, "SUPERADMIN"],
   ["GET", "/super/meta/discover", metaPages.superMetaDiscover, "SUPERADMIN"],

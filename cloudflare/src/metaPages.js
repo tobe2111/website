@@ -3,6 +3,7 @@
 // 매일 자동 실행(revate metaads/run.py sync)이 올린 리포트를 보고, '적용하면 바뀔 것'을 한 줄씩
 // [미리보기] → 메타의 지금 값과 바뀔 값 확인 → [적용]. 반영한 것은 기록에 남고 [되돌리기] 한 번으로 원래대로.
 import { restMap, quietReport } from "./adsRest.js";
+import * as C from "./metaContracts.js";
 import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList } from "./adsFound.js";
@@ -30,13 +31,15 @@ async function envOf(ctx) {
   return withStoredKeys(ctx.env, ctx.db, ctx.db);
 }
 
-function settingsForm(a, csrf) {
+function settingsForm(a, csrf, orgs = []) {
   const v = (k, d) => esc(a ? a[k] : d);
   return `<form method="post" action="${HERE}/account" class="ads-form">${hidden(csrf)}
     <label>광고 계정 번호 <input name="account_id" value="${v("account_id", "")}" ${a ? "readonly" : ""} required placeholder="act_ 뒤 숫자" /></label>
     <label>이름 <input name="name" value="${v("name", "")}" maxlength="60" /></label>
     <label>순마진 % <input name="margin" type="number" min="1" max="95" step="0.1" value="${a && Number(a.margin_confirmed) === 1 ? esc(a.margin) : ""}" placeholder="모르면 비워 두기" /><small>판매가에서 원가 · 배송 · 수수료를 빼고 남는 비율</small></label>
     <label>상담 1건 가치(원) <input name="lead_value" type="number" min="0" value="${v("lead_value", 0)}" /><small>상담 광고만. 0 이면 평균 신청 단가와 비교</small></label>
+    ${orgs.length ? `<label>신청을 받는 모집 홈페이지 <select name="lead_org"><option value="0">잇지 않음</option>${orgs.map((o) => `<option value="${Number(o.id)}"${a && Number(a.lead_org) === Number(o.id) ? " selected" : ""}>${esc(o.name)}</option>`).join("")}</select><small>고르면 광고비와 상담 DB 의 계약을 한 표에서 봅니다</small></label>
+    <label>계약 1건 매출(원) <input name="contract_value" type="number" min="0" value="${a ? Number(a.contract_value) || 0 : 0}" /><small>계약 한 건으로 들어오는 금액(원가를 빼기 전). 모르면 0</small></label>` : ""}
     <label>광고 없이도 샀을 비율 % <input name="organic" type="number" min="0" max="90" value="${v("organic", 0)}" /></label>
     <label>판단 최소 클릭 <input name="min_clicks" type="number" min="5" max="1000" value="${v("min_clicks", 30)}" /></label>
     <label>구매 인정 <select name="basis"><option value="click"${a && a.basis === "all" ? "" : " selected"}>누르고 산 구매만 (권장)</option><option value="all"${a && a.basis === "all" ? " selected" : ""}>보기만 한 구매도 포함</option></select></label>
@@ -50,7 +53,7 @@ function settingsForm(a, csrf) {
     <label>&nbsp;<button class="btn btn-primary btn-sm">${a ? "저장" : "계정 추가"}</button></label></form>`;
 }
 
-function planRows(a, report, csrf, done) {
+function planRows(a, report, csrf, done, deals = null) {
   const items = M.planItems(report);
   const demo = report.account && report.account.demo;
   if (!items.length) return `<p class="ads-small ads-muted">이번에는 바꿀 것이 없습니다.</p>`;
@@ -64,7 +67,7 @@ function planRows(a, report, csrf, done) {
     const pick = did || demo ? "" : `<input type="checkbox" name="ids" value="${esc(id)}" form="mb-${esc(a.account_id)}" aria-label="${esc(`${x.name} 고르기`)}" />`;
     return `<tr><td class="gads-pickcell">${pick}</td><td class="ads-l"><b>${x.kind === "pause" ? "끄기" : "하루 예산"}</b><span class="ads-sub2">${M.LEVELS[x.level] || "광고세트"}</span></td>
       <td class="ads-l">${esc(x.name)}<span class="ads-sub2">${esc(x.campaign || "")}</span></td><td>${esc(b)} → <b>${esc(af)}</b></td>
-      <td class="ads-l ads-small">${esc(x.why || "")}</td><td>${btn}</td></tr>`;
+      <td class="ads-l ads-small">${esc(x.why || "")}${((h) => h ? `<br /><b>${esc(h)}</b>` : "")(C.contractHold(deals, x, C.isUp(x)))}</td><td>${btn}</td></tr>`;
   }).join("");
   const left = items.filter((x) => !done.has(`${report.generatedAt || ""}|${M.pid(x)}`)).length;
   // 한꺼번에: 고른 줄(또는 남은 것 전부)을 한 화면에서 미리보고 한 번에 적용. 줄마다 안전장치는 그대로 걸린다.
@@ -172,7 +175,7 @@ export function ideasBlock(a, v) {
       <a class="btn btn-ghost btn-xs" href="${HERE}/${esc(a.account_id)}/campaigns?${esc(new URLSearchParams({ headline: x.headline, message: x.body }).toString())}#new-ad">꺼진 광고로 만들기</a></li>`).join("")}</ol>`;
 }
 // 메타 광고 관리자에 그대로 따라 넣는 설정표. 계획의 예산은 부가세를 더한 값이라, 메타 칸에 넣을 금액은 뺀 값으로 적는다
-export const URL_PARAMS = "utm_source={{site_source_name}}&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_content={{ad.name}}";
+export const URL_PARAMS = "utm_source={{site_source_name}}&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&ad_id={{ad.id}}";
 export function setupRows(a, s) {
   const lead = s.kind === "lead", best = list(s.best)[0], ideas = list(s.ideas && s.ideas.ideas).length;
   const day = s.budget && Number(s.budget.perDay) > 0 ? Math.round(Number(s.budget.perDay) / (Number(a.vat) ? 1.1 : 1) / 1000) * 1000 : 0;
@@ -218,7 +221,7 @@ export function startBlock(a, s) {
 }
 const SEG_NOTE = "평균 비용이 비싸다고 그 자리나 나이를 빼는 것은 권하지 않습니다. 메타는 다음 1건이 싸게 나올 곳에 돈을 쓰기 때문에, 평균만 보고 빼면 전체 비용이 오히려 오를 수 있습니다.";
 
-export function reportBlock(a, report, csrf, done = new Set(), actions = [], sentRec = null) {
+export function reportBlock(a, report, csrf, done = new Set(), actions = [], sentRec = null, deals = null) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 바로 보려면 위 <b>지금 분석</b>을 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
   const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
@@ -239,16 +242,56 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = [], sen
     ${prof ? "" : `<p class="honest-line">구매가 잡히지 않아 클릭 효율로만 판단했습니다. <a href="/super/track?meta=${esc(a.account_id)}">구매 추적 점검표</a>에서 픽셀을 확인해 주세요.</p>`}
     ${prof && !known ? `<p class="honest-line">마진율을 아직 넣지 않아 <b>마진율이 15%든 60%든 결론이 같은 제안만</b> 보여 줍니다.${held ? ` 미뤄 둔 판단이 ${held}건 있습니다.` : ""} 아래 '계정 설정'에 마진율을 넣으면 다음 분석부터 모두 나옵니다.</p>` : ""}
     ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
+    ${dealsBlock(a, report, deals, csrf)}
     ${insightsBlock(report.insights)}
     ${diagnosisBlock(report)}
     ${ideasBlock(a, report.ideas)}
     <h3 class="ads-h3">적용하면 바뀔 것 <span class="badge badge-muted">${M.planItems(report).length}건</span></h3>
-    ${planRows(a, report, csrf, done)}
+    ${planRows(a, report, csrf, done, deals)}
     ${effectsBlock(a, report, actions, csrf)}
     ${skip.length ? `<details class="ads-diag"><summary>이번에 건너뛴 것 ${skip.length}건</summary><ul class="ads-small">${skip.map((x) => `<li>${esc(x.name)}: ${esc(x.skip)}</li>`).join("")}</ul></details>` : ""}
     ${tired ? `<details class="ads-diag"><summary>지친 소재 (새 소재로 바꿀 때)</summary><ul class="ads-small">${tired}</ul></details>` : ""}
     ${sets ? `<details class="ads-diag"><summary>광고세트 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">광고세트</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${sets}</tbody></table></div></details>` : ""}
     <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
+}
+
+// 계약까지 본 성적: 메타의 광고비와 상담 DB 의 계약을 소재마다 나란히
+export function dealsBlock(a, report, st, csrf) {
+  if (!st) return "";
+  const t = st.total, per = (cost, n) => (n ? M.won(cost / n) : "-"), done = (x) => x.n - x.fresh;
+  const head = `<h3 class="ads-h3" id="deal-${esc(a.account_id)}">계약까지 본 성적 <span class="badge badge-muted">${esc(st.site)}</span></h3>`;
+  if (!t.n) return `${head}<p class="ads-small">아직 광고로 들어온 신청이 상담 DB 에 없습니다. 광고의 'URL 매개변수' 칸에 아래 값을 붙였는지 확인해 주세요.</p>
+    <p class="ads-small" style="overflow-wrap:anywhere"><code>${esc(URL_PARAMS)}</code> <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(URL_PARAMS)}">복사</button></p>`;
+  const mark = (x) => x.contract ? "" : !x.n ? `<span class="ads-muted">신청 없음</span>` : done(x) >= C.MIN_DONE ? `<span class="badge badge-no">계약 없음, 점검</span>` : `<span class="ads-muted">더 보기</span>`;
+  const rows = st.ads.slice(0, 20).map((x) => `<tr><td class="ads-l">${esc(x.name)}<span class="ads-sub2">${esc(x.campaign)}</span></td>
+    <td data-l="광고비">${M.won(x.cost)}</td><td data-l="신청">${x.n28}건</td><td data-l="계약">${x.contract28}건</td><td data-l="계약 1건 비용">${per(x.cost, x.contract28)}</td>
+    <td data-l="90일 계약">${x.contract} / ${x.n}건 ${mark(x)}</td></tr>`).join("");
+  const o = st.other, late = st.ripe.fresh * 2 > st.ripe.n;
+  const value = Number(a.lead_value) || 0, off = st.leadValue && Math.abs(st.leadValue - value) > st.leadValue * 0.2;
+  const tip = late ? `<p class="honest-line">들어온 지 2주가 넘은 신청 ${st.ripe.n}건 중 ${st.ripe.fresh}건이 아직 '신규'입니다. 상담 DB 에서 상태를 바꿔 주셔야 계약 숫자가 맞습니다.</p>`
+    : !st.value ? `<p class="ads-small">아래 계정 설정에 <b>계약 1건 매출</b>을 넣으면, 상담 1건이 얼마의 가치인지 실제 계약률로 셈해 드립니다.</p>`
+    : !st.enough ? `<p class="ads-small ads-muted">상담 1건 가치는 ${C.RIPE_DAYS}일 넘은 신청 ${C.VALUE_LEADS}건, 계약 ${C.VALUE_CONTRACTS}건이 모이면 셈해 드립니다 (지금 ${st.ripe.n}건, 계약 ${st.ripe.contract}건).</p>`
+    : off ? `<form method="post" action="${HERE}/${esc(a.account_id)}/leadvalue" class="ads-row">${hidden(csrf)}<p class="ads-small">실제 계약률로 셈한 <b>상담 1건 가치는 ${M.won(st.leadValue)}</b>입니다 (신청 ${st.ripe.n}건 중 계약 ${st.ripe.contract}건 × ${M.won(st.value)}). 지금 설정은 ${value ? M.won(value) : "비어 있음"}.</p>
+        <button class="btn btn-primary btn-sm">이 값으로 판단하기</button></form>` : "";
+  return `${head}<div class="kpi-grid">
+      <div class="kpi"><span class="kpi-k">상담 광고비</span><b class="kpi-v">${M.won(t.cost)}</b></div>
+      <div class="kpi"><span class="kpi-k">신청 (상담 DB)</span><b class="kpi-v">${t.n28}건</b></div>
+      <div class="kpi"><span class="kpi-k">계약</span><b class="kpi-v">${t.contract28}건</b></div>
+      <div class="kpi"><span class="kpi-k">계약 1건 비용</span><b class="kpi-v">${per(t.cost, t.contract28)}</b></div>
+    </div>${tip}
+    ${rows ? `<details class="ads-diag"><summary>소재마다 보기</summary><div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">소재</th><th>광고비</th><th>신청</th><th>계약</th><th>계약 1건 비용</th><th>90일 계약</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${o.n ? `<p class="ads-small ads-muted">지금 나가지 않거나 어느 소재인지 알 수 없는 신청이 90일 동안 ${o.n}건(계약 ${o.contract}건) 더 있습니다.</p>` : ""}</details>` : ""}
+    <p class="ads-small ads-muted">광고비 · 신청 · 계약은 리포트와 같은 기간에 들어온 것입니다. 계약은 늦게 나오므로 더 늘 수 있고, 계약이 몇 건뿐이면 1건 비용은 참고만 하세요. 상담 광고비는 신청을 받는 광고(같은 캠페인 포함)만 더한 것입니다.</p>`;
+}
+export async function superMetaLeadValue(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const at = `${HERE}#m-${a.account_id}`;
+  const st = await C.contractStats(ctx.db, a, await M.getReport(ctx.db, a.account_id));
+  if (!st || !st.leadValue) return back(at, "아직 셈할 만큼 신청과 계약이 모이지 않았습니다.", true);
+  await D.run(ctx.db, "UPDATE meta_accounts SET lead_value=?, updated_at=datetime('now') WHERE account_id=?", st.leadValue, a.account_id);
+  await audit(ctx, "meta.account", `상담 1건 가치를 계약률로 바꿈 act_${a.account_id}`);
+  return back(at, `상담 1건 가치를 ${M.won(st.leadValue)}으로 바꿨습니다. 다음 아침 분석부터 이 값으로 판단합니다.`);
 }
 
 // 자동 관리 준비 상태: 무엇이 갖춰졌고 무엇이 남았는지. 켜 두었는데 막힌 것이 있으면 펼쳐서 보임
@@ -281,7 +324,7 @@ export async function superMetaRun(ctx) {
 export async function superMeta(ctx) {
   const { db, user, csrf, query } = ctx;
   const env = await envOf(ctx);
-  const accounts = await M.listAccounts(db);
+  const [accounts, orgs] = await Promise.all([M.listAccounts(db), C.leadOrgs(db)]);
   const missing = M.missingKeys(env);
   const blocks = [];
   let anyReport = false;
@@ -292,18 +335,19 @@ export async function superMeta(ctx) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
+    const deals = await C.contractStats(db, a, report);
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
       ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
       ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}
       ${autoBlock(a, auto)}
-      ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`])}
+      ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`], deals)}
       ${historyRows(a, actions, csrf)}
       ${shareLine(share, a, origin, csrf, "meta")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/month/${esc(m)}" target="_blank" rel="noopener">${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월</a>`).join(" ")
         : `<span class="ads-muted">다음 아침 분석 때 지난달 것을 만듭니다 (지난달에 광고를 한 계정만).</span>`}</p>
       <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/campaigns">캠페인 목록 · 꺼진 캠페인 만들기</a></p>
-      <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
+      <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf, orgs)}
         <form method="post" action="${HERE}/account/${esc(a.account_id)}/delete" class="inline-form" data-confirm="이 메타 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">${hidden(csrf)}<button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
     </section>`);
   }
@@ -335,7 +379,7 @@ export async function superMeta(ctx) {
   const addPanel = `<details class="panel panel-fold"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
     <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)를 넣으면(마진율은 모르면 비워 두기), 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
     ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a> 번호를 찾아 옮겨 적지 않고 골라서 추가합니다.</p>`}
-    ${settingsForm(null, csrf)}</details>`;
+    ${settingsForm(null, csrf, orgs)}</details>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">메타 광고</h1>
       <p class="dash-sub">페이스북 · 인스타그램 광고를 AI 가 매일 분석해 올린 제안을 확인하고, 승인한 것만 메타에 반영합니다</p></div></div>
@@ -351,7 +395,7 @@ export async function superMeta(ctx) {
 }
 
 export async function superMetaSave(ctx) {
-  const prev = ctx.params && ctx.params.id ? await M.getAccount(ctx.db, ctx.params.id) : null;
+  const prev = await M.getAccount(ctx.db, (ctx.params && ctx.params.id) || ctx.form.get("account_id") || "");      // 화면에 없던 칸은 지난 값을 그대로 둠
   const r = M.normalizeAccount((k) => ctx.form.get(k), prev || {});
   if (r.error) return back(HERE, r.error, true);
   await M.saveAccount(ctx.db, r.value);

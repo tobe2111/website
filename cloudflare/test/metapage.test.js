@@ -779,3 +779,63 @@ test("운영사 아침 메일: 자동 운영이 바꾼 것 · 거절된 광고�
   assert.equal(m.subject, "[메타 광고] 확인할 일 2건"); assert.match(m.html, /자동 운영이 쉬었습니다/);
   assert.equal(JSON.parse(await D.getSetting(db, M.META_WATCH_KEY)).problems.length, 0, "콘솔 맨 위 고장 표시와는 따로");
 });
+
+test("광고비와 계약 잇기: 광고 번호로 소재마다 세고, 상담 1건 가치를 셈하고, 계약으로 자동 운영을 한 번 더 거름", async () => {
+  const C = await import("../src/metaContracts.js");
+  const db = env.DB, ID = "8881111", keys = { META_ACCESS_TOKEN: "EAAB" + "x".repeat(60), IGNORE_HOLIDAY_TODAY: "1" };
+  const org = await D.createAssociation(db, { slug: "moip", name: "모집가게", kind: "franchise" }), shop = await D.createAssociation(db, { slug: "sangin", name: "상인회", kind: "merchant" });
+  const kst = (d) => new Date(Date.now() + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
+  const lead = async (n, over, status = "contacted", days = 20, aid = org.id) => {
+    for (let i = 0; i < n; i++) {
+      const l = await D.createLead(db, { associationId: aid, name: "가", utmSource: "ig", utmMedium: "paid_social", ...over });
+      await D.run(db, "UPDATE leads SET status=?, created_at=datetime('now', ?) WHERE id=?", status, `-${days} days`, l.id);
+    }
+  };
+  const ad = (id, name, set, cost) => ({ id, name, level: "ad", campaign: "모집", campaignId: "500", adgroupId: set, cost });
+  const rep = { ...REPORT(), period: { since: kst(28), until: kst(1), days: 28 }, totals: { cost: 900000 }, plan: [],
+    ads: [ad("10001", "같은이름", "601", 300000), ad("10002", "같은이름", "602", 300000), ad("10003", "하나뿐", "603", 300000), { ...ad("10004", "쇼핑", "701", 990000), campaign: "판매", campaignId: "700" }] };
+  await lead(27, { utmAdId: "10001", utmCampaign: "모집", utmContent: "예전이름" });
+  await lead(2, { utmAdId: "10002" }, "contract"); await lead(1, { utmAdId: "10002" }, "contract", 60);
+  await lead(1, { utmCampaign: "모집", utmContent: "하나뿐" }, "contract"); await lead(3, { utmCampaign: "모집", utmContent: "같은이름" });
+  await lead(5, { utmMedium: "cpc", utmSource: "naver" }); await lead(4, { utmAdId: "10001" }, "contract", 20, shop.id); await lead(1, { utmAdId: "10001" }, "contract", 120);
+  const form = { account_id: ID, name: "잇기가게", margin: "50", managed: "1", vat: "1", auto_level: "2", contract_value: "1000000" };
+  await post("/super/meta/account", { ...form, lead_org: String(org.id) });
+  let a = await M.getAccount(db, ID);
+  assert.deepEqual([a.lead_org, a.contract_value], [org.id, 1000000]);
+  const st = await C.contractStats(db, a, rep), by = Object.fromEntries(st.ads.map((x) => [x.id, [x.n, x.contract, x.contract28]]));
+  assert.deepEqual(by, { 10001: [27, 0, 0], 10002: [3, 3, 2], 10003: [1, 1, 1] }, "번호가 먼저, 이름은 하나뿐일 때만");
+  assert.equal(st.other.n, 3, "이름이 겹치면 어느 소재인지 말하지 않음"); assert.deepEqual([st.total.n, st.total.cost], [34, 900000], "판매 광고비는 섞지 않음");
+  assert.equal(st.leadValue, 117600, "34건 중 4건 × 100만 원, 100원 단위");
+  assert.equal(await C.contractStats(db, { ...a, lead_org: shop.id }, rep), null, "모집 홈페이지만");
+  assert.equal(await C.contractStats(db, a, { ...rep, account: { demo: true } }), null);
+  // 거르기: 계약 나온 것은 못 끄고, 신청만 오는 것은 못 늘림. 계약으로 남은 돈이 광고비보다 적으면 끌 수 있음
+  const off = (level, id) => ({ kind: "pause", level, id });
+  assert.match(C.contractHold(st, off("ad", "10002"), false), /사람이 확인/); assert.match(C.contractHold(st, off("adset", "602"), false), /사람이 확인/);
+  assert.equal(C.contractHold(st, off("ad", "10001"), false), ""); assert.match(C.contractHold(st, { kind: "budget", level: "adset", id: "601" }, true), /계약이 없어/);
+  assert.equal(C.contractHold(st, { kind: "budget", level: "campaign", id: "500" }, true), "");
+  assert.equal(C.contractHold({ ...st, perContract: 1000 }, off("ad", "10002"), false), "");
+  const writes = [], budgets = { 601: 10000, 602: 20000, 603: 20000 };
+  const fetchImpl = async (u, init = {}) => {
+    const id = new URL(String(u)).pathname.split("/").pop();
+    if (init.method === "GET") return Response.json({ id, status: "ACTIVE", effective_status: "ACTIVE", daily_budget: String(budgets[id]) });
+    writes.push(id); return Response.json({ success: true });
+  };
+  await D.run(db, "UPDATE meta_accounts SET auto_on_at='2026-01-01T00:00:00.000Z' WHERE account_id=?", ID); a = await M.getAccount(db, ID);
+  const bud = (id, b, c) => ({ kind: "budget", level: "adset", id, name: `세트${id}`, why: "", before: { daily_budget: b }, after: { daily_budget: c }, skip: null });
+  const full = { ...rep, generatedAt: new Date().toISOString(), plan: [bud("601", 10000, 12000), bud("602", 20000, 16000), bud("604", 20000, 16000)] };
+  budgets[604] = 20000;
+  const r = await M.autoApply(keys, db, a, full, { fetchImpl });
+  assert.deepEqual(writes, ["604"]); assert.deepEqual(r.held.map((h) => h.name).sort(), ["세트601", "세트602"]);
+  // 화면
+  await M.saveReport(db, ID, full);
+  let h = await (await f("/super/meta", { headers: { cookie: jar } })).text(); h = h.slice(h.indexOf(`id="m-${ID}"`));
+  assert.match(h, /계약까지 본 성적/); assert.match(h, /117,600원/); assert.match(h, /90일 안에 계약이 나온 광고라/); assert.match(h, /계약 없음, 점검/);
+  assert.doesNotMatch(h.slice(0, h.indexOf("</section>")), /undefined|NaN|—/);
+  await post(`/super/meta/${ID}/leadvalue`, {});
+  assert.equal((await M.getAccount(db, ID)).lead_value, 117600);
+  h = await (await f("/super/meta", { headers: { cookie: jar } })).text(); assert.doesNotMatch(h, /이 값으로 판단하기/);
+  await post("/super/meta/account", { ...form, lead_value: "117600" });
+  assert.equal((await M.getAccount(db, ID)).lead_org, org.id, "칸이 없는 화면에서 저장해도 연결이 풀리지 않음");
+  await D.deleteAssociationDeep(db, org.id);
+  assert.equal((await M.getAccount(db, ID)).lead_org, 0);
+});
