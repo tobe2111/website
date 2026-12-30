@@ -19,6 +19,7 @@ import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
 import * as gadsMonth from "./gadsMonth.js";
 import { superMonthSent } from "./monthBox.js";
+import { mediaHome, mediaShareMonth, superShare } from "./mediaShare.js";
 import * as metaPages from "./metaPages.js";
 import * as metaAssetPages from "./metaAssetPages.js";
 import * as channelsPage from "./channelsPage.js";
@@ -149,6 +150,8 @@ export const GLOBAL = [
   ["GET", "/ads/tool", adsPages.adsTool],
   ["GET", "/ads/demo", adsPages.adsDemo],
   ["GET", "/ads/guide/tracking", adsPages.adsTrackingGuide],
+  ["GET", "/ads/v/:token", mediaHome],
+  ["GET", "/ads/v/:token/m/:ym", mediaShareMonth],
   ["GET", "/ads/r/:token", adsPages.adsDashboard],
   ["GET", "/ads/r/:token/m/:ym", adsPages.adsMonthly],
   ["GET", "/ads/r/:token/m/:ym/:ch", adsPages.adsMonthlyMedia],
@@ -223,6 +226,7 @@ export const GLOBAL = [
   // 구글 광고: AI 제안을 운영사가 미리보기 → 적용 (googleAds.js)
   ["GET", "/super/channels", channelsPage.superChannels, "SUPERADMIN"],
   ["POST", "/super/channels/month-sent", superMonthSent, "SUPERADMIN"],
+  ["POST", "/super/channels/share", superShare, "SUPERADMIN"],
   ["POST", "/super/channels/link", channelsPage.superChannelsLink, "SUPERADMIN"],
   ["POST", "/super/channels/answer", contactPlan.superContactAnswer, "SUPERADMIN"],
   ["POST", "/super/channels/rest", contactPlan.superRest, "SUPERADMIN"],

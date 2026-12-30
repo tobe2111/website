@@ -46,7 +46,7 @@ export function safeJson(v) {
 
 // 이 서비스는 유어팀 자신의 것이다. 상인회 · 프랜차이즈 고객사의 도메인(테넌트)과,
 // 결제대행사 심사를 받은 홈페이지 제작 서비스 도메인(광고 · 마케팅 소개 금지)에서는 열지 않는다.
-function offSite(ctx) {
+export function offSite(ctx) {
   if (ctx.assoc) return true;
   return !!serviceHostPath(ctx.url && ctx.url.hostname, ctx.env && ctx.env.SERVICE_HOST, "/");
 }
@@ -322,8 +322,8 @@ export async function adsTool(ctx) {
 // ======================= 고객사 대시보드 (/ads/r/:token) =======================
 // 로그인 없이 링크만으로 연다, 링크가 곧 열쇠다. 그래서 검색엔진에 안 걸리게, 캐시에 안 남게,
 // 다른 사이트로 넘어갈 때 주소(열쇠)가 따라가지 않게 한다.
-const PRIVATE_HEADERS = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" };
-const PRIVATE_HEAD = `<meta name="referrer" content="no-referrer" />`;
+export const PRIVATE_HEADERS = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" };
+export const PRIVATE_HEAD = `<meta name="referrer" content="no-referrer" />`;
 
 export async function adsDashboard(ctx) {
   if (offSite(ctx)) return notFoundResponse(ctx);
