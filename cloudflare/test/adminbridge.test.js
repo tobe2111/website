@@ -134,3 +134,18 @@ test("고객사 추가: 매체 여러 개를 한 번에 넣고 한 줄로 묶는
     assert.deepEqual(p.google.map((a) => a.id), ["3334445555"]);
   } finally { done(); }
 });
+
+test("콘솔에서 넣은 고객은 10분을 기다리지 않고 바로 목록에 나온다, 이미 있는 번호면 어떤 이름인지 알려 준다", async () => {
+  const { env, call, done } = await setup();
+  try {
+    const names = async () => (await (await call(tok())).json()).ads.rows.map((r) => r.name);
+    assert.deepEqual(await names(), []);
+    await D.run(env.DB, "INSERT INTO ads_clients (customer_id, name, token, added_at) VALUES ('5550001','shopid77','tok_bbbbbbbbbbbbbbbb','2026-12-30T00:00:00Z')");
+    assert.deepEqual(await names(), ["shopid77"]);
+    const r = await call(tok(), { op: "add", name: "라마바상점", naver: { id: "5550001" } });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, /'shopid77' 이름으로 있어요.*'라마바상점'/);
+    await D.run(env.DB, "UPDATE ads_clients SET name='라마바상점' WHERE customer_id='5550001'");
+    assert.deepEqual(await names(), ["라마바상점"]);
+  } finally { done(); }
+});

@@ -28,7 +28,9 @@ export const safeTo = (to) => { const p = String(to || "").split(/[?#]/)[0]; ret
 async function adsPart(db, fresh, now) {
   let c = null;
   try { c = JSON.parse((await D.getSetting(db, KEY)) || "null"); } catch {}
-  if (!fresh && c && now - Number(c.at) < FRESH && Array.isArray(c.rows)) return c;
+  // 고객이 늘거나 이름이 바뀌면 바로 새로 만듦. 예전엔 10분 동안 옛 목록이라, 콘솔에서 방금 넣은 고객이 '이미 있다'면서 목록에는 없었음 (12-31)
+  const sig = JSON.stringify(await D.first(db, "SELECT COUNT(*) AS n, MAX(added_at) AS t, SUM(LENGTH(name)) AS l FROM ads_clients").catch(() => null));
+  if (!fresh && c && now - Number(c.at) < FRESH && c.sig === sig && Array.isArray(c.rows)) return c;
   const C = await import("./channelsPage.js"), rows = await C.channelRows(db, now), counts = C.todoCounts(rows), home = C.homeSummary(rows);
   // 고객사 한 줄 = 그 고객이 쓰는 매체 모두. 아직 첫 분석 전이라 숫자가 없는 곳도 목록에 보인다 (추가했는데 안 보이면 두 번 추가하게 된다)
   const [clients, gA, mA, grp] = await Promise.all([A.listClients(db), G.listAccounts(db), M.listAccounts(db), groups(db)]);
@@ -48,7 +50,7 @@ async function adsPart(db, fresh, now) {
   const HREF = { naver: (id) => `/super/ads#c-${id}`, google: (id) => `/super/gads#g-${id}`, meta: (id) => `/super/meta#m-${id}` };
   const med = (x, k) => { const c = x.cell[k], id = x.ids[k]; if (!id && !c) return null; const [tone, why] = c ? cellState(c) : ["", x.off ? "분석이 꺼져 있어요" : "첫 분석을 기다려요"];
     return { id: id || "", cost: c ? Math.round(c.cost) : 0, tone, why, link: id ? HREF[k](id) : c.link }; };
-  const out = { at: now, n: list.length, cost: home.cost, profit: home.profit, profitN: home.profitN, look: home.look, stop: counts[0], worse: counts[1], pend: counts[2], loss: counts[3],
+  const out = { at: now, sig, n: list.length, cost: home.cost, profit: home.profit, profitN: home.profitN, look: home.look, stop: counts[0], worse: counts[1], pend: counts[2], loss: counts[3],
     rows: list.map((x) => { const m = Object.fromEntries(MEDIA.map(([k]) => [k, med(x, k)])), q = new URLSearchParams(Object.entries({ naver: x.ids.naver, gads: x.ids.google, meta: x.ids.meta }).filter(([, v]) => v)), id = x.ids.naver ? `n${x.ids.naver}` : x.ids.google ? `g${x.ids.google}` : `m${x.ids.meta}`;
       return { key: id, name: x.name, media: mediaOf(m), m, track: `/super/track?${q}`, cost: Math.round(x.cost), profit: x.profit == null ? null : Math.round(x.profit), tone: x.st[0], why: x.st[1], idle: !!x.idle, link: x.link || (MEDIA.map(([k]) => m[k]).find(Boolean) || {}).link || "" }; })
       .sort((a, b) => order[a.tone] - order[b.tone] || a.idle - b.idle || b.cost - a.cost) };
@@ -95,7 +97,9 @@ async function addClient(ctx, b, origin) {
   const have = { naver: clients.some((c) => String(c.customer_id) === add.naver), google: ga.some((a) => G.digits(a.customer_id) === add.google), meta: ma.some((a) => String(a.account_id) === add.meta) };
   // 다른 고객사가 쓰는 계정을 조용히 가져오지 않는다
   for (const c of clients) if (String(c.customer_id) !== (me.naver || add.naver)) for (const [k, v] of [["google", G.digits(c.google_customer_id || "")], ["meta", M.digits(c.meta_account_id || "")]]) if (add[k] && v === add[k]) return { error: `${label[k]} 계정이 이미 '${c.name || c.naver_name}' 고객사에 연결되어 있어요.` };
-  if (add.naver && have.naver && !to) return { error: "이미 등록된 네이버 계정이에요. 고객사 목록에서 찾아 주세요." };
+  // 어떤 이름으로 있는지 알려 준다 (네이버 아이디로 저절로 들어온 고객은 가게 이름으로 찾으면 안 나온다)
+  if (add.naver && have.naver && !to) { const c = clients.find((x) => String(x.customer_id) === add.naver) || {}, was = c.name || c.naver_name || add.naver;
+    return { error: `이미 등록된 네이버 계정이에요. 고객사 목록에 '${was}' 이름으로 있어요.${name && name !== was ? ` 같은 곳이면 그 고객의 설정에서 표시 이름을 '${name}'(으)로 바꿔 주세요. 다른 곳이면 광고 계정 번호를 다시 확인해 주세요.` : ""}` }; }
   if (add.meta && grp[add.meta] && grp[add.meta] !== (me.google || add.google)) return { error: "메타 계정이 이미 다른 고객사에 연결되어 있어요." };
   const all = [...clients.map((c) => c.name), ...ga.map((a) => a.name), ...ma.map((a) => a.name)], nm = name || S((clients.find((c) => String(c.customer_id) === me.naver) || ga.find((a) => G.digits(a.customer_id) === me.google) || ma.find((a) => String(a.account_id) === me.meta) || {}).name);
   if (!to && all.some((x) => S(x).replace(/\s/g, "") === nm.replace(/\s/g, ""))) return { error: `'${nm}' 고객사가 이미 있어요. 목록에서 열어 '연결하기'로 매체를 더해 주세요.` };
@@ -106,7 +110,8 @@ async function addClient(ctx, b, origin) {
     if (e) return e;
     if (email) await D.run(db, "UPDATE ads_clients SET email=? WHERE customer_id=? AND email=''", email, add.naver);
     const c = await A.getClient(db, add.naver);
-    say("naver", true, key ? "추가하고 키도 확인했어요. 잠시 뒤 첫 분석이 시작돼요." : "추가했어요. 네이버는 고객이 만든 키를 넣어야 분석이 시작돼요."); if (!key && c && c.token) notes[notes.length - 1].ask = `[유어팀] ${callName(nm)}, 네이버 광고 분석을 시작하려면 아래 주소의 '설정'에서 네이버 광고 키를 넣어 주세요. 넣는 방법도 적혀 있습니다.\n${origin}/ads/r/${c.token}`;
+    const open = !(c && c.naver_creds) && await A.agencyOpens(ctx.env, add.naver);
+    say("naver", true, open ? "추가했어요. 유어팀 연결로 열리는 계정이라 고객 키가 없어도 돼요. 잠시 뒤 첫 분석이 시작돼요." : key ? "추가하고 키도 확인했어요. 잠시 뒤 첫 분석이 시작돼요." : "추가했어요. 네이버는 고객이 만든 키를 넣어야 분석이 시작돼요."); if (!key && !open && c && c.token) notes[notes.length - 1].ask = `[유어팀] ${callName(nm)}, 네이버 광고 분석을 시작하려면 아래 주소의 '설정'에서 네이버 광고 키를 넣어 주세요. 넣는 방법도 적혀 있습니다.\n${origin}/ads/r/${c.token}`;
   }
   if (add.google && !have.google) {
     const r = await run(ctx, (await import("./gadsPages.js")).superGadsAdd, { customer_id: add.google, name: nm, report_email: email });

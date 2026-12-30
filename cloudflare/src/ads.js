@@ -1186,6 +1186,8 @@ export function keyRejectMsg(t) {
   return `네이버가 이 키를 받지 않았습니다 (${t.error || t.status}).`;
 }
 
+// 유어팀(대행사) 키로 이 광고 계정이 열리나
+export const agencyOpens = async (env, id) => naverAdsReady(env) && (await naverCall(env, id, "GET", "/ncc/campaigns")).ok;
 export async function superAdsAdd(ctx) {
   const { db, form } = ctx;
   const id = String(form.get("customer_id") || "").replace(/[\s-]/g, "");
@@ -1194,7 +1196,7 @@ export async function superAdsAdd(ctx) {
   const nk = String(form.get("naver_api_key") || "").trim(), ns = String(form.get("naver_secret") || "").trim();
   let sealed = "";
   // 유어팀(대행사) 키로 이미 열리는 고객이면 고객 키가 필요 없음. 예전 안내는 '대행사 키로는 열 수 없다'고 단정해, 열리는 고객에게도 키를 받아 오게 했음 (12-31)
-  const viaAgency = async () => naverAdsReady(ctx.env) && (await naverCall(ctx.env, id, "GET", "/ncc/campaigns")).ok;
+  const viaAgency = () => agencyOpens(ctx.env, id);
   let agencyOk = false;
   if (nk || ns) {
     if (!/^[\w+/=-]{8,300}$/.test(nk) || !/^[\w+/=-]{8,300}$/.test(ns))
