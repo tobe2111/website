@@ -576,6 +576,10 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   }
   // 전환 추적이 없는 계정이라도 '감액'(비싼 클릭)이면 시험 실패로 끔
   const effDown = { ...quiet, mode: "efficiency", items: [{ ...quiet.items[0], verdict: "감액" }] };
+  // 1위라서 조금 비싼 것뿐이면(bidOnly) 끄지 않음, 입찰가 조절이 자리만 낮춤 (12-30)
+  const top = { ...effDown, items: [{ ...effDown.items[0], bidOnly: true }] };
+  await A.saveReport(env.DB, "5004", top, JSON.stringify(top));
+  assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 0);
   await A.saveReport(env.DB, "5004", effDown, JSON.stringify(effDown));
   assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 1);
   // 3주 전이라도, 보통 구매율이면 3건은 팔렸을 만큼 눌렸는데 하나도 안 팔렸으면 끔 (12-30). 근거가 하나라도 모자라면 그대로

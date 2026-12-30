@@ -3272,7 +3272,8 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const trials = allTrials.filter((a) => a.age > TRIAL_DAYS || dud(a));      // 광고가 멈춘 날은 시험 기간에 안 셈
     const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
       (tracked && (report.mode === "efficiency" || !["증액", "유지"].includes(it.verdict)) && neverSold(it)) ||
-      (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
+      // 1위 자리값이나 입찰가 한 칸 때문에 '감액'인 것(bidOnly)은 실패가 아님: 입찰가 조절에서 값만 낮춤. 예전엔 멀쩡한 시험 키워드도 꺼졌음 (12-30)
+      (!tracked && it.verdict === "감액" && !it.bidOnly && Number(it.cost) > 0));
     // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것, 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
     // 표에 있어도 그동안 클릭이 한 번도 없으면 같음 (노출만 되는 키워드가 끝없이 쌓이지 않게)
     const stale = (a, it) => !(it && Number(it.clk) > 0) && a.age > TRIAL_DAYS * 2;
