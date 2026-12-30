@@ -2025,6 +2025,17 @@ export function newKeywordBid(suggested, groupBid, maxBid = 0) {
 // 예전엔 두 배를 넘지 않는 한 1위에 붙은 하나가 시험할 돈을 몇 주씩 다 차지해도 그대로였고, 왜 그대로인지도 남지 않았음 (12-28).
 // 이때는 3위 예상 입찰가가 없어도 낮춤: 12-28 한 고객은 1~2위인데 예상치가 없거나 지금 입찰가보다 비싸게 나와 계속 못 낮추고 있었음.
 export const TRIAL_COSTLY = 2;
+// 시험 키워드를 3주 전에 끄는 단 한 경우: 이 계정의 보통 구매율이면 3건은 팔렸을 만큼 눌렸는데 하나도 안 팔림 (우연히 그럴 일은 5%).
+// 12-30 겨루기 시험(같은 돈, 24가지 상황, 1년): 이 규칙은 거의 모든 상황에서 이득이거나 그대로. 반대로 '클릭이 적으면 더 기다려 주기'는
+// 새 후보를 덜 시험하게 돼 손해였고, 기한을 2주 · 10일로 줄이는 것은 좋은 후보가 바닥나면 손해라 하지 않음.
+export const TRIAL_DUD_SALES = 3, TRIAL_DUD_DAYS = 10;
+// 보통 구매율: 업체명 · 시험 중 키워드를 뺀 키워드 전체. 구매가 10건도 안 되면 0 (모름, 일찍 끄지 않음)
+export function plainRate(report, skip = new Set()) {
+  let clk = 0, conv = 0;
+  for (const i of (report && Array.isArray(report.items) ? report.items : []))
+    if (i && i.level === "keyword" && !i.brand && !i.untracked && !skip.has(String(i.id))) { clk += Number(i.clk) || 0; conv += Number(i.conv) || 0; }
+  return conv >= 10 && clk > 0 ? Math.min(1, conv / clk) : 0;
+}
 export const TRIAL_HOG = 0.5;
 // 시험 키워드마다 { 하루 광고비, 낮출 것인지, 아니면 그 이유 }. 광고비 많은 순
 export function trialSeats(report, trials, { blocked = false } = {}) {
@@ -2436,7 +2447,7 @@ export function isBrandKeyword(name, client, item = null) {
 // 리포트에 '높음' 이상 신호(광고비 급증 · 클릭 0 등)가 있으면 그날은 아무것도 바꾸지 않는다.
 //   ── 확장 운영(고객별 두 번째 스위치, 기본 꺼짐), 네이버에 새로 만들거나 돈을 더 쓰는 일 ──
 //   copy      7일에 한 번 AI 가 쓴 새 문구를 같은 광고그룹에 추가 (기존 문구와 겨루고, 진 쪽은 abtest 가 끔)
-//   expand    매일  손님이 실제로 검색한 말을 새 키워드로 시험 등록(하루 5개 · 동시에 15개까지) · 3주 지나 '끄기 검토'거나 돈만 쓰고 안 팔렸으면 스스로 끔
+//   expand    매일  손님이 실제로 검색한 말을 새 키워드로 시험 등록(하루 5개 · 동시에 15개까지) · 3주 지나 '끄기 검토'거나 돈만 쓰고 안 팔렸으면 스스로 끔, 3건은 팔렸을 만큼 눌렸는데 0건이면 3주 전에도
 //   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지고 최근 7일도 늘 모자란 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
 export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const PLUS_TASKS = ["copy", "expand", "budget"];
@@ -3137,7 +3148,8 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const bad = await sweepRejected(env, db, client, o, ["add_keyword"]);      // 자리를 세기 전에
     skipped.push(...bad.notes);
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
-    const trials = (await autoTrials(db, client.customer_id)).filter((a) => a.age > TRIAL_DAYS);      // 광고가 멈춘 날은 시험 기간에 안 셈
+    const allTrials = await autoTrials(db, client.customer_id);
+    const objIdOf = (a) => { try { return String((JSON.parse(a.apply_json || "{}") || {}).objId || ""); } catch { return ""; } };
     const itemOf = new Map((Array.isArray(report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
     const tracked = report.mode !== "efficiency" || effTracked(report);      // 전환이 잡히면 클릭 효율로 판단하는 계정도 '팔렸나'로 봄
     // 시험이 끝났는데 '증명되지 않은' 키워드: 끄기 검토이거나, (전환 추적이 있는 계정에서) 3주 동안 돈만 쓰고 한 번도 안 팔림.
@@ -3149,6 +3161,9 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 리포트 기간(4주) 앞에 팔린 적이 있으면(soldBefore) '한 번도 안 팔림'이 아님: 예전엔 등록 초기에 팔린 키워드도 그 판매가
     // 4주 밖으로 밀려나는 날 꺼졌음 (12-29, 여러 상황을 섞은 이어 돌리기 시험에서 발견). 앞 4주에도 없으면 그때 끔
     const neverSold = (it) => Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0) && !it.soldBefore;
+    const rate = tracked && !holTail && !dark.days.size && !dark.hold ? plainRate(report, new Set(allTrials.map(objIdOf))) : 0;
+    const dud = (a) => { const it = itemOf.get(objIdOf(a)); return rate > 0 && a.age >= TRIAL_DUD_DAYS && it && !it.untracked && neverSold(it) && Number(it.clk) * rate >= TRIAL_DUD_SALES; };
+    const trials = allTrials.filter((a) => a.age > TRIAL_DAYS || dud(a));      // 광고가 멈춘 날은 시험 기간에 안 셈
     const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
       (tracked && (report.mode === "efficiency" || !["증액", "유지"].includes(it.verdict)) && neverSold(it)) ||
       (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
@@ -3170,7 +3185,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
       const it0 = itemOf.get(String(ap.objId || ""));
       if (hands.has(String(ap.objId || ""))) continue;      // 사람이 최근 4주 안에 직접 바꾼 시험 키워드는 끄지 않음
-      if (holTail ? !(failed(it0) && plainFail(a, it0)) : !failed(it0) && !stale(a, it0)) continue;
+      if (holTail ? !(failed(it0) && plainFail(a, it0)) : !failed(it0) && !stale(a, it0) && !dud(a)) continue;
       if (dark.days.size && cantTell(a) && !stale(a, it0)) { waitSold = true; continue; }
       if (isControl(report, { id: ap.objId, experiment: (itemOf.get(String(ap.objId || "")) || {}).experiment })
           || controlUnder(report, { adgroupId: ap.adgroupId || "" })) continue;     // 실험 대조군은 손대지 않음

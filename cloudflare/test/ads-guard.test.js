@@ -578,6 +578,23 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   const effDown = { ...quiet, mode: "efficiency", items: [{ ...quiet.items[0], verdict: "감액" }] };
   await A.saveReport(env.DB, "5004", effDown, JSON.stringify(effDown));
   assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 1);
+  // 3주 전이라도, 보통 구매율이면 3건은 팔렸을 만큼 눌렸는데 하나도 안 팔렸으면 끔 (12-30). 근거가 하나라도 모자라면 그대로
+  const base = { id: "nkw-base", level: "keyword", name: "기존", verdict: "유지", cost: 300000, clk: 1000, conv: 30, sales: 900000 };
+  const dudRun = async (days, x = {}, b = {}) => {
+    store[objId].userLock = false;
+    await D.run(env.DB, "UPDATE ads_actions SET undone_at='', done_at=? WHERE id=?", new Date(Date.now() - days * day).toISOString(), trial.id);
+    const r = { ...quiet, items: [{ ...base, ...b }, { id: "nkw-brand", level: "keyword", name: "상호", brand: true, verdict: "유지", cost: 1000, clk: 100, conv: 60, sales: 900000 },
+      { id: objId, level: "keyword", name: "원목침대 퀸", verdict: "판단 보류", cost: 30000, clk: 110, conv: 0, sales: 0, ...x }] };
+    await A.saveReport(env.DB, "5004", r, JSON.stringify(r));
+    return (await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length;
+  };
+  assert.equal(await dudRun(12), 1);                                       // 3% × 110번 = 3.3건
+  assert.equal(await dudRun(8), 0);                                        // 열흘도 안 됨 (구매가 늦게 잡힐 수 있음)
+  assert.equal(await dudRun(12, { clk: 80 }), 0);                          // 2.4건: 우연일 수 있음 (업체명 구매율이 섞였다면 꺼졌을 것)
+  assert.equal(await dudRun(12, { conv: 1 }), 0);                          // 팔린 적 있음
+  assert.equal(await dudRun(12, { untracked: true }), 0);                  // 못 세는 페이지
+  assert.equal(await dudRun(12, {}, { conv: 9, clk: 100 }), 0);            // 보통 구매율을 믿을 만큼 안 팔림
+  await D.run(env.DB, "UPDATE ads_actions SET undone_at='', done_at=? WHERE id=?", new Date(Date.now() - 22 * day).toISOString(), trial.id);
   // 리포트 표에 아예 없으면(노출 · 광고비가 거의 없음) 시험 기간의 두 배(42일)가 지난 뒤 끔, 그 전엔 그대로
   store[objId].userLock = false;
   await D.run(env.DB, "UPDATE ads_actions SET undone_at='' WHERE id=?", trial.id);
