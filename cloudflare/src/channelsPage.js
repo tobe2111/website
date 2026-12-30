@@ -11,6 +11,7 @@ import * as A from "./ads.js";
 import { getLive, liveAlerts } from "./adsLive.js";
 import { restMap, restingOf } from "./adsRest.js";
 import { foundTodo } from "./adsFound.js";
+import { sentMap, rowWaits } from "./contactSent.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { contactList, contactPanel, restPanel } from "./contactPlan.js";
@@ -136,6 +137,11 @@ export async function channelRows(db, now = Date.now()) {
     r.worse = cells.reduce((s, c) => s + (c.worse || 0), 0);
     r.stale = cells.some((c) => c.at && now - Date.parse(c.at) > 3 * DAY);
   }
+  const sent = await sentMap(db);
+  for (const r of rows) {
+    const keys = r.client ? [`n${r.client}`, r.linked.google && `g${r.linked.google}`, r.linked.meta && `m${r.linked.meta}`] : [`${r.unlinked.kind[0]}${r.unlinked.id}`];
+    r.waits = rowWaits(Object.assign({}, ...keys.map((k) => sent[k])), r, now);
+  }
   rows.sort((x, y) => y.cost - x.cost);
   return rows;
 }
@@ -184,7 +190,8 @@ export function todoItems(rows) {
   const cellBy = (f) => (r) => ([r.naver, r.google, r.meta].find((c) => c && f(c)) || { link: firstLink(r) }).link;
   const out = [];
   // 광고가 멈췄거나 곧 멈출 곳이 가장 먼저 (안내 문구는 네이버 광고 화면 위쪽에 있다)
-  const stopped = rows.filter((r) => r.stopped), low = rows.filter((r) => r.low);
+  const w = (r, k) => !!(r.waits && r.waits[k]);      // 이미 물어보고 답을 기다리는 것은 아래 한 줄로
+  const stopped = rows.filter((r) => r.stopped && !w(r, "alert")), low = rows.filter((r) => r.low && !w(r, "alert"));
   if (stopped.length) out.push(`<b>광고가 멈춘 광고주 ${stopped.length}곳</b>: 일부러 끈 것인지 물어보세요. ${names(stopped, cellBy((c) => c.alert && c.alert.type === "stopped"))}`);
   if (low.length) out.push(`<b>충전금이 떨어졌거나 곧 떨어질 광고주 ${low.length}곳</b>: ${names(low, cellBy((c) => c.alert && c.alert.type === "balance"))}`);
   if ([...stopped, ...low].some((r) => r.naver && r.naver.alert)) out[out.length - 1] += ` · <a href="/super/ads">보낼 안내 문구 보기</a>`;
@@ -194,15 +201,17 @@ export function todoItems(rows) {
   if (pend.length) out.push(`<b>승인 기다리는 제안 ${pend.reduce((s, r) => s + r.pending, 0)}건</b>: ${names(pend)}`);
   const loss = rows.filter((r) => r.profit != null && r.profit < 0);
   if (loss.length) out.push(`<b>광고로 손해 보는 광고주 ${loss.length}곳</b>: ${names(loss)}`);
-  const ask = rows.filter((r) => [r.naver, r.google, r.meta].some((c) => c && c.why === "마진 확인 전" && c.cost > 0));
+  const ask = rows.filter((r) => !w(r, "margin") && [r.naver, r.google, r.meta].some((c) => c && c.why === "마진 확인 전" && c.cost > 0));
   if (ask.length) out.push(`<b>마진율을 물어볼 광고주 ${ask.length}곳</b>: 매출은 잡히는데 마진율을 몰라 남는 돈을 계산하지 못합니다. ${names(ask, cellBy((c) => c.why === "마진 확인 전"))}`);
   const noSale = (c) => c && c.ai && c.cost > 0 && !c.tracked && !c.counted;      // 구글 · 메타는 태그를 붙여 고칠 수 있음
-  const fixT = rows.filter((r) => (r.naver && r.naver.cost > 0 && ["install", "silent"].includes(r.naver.track)) || noSale(r.google) || noSale(r.meta));
+  const fixT = rows.filter((r) => !w(r, "track") && ((r.naver && r.naver.cost > 0 && ["install", "silent"].includes(r.naver.track)) || noSale(r.google) || noSale(r.meta)));
   if (fixT.length) out.push(`<b>매출이 안 잡히는데 고칠 수 있는 광고주 ${fixT.length}곳</b>: ${names(fixT, trackLink)}`);
-  const call = rows.filter((r) => r.naver && r.naver.askCalls);
+  const call = rows.filter((r) => r.naver && r.naver.askCalls && !w(r, "calls"));
   if (call.length) out.push(`<b>전화 · 예약 건수를 물어볼 광고주 ${call.length}곳</b>: 네이버 화면으로 바로 가는 광고라 물어봐야 성과를 압니다. <a href="/super/track#track-calls">문구 복사하고 숫자 넣기</a>`);
   const stale = rows.filter((r) => r.stale);
   if (stale.length) out.push(`<b>분석이 사흘 넘게 멈춘 광고주 ${stale.length}곳</b>: 자동 실행을 확인해 주세요. ${names(stale)}`);
+  const wait = rows.filter((r) => ((r.stopped || r.low) && w(r, "alert")) || w(r, "track") || (r.naver && r.naver.askCalls && w(r, "calls")) || (w(r, "margin") && [r.naver, r.google, r.meta].some((c) => c && c.why === "마진 확인 전" && c.cost > 0)));
+  if (wait.length) out.push(`<span class="ads-muted">문구를 보내고 답을 기다리는 광고주 ${wait.length}곳: ${names(wait)}. 답이 없으면 2~3일 뒤 다시 알려 드립니다.</span>`);
   return out;
 }
 
@@ -210,17 +219,19 @@ export function todoItems(rows) {
 export const TODO_LABELS = ["광고 멈춤 · 충전 필요", "광고 나빠진 변경", "광고 승인 대기 제안", "광고로 손해 보는 곳"];
 export function todoCounts(rows) {
   const n = (f) => rows.reduce((t, r) => t + (Number(f(r)) || 0), 0);
-  return [rows.filter((r) => r.stopped || r.low).length, n((r) => r.worse), n((r) => r.pending), rows.filter((r) => r.profit != null && r.profit < 0).length];
+  return [rows.filter((r) => (r.stopped || r.low) && !(r.waits && r.waits.alert)).length, n((r) => r.worse), n((r) => r.pending), rows.filter((r) => r.profit != null && r.profit < 0).length];
 }
 
 // 운영사 첫 화면 '오늘'에 쓰는 묶음: 숫자를 새로 계산하지 않고 줄들을 더하기만 한다. 광고주 이름은 급한 순서로 여덟 곳까지.
 const HOME_MAX = 8;
 function rowState(r) {
   const cells = [r.naver, r.google, r.meta].filter(Boolean);
-  if (r.stopped) return ["bad", "광고가 멈췄어요"];
+  const asked = r.waits && r.waits.alert;
+  if (r.stopped && !asked) return ["bad", "광고가 멈췄어요"];
   if (r.worse) return ["bad", `바꾼 뒤 나빠진 것이 ${r.worse}건 있어요`];
   if (r.profit != null && r.profit < 0) return ["bad", "쓴 돈이 번 돈보다 많아요"];
-  if (r.low) return ["warn", "충전금이 곧 떨어져요"];
+  if (r.stopped) return ["warn", "광고가 멈춰 물어보고 답을 기다려요"];
+  if (r.low) return ["warn", asked ? "충전을 부탁하고 기다려요" : "충전금이 곧 떨어져요"];
   if (r.pending) return ["warn", `승인할 제안이 ${r.pending}건 있어요`];
   if (r.stale) return ["warn", "분석이 사흘 넘게 멈췄어요"];
   if (cells.some((c) => c.why === "마진 확인 전" && c.cost > 0)) return ["warn", "마진율을 넣어 주세요"];
