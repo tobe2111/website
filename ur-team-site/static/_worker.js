@@ -1511,7 +1511,7 @@ MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad ·
   bad: "비트코인|코인|가상\\s*(화폐|자산)|대출|카지노|토토|당첨|상금|비밀번호|계정[^\\n]{0,15}(정지|잠|만료|확인)|본인\\s*확인|미납|연체|압류|소환|벌금|과태료|환급|결제\\s*(실패|오류)|송금|링크를\\s*(클릭|눌러)|첨부\\s*파일을\\s*(열|실행)|성인|bitcoin|crypto|wallet|password|verify|account\\s*(suspend|lock)|lottery|inheritance|loan|wire\\s*transfer|click\\s*here|payment\\s*(overdue|failed)|remittance",
   files: "\\.(html?|shtml|svg|js|jar|exe|scr|bat|cmd|com|pif|lnk|iso|img|vhd|vbs?|wsf|hta|ps1|msi|docm|xlsm|pptm|xlam|one|rar|7z|ace|gz|apk|url)$",
 };
-const MAIL_V = 7; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
+const MAIL_V = 8; // inbox.txt 의 VER 와 같게 (낮으면 관리자에 '새 스크립트' 안내). 초안 · 첨부 · 거르기는 2판(MAIL_V2)부터 된다
 const MAIL_V2 = 2, MAIL_V7 = 7; // 7판부터: 손님이 메일에 붙인 파일도 문의함에서 연다
 // 스팸함 의심 목록(4판부터) KV mailead:spam: 제목 · 보낸 사람 · 받은 때만. 문의가 아니라서 알림 · 답장 필요 수에 들어가지 않는다. Gmail 이 스팸을 30일 뒤 지우므로 목록도 30일까지만
 const SPAM_MS = 30 * 864e5, mailSpam = async (kv, now) => ((await kv.get("mailead:spam", "json").catch(() => null)) || []).filter((x) => now - x.at < SPAM_MS);
@@ -1545,13 +1545,17 @@ async function mailLeadAdmin(req, env) {
       const d = (await kv.get("mailead:drop", "json").catch(() => null)) || [], x = d.find((v) => v.tid === b.tid);
       if (!x) { const s = await mailSpam(kv, now), y = s.find((v) => v.tid === b.tid); if (!y) return J({ error: "gone" }); y.rv = now; await spamPut(kv, s); return J({ ok: true }); }
       x.rv = now; await kv.put("mailead:drop", JSON.stringify(d), { expirationTtl: MAIL_DROP_MS / 1000 }); return J({ ok: true }); }
+    if (b.op === "go") { // 바로 보내기 주소 (빈 값 = 끄기). 불러 봐서 답이 올 때만 저장한다
+      if (!mailOn(c)) return J({ error: "nolink" }); if (!String(b.url || "").trim()) { delete c.go; await kv.put("mailead:cfg", JSON.stringify(c)); return J({ ok: true }); }
+      const g = mailGoId(b.url); if (!g) return J({ error: "url" }); const t = await mailGo(g, { t: 1 }, 25e3); if (!t || !t.ok) return J({ error: t ? "unlinked" : "access" });
+      c.go = g; await kv.put("mailead:cfg", JSON.stringify(c)); return J({ ok: true }); }
     if (b.op !== "allow") return J({ error: "op" });
     const r = reqs.find((x) => x.id === b.id); if (!r) return J({ error: "gone" });
     await kv.put("mailead:cfg", JSON.stringify({ hash: r.hash, at: now, n: 0 })); await kv.delete("mailead:req");
     return J({ ok: true });
   }
   const drop = ((await kv.get("mailead:drop", "json").catch(() => null)) || []).filter((x) => now - x.seen < MAIL_DROP_MS);
-  return J({ drop, spam: await mailSpam(kv, now), old: !!c.hash && !!c.seen && (c.v || 1) < MAIL_V, on: !!c.hash, at: c.at, seen: c.seen, n: c.n || 0, last: c.last, reqs: reqs.map(({ id, code, at, exp }) => ({ id, code, at, exp })) });
+  return J({ drop, spam: await mailSpam(kv, now), old: !!c.hash && !!c.seen && (c.v || 1) < MAIL_V, on: !!c.hash, go: !!c.go, at: c.at, seen: c.seen, n: c.n || 0, last: c.last, reqs: reqs.map(({ id, code, at, exp }) => ({ id, code, at, exp })) });
 }
 // 관리자 문의함 '메일로 보내기' [mail]: 보낼 글을 KV mailead:o:<번호> 에 넣고 mailead:oflag 를 바꾸면, Gmail 스크립트(outbox)가 1분마다 가져가 보내고 결과를 알려 준다.
 // 두 번 보내지 않는 책임은 스크립트의 표시(s:<번호>)에 있다 — 여기서 같은 글을 여러 번 내줘도 한 번만 나간다. 하루 넘게 못 보낸 글은 뒤늦게 나가지 않게 실패로 바꾼다.
@@ -1675,10 +1679,22 @@ async function leadMailQueue(kv, id, L, m, who, now = Date.now()) {
   await kv.put("mailead:o:" + oid, JSON.stringify({ lead: id, to, subject, body, tid: (!(draft && draft.nw) && L.mail && L.mail.tid) || "", at: now, base: Math.max(leadIO(L).said, leadIO(L).in), ...(files.length ? { files } : {}), ...(draft ? { draft } : {}) }), { expirationTtl: 7 * 86400 });
   L.mails = [...(L.mails || []), { id: oid, at: now, t: body, by: who, st: "wait", ...(names.length ? { files: names } : {}) }].slice(-20); L.updatedAt = now;
   await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); await kv.put("mailead:oflag", String(now));
-  return J({ ok: true, lead: L });
+  const r = c.go ? await mailGo(c.go, { id: oid }, 25e3) : null, h = L.mails[L.mails.length - 1]; // 바로 보내기: 실패하면 1분마다 도는 쪽이 보낸다
+  if (r && r.done) { h.st = r.ok ? "sent" : "fail"; if (r.ok) h.sentAt = Date.now(); else h.err = String(r.err || "").slice(0, 200);
+    const out = r.ok ? h.sentAt : Math.min(Date.now(), Math.max(0, Math.round(+r.said || 0))); if (out) L.mail = { ...(L.mail || {}), out: Math.max((L.mail && L.mail.out) || 0, out) };
+    // 결과는 mailDone 도 적지만, KV 는 다른 곳에서 쓴 값이 1분쯤 늦게 보여서 여기서도 적는다 (같은 이름은 1초에 한 번만 쓸 수 있어 한 번 더 해 본다)
+    const put = () => kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); await put().catch(() => new Promise((ok) => setTimeout(ok, 1200)).then(put)).catch(() => {}); }
+  return J({ ok: true, lead: L, fast: !!(r && r.done) });
+}
+// 구글 앱스 스크립트 웹 앱 부르기 (8판부터). 주소 전체가 아니라 배포 번호만 저장해, script.google.com 말고는 부르지 않는다
+const mailGoId = (u) => (String(u || "").trim().match(/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|a\/[\w.-]+\/macros|macros)\/s\/([\w-]{20,200})\/exec$/) || [])[1] || "";
+async function mailGo(id, body, ms) {
+  try { const r = await fetch(`https://script.google.com/macros/s/${id}/exec`, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(ms) }); return r.ok ? JSON.parse((await r.text()).slice(0, 2000)) : null; } catch { return null; }
 }
 async function mailOut(env, kv, b, now) {
   if (b.op === "outbox") {
+    if (b.go) { const g = String(b.go), x = /^\w{16}$/.test(g) && (await kv.get("mailead:o:" + g, "json")), ok = x && now - x.at < 36e5; // 바로 보내기: 그 글 하나만
+      return QJ({ ok: true, items: ok ? [{ id: g, to: x.to, subject: x.subject, body: x.body, tid: x.tid, base: x.base || 0, files: x.files || [], draft: x.draft || null }] : [], own: MAIL_RULES.own }); }
     const flag = (await kv.get("mailead:oflag")) || ""; if (!flag || (flag === String(b.seen || "") && now - +flag > 5 * 6e4 && Math.floor(now / 6e4) % 30)) return QJ({ ok: true, flag, items: [] }); // 새로 보낼 게 없으면 목록을 읽지 않는다 (KV 목록 읽기 한도). 5분은 KV 가 늦게 보일 때를 위한 여유, 30분마다 한 번은 놓친 것이 없는지 다시 본다
     const items = []; for (const { id, ...x } of await listJson(kv, "mailead:o:", 20)) { if (now - x.at > 864e5) await mailDone(env, kv, id, x, false, "하루 넘게 Gmail 연결이 멈춰 보내지 못했습니다.", now); else if (!((x.files || x.draft) && (+b.v || 1) < MAIL_V2)) items.push({ id, to: x.to, subject: x.subject, body: x.body, tid: x.tid, base: x.base || 0, files: x.files || [], draft: x.draft || null }); }
     return QJ({ ok: true, flag, items, own: MAIL_RULES.own, ...((+b.v || 1) >= MAIL_V7 ? await mailAttWant(kv) : {}) });
