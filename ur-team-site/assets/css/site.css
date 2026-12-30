@@ -2484,6 +2484,8 @@ a.prod:hover b { color: var(--accent); }
 .tl__form [hidden]{display:none}
 .tl__two>label{min-width:0;align-content:end}.tl__two select,.tl__two input{width:100%;min-width:0;box-sizing:border-box}
 .tl__fc { max-width: 560px; }
+.tl__fc-wrap { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 40px; align-items: start; } .tl__fc-live { margin-top: 0; position: sticky; top: calc(var(--hd) + 20px); }
+@media (max-width: 900px) { .tl__fc-wrap { grid-template-columns: minmax(0, 1fr); gap: 18px; } .tl__fc-live { position: static; } }
 .tl__ckbox { margin-top: 8px; }
 .tl__ckgo { width: 100%; margin-top: 10px; }
 .tl__ck-sum { margin: 0 0 6px; padding: 10px 12px; font-weight: 700; font-size: 15px; border-left: 3px solid; }
