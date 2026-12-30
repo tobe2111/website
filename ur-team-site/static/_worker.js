@@ -190,9 +190,10 @@ async function lookOk(req, env) {
 const lookKV = (kv) => kv && { get: (...a) => kv.get(...a), getWithMetadata: (...a) => kv.getWithMetadata(...a), list: (...a) => kv.list(...a), put: async () => {}, delete: async () => {} };
 const lookEnv = (env) => ({ ADMIN: lookKV(env.ADMIN), VIEWS: lookKV(env.VIEWS), ACCOUNTS: lookKV(env.ACCOUNTS), ASSETS: env.ASSETS });
 const LOOK_HIDE = /phone|tel$|mobile|addr|street|postcode|zip$|bank|holder|account(?:no|num)|acctno|paymentkey|secret|token|passw|verify|salt|taxvat/i;
+const lookTag = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }; // 가린 번호끼리 서로 다르게 보이게 (같아지면 다른 문의가 열린다). 되돌릴 수 없는 짧은 표시
 const lookText = (s) => s.replace(/([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g, "$1***@$2")
   .replace(/(?<!\d)((?:\+?82[-. ]?)?0?1[016789])[-. ]?\d{3,4}[-. ]?(\d{2})\d{2}(?!\d)/g, "$1-****-$2**").replace(/(?<!\d)(0(?:2|[3-7]\d|50\d))[-. ]\d{3,4}[-. ]\d{4}(?!\d)/g, "$1-****-****")
-  .replace(/(?<!\d)\d{2,6}-\d{2,6}-\d{4,8}(?!\d)/g, "***-***").replace(/[A-Za-z0-9_-]{20,}/g, (x) => (/\d/.test(x) && (/[A-Z]/.test(x) && /[a-z]/.test(x) || !/[-_]/.test(x) || /^[0-9a-f-]{32,36}$/.test(x)) ? x.slice(0, 4) + "…" : x));
+  .replace(/(?<!\d)\d{2,6}-\d{2,6}-\d{4,8}(?!\d)/g, "***-***").replace(/[A-Za-z0-9_-]{20,}/g, (x) => (/\d/.test(x) && (/[A-Z]/.test(x) && /[a-z]/.test(x) || !/[-_]/.test(x) || /^[0-9a-f-]{32,36}$/.test(x)) ? x.slice(0, 4) + "…" + lookTag(x) : x));
 const lookMask = (v, k) => (typeof v === "string" ? (v && k && LOOK_HIDE.test(k) ? v.slice(0, 2) + "***" : lookText(v)) : Array.isArray(v) ? v.map((x) => lookMask(x, k)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [lookText(a), lookMask(b, a)])) : typeof v === "number" && k && LOOK_HIDE.test(k) && v > 99999 ? 0 : v);
 async function adminLook(req, env, url) {
   const p = url.pathname, no = () => new Response('{"error":"look"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });

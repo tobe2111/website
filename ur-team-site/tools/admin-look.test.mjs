@@ -45,4 +45,6 @@ test("연락처, 주소, 계좌, 링크 열쇠는 가리고 나머지는 그대�
   b.m.set("admin:bank", JSON.stringify({ bank: "하나은행", no: "110-123-456789", holder: "정" }));
   const t = await (await b.go("/api/admin/leads", { key })).text(); assert.match(t, /홍길동/); assert.match(t, /2026-12-30/); for (const x of ["1234-5678", "98765432", "gildong", "kim.a", "123-456789"]) assert.ok(!t.includes(x), x);
   assert.ok(!(await (await b.go("/api/admin/bank", { key })).text()).includes("456789")); assert.ok(!(await (await b.go("/api/admin/eng", { key })).text()).includes("abcdEFGH0123"));
+  for (const n of ["A", "B"]) b.m.set("lead:20261230abcdefgh123" + n, JSON.stringify({ id: "20261230abcdefgh123" + n, at, name: n, message: "m", status: "new" }));
+  const ids = (await (await b.go("/api/admin/leads", { key })).json()).rows.map((r) => r.id); assert.equal(new Set(ids).size, 3, "가린 번호가 겹치면 다른 문의가 열린다"); assert.ok(!ids.some((x) => x.includes("abcdefgh")));
   assert.match(await (await b.go("/api/admin/leads", { own: 1 })).text(), /010-1234-5678/, "사장님 화면은 그대로"); });
