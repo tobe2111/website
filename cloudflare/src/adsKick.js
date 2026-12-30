@@ -276,7 +276,7 @@ export async function watchReports(env, now = Date.now(), send = null) {
   const ran = !!lastSend && ymd(kst(Date.parse(lastSend))) === today;
   const out = { date: today, due: due.length, missing: missing.length, names: missing.slice(0, 10).map((c) => c.name),
     cause: !missing.length ? "" : ran ? "자동 실행은 왔지만 일부 고객에서 멈췄습니다 (그 고객의 네이버 키 · 일시적 오류 가능). GitHub 실행 기록의 실패 줄을 확인해 주세요."
-      : "오늘 아침 자동 실행이 한 번도 오지 않았습니다. GitHub 실행이 시작되지 않았을 수 있습니다 (열쇠 칸의 GitHub 실행 키 만료 · GitHub 장애)." };
+      : "오늘 아침 자동 실행이 한 번도 오지 않았습니다. GitHub 실행이 시작되지 않았을 수 있습니다 (키와 연결의 GitHub 실행 키 만료 · GitHub 장애)." };
   await D.setSetting(db, MISSING_KEY, JSON.stringify(out));
   if (!missing.length) return out;
   const { mailShell } = await import("./email.js");

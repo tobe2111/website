@@ -125,3 +125,24 @@ test("연결 점검 표: '매일 자동 실행' 줄은 예전 결과가 아니�
   assert.match(dailyRunRow("2026-12-20T00:00:00Z", now).msg, /10일 전/);
   assert.match(dailyRunRow("", now).msg, /한 번도/);
 });
+
+test("네이버 광고 화면: 연결 점검은 접히는 줄로, 고객 카드의 덜 쓰는 설정은 '설정 열기' 안에 그대로 있다", async () => {
+  await D.setSetting(env.DB, A.CONNCHECK_KEY, JSON.stringify({ at: new Date().toISOString(), rows: [{ s: "ok", label: "네이버 키", msg: "됩니다" }, { s: "fail", label: "메일", msg: "안 됩니다" }] }));
+  const h = await page("/super/ads");
+  assert.match(h, /<details class="ads-conn" open>[\s\S]*?볼 것 1개[\s\S]*?안 됩니다/);
+  const more = h.indexOf("data-client-more"), reg = h.indexOf("/super/ads/client/3131/regulated");
+  assert.ok(more > 0 && reg > more, "심의 업종은 설정 열기 안");
+  await D.setSetting(env.DB, A.CONNCHECK_KEY, JSON.stringify({ at: "2026-01-01T00:00:00Z", rows: [{ s: "fail", label: "메일", msg: "안 됩니다" }] }));
+  assert.match(await page("/super/ads"), /<details class="ads-conn"><summary>[\s\S]*?오래된 결과라/);
+});
+
+test("일별 광고비 그래프: 마지막 두 날짜가 겹치지 않고 월/일로 적는다", async () => {
+  const { svgDaily } = await import("../src/adsPages.js");
+  const s = svgDaily(Array.from({ length: 30 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, "0")}`, cost: 1000, profit: 0 })), true);
+  assert.match(s, />11\/1</); assert.match(s, />11\/30</); assert.doesNotMatch(s, />11\/28</);
+});
+
+test("메타 광고 화면의 단추마다 한 줄 설명이 붙고, 메뉴에서 갈 수 있던 화면은 그대로 있다", async () => {
+  const m = src("../src/metaPages.js");
+  for (const u of ["check", "leads", "alerts", "clients", "catalog"]) assert.match(m, new RegExp(`\\["${u}", "[^"]+", "[^"]+"\\]`));
+});

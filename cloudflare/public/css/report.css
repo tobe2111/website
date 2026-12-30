@@ -142,6 +142,8 @@
 .ads-print .ads-kpi:nth-child(4n+1){padding-left:4px;border-left:0}
 /* 숫자 칸이 다섯이면 한 줄에, 여섯이면 셋씩 두 줄에 (한 칸만 아래로 떨어지지 않게) */
 @media (min-width:861px){
+  .ads-print .ads-kpis:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ads-print .ads-kpis:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
   .ads-print .ads-kpis:has(>:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
   .ads-print .ads-kpis:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
   .ads-print .ads-kpis:has(>:nth-child(5)) .ads-kpi:nth-child(5):last-child,.ads-print .ads-kpis:has(>:nth-child(6):last-child) .ads-kpi:nth-child(5){padding-left:16px;border-left:1px solid #edf0f5}

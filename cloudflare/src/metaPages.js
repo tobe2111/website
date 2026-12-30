@@ -10,7 +10,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
-import { svgDaily, delta, profitDelta, settleLine, REPORT_CSS } from "./adsPages.js";
+import { svgDaily, delta, profitDelta, settleLine, REPORT_CSS, PRODUCT } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
 import { prepList, prepBadge, classicSide } from "./adsNav.js";
 
@@ -325,9 +325,10 @@ export async function superMeta(ctx) {
   ];
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">메타 연결 ${prepBadge(prep)}</h2>
     ${prepList(prep) || `<p class="panel-hint">메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다.</p>`}
-    ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/check">연결 확인</a> 토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다.</p>
-      <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/leads">상담 신청자 보기 (Leads)</a> 페이지 상담 신청서에 들어온 최근 신청을 읽기만 합니다.</p>
-      <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/alerts">신청 알림 (Lead alerts)</a> <a class="btn btn-ghost btn-sm" href="${HERE}/clients">고객사 광고 계정 (Client ad accounts)</a> <a class="btn btn-ghost btn-sm" href="${HERE}/catalog">상품 목록 광고 (Catalog ads)</a></p>`}
+    ${missing.length ? "" : `<ul class="nx-acts">${[["check", "연결 확인", "토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다."],
+      ["leads", "상담 신청자 보기 (Leads)", "페이지 상담 신청서에 들어온 최근 신청을 읽기만 합니다."], ["alerts", "신청 알림 (Lead alerts)", "새 상담 신청이 들어오면 알려 줍니다."],
+      ["clients", "고객사 광고 계정 (Client ad accounts)", "고객사가 맡긴 광고 계정을 봅니다."], ["catalog", "상품 목록 광고 (Catalog ads)", "상품 목록으로 만드는 광고입니다."]]
+      .map(([u, t, d]) => `<li><a class="btn btn-ghost btn-sm" href="${HERE}/${u}">${t}</a><span>${d}</span></li>`).join("")}</ul>`}
     ${!missing.length && accounts.some((a) => a.managed) ? await runNowRow(db, "meta", `${HERE}/run`, csrf) : ""}</section>`;
   const addPanel = `<details class="panel panel-fold"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
     <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)를 넣으면(마진율은 모르면 비워 두기), 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
@@ -496,7 +497,7 @@ export async function superMetaMonth(ctx) {
   if (!m) return back(`${HERE}#m-${a.account_id}`, "그 달 보고서가 아직 없습니다.", true);
   const acts = await M.monthActions(ctx.db, a.account_id, ym);
   const name = a.name || `act_${a.account_id}`, title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 메타 광고 결산`;
-  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, noIndex: true, head: REPORT_CSS(),
+  return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, product: PRODUCT, noIndex: true, head: REPORT_CSS(),
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, NOSTORE);
 }
 // pub: 고객이 자기 링크로 여는 화면 {back, others: [[주소, 매체]]}. 운영사 콘솔로 가는 길과 운영사용 안내를 뺀다
