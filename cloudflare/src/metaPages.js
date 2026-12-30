@@ -526,7 +526,7 @@ export function monthBody(a, m, acts, title, pub = null) {
   return `<div class="ads ads-print"><div class="container">
     <p class="ads-noprint ads-print-bar"><a href="${pub ? esc(pub.back) : `${HERE}#m-${esc(a.account_id)}`}" class="btn btn-ghost btn-sm">${pub ? "← 대시보드" : "메타 광고로"}</a>
       <button type="button" class="btn btn-primary btn-sm" data-print>PDF로 저장 · 인쇄</button>
-      <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.${pub ? "" : " 네이버 고객과 한 줄로 묶어 두면 광고주도 자기 주소로 볼 수 있고, 아니면 PDF 를 보내 주세요."}</span></p>
+      <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.${pub ? "" : " '모든 매체' 화면의 '보고서 보내기'에서 고객이 여는 주소를 만들 수 있습니다."}</span></p>
     ${pub && pub.others && pub.others.length ? `<p class="ads-noprint ads-print-bar"><span class="ads-small">같은 달 다른 광고 결산</span> ${pub.others.map(([u, l]) => `<a class="btn btn-ghost btn-sm" href="${esc(u)}">${esc(l)} 광고</a>`).join(" ")}</p>` : ""}
     <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(a.name || `act_${a.account_id}`)} 님</h1>
       <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc((m.period || {}).since || "")} ~ ${esc((m.period || {}).until || "")} · 인스타그램 · 페이스북</p></section>

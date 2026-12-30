@@ -7,6 +7,7 @@ import * as A from "./ads.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { lastMonthKst } from "./adsPages.js";
+import { shareTokens } from "./mediaShare.js";
 
 const NAME = { naver: "네이버", google: "구글", meta: "메타(인스타그램 · 페이스북)" }, SHORT = { naver: "네이버", google: "구글", meta: "메타" };
 const sentKey = (ym) => `ads_month_sent:${ym}`;
@@ -18,8 +19,8 @@ async function sentMap(db, ym) {
 export async function monthRows(db, clients, now = Date.now()) {
   const ym = lastMonthKst(now);
   const has = async (table, col, more = "") => new Set((await D.all(db, `SELECT ${col} AS id FROM ${table} WHERE month=?${more}`, ym)).map((r) => String(r.id)));
-  const [n, rest, g, m, gAcc, mAcc, sent] = await Promise.all([has("ads_monthly", "customer_id", ` AND ${A.MONTH_RAN}`), has("ads_monthly", "customer_id", ` AND NOT ${A.MONTH_RAN}`), has("gads_monthly", "customer_id"), has("meta_monthly", "account_id"),
-    G.listAccounts(db), M.listAccounts(db), sentMap(db, ym)]);
+  const [n, rest, g, m, gAcc, mAcc, sent, share] = await Promise.all([has("ads_monthly", "customer_id", ` AND ${A.MONTH_RAN}`), has("ads_monthly", "customer_id", ` AND NOT ${A.MONTH_RAN}`), has("gads_monthly", "customer_id"), has("meta_monthly", "account_id"),
+    G.listAccounts(db), M.listAccounts(db), sentMap(db, ym), shareTokens(db)]);
   const rows = [], rested = [], gUsed = new Set(), mUsed = new Set();
   for (const c of clients) {
     const gid = G.digits(c.google_customer_id || ""), mid = M.digits(c.meta_account_id || "");
@@ -32,11 +33,15 @@ export async function monthRows(db, clients, now = Date.now()) {
   }
   for (const a of gAcc) { const id = G.digits(a.customer_id); if (g.has(id) && !gUsed.has(id)) rows.push({ key: `g${id}`, name: a.name || G.dashed(id), google: id, email: !!a.report_email }); }
   for (const a of mAcc) if (m.has(a.account_id) && !mUsed.has(a.account_id)) rows.push({ key: `m${a.account_id}`, name: a.name || `act_${a.account_id}`, meta: a.account_id, email: !!a.report_email });
-  for (const r of rows) r.sent = String(sent[r.key] || "");
+  for (const r of rows) { r.sent = String(sent[r.key] || ""); if (!r.token) r.share = share.get(r.key) || ""; }
   return { ym, rested, rows: rows.sort((a, b) => Number(!!a.sent) - Number(!!b.sent)) };
 }
 
 export function monthText(r, ym, origin) {
+  if (r.share && origin) return [`[유어팀 광고 리포트] ${callName(r.name)}, ${Number(ym.slice(5))}월 광고 결산이 나왔습니다.`,
+    `아래 주소를 누르시면 바로 보입니다. 로그인은 필요 없습니다.\n${origin}/ads/v/${r.share}/m/${ym}`,
+    `요즘 성과는 여기에서 매일 아침 새로 보실 수 있습니다.\n${origin}/ads/v/${r.share}`,
+    `궁금한 점은 여기로 편하게 물어봐 주세요.\n${KAKAO_CHAT}`].join("\n\n");
   const kinds = ["naver", "google", "meta"].filter((k) => r[k]), open = r.token && origin;      // 네이버 고객에 묶인 매체는 고객이 자기 주소로 열고, 아니면 PDF 로
   const links = open ? kinds.map((k) => [k, `${origin}/ads/r/${r.token}/m/${ym}${k === "naver" ? "" : `/${k}`}`]) : [];
   const parts = [`[유어팀 광고 리포트] ${callName(r.name)}, ${Number(ym.slice(5))}월 광고 결산이 나왔습니다.`];
@@ -50,12 +55,14 @@ export function monthBox({ ym, rows, rested = [] }, origin, csrf, now = Date.now
   if (!rows.length) return "";
   const left = rows.filter((r) => !r.sent).length, day = new Date(now + 9 * 3600e3).getUTCDate(), mo = Number(ym.slice(5));
   const btn = (href, k) => `<a class="btn btn-ghost btn-xs" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${SHORT[k]} ↗</a>`;
+  const shareForm = (r) => `${r.share ? `<a class="btn btn-ghost btn-xs" href="/ads/v/${esc(r.share)}" target="_blank" rel="noopener noreferrer">고객 화면 ↗</a>` : ""}<form method="post" action="/super/channels/share" class="inline-form"${r.share ? ` data-confirm="고객에게 이미 보낸 주소가 더는 열리지 않습니다. 없앨까요?"` : ""}><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="key" value="${esc(r.key)}" />${
+    r.share ? `<input type="hidden" name="off" value="1" /><button class="btn btn-ghost btn-xs">주소 없애기</button>` : `<button class="btn btn-ghost btn-xs">고객 주소 만들기</button>`}</form>`;
   const li = (r) => `<li><div><b>${esc(r.name)}</b> ${r.sent ? `<span class="badge badge-ok">${esc(`${Number(r.sent.slice(5, 7))}월 ${Number(r.sent.slice(8, 10))}일 보냄`)}</span>` : ""}
-      <span class="ads-sub2">${[!r.token ? "고객이 여는 주소가 없어 PDF 로 저장해 붙여 주세요. 네이버 고객과 한 줄로 묶으면 주소가 생깁니다" : "", r.email ? "이메일 등록됨" : ""].filter(Boolean).join(" · ")}</span>
+      <span class="ads-sub2">${[!r.token && !r.share ? "고객이 여는 주소가 아직 없습니다. '고객 주소 만들기'를 누르거나 PDF 로 저장해 붙여 주세요" : "", r.email ? "이메일 등록됨" : ""].filter(Boolean).join(" · ")}</span>
       <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${r.naver && r.token ? btn(`${origin}/ads/r/${r.token}/m/${ym}`, "naver") : ""}${r.google ? btn(r.token ? `${origin}/ads/r/${r.token}/m/${ym}/google` : `/super/gads/${r.google}/month/${ym}`, "google") : ""}${r.meta ? btn(r.token ? `${origin}/ads/r/${r.token}/m/${ym}/meta` : `/super/meta/${r.meta}/month/${ym}`, "meta") : ""}</span></div>
       <span style="display:flex;flex-wrap:wrap;gap:6px;margin-left:auto"><button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(monthText(r, ym, origin))}">카톡 문구 복사</button>
       <form method="post" action="/super/channels/month-sent" class="inline-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="ym" value="${esc(ym)}" /><input type="hidden" name="key" value="${esc(r.key)}" />${
-        r.sent ? `<input type="hidden" name="undo" value="1" /><button class="btn btn-ghost btn-xs">보냄 취소</button>` : `<button class="btn btn-primary btn-xs">보냄 표시</button>`}</form></span></li>`;
+        r.sent ? `<input type="hidden" name="undo" value="1" /><button class="btn btn-ghost btn-xs">보냄 취소</button>` : `<button class="btn btn-primary btn-xs">보냄 표시</button>`}</form>${r.token ? "" : shareForm(r)}</span></li>`;
   // 월초이고 아직 안 보낸 곳이 있을 때만 펼쳐 둔다
   return `<section class="panel" id="month"><details class="ads-diag"${left && day <= 15 ? " open" : ""}><summary><b>${mo}월 보고서 보내기</b> <span class="badge badge-muted">${left ? `${left}곳 남음` : "모두 보냄"}</span></summary>
     <p class="panel-hint">지난달 결산이 만들어진 고객 ${rows.length}곳입니다. 문구를 복사해 카톡으로 보내고 '보냄 표시'를 누르면 아래로 내려갑니다.${
