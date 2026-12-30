@@ -954,6 +954,8 @@ const POST_MODELS = {
 const POST_TOP = {
   "2026-12-30-how-to-read-vernier-caliper": ["/3d-tools/photo-measure/", "캘리퍼스가 없다면 사진 한 장으로 어림해 보세요", "사진에 치수 적기"],
   "2026-12-30-how-to-open-dwg-file": ["/3d-tools/dxf-to-3d/", "DXF 도면이라면 지금 바로 열어 보세요", "DXF 도면 열기"],
+  "2026-12-30-one-piece-3d-printing-without-file": ["/3d-tools/photo-measure/", "부품 사진이 있다면 치수부터 적어 보세요", "사진에 치수 적기"],
+  "2026-12-30-model-scale-size-chart": ["/3d-tools/scale-calculator/", "내 물건은 몇 cm가 되는지 바로 계산해 보세요", "축척 계산하기"],
   "2025-04-03-stl-file-viewer-online": ["/3d-viewer/stl/", "STL 파일, 지금 바로 열어 보세요", "STL 뷰어 열기"],
   "2026-12-20-how-to-open-step-file": ["/3d-viewer/step/", "STEP 파일, 지금 바로 열어 보세요", "STEP 뷰어 열기"],
   "2026-12-29-stl-to-step-conversion": ["/3d-viewer/stl/", "STL 파일부터 열어 크기와 모양을 확인해 보세요", "STL 파일 열어 보기"],
@@ -974,6 +976,7 @@ const POST_TOP = {
   "2025-11-19-photo-lithophane-maker": ["/3d-tools/lithophane/", "사진을 바로 리토판 모델로 바꿔 보세요", "리토판 만들기"],
 };
 const POST_TOP_EN = {
+  "2026-12-30-how-to-convert-dxf-to-stl": ["/en/3d-tools/dxf-to-3d/", "Give your DXF a thickness now", "Open the DXF to STL tool"],
   "2026-12-30-how-to-measure-gear-module": ["/en/3d-tools/gear-maker/", "Have the diameter and tooth count? Make the gear now", "Open the gear generator"],
   "2026-12-20-how-to-open-step-file": ["/en/3d-viewer/step/", "Open your STEP file now", "Open the STEP viewer"],
   "2026-12-20-3mf-to-stl-conversion": ["/en/3d-converter/3mf-to-stl/", "Convert your 3MF file now", "Convert 3MF to STL"],
@@ -1237,6 +1240,8 @@ function renderPosts(lang) {
     [/building-miniature/, "slug", "모형으로 남기고 싶은 건물이 있으세요?", "건물 사진 몇 장과 원하는 가로 길이만 알려 주세요. 모델링과 출력 금액을 나눠 무료로 견적해 드립니다.", "예: 부모님 댁 단층 주택, 모형 가로 12cm, 풀컬러 1개, 파란 대문 포함"],
     [/vernier-caliper/, "slug", "잰 치수로 부품을 만들어 드릴까요?", "부품 사진과 치수만 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 세탁기 다이얼 손잡이 1개, 바깥지름 42mm, 축 구멍 6mm D자"],
     [/open-dwg-file/, "slug", "이 도면대로 만들어 드릴까요?", "DWG, DXF, PDF 도면을 그대로 붙여 주세요. 모델링이 필요한지와 금액을 무료로 알려 드립니다.", "예: 첨부한 도면의 브라켓 10개, 두께 5mm, 검은색"],
+    [/one-piece-3d-printing/, "slug", "무엇을 1개 만들까요?", "사진이나 그림, 도면 중 있는 것만 붙여 주세요. 모델링까지 넣은 금액을 무료로 알려 드립니다.", "예: 부러진 손잡이 1개, 가장 긴 쪽 6cm, 검은색, 사진 3장 첨부"],
+    [/model-scale-size/, "slug", "어떤 모형을 몇 분의 몇으로 만들까요?", "사진과 축척(또는 완성 크기)만 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 내 차 1/24 모형 1개, 실물 길이 4.7m, 사진 5장 첨부"],
     [/custom-stamp/, "slug", "무엇에 찍을 스탬프인가요?", "로고 그림과 찍을 재료, 크기만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 도자기 바닥에 찍을 공방 로고, 구운 뒤 지름 20mm, 견본 1개"],
     [/leisure-goods/, "slug", "어떤 용품의 어느 조각이 부러졌나요?", "사진과 대략의 치수만 보내 주세요. 만들어도 되는 부품인지와 금액을 무료로 알려 드립니다.", "예: 캠핑 의자 발캡 4개, 봉 지름 16.2mm, 검은색, 사진 있음"],
     [/custom-coaster/, "slug", "어떤 모양의 컵받침을 생각하고 계세요?", "로고나 사진, 크기, 수량만 보내 주세요. 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 카페 건물 모양 컵받침, 10cm, 진한 회색, 견본 1개 뒤 20개, 뜨거운 잔 사용"],

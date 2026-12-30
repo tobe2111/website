@@ -1,0 +1,57 @@
+<!-- {"title": "How to convert DXF to STL for 3D printing", "seoTitle": "How to Convert DXF to STL: Thickness, Units, Open Lines", "date": "2026-12-30", "category": "3D printing", "summary": "How to convert DXF to STL: a DXF is flat, so it needs a thickness. Steps, fixes for open lines and wrong units, and what to do with DWG or PDF drawings.", "cover": "/assets/img/p3/tools/dxf-to-3d.webp", "keywords": ["how to convert DXF to STL", "DXF to STL", "2D drawing to 3D print", "DWG to STL", "DXF thickness"]} -->
+<p>To convert DXF to STL, open the DXF in a tool that can extrude outlines, type the thickness in millimetres and download the STL. A DXF usually holds a flat drawing with no height, so a converter that does not ask for a thickness often gives an empty or unprintable file. UrTeam's free <a href="/en/3d-tools/dxf-to-3d/">DXF to STL tool</a> does this in the browser, without sign-up.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>DXF is 2D lines. STL is a closed 3D solid. Thickness is the missing piece.</li>
+  <li>Only closed outlines become solid. Gaps in the lines are the most common failure.</li>
+  <li>If the part comes out 25.4 times too big or small, the unit is wrong.</li>
+  <li>DWG must be saved as DXF first.</li>
+</ul>
+
+<h2>How do you convert DXF to STL step by step?</h2>
+<figure><img src="/assets/img/blog/how-to-convert-dxf-to-stl-fig1.webp" alt="DXF to STL in three stages: a flat DXF outline, the closed areas with holes left open, and an STL solid after entering a thickness such as 5 mm" width="1200" height="720" loading="lazy"><figcaption>One outline plus one thickness makes a printable solid.</figcaption></figure>
+<ol>
+  <li><strong>Clean the drawing.</strong> Keep the outline and holes. Dimensions, title blocks and centre lines are not needed.</li>
+  <li><strong>Open the DXF</strong> in the <a href="/en/3d-tools/dxf-to-3d/">DXF to STL tool</a>. Grey is solid and white is a hole.</li>
+  <li><strong>Enter the thickness</strong> in mm.</li>
+  <li><strong>Check the size.</strong> Compare one known dimension with the drawing.</li>
+  <li><strong>Download</strong> STL, 3MF or OBJ.</li>
+</ol>
+
+<h2>Why is my STL empty or missing a part?</h2>
+<table>
+<thead><tr><th>What you see</th><th>Cause</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>Nothing is solid</td><td>Line ends do not meet</td><td>Join them in CAD (JOIN or PEDIT)</td></tr>
+<tr><td>A hole is filled</td><td>The circle is on a hidden layer</td><td>Turn that layer on and export again</td></tr>
+<tr><td>25.4 times too big or small</td><td>Inches and mm are mixed up</td><td>Change the drawing unit</td></tr>
+<tr><td>Extra slabs around the part</td><td>Title block or a second view</td><td>Remove them from the selection</td></tr>
+<tr><td>Curves look faceted</td><td>Splines were exported as short lines</td><td>Export arcs and splines, not segments</td></tr>
+</tbody></table>
+
+<h2>Can a DXF with several views become one 3D part?</h2>
+<p>Not automatically. Front, top and side views describe one part, but a converter reads them as three flat shapes. If the part is a plate with the same outline all the way through, keep one view and enter the thickness. If it has steps, pockets or angled faces, it has to be <a href="/en/3d-printing/modeling/">modeled in 3D</a> from the drawing.</p>
+
+<h2>What about DWG and PDF drawings?</h2>
+<ul>
+  <li><strong>DWG:</strong> open it in CAD software or a free DWG converter and save it as DXF.</li>
+  <li><strong>PDF exported from CAD:</strong> some drawing programs can import the lines, but check the scale afterwards.</li>
+  <li><strong>Scan or photo:</strong> there are no lines to extrude. The part is redrawn from its dimensions.</li>
+</ul>
+
+<h2>What should you check before 3D printing the STL?</h2>
+<ul>
+  <li><strong>Hole size:</strong> small printed holes usually end up 0.1 to 0.3 mm smaller. Draw clearance holes a little larger, or use the <a href="/en/3d-tools/fit-tolerance/">fit tolerance calculator</a>.</li>
+  <li><strong>Wall width:</strong> keep narrow strips at 1.5 to 2 mm or more.</li>
+  <li><strong>Large thin plates:</strong> they can warp. Add thickness or ribs if flatness matters.</li>
+</ul>
+<p>A flat part in large numbers is often better laser cut. 3D printing makes sense for one or a few pieces, for thicker parts, and when the plate needs bosses, ribs or a rim.</p>
+
+<h2>DXF to STL: frequently asked questions</h2>
+<p><strong>Is a DXF file 2D or 3D?</strong><br>Almost always 2D. The format can store 3D objects, but drawings from CAD are normally flat.</p>
+<p><strong>Can I convert STL back to DXF?</strong><br>Only a section or outline of it. An STL has no dimensions or lines, so a proper drawing has to be made again.</p>
+<p><strong>What thickness should I use?</strong><br>Use the real part's thickness if you have it. For a new bracket or plate, 3 to 5 mm is a common start.</p>
+<p><strong>Can UrTeam print a part from my DXF?</strong><br>Yes. UrTeam (ur-team.com) in Korea prints from one piece and also models parts from DWG, PDF or sketches. The quote is free.</p>
+
+<h2>Send us the drawing</h2>
+<p>Make the solid in the <a href="/en/3d-tools/dxf-to-3d/">free DXF to STL tool</a> and send it from there, or attach the drawing with the thickness and quantity to our <a href="/en/3d-printing/#quote">quote form</a>.</p>
