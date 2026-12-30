@@ -1,4 +1,4 @@
-// 필라멘트 길이 · 무게 · 출력 비용 계산기 (/3d-tools/filament-calculator/). 결과는 팝업으로 보여 준다.
+// 필라멘트 길이 · 무게 · 출력 비용 계산기 (/3d-tools/filament-calculator/). 값을 바꾸면 옆에서 바로 보이고, 단추를 누르면 팝업으로도 보여 준다.
 (() => {
   const f = document.querySelector("[data-fc]"), dlg = document.querySelector("[data-result]");
   if (!f) return;
@@ -17,9 +17,7 @@
   if (new URLSearchParams(location.search).get("mode") === "cost" || location.hash === "#cost-calc") f.mode.value = "cost";
   f.mode.addEventListener("change", sync); sync();
   document.querySelectorAll("[data-fc-cost]").forEach((x) => x.addEventListener("click", () => { f.mode.value = "cost"; sync(); }));
-  f.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (window.UTGate && !(await window.UTGate.use())) return; // [tools-sub] 무료 이용 횟수
+  const calc = () => {
     const rho = +f.mat.value, r = +f.dia.value / 20, area = Math.PI * r * r; // cm²
     const name = f.mat.selectedOptions[0].textContent.split(" (")[0], a = Math.max(0, +f.a.value || 0), b = Math.max(0, +f.b.value || 0);
     let h, rows;
@@ -37,6 +35,16 @@
     rows.unshift([T.md, `${name} · ${f.dia.value} mm`]);
     const dl = document.createElement("dl"); dl.className = "tl__info";
     for (const [k, v] of rows) { const d = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.appendChild(d); }
+    return { h, dl };
+  };
+  // 옆에 늘 떠 있는 결과
+  const live = document.createElement("div"), wrap = document.createElement("div"); live.className = "tl__res tl__fc-live"; live.setAttribute("role", "status"); live.setAttribute("aria-live", "polite"); wrap.className = "tl__fc-wrap"; f.before(wrap); wrap.append(f, live);
+  const show = () => { const { h, dl } = calc(), t = document.createElement("p"), n = document.createElement("p"), a = document.createElement("a"); t.className = "tl__res-h"; t.textContent = h; n.className = "tl__res-n"; a.href = EN ? "/en/3d-printing/#quote" : "/3d-tools/size-quote/"; a.textContent = EN ? "Get a print quote" : "맡기면 얼마일지 크기로 보기"; n.append(EN ? "Rather have it printed for you? " : "직접 뽑기 번거롭다면 ", a); live.replaceChildren(t, dl, n); };
+  f.addEventListener("input", show); f.mode.addEventListener("change", show); document.querySelectorAll("[data-fc-cost]").forEach((x) => x.addEventListener("click", show)); show();
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (window.UTGate && !(await window.UTGate.use())) return; // [tools-sub] 무료 이용 횟수
+    const { h, dl } = calc();
     dlg.querySelector("[data-result-h]").textContent = h;
     const body = dlg.querySelector("[data-result-body]"); body.textContent = ""; body.appendChild(dl);
     dlg.showModal();
