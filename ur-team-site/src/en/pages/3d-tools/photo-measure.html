@@ -1,0 +1,85 @@
+<!-- {"title": "Add Dimensions to a Photo Online · Free Measuring Tool", "name": "Add dimensions to a photo", "description": "Add dimensions to a photo online, free and without sign-up. Draw a line, type one known size and the rest is estimated.", "nav": "print3d", "image": "/assets/img/p3/tools/photo-measure.webp", "app": true, "keywords": ["add dimensions to a photo", "measure from a photo", "photo measurement tool", "estimate size from a photo", "replacement part without a drawing"]} -->
+<section class="tl-top" id="top">
+  <div class="wrap">
+    <h1 class="h1">Add dimensions to a photo</h1>
+    <p class="lead">Open a photo, drag a line where you want a measurement and type the length. Enter one known size and the tool estimates the rest. Save the marked picture, or send it to us to have the part made without a drawing or 3D file.</p>
+  </div>
+</section>
+<section class="ph" data-photo>
+  <div class="wrap">
+    <input type="file" accept="image/*" multiple hidden data-in>
+    <div class="ph__pick">
+      <button type="button" class="btn btn--blue btn--lg" data-again>Choose a photo</button>
+      <p>You can also drop or paste an image. On a phone you can take one now.</p>
+      <button type="button" class="tl__link" data-demo>Try it with a sample</button>
+    </div>
+    <div class="ph__work" data-work hidden>
+      <div class="ph__left">
+        <div class="ph__tabs" data-tabs hidden></div>
+        <div class="ph__stage" data-stage><canvas data-cv aria-label="Photo. Drag to draw a dimension line" role="img"></canvas></div>
+        <p class="ph__cap" data-cap hidden>Sample picture made with AI, not a photo of UrTeam work.</p>
+      </div>
+      <div class="ph__side">
+        <h2 class="tl__h">Dimensions</h2>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Drag from one end of the part to the other.</p>
+        <p class="ph__empty" data-empty>No lines yet.</p>
+        <ol class="ph__list" data-list></ol>
+        <div class="ph__ref" data-ref hidden><p>No ruler? Draw a line on something of known size in the photo, then pick it.</p><button type="button" data-mm="279.4">US Letter, long side</button><button type="button" data-mm="85.6">Bank card, long side</button><button type="button" data-mm="297">A4, long side</button></div>
+        <button type="button" class="btn btn--blue ph__go" data-ask>Get a quote with this photo</button>
+        <div class="ph__sub"><button type="button" data-save>Save image</button><button type="button" data-undo disabled>Undo</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/p3-photo.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How to measure an object from a photo</h2>
+    <ol class="tl__notes">
+      <li><b>Take the photo straight on.</b> Stand about 1 m away and zoom in to about 2x, which bends the picture less than a close-up.</li>
+      <li><b>Include one known size.</b> A ruler is best. A bank card, A4 or Letter sheet at the same height also works.</li>
+      <li><b>Draw a line on the known size</b> and enter its length in mm.</li>
+      <li><b>Draw lines on everything else.</b> Leave them blank and an estimate appears with ~ in front.</li>
+      <li><b>Add a side view</b> for the thickness. Up to four photos are joined into one image.</li>
+    </ol>
+  </div>
+</section>
+<section class="sec sec--soft" id="dims">
+  <div class="wrap">
+    <h2 class="h2">Which dimensions does a replacement part need?</h2>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+<thead><tr><th scope="col">Part</th><th scope="col">Always needed</th><th scope="col">Helpful</th></tr></thead>
+<tbody><tr><th scope="row">Broken part</th><td>Length, width, thickness</td><td>Diameter of the hole or shaft it fits</td></tr><tr><th scope="row">Knob or handle</th><td>Outside diameter, height</td><td>Shaft size, and whether it is round or D-shaped</td></tr><tr><th scope="row">Cap or lid</th><td>Inside diameter of the opening</td><td>Thread, depth</td></tr><tr><th scope="row">Gear</th><td>Outside diameter, tooth count</td><td>Width, shaft diameter</td></tr><tr><th scope="row">Bracket</th><td>Distance between screw holes</td><td>Screw size, load it carries</td></tr></tbody></table></div></div>
+    <p>For a gear, the <a href="/en/3d-tools/gear-maker/">gear generator</a> turns the diameter and tooth count into a model. For parts that slide or snap together, add the gap from the <a href="/en/3d-tools/fit-tolerance/">fit tolerance calculator</a>.</p>
+  </div>
+</section>
+<section class="sec" id="limits">
+  <div class="wrap">
+    <h2 class="h2">When is a photo measurement wrong?</h2>
+    <ul class="tl__notes">
+      <li>The camera was tilted, so the far side looks shorter.</li>
+      <li>The reference lies on the table but the part is taller. The closer surface looks bigger.</li>
+      <li>The picture was taken very close with a wide lens, so edges bend outward.</li>
+      <li>The outline is round. Measure the widest point, not the edge of the shadow.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc"><details open><summary><span class="l">Q1</span>Is it accurate enough to order a part?</summary><div class="acc__body"><p>It is enough to start a quote. Lengths marked with ~ are estimates from the ratio in the photo. For anything that has to fit, type a value you measured yourself.</p></div></details><details><summary><span class="l">Q2</span>How does it work out the other lengths?</summary><div class="acc__body"><p>You enter at least one real length. The tool compares line lengths in the picture and scales the rest. This holds when everything lies in the same plane and the photo is taken straight on.</p></div></details><details><summary><span class="l">Q3</span>Can I measure without a ruler?</summary><div class="acc__body"><p>Yes. Put a bank card (85.6 mm long) or a sheet of A4 or US Letter next to the part, at the same height, and draw a line along its long side. Then pick it from the list.</p></div></details><details><summary><span class="l">Q4</span>Are my photos uploaded?</summary><div class="acc__body"><p>No. Drawing and saving happen in your browser. The photo is sent only if you submit the quote form.</p></div></details><details><summary><span class="l">Q5</span>Can I use inches?</summary><div class="acc__body"><p>Lengths are read as millimetres so estimates stay consistent. One inch is 25.4 mm. You can also type a note such as M4 screw instead of a number.</p></div></details><details><summary><span class="l">Q6</span>Can UrTeam make the part from this photo?</summary><div class="acc__body"><p>In most cases, yes. UrTeam (ur-team.com) in Korea models the part from the photo and dimensions, shows you the model for approval and prints from one piece. The quote is free.</p></div></details></div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-printing/modeling/">3D modeling from a photo</a></li><li><a href="/en/3d-printing/parts/">Replacement parts</a></li><li><a href="/en/3d-tools/gear-maker/">Gear generator</a></li><li><a href="/en/3d-tools/box-maker/">Custom box maker</a></li><li><a href="/en/3d-tools/dxf-to-3d/">DXF to STL</a></li><li><a href="/en/3d-tools/">All free 3D tools</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">Get the part made from this photo</h2>
+    <p class="lead">Send us the photo.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a></div>
+  </div>
+</section>
