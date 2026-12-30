@@ -1524,8 +1524,9 @@ const MAIL_RULES = {
   need: "견적\\s*(을|를|서|서를)?\\s*(요청|부탁|문의|받|주시|보내)|(제작|출력|가공|주문|모델링)\\s*(을|를|이|도)?\\s*(의뢰|문의|가능|요청|부탁|하고|맡기|드리|원)|도면|시안|시제품|납기|수량|STL|만들(어\\s*주|고\\s*싶)|유통|수출|입점|총판|위탁|납품|매입|request (a|for) quot|need a quot|prototype|wholesale|distribut",
   bill: "@([\\w-]+\\.)*(hometax\\.go\\.kr|nts\\.go\\.kr|popbill\\.com|smartbill\\.co\\.kr|sendbill\\.co\\.kr|barobill\\.co\\.kr|bill36524\\.com)$", // 계산서만 보내는 곳
   tax: "세금\\s*계산서|거래\\s*명세|계산서\\s*(발행|발급|도착|승인)|현금\\s*영수증|입금\\s*확인증|tax\\s*invoice",
-  pitch: ["무료\\s*(진단|컨설팅|체험|상담|분석)", "(광고|마케팅|홍보|상위\\s*노출|블로그|체험단|인플루언서|SEO|보험|대출|채용|정책\\s*자금|지원금).{0,25}(제안|소개|안내|서비스|상품|대행)", "(저희|당사)[^\\n]{0,60}(전문|대행|솔루션|플랫폼|서비스)", "(소개서|제안서)[^\\n]{0,20}(첨부|송부|보내|드립)", "(매출|방문자|유입|예약)[^\\n]{0,15}(상승|증대|올려|늘려|증가)", "(프로모션|특가|할인\\s*혜택|선착순)", "(미팅|통화|화상)[^\\n]{0,20}(제안|요청|가능하신|일정)", "guest\\s*post|backlink|SEO\\s*(service|agency|package)|(increase|boost)[^\\n]{0,30}(traffic|sales|ranking)"], // 영업 제안: 두 가지 이상 겹칠 때만
+  pitch: ["무료\\s*(진단|컨설팅|체험|상담|분석)", "(광고|마케팅|홍보|상위\\s*노출|블로그|체험단|인플루언서|SEO|보험|대출|채용|정책\\s*자금|지원금).{0,25}(제안|소개|안내|서비스|상품|대행)", "(저희|당사)[^\\n]{0,60}(전문|대행|솔루션|플랫폼|서비스)", "(소개서|제안서)[^\\n]{0,20}(첨부|송부|보내|드립)", "(매출|방문자|유입|예약)[^\\n]{0,15}(상승|증대|올려|늘려|증가)", "(프로모션|특가|할인\\s*혜택|선착순)", "(미팅|통화|화상)[^\\n]{0,20}(제안|요청|가능하신|일정)", "보낸\\s*\\[\\s*전자\\s*\\(?\\s*세금\\s*\\)?\\s*계산서\\s*\\]", "이카운트에서\\s*보낸\\s*메일", "guest\\s*post|backlink|SEO\\s*(service|agency|package)|(increase|boost)[^\\n]{0,30}(traffic|sales|ranking)"], // 영업 제안: 두 가지 이상 겹칠 때만. 이카운트 계산서도 여기서 거른다: 제목이 회사 이름뿐이라 tax 로는 못 잡고, 주소로 막으면(bill) 같은 주소로 오는 발주서 · 견적서까지 사라진다
 };
+const MAIL_TELL_MS = 6 * 3600e3; // 이보다 오래된 메일은 휴대폰으로 알리지 않는다 (지난 메일을 한꺼번에 볼 때 쏟아지지 않게)
 MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad · files 가 없을 때만 (그 밖의 확인은 스크립트 spamOk_)
   topic: "3D|프린팅|출력물|시제품|피규어|모형|모델링|도면|STL|STEP|키링|목업|흉상|금형|부품|prototype",
   ask: "(견적|제작|의뢰|출력|주문|가공|모델링|문의)[^\\n]{0,30}(부탁|요청|드립|드려|가능|원합|싶|주세요|주실|주시|할까요|될까요|하나요)|(need|request|get)[^\\n]{0,30}(quote|quotation|print)",
@@ -1796,16 +1797,20 @@ async function leadMail(req, env, now = Date.now()) {
     for (const r of (Array.isArray(b.rows) ? b.rows : []).slice(0, 40)) { const tid = S(r && r.tid, 60), m = tidOk(tid) && (await kv.get("mailead:t:" + tid, "json")), L = m && (await kv.get("lead:" + m.id, "json")); if (!L || !mailAttPut(L, tid, r.atts)) continue;
       await save(m.id, L); if (!["done", "lost"].includes(L.status) && now - Math.max(L.at || 0, (L.mail && L.mail.in) || 0) < 30 * 864e5) want.push(m.id); }
     await mailAttAsk(kv, want, now); return QJ({ ok: true, n: want.length }); }
+  const tellOwner = async (text, to) => { for (let i = 0; i < 2; i++) { const ok = await ownerAlert(env, text, to).catch(() => []); if (!ok.length || ok.some(Boolean)) return; } }; // 못 보냈으면 바로 한 번 더
   let open; // 같은 이메일의 진행 중 문의 (홈페이지로 먼저 문의한 손님) — 필요할 때 한 번만 읽는다
   const find = async (mails, before) => { open = open || (await listJson(kv, "lead:", 200)).filter((l) => l.email && ["new", "quoted"].includes(l.status) && !NO_ANS(l) && now - l.at < 60 * 864e5);
     return open.find((l) => mails.includes(l.email.toLowerCase()) && l.at <= before); };
   const touch = (L, tid, x, more) => { const m = L.mail || {}; L.mail = { ...m, tid, url: x.url || m.url || "", in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out), ...more }; L.updatedAt = now; };
+  // 이미 등록된 문의에 온 답장도 알린다: 새 메일이 있고(prev 뒤), 그 뒤로 우리가 답하지 않았고, 6시간 안에 온 것만. 한 메일은 한 번만(mapPut 의 in 이 앞으로 가므로)
+  const back = [], again = (id, L, x, prev) => { if (b.backfill || x.in <= prev || now - x.in >= MAIL_TELL_MS || leadIO(L).out >= x.in) return; const o = back.find((y) => y.id === id);
+    const t = hideL(S((x.more && x.more.last) || (x.r && x.r.subject), 300)).replace(/\s+/g, " ").slice(0, 80), row = { id, name: L.name || L.email || "이름 없음", t, at: x.in }; if (!o) back.push(row); else if (o.at < x.in) Object.assign(o, row); };
   const ids = [], fresh = [], known = async (tid, x) => { // 이미 아는 대화 → 달라진 때만 고친다. 관리자가 지운 문의는 다시 만들지 않는다
     const m = await kv.get("mailead:t:" + tid, "json"); if (!m) return false; ids.push(tid);
     const t = outsAt(x.r), moved = x.in > (m.in || 0) || x.out > (m.out || 0), said = t > (m.t || 0); if (!moved && !said) return true;
-    const L = await kv.get("lead:" + m.id, "json"); if (L) { if (moved) touch(L, tid, x, x.more); if (said) outsPut(L, x.r); if (mailAttPut(L, tid, x.r && x.r.atts)) want.push(m.id); await save(m.id, L); }
+    const L = await kv.get("lead:" + m.id, "json"); if (L) { if (moved) touch(L, tid, x, x.more); if (said) outsPut(L, x.r); if (mailAttPut(L, tid, x.r && x.r.atts)) want.push(m.id); await save(m.id, L); again(m.id, L, x, m.in || 0); }
     await mapPut(tid, { id: m.id, in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out), t: Math.max(m.t || 0, t) }); return true; };
-  const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); outsPut(L, x.r); if (mailAttPut(L, tid, x.r && x.r.atts)) want.push(id); Object.assign(l, L); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); };
+  const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); outsPut(L, x.r); if (mailAttPut(L, tid, x.r && x.r.atts)) want.push(id); Object.assign(l, L); await save(id, L); again(id, L, x, 0); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); };
   for (const r of (Array.isArray(b.threads) ? b.threads : []).slice(0, 20)) {
     const tid = S(r && r.tid, 60); if (!tidOk(tid)) continue;
     const spam = r.spam === true, off = (v) => (spam ? hideL(v) : v); // 스팸함 메일의 주소는 눌러도 열리지 않게 바꾼다
@@ -1824,14 +1829,15 @@ async function leadMail(req, env, now = Date.now()) {
       fresh[i].id = id; outsPut(L, x.r); if (mailAttPut(L, tid, x.r && x.r.atts)) want.push(id); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out, t: outsAt(x.r) }); ids.push(tid); if (open) open.push({ id, ...L }); }
     c.n = (c.n || 0) + fresh.length; c.last = now; c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)).catch(() => {});
     const rv = new Set((await mailSpam(kv, now)).filter((s) => s.rv).map((s) => s.tid)); // 스팸함 의심 목록에서 직접 되살린 것은 이미 아시니 알리지 않는다
-    const tell = b.backfill ? [] : fresh.filter(({ tid, x, L }) => !rv.has(tid) && !x.out && now - L.at < 6 * 3600e3);
-    if (tell.length) await ownerAlert(env, `새 메일 문의 ${tell.length > 1 ? tell.length + "건: " : ""}${tell.slice(0, 3).map(({ L }) => `${L.mail.spam ? "(스팸함에서 찾음) " : ""}${L.name} · ${L.message.split("\n")[0].replace("[메일 문의] ", "").slice(0, 50)}`).join(" / ")}`, leadsTo(tell, "need")).catch(() => {});
+    const tell = b.backfill ? [] : fresh.filter(({ tid, x, L }) => !rv.has(tid) && (!x.out || x.in > x.out) && now - L.at < MAIL_TELL_MS);
+    if (tell.length) await tellOwner(`새 메일 문의 ${tell.length > 1 ? tell.length + "건: " : ""}${tell.slice(0, 3).map(({ L }) => `${L.mail.spam ? "(스팸함에서 찾음) " : ""}${L.name} · ${L.message.split("\n")[0].replace("[메일 문의] ", "").slice(0, 50)}`).join(" / ")}`, leadsTo(tell, "need"));
   }
   for (const r of (Array.isArray(b.sent) ? b.sent : []).slice(0, 100)) { // 홈페이지 문의에 메일로 답한 것 찾기 (받는 주소가 같은 진행 중 문의)
     const tid = S(r && r.tid, 60), to = (Array.isArray(r && r.to) ? r.to : []).slice(0, 10).map((a) => S(a, 120).toLowerCase()), x = { in: T(r && r.in), out: T(r && r.out), url: link(r && r.url) };
     if (!tidOk(tid) || !to.length || !x.out || (await known(tid, x))) continue;
     const l = await find(to, x.out); if (l) await join(l, tid, x, {});
   }
+  if (back.length) await tellOwner(`메일 문의에 답장이 왔어요${back.length > 1 ? ` ${back.length}건` : ""}: ${back.slice(0, 3).map((x) => `${x.name} · ${x.t}`).join(" / ")}${back.length > 3 ? ` 외 ${back.length - 3}건` : ""}`, leadsTo(back, "need"));
   const cut = (Array.isArray(b.drop) ? b.drop : []).slice(0, 30); // 거른 메일: 보낸 사람 · 제목만 남겨 관리자에서 되살릴 수 있게 한다 (내용은 받지 않음)
   if (cut.length || ids.length) { const old = (await kv.get("mailead:drop", "json").catch(() => null)) || []; let d = old.filter((x) => !ids.includes(x.tid) && now - x.seen < MAIL_DROP_MS);
     for (const r of cut) { const tid = S(r && r.tid, 60); if (tidOk(tid) && !d.some((x) => x.tid === tid)) d.unshift({ tid, url: link(r.url), from: S(r.from, 80), subject: S(r.subject, 120), why: r.why === "tax" ? "tax" : "sales", at: T(r.at) || now, seen: now }); }

@@ -90,6 +90,29 @@ test("새 메일 문의는 알림, 24시간 뒤 미답변 알림은 한 번, 답
   assert.ok(w.leads()[0].mail.out > w.leads()[0].mail.in); T += 2 * DAY; await g.run("scan"); await w.cron(); assert.equal(w.un().length, 1);
   T += 3600e3; t.ms.push(cust({ at: T, body: "색상도 바꿔 주세요" })); T += 6e5; await g.run("scan"); assert.equal(w.leads()[0].mail.last, "색상도 바꿔 주세요"); T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(w.un().length, 2);
 });
+test("등록된 문의에 손님이 다시 보낸 답장도 한 번만 알린다: 우리가 답했거나 6시간 지난 것은 조용", async () => {
+  const w = setup(), g = gmail(w), re = () => w.sent.filter((s) => s.includes("답장이 왔어요")); await g.run("setup"); T += 6e5;
+  const t = g.mk("thread-22", [cust({ at: T - 60e3 })]), step = async () => { T += 6e5; await g.run("scan"); }; await g.run("scan"); assert.equal(re().length, 0, "첫 메일은 새 문의 알림만");
+  t.ms.push({ from: "jiwon@ur-team.com", to: "jung@example.com", at: T }); await step(); assert.equal(re().length, 0, "우리 답장은 알리지 않는다");
+  T += DAY; t.ms.push(cust({ at: T, body: "색상도 바꿔 주세요\nhttps://evil.example.com/a" })); await step(); await step();
+  assert.equal(re().length, 1, "같은 메일은 한 번만"); assert.match(re()[0], /정신영 · 색상도 바꿔 주세요/); assert.match(re()[0], new RegExp("inbox/" + w.leads()[0].id)); assert.ok(!re()[0].includes("evil.example.com"), "손님 글의 주소는 눌리지 않게");
+  T += 3600e3; t.ms.push(cust({ at: T, body: "하나 더요" })); await step(); assert.equal(re().length, 2);
+  T += 3600e3; t.ms.push(cust({ at: T, body: "확인했습니다" })); t.ms.push({ from: "jiwon@ur-team.com", to: "jung@example.com", at: T + 60e3 }); await step(); assert.equal(re().length, 2, "이미 답했으면 조용");
+  t.ms.push(cust({ at: T, body: "늦게 본 메일" })); T += 7 * 3600e3; await g.run("scan"); assert.equal(re().length, 2, "6시간 지난 것은 조용"); assert.equal(w.sent.filter((s) => s.includes("새 메일 문의")).length, 1);
+});
+test("같은 손님이 새 메일로 보내도 알리고, 텔레그램이 한 번 실패하면 바로 다시 보낸다", async () => {
+  const w = setup(), g = gmail(w), re = () => w.sent.filter((s) => s.includes("답장이 왔어요")); await g.run("setup");
+  w.m.set("lead:20261222100000-aaaaaa", JSON.stringify({ status: "new", at: T - 3600e3, name: "손님", email: "Web@example.com", message: "키링 문의" }));
+  T += 6e5; g.mk("thread-23", [cust({ from: "web@example.com", at: T })]); const f = globalThis.fetch; let n = 0; globalThis.fetch = async (u, i) => (String(u).includes("api.telegram.org") && !n++ ? new Response("", { status: 500 }) : f(u, i));
+  T += 6e5; await g.run("scan"); globalThis.fetch = f; assert.equal(w.leads().length, 1); assert.equal(n, 2); assert.equal(re().length, 1); assert.match(re()[0], /손님 · /);
+});
+test("이카운트로 온 세금계산서는 거르고, 같은 주소로 온 발주서는 문의로 등록한다", async () => {
+  const w = setup(), g = gmail(w); await g.run("setup"); T += 6e5;
+  const ec = (kind) => `[가나상사]의 [홍길동]님이 [유어팀]님에게 보낸 [${kind}]입니다. 위의 내용이 일치하지 않을 경우 메일 발신자에게 문의 후 [수신문서보기]를 클릭하시기 바랍니다. 향후 본 내용이 없는 메일은 이카운트에서 보낸 메일이 아닙니다.`;
+  g.mk("thread-24", [cust({ from: '"가나상사" <ecount@ecount.com>', subject: "가나상사", body: ec("전자(세금)계산서"), at: T - 60e3 })]); await g.run("scan"); assert.equal(w.leads().length, 0); assert.equal(w.sent.length, 0);
+  assert.equal(JSON.parse(w.m.get("mailead:drop")).length, 1, "거른 메일 목록에 남는다"); T += 6e5;
+  g.mk("thread-25", [cust({ from: '"가나상사" <ecount@ecount.com>', subject: "가나상사", body: ec("발주서"), at: T - 60e3 })]); await g.run("scan"); assert.equal(w.leads().length, 1);
+});
 test("홈페이지 문의에 메일로 답하면 답장한 것으로 알아보고, 같은 손님의 메일은 한 문의로 합친다", async () => {
   const w = setup(), g = gmail(w); await g.run("setup");
   w.m.set("lead:20261222100000-aaaaaa", JSON.stringify({ status: "new", at: T - 3600e3, name: "손님", email: "Web@example.com", message: "키링 문의" }));
