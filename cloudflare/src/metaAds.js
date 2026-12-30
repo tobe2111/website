@@ -8,6 +8,7 @@ import * as D from "./db.js";
 import { stoppedNote, clientName } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
+import { URL_PARAMS, checkLinks, linksState, linkTodos, linksKey } from "./metaLinks.js";
 import { contractStats, contractHold, contractTodos, monthDeals } from "./metaContracts.js";
 
 export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET", "META_SANDBOX_TOKEN"];
@@ -58,7 +59,7 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?)", autoKey(id), idleKey(id), startKey(id), backKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?)", autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id));
 }
 // 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
 // (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
@@ -579,6 +580,7 @@ export async function watchNews(db, accounts, since, now = Date.now()) {
     if (!rep || (rep.account && rep.account.demo) || !Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) continue;
     const dx = rep.diagnosis && Array.isArray(rep.diagnosis.todo) ? rep.diagnosis.todo : [];
     for (const x of dx) if (x && x.type === "health") todo.push(`${name}: ${str(x.title).slice(0, 150)}. ${str(x.how).slice(0, 300)}`);
+    for (const x of linkTodos(await linksState(db, a.account_id), now)) todo.push(`${name}: ${x}`);
     for (const x of contractTodos(await contractStats(db, a, rep))) todo.push(`${name}: ${x}`);
     const st = Number(a.auto_level) ? await autoState(db, a.account_id) : null;
     if (!st || now - Date.parse(st.at) > STALE_HOURS * 3600 * 1000) continue;
@@ -613,6 +615,9 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
         }
       }
       catch (e) { out.problems.push(`메타 연결이 끊겼습니다: ${hintOf(e)}`); }
+      // 광고 링크 점검 (읽기만). 못 읽은 계정은 지난 결과를 그대로 두고, 40시간이 지나면 알림에서 빠짐
+      if (!out.problems.some((p) => /연결이 끊겼/.test(p))) for (const a of accounts.slice(0, 20))
+        if (!(await idleAt(db, a.account_id, now))) await checkLinks(env2, db, a, opts, now).catch(() => null);
     }
     const stale = [];
     for (const a of accounts) {
@@ -887,7 +892,8 @@ export async function createAd(env, db, account, d, by, opts = {}) {
   let cr, ad;
   try {
     cr = await graph(env, "POST", `${act}/adcreatives`, { name: `${d.name} - creative`, object_story_spec: JSON.stringify({ page_id: d.page,
-      link_data: { link: d.link, message: d.message, name: d.headline, picture: d.image, call_to_action: { type: d.cta, value: { link: d.link } } } }) }, opts);
+      link_data: { link: d.link, message: d.message, name: d.headline, picture: d.image, call_to_action: { type: d.cta, value: { link: d.link } } } }),
+      ...(/[?&]utm_/.test(d.link) ? {} : { url_tags: URL_PARAMS }) }, opts);      // 어느 광고로 왔는지 알 수 있게 자동으로 붙임
   } catch (e) { return { error: `Step 1 (Page ad creative) failed. 소재 만들기에서 막힘: ${hintOf(e)}` }; }
   if (!/^\d{5,25}$/.test(str(cr.id))) return { error: "Meta did not return a creative ID. 메타가 소재 번호를 주지 않았습니다." };
   try { ad = await graph(env, "POST", `${act}/ads`, { name: d.name, adset_id: d.adset, creative: JSON.stringify({ creative_id: str(cr.id) }), status: "PAUSED" }, opts); }

@@ -4,6 +4,7 @@
 // [미리보기] → 메타의 지금 값과 바뀔 값 확인 → [적용]. 반영한 것은 기록에 남고 [되돌리기] 한 번으로 원래대로.
 import { restMap, quietReport } from "./adsRest.js";
 import * as C from "./metaContracts.js";
+import * as L from "./metaLinks.js";
 import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList } from "./adsFound.js";
@@ -175,7 +176,7 @@ export function ideasBlock(a, v) {
       <a class="btn btn-ghost btn-xs" href="${HERE}/${esc(a.account_id)}/campaigns?${esc(new URLSearchParams({ headline: x.headline, message: x.body }).toString())}#new-ad">꺼진 광고로 만들기</a></li>`).join("")}</ol>`;
 }
 // 메타 광고 관리자에 그대로 따라 넣는 설정표. 계획의 예산은 부가세를 더한 값이라, 메타 칸에 넣을 금액은 뺀 값으로 적는다
-export const URL_PARAMS = "utm_source={{site_source_name}}&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&ad_id={{ad.id}}";
+export const { URL_PARAMS } = L;
 export function setupRows(a, s) {
   const lead = s.kind === "lead", best = list(s.best)[0], ideas = list(s.ideas && s.ideas.ideas).length;
   const day = s.budget && Number(s.budget.perDay) > 0 ? Math.round(Number(s.budget.perDay) / (Number(a.vat) ? 1.1 : 1) / 1000) * 1000 : 0;
@@ -284,6 +285,27 @@ export function dealsBlock(a, report, st, csrf) {
       ${o.n ? `<p class="ads-small ads-muted">지금 나가지 않거나 어느 소재인지 알 수 없는 신청이 90일 동안 ${o.n}건(계약 ${o.contract}건) 더 있습니다.</p>` : ""}</details>` : ""}
     <p class="ads-small ads-muted">광고비 · 신청 · 계약은 리포트와 같은 기간에 들어온 것입니다. 계약은 늦게 나오므로 더 늘 수 있고, 계약이 몇 건뿐이면 1건 비용은 참고만 하세요. 상담 광고비는 신청을 받는 광고(같은 캠페인 포함)만 더한 것입니다.</p>`;
 }
+// 광고 링크 점검: 없는 페이지로 보내는 광고 · 광고 번호를 안 붙인 광고
+export function linksBlock(a, st, csrf) {
+  const btn = `<form method="post" action="${HERE}/${esc(a.account_id)}/links" class="inline-form">${hidden(csrf)}<button class="btn btn-ghost btn-sm">지금 점검</button></form>`;
+  const dead = st ? st.bad.filter((x) => x.type === "dead") : [], tag = st ? st.bad.filter((x) => x.type === "tag") : [], n = dead.length + tag.length;
+  const names = (rows, at) => `<ul class="ads-small">${rows.slice(0, 20).map((x) => `<li><b>${esc(x.name)}</b>${at ? ` <span class="ads-muted" style="overflow-wrap:anywhere">${esc(x.at)}</span>` : ""}</li>`).join("")}</ul>`;
+  return `<details class="ads-diag"${n ? " open" : ""}><summary>광고 링크 점검 <span class="badge ${!st ? "badge-muted" : n ? "badge-no" : "badge-ok"}">${!st ? "아직 안 함" : n ? `확인할 광고 ${n}개` : "문제 없음"}</span></summary>
+    ${dead.length ? `<p class="ads-small" style="margin-top:12px"><b>누르면 없는 페이지가 나오는 광고 ${dead.length}개.</b> 광고비가 그대로 버려집니다. 주소를 고치거나 광고를 꺼 주세요.</p>${names(dead, true)}` : ""}
+    ${tag.length ? `<p class="ads-small" style="margin-top:12px"><b>광고 번호가 붙지 않은 광고 ${tag.length}개.</b> 신청은 들어오지만 어느 광고가 계약을 만들었는지 정확히 알 수 없습니다. 메타 광고 관리자에서 'URL 매개변수' 칸에 아래 값을 붙여 주세요.</p>${names(tag, false)}
+      <p class="ads-small" style="overflow-wrap:anywhere;margin:8px 0"><code>${esc(URL_PARAMS)}</code> <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(URL_PARAMS)}">복사</button></p>
+      <p class="ads-small ads-muted" style="margin:8px 0">돌고 있는 광고를 고치면 메타가 다시 검토하고 학습을 새로 시작할 수 있습니다. 잘되고 있는 광고는 그대로 두고 새 광고부터 붙여도 됩니다.</p>` : ""}
+    <p class="ads-small ads-muted" style="margin:8px 0">${st ? `${esc(kstStamp(st.at, { year: false }))}에 켜져 있는 광고 ${Number(st.ads) || 0}개${st.more ? "(앞의 200개)" : ""} 중 홈페이지로 보내는 ${Number(st.linked) || 0}개를 봤습니다. ` : ""}매일 아침 읽기만 해서 확인합니다. 이미 올린 게시물을 광고한 것과 메타 신청서 광고는 주소를 알 수 없어 빠집니다.</p>${btn}</details>`;
+}
+export async function superMetaLinks(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const at = `${HERE}#m-${a.account_id}`;
+  try {
+    const st = await L.checkLinks(await envOf(ctx), ctx.db, a, { fetchImpl: ctx.fetchImpl });
+    return back(at, !st.ads ? "지금 켜져 있는 광고가 없습니다." : st.bad.length ? `확인할 광고가 ${st.bad.length}개 있습니다.` : `켜져 있는 광고 ${st.ads}개의 링크에 문제가 없습니다.`);
+  } catch (e) { return back(at, M.hintOf(e), true); }
+}
 export async function superMetaLeadValue(ctx) {
   const a = await M.getAccount(ctx.db, ctx.params.id);
   if (!a) return back(HERE, "없는 계정입니다.", true);
@@ -336,13 +358,14 @@ export async function superMeta(ctx) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
-    const deals = await C.contractStats(db, a, report);
+    const [deals, links] = await Promise.all([C.contractStats(db, a, report), L.linksState(db, a.account_id)]);
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
       ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
       ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}
       ${autoBlock(a, auto)}
       ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`], deals)}
+      ${a.managed && !idle && !missing.length ? linksBlock(a, links, csrf) : ""}
       ${historyRows(a, actions, csrf)}
       ${shareLine(share, a, origin, csrf, "meta")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/month/${esc(m)}" target="_blank" rel="noopener">${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월</a>`).join(" ")
