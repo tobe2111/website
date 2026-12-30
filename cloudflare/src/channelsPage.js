@@ -184,7 +184,7 @@ export async function superChannelsLink(ctx) {
 }
 
 // 오늘 할 일: 표를 다 훑지 않아도 손댈 곳이 먼저 보이게. 급한 것(나빠진 변경)부터.
-const firstLink = (r) => { const c = [r.google, r.meta, r.naver].find((x) => x && (x.worse || x.pending)) || r.naver || r.google || r.meta; return c ? c.link : "/super/channels"; };
+export const firstLink = (r) => { const c = [r.google, r.meta, r.naver].find((x) => x && (x.worse || x.pending)) || r.naver || r.google || r.meta; return c ? c.link : "/super/channels"; };
 const trackLink = (r) => (r.client && !(r.google && r.google.ai && r.google.cost > 0 && !r.google.tracked) ? `/super/track?naver=${r.client}`
   : r.google ? `/super/track?gads=${String(r.google.link).split("#g-")[1] || ""}` : firstLink(r));
 export function todoItems(rows) {
@@ -226,7 +226,7 @@ export function todoCounts(rows) {
 
 // 운영사 첫 화면 '오늘'에 쓰는 묶음: 숫자를 새로 계산하지 않고 줄들을 더하기만 한다. 광고주 이름은 급한 순서로 여덟 곳까지.
 const HOME_MAX = 8;
-function rowState(r) {
+export function rowState(r) {
   const cells = [r.naver, r.google, r.meta].filter(Boolean);
   const asked = r.waits && r.waits.alert;
   const off = r.stopped ? cells.filter((c) => c.alert && c.alert.type === "stopped").map((c) => Number(c.alert.days) || 0) : [], days = off.length ? Math.max(...off) : 0;

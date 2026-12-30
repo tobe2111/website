@@ -1,6 +1,6 @@
 // ur-team.com 관리자 → 광고 콘솔 한 번에 로그인 (adsSso)
 //  ① ur-team.com 이 '맞다'고 답한 입장권만 통과, 같은 입장권은 두 번 못 쓴다
-//  ② 그렇게 만든 세션은 광고 콘솔(/super/ads…)에서만 통하고, 다른 운영자 화면에서는 로그인 안 한 사람과 같다
+//  ② 그렇게 만든 세션은 정해 둔 화면(adminBridge.js scopeOk)에서만 통하고, 열쇠 · 보안 · 지우기는 로그인 안 한 사람과 같다
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -38,8 +38,8 @@ test("확인된 입장권 → 광고 콘솔로 바로 들어가고, 같은 입�
     assert.equal(asked.length, 1);
     const ads = await worker.fetch(new Request(B + "/super/ads", { headers: { cookie: c } }), env);
     assert.equal(ads.status, 200, "광고 콘솔은 열린다");
-    const sup = await worker.fetch(new Request(B + "/super", { headers: { cookie: c } }), env);
-    assert.notEqual(sup.status, 200, "운영사 콘솔 전체(/super)는 이 세션으로 열리지 않는다");
+    for (const p of ["/super", "/super/channels", "/super/gads", "/super/meta", "/super/chat"]) assert.equal((await worker.fetch(new Request(B + p, { headers: { cookie: c } }), env)).status, 200, p + " 도 열린다");
+    assert.notEqual((await worker.fetch(new Request(B + "/account", { headers: { cookie: c } }), env)).status, 200, "계정 설정은 이 로그인으로 열리지 않는다");
     const again = await go(env, t);
     assert.equal(again.status, 403, "같은 입장권 두 번째는 거절");
   } finally { restore(); }
@@ -74,7 +74,7 @@ test("이미 콘솔에 온전히 로그인해 있으면 그 로그인을 광고 
     const adsOnly = "sc_session=" + await sessionTokenForUser(user, env.SESSION_SECRET, { scope: "ads" });
     const again = await go(env, tok().replace("ab".repeat(16), "cd".repeat(16)), adsOnly);
     assert.match(cookieOf(again), /sc_session=/);
-    assert.notEqual((await worker.fetch(new Request(B + "/super", { headers: { cookie: cookieOf(again) } }), env)).status, 200);
+    assert.notEqual((await worker.fetch(new Request(B + "/account", { headers: { cookie: cookieOf(again) } }), env)).status, 200);
     // 거절된 입장권이면 로그인해 있어도 들여보내지 않는다
     assert.equal((await go(env, "abc", full)).status, 403);
   } finally { restore(); }

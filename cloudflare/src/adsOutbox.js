@@ -26,7 +26,7 @@ export async function adsSender(env, db, cid, kind) {
   if (!emailEnabled(env2) && !String(env2.GITHUB_ACTIONS_TOKEN || "").trim()) return null;
   return async (m) => { const r = await sendAdsMail(env2, db, { cid, kind, ...m }); return { ...r, sent: !!(r && (r.sent || r.queued)) }; };
 }
-const KIND = { confirm: "확인 메일", lead: "새 문의 알림", ops: "운영자 경고", weekly: "주간 요약", alert: "급한 신호" };
+const KIND = { confirm: "확인 메일", lead: "새 문의 알림", ops: "운영자 경고", weekly: "주간 요약", alert: "급한 신호", month: "월간 보고서" };
 
 const drop = async (db, r, why) => {
   await D.run(db, "DELETE FROM ads_outbox WHERE id=?", r.id);

@@ -2,6 +2,8 @@
 (function () {
   "use strict";
   // 유어팀 관리자 화면 안에 끼워 보일 때는 위 머리줄을 숨긴다(관리자 화면에 이미 머리줄이 있다)
+  // 관리자가 이름을 붙여 연 틀(ut-bare)에서는 메뉴도 숨긴다. 메뉴는 바깥 관리자 화면에 하나만 있다
+  if (window.name === "ut-bare") document.documentElement.classList.add("bare");
   try { if (window.self !== window.top) document.documentElement.classList.add("in-frame"); } catch (e) { document.documentElement.classList.add("in-frame"); }
   var header = document.getElementById("siteHeader");
   var toggle = document.getElementById("navToggle");
