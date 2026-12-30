@@ -3735,6 +3735,7 @@ async function shopHostServe(req, env, url) {
     const bots = ["Googlebot", "Yeti", "Daumoa", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Google-Extended", "Applebot", "Applebot-Extended"];
     return new Response(`${bots.map((b) => `User-agent: ${b}\n${no}`).join("\n")}\nUser-agent: *\n${no}\nSitemap: https://${SHOP_HOST}/shop/sitemap.xml\n# AI 검색용 요약: https://${SHOP_HOST}/llms.txt\n`, { headers: { "content-type": "text/plain; charset=utf-8" } }); }
   if (p.startsWith("/admin")) return Response.redirect("https://ur-team.com" + p + url.search, 302);
+  if (p === "/22fa6e8084f0e8334006d608e6ce3266.txt") return env.ASSETS.fetch(new Request(url.origin + p)); // IndexNow 소유 확인 (shop-indexnow.yml 이 바뀐 상품 페이지를 네이버 · 빙에 알린다)
   if (p === "/feed.xml") return shopFeed(env, url);
   if (p === "/naver.tsv") return shopNaver(env, url);
   const r = await env.ASSETS.fetch(new Request(url.origin + "/shop" + p + url.search, { method: req.method === "HEAD" ? "HEAD" : "GET", headers: req.headers }));
@@ -3898,7 +3899,7 @@ function shopLdFix(pub, rv) {
     try { const j = JSON.parse(out), g = j["@graph"] || [], pr = g.find((n) => (n["@type"] === "Product" || n["@type"] === "Thing") && n.sku);
       if (pr && pr.sku) { pr["@type"] = "Thing"; const ad = /^ADEUK-/.test(pr.sku), q = pub.p[pr.sku], a = rv[pr.sku]; // 가격 · 별점이 붙을 때만 Product (없으면 구글 '제품 스니펫' 오류)
         if (q && q.on && q.price > 0) pr.offers = { "@type": "Offer", price: q.price, priceCurrency: "KRW", availability: "https://schema.org/" + (q.stock === 0 ? (q.mto ? "BackOrder" : "OutOfStock") : "InStock"), itemCondition: "https://schema.org/NewCondition",
-          seller: { "@id": "https://ur-team.com/#org" },
+          seller: { "@id": "https://ur-team.com/#organization" },
           shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: pub.cfg.free && q.price >= pub.cfg.free ? 0 : pub.cfg.ship || 0, currency: "KRW" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "KR" }, ...(ad ? { deliveryTime: { "@type": "ShippingDeliveryTime", businessDays: { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map((d) => "https://schema.org/" + d) },
             handlingTime: { "@type": "QuantitativeValue", minValue: 9, maxValue: 13, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2, unitCode: "DAY" } } } : {}) }, // 아득: 도착까지 영업일 10~15일 (만들기 9~13 + 택배 1~2)
           hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", applicableCountry: "KR", returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow", merchantReturnDays: 7, returnMethod: "https://schema.org/ReturnByMail", ...(ad ? { returnFees: "https://schema.org/ReturnFeesCustomerResponsibility", customerRemorseReturnFees: "https://schema.org/ReturnFeesCustomerResponsibility", itemDefectReturnFees: "https://schema.org/FreeReturn", refundType: "https://schema.org/FullRefund" } : { returnFees: "https://schema.org/ReturnShippingFees" }) } };

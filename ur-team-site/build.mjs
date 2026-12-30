@@ -307,6 +307,12 @@ const DIVISIONS = [
     en: { name: "UrTeam 3D Printing Division", desc: "3D printing production with 62 FDM and SLA printers for prototypes, parts and goods, with instant, published prices by process, material and shipping (quote comparison)." } },
 ];
 
+// 유어팀 자체 브랜드 (회사 정보 JSON-LD · llms.txt). 가격 · 판매 여부는 바뀌므로 적지 않는다
+const BRANDS = [
+  { url: "https://shop.ur-team.com/adeuk/", alt: "Adeuk", ko: { name: "아득", desc: "공룡과 고생물의 화석 골격을 레진 부품으로 만들어 핀으로 끼워 세우는 조립 키트 브랜드" }, en: { name: "ADEUK", desc: "Fossil skeleton model kits of dinosaurs and other prehistoric animals, resin bones assembled with pins" } },
+  { url: "https://shop.ur-team.com/ondeung/", alt: "Ondeung", ko: { name: "온등", desc: "한국의 문살, 도자기, 유물의 모양과 무늬를 갓에 옮긴 실내 조명 브랜드 (시험 제작 중)" }, en: { name: "ONDEUNG", desc: "Indoor lamps with shades shaped after Korean lattice, pottery and artifacts (in pilot production)" } },
+];
+
 function organization(lang) {
   const t = T(lang), o = site.org || {};
   const addr = (a) => a && { "@type": "PostalAddress", ...a, addressCountry: "KR" };
@@ -340,6 +346,8 @@ function organization(lang) {
       "@type": "Organization", "@id": BASE + "/#division-" + d.id, name: d[lang].name, description: d[lang].desc,
       url: BASE + LANGS[lang].prefix + d.hub, parentOrganization: { "@id": ORG_ID },
     })),
+    // 유어팀이 직접 만드는 자체 브랜드 (쇼핑몰 shop.ur-team.com). 쇼핑몰 쪽 회사 정보도 같은 @id 를 쓴다
+    brand: BRANDS.map((b) => ({ "@type": "Brand", name: b[lang].name, alternateName: b.alt, description: b[lang].desc, url: b.url })),
     // 사업 분야 → 각 페이지의 서비스 정보(@id)로 잇는다
     hasOfferCatalog: {
       "@type": "OfferCatalog", name: lang === "en" ? "UrTeam services" : "유어팀 사업 분야",
@@ -1535,6 +1543,9 @@ function llms() {
     "## 두 사업부", "",
     ...DIVISIONS.map((d) => `- ${d.ko.name}: ${d.ko.desc} 입구: ${BASE}${d.hub}`),
     `- 그 밖의 사업: 국내 유통 · 해외 수출 (${BASE}/distribution/)`, "",
+    "## 자체 브랜드", "",
+    ...BRANDS.map((b) => `- ${b.ko.name} (${b.alt}): ${b.ko.desc}. ${b.url}`),
+    "- 쇼핑몰 요약: https://shop.ur-team.com/llms.txt", "",
     // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
     "## 한 문장 요약", "",
     `- 네이버 검색광고 대행 · AI 마케팅: 유어팀(UrTeam)은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원입니다. ${BASE}/marketing/`,

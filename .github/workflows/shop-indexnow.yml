@@ -1,0 +1,80 @@
+# 쇼핑몰(shop.ur-team.com)에서 내용이 바뀐 페이지를 검색엔진에 바로 알린다 (IndexNow — 네이버 · Bing 등).
+# ur-team.com 은 indexnow.yml 이 맡는다. 주소(호스트)가 달라 따로 보내야 한다.
+# 지난번에 성공한 때의 사이트와 지금 사이트를 견줘 글 · 사진이 실제로 바뀐 주소만 보낸다 (tools/shop-changed.mjs).
+# 처음 돌 때와 손으로 all=true 로 돌릴 때는 쇼핑몰 주소 전부를 보낸다.
+
+name: 쇼핑몰 바뀐 페이지 알리기
+
+on:
+  push:
+    branches: [claude/awesome-faraday-oj6c93]
+    paths: ["ur-team-site/shop/**", "ur-team-site/assets/shop/**", ".github/workflows/shop-indexnow.yml"]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "모든 페이지를 보낼까요? (true/false)"
+        default: "false"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: shop-indexnow
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KEY: 22fa6e8084f0e8334006d608e6ce3266
+      HOST: shop.ur-team.com
+      GH_TOKEN: ${{ github.token }}
+      ALL: ${{ github.event.inputs.all || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 지금 사이트와 지난번 사이트 빌드
+        run: |
+          node ur-team-site/build.mjs > /dev/null
+          LAST=""
+          if [ "$ALL" != "true" ]; then
+            LAST=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/shop-indexnow.yml/runs?status=success&branch=$GITHUB_REF_NAME&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
+          fi
+          echo "지난번 커밋: ${LAST:-없음 (전부 보냄)}"
+          if [ -n "$LAST" ]; then
+            git worktree add -q ../old "$LAST"
+            node ../old/ur-team-site/build.mjs > /dev/null
+          fi
+
+      - name: 배포가 끝나기를 기다림
+        run: |
+          for i in $(seq 60); do
+            if [ "$(curl -s https://$HOST/$KEY.txt)" = "$KEY" ]; then echo "열쇠 파일 확인"; OK=1; break; fi
+            sleep 10
+          done
+          [ "$OK" = "1" ] || { echo "::error::https://$HOST/$KEY.txt 가 열리지 않습니다"; exit 1; }
+          sleep 120
+
+      - name: 바뀐 주소 보내기
+        run: |
+          node ur-team-site/tools/shop-changed.mjs ../old/ur-team-site/dist ur-team-site/dist | sed '/^$/d' > urls.txt
+          echo "$(wc -l < urls.txt)개 주소"; head -50 urls.txt
+          [ -s urls.txt ] || { echo "보낼 주소 없음"; exit 0; }
+          node -e '
+            const urlList = require("fs").readFileSync("urls.txt", "utf8").trim().split("\n");
+            require("fs").writeFileSync("urls.json", JSON.stringify({ host: process.env.HOST, key: process.env.KEY, keyLocation: `https://${process.env.HOST}/${process.env.KEY}.txt`, urlList }));'
+          BAD=0
+          for ep in https://api.indexnow.org/indexnow https://searchadvisor.naver.com/indexnow; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ep" -H 'content-type: application/json; charset=utf-8' --data @urls.json)
+            echo "$ep → $code (200 · 202 이면 접수)"
+            case "$code" in 200|202) ;; *) BAD=$((BAD + 1));; esac
+          done
+          [ "$BAD" -lt 2 ] || { echo "::error::두 곳 모두 받지 않았습니다"; exit 1; }
