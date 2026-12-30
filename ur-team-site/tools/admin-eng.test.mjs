@@ -60,3 +60,23 @@ test("2시간마다 점검: 안 열리면 한 번만 알리고, 다시 되면 �
   assert.equal(await run(), "안 열림: 홈페이지 상담창"); await run(); assert.equal(mine().length, 1); assert.match(mine()[0], /홈페이지 상담창/);
   down = false; assert.equal(await run(), "정상"); await run(); assert.equal(mine().length, 2); assert.match(mine()[1], /다시 잘 열려요/);
 });
+
+test("관리자 화면: 같은 이름의 함수나 같은 id 가 둘이면 뒤엣것이 앞엣것을 조용히 덮는다", async () => {
+  const { readFileSync } = await import("node:fs"), h = readFileSync(new URL("../static/admin/index.html", import.meta.url), "utf8");
+  const dup = (re) => { const L = [...h.matchAll(re)].map((m) => m[1]); return [...new Set(L.filter((x, i) => L.indexOf(x) !== i))]; };
+  assert.deepEqual(dup(/^(?:async )?function (\w+)\(/gm), []);
+  assert.deepEqual(dup(/<[^>`$]* id="([\w-]+)"/g), []);
+});
+
+test("관리자 메뉴 나무: 적힌 카드가 실제로 있고, 카드마다 자리가 있고, 알림 주소가 가리키는 화면이 있다", async () => {
+  const { readFileSync } = await import("node:fs"), h = readFileSync(new URL("../static/admin/index.html", import.meta.url), "utf8");
+  const src = h.slice(h.indexOf("const TREE = {"), h.indexOf("const rootOf ="));
+  const TREE = new Function(src + "; return TREE;")(), all = Object.entries(TREE).flatMap(([r, G]) => G.flatMap(([a, S]) => S.map(([b, k, sel]) => ({ r, a, b, k, sel }))));
+  const parts = Object.fromEntries(h.split('<section data-panel="').slice(1).map((x) => [x.slice(0, x.indexOf('"')), x.split("\n<section data-panel")[0].split("<script>")[0]]));
+  for (const x of all) { assert.ok(parts[x.k], x.k); for (const s of x.sel) if (s[0] === "#") assert.ok(parts[x.k].includes(`id="${s.slice(1)}"`), `${x.a} › ${x.b}: ${s}`); else if (s[0] !== ":" && s[0] !== ".") assert.match(parts[x.k], new RegExp("<h2[^>]*>" + s), `${x.a} › ${x.b}: ${s}`); }
+  for (const [k, p] of Object.entries(parts)) for (const m of p.matchAll(/class="card[^"]*" id="([\w-]+)"/g)) assert.ok(all.some((x) => x.k === k && x.sel.some((s) => s === "#" + m[1] || s === ":first" || !/^[#.:]/.test(s) && new RegExp(`id="${m[1]}"[^\\n]*<h2[^>]*>${s}`).test(p))), `${k} 의 ${m[1]} 카드가 어느 화면에도 없다`);
+  const go = new Function(h.slice(h.indexOf("const GO_SUB = {"), h.indexOf("let GOLEAD =")) + "; return GO_SUB;")();
+  for (const [k, S] of Object.entries(go)) for (const [s, [a, b]] of Object.entries(S)) assert.ok(all.some((x) => x.k === k && x.a === a && (!b || x.b === b)), `#${k}/${s} → ${a} ${b || ""}`);
+  const w = readFileSync(new URL("../static/_worker.js", import.meta.url), "utf8");
+  for (const m of w.matchAll(/"(shop|set|quote|subs|tax|adsai|site)\/([a-z0-9]+)"/g)) assert.ok(go[m[1]] && go[m[1]][m[2]], `알림이 가리키는 #${m[1]}/${m[2]} 화면이 없다`);
+});
