@@ -5784,3 +5784,21 @@ body.is-tlnear .float { display: none; }
   .est fieldset.est__f { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .est__s label, .est .est__b { transition: none; } }
+
+/* 축척 계산기 (p3-scale.js). 칸 모양은 견적 계산기(.est)와 같게 */
+.est fieldset.est__f--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.est__f select { flex: none; min-height: 44px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 16px; }
+.sc__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.sc__chips button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line-2); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform .1s, background .18s; }
+.sc__chips button:active { transform: scale(.96); }
+.sc__chips button[aria-pressed="true"] { background: #111315; border-color: #111315; color: #fff; }
+.sc__chips button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sc__big { margin: 6px 0 0; font-size: clamp(34px, 4.4vw, 46px); font-weight: 800; line-height: 1.2; letter-spacing: -.02em; color: var(--ink); }
+.sc__sub { margin: 4px 0 0; font-size: 16px; color: var(--ink-2); }
+.sc__pic { margin: 18px 0 0; } .sc__pic svg { display: block; width: 100%; height: auto; }
+.sc__n { margin: 12px 0 0; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+.sc__t { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 15.5px; }
+.sc__t th, .sc__t td { padding: 8px 2px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; }
+.sc__t td { text-align: right; } .sc__t .is-on th, .sc__t .is-on td { font-weight: 800; color: var(--ink); border-color: var(--ink); }
+[data-out].is-off > :not(h2) { opacity: .35; }
+@media (prefers-reduced-motion: reduce) { .sc__chips button { transition: none; } }

@@ -87,7 +87,7 @@ export const WORDS = [
 ];
 // 글 본문 → 제작 페이지 · 도구 (2026-12-28). 들어오는 링크가 적은 곳만. 글마다 2곳까지, 한 페이지가 받는 자동 링크는 최대 12개.
 export const PAGES = {
-  ko: [["DXF", "/3d-tools/dxf-to-3d/"], ["부러진 기어|기어 모듈", "/3d-tools/gear-maker/"], ["흉상", "/3d-printing/bust/"], ["키캡", "/3d-printing/keycap/"], ["PCB(?! ?(?:검사|지그))|인쇄 회로 ?기판|회로 기판", "/3d-printing/pcb/"], ["입체 로고|로고 조형물|입체 간판", "/3d-printing/logo/"],
+  ko: [["축척", "/3d-tools/scale-calculator/"], ["DXF", "/3d-tools/dxf-to-3d/"], ["부러진 기어|기어 모듈", "/3d-tools/gear-maker/"], ["흉상", "/3d-printing/bust/"], ["키캡", "/3d-printing/keycap/"], ["PCB(?! ?(?:검사|지그))|인쇄 회로 ?기판|회로 기판", "/3d-printing/pcb/"], ["입체 로고|로고 조형물|입체 간판", "/3d-printing/logo/"],
     ["반려동물 피규어|강아지 피규어", "/3d-printing/pet-figure/"], ["축소 모형|미니어처", "/3d-printing/scale-model/"], ["건축 ?모형", "/3d-printing/architecture/"],
     ["전자 ?(?:기기|제품) (?:케이스|하우징)|하우징", "/3d-printing/enclosure/"], ["나눠(?:서)? (?:출력|뽑)|분할 출력", "/3d-tools/stl-split/"], ["폴리곤 수|파일 용량", "/3d-tools/stl-reduce/"], ["출력 시간", "/3d-tools/print-time/"],
     ["소량 (?:출력|제작|생산)|소량으로 (?:출력|제작|만들)", "/3d-printing/small-batch/"], ["(?:디자인|제품|외형) ?목업", "/3d-printing/mockup/"], ["시제품 (?:제작 )?비용|목업 (?:제작 )?비용", "/3d-printing/prototype/"],
