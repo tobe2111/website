@@ -10,6 +10,7 @@
 //      메일은 스팸함에 그대로 두고, 첨부는 열지도 옮기지도 않습니다.
 // 자동으로 못 알아본 문의는 메일에 '문의' 라벨을 붙이면 10분 안에 등록됩니다.
 //   4) 관리자 문의함에서 '메일로 보내기'를 누른 답장을 1분 안에 이 계정으로 보냅니다. 그 밖의 메일은 보내지 않습니다.
+//      이 글을 '웹 앱'으로 배포하고 그 주소를 관리자에 넣어 두면 누른 즉시(몇 초) 나갑니다. 주소를 아는 사람이 열어도 관리자에서 보내기를 누른 글 말고는 나가지 않습니다.
 //      문의로 등록된 대화에서 손님이 붙인 파일(하나에 20MB 까지)은 관리자 문의함에서 열 수 있게 옮겨 둡니다. 스팸함 메일, 실행 파일, 다른 메일의 파일은 옮기지 않습니다.
 //   5) 문의한 손님께 쓰던 Gmail 초안을 문의함의 '답장 초안' 칸에 보여 줍니다. 문의와 짝이 맞지 않는 초안은 받는 주소만 견주고 글은 보내지 않습니다.
 //   6) 세금계산서 · 거래명세서 · 영업 제안 메일은 등록하지 않고 '문의-걸러짐' 라벨을 붙입니다. 잘못 걸러졌으면 '문의' 라벨을 붙이거나 관리자에서 '되살리기'를 누르면 됩니다.
@@ -20,7 +21,7 @@
 // 이 글에는 비밀값이 없습니다. 연결 열쇠는 setup 이 만들어 이 프로젝트의 스크립트 속성에만 저장하고, 실행 기록에는 남기지 않습니다.
 
 const SITE = "https://ur-team.com/api/lead/mail";
-const VER = 7; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
+const VER = 8; // 홈페이지가 이 글이 몇 번째 판인지 알아보는 번호
 const LABEL_ASK = "문의", LABEL_DONE = "문의-등록됨", LABEL_CUT = "문의-걸러짐";
 const FIRST_DAYS = 14, SPAM_DAYS = 30;
 
@@ -76,7 +77,7 @@ function stop() {
 }
 
 function scan() {
-  const lock = LockService.getScriptLock();
+  const lock = LockService.getUserLock(); // 답장 발송(스크립트 잠금)과 따로 잠근다: 메일을 훑는 동안에도 답장은 나가야 한다
   if (!lock.tryLock(1000)) return 0;
   try {
     if (!ready_()) return 0;
@@ -87,7 +88,7 @@ function scan() {
 // 관리자 문의함에서 보내기를 누른 답장 발송. 같은 답장은 절대 두 번 보내지 않는다:
 // 보내기 직전에 표시(try)를 남기고, 도중에 끊긴 것은 다시 보내지 않고 '보낸편지함 확인'으로 알린다.
 function outbox() {
-  const lock = LockService.getUserLock();
+  const lock = LockService.getScriptLock(); // 1분마다 도는 것과 '바로 보내기'(doPost)가 같은 잠금을 써서 동시에 보내지 않는다
   if (!lock.tryLock(1000)) return 0;
   try {
     const first = !PropertiesService.getScriptProperties().getProperty("linked");
@@ -97,9 +98,22 @@ function outbox() {
   } finally { lock.releaseLock(); }
 }
 
-function outbox_() {
+// 바로 보내기: 관리자에서 보내기를 누르면 홈페이지가 글 번호만 알려 준다. 글은 연결 열쇠로 홈페이지에서 직접 받아 온다
+function doPost(e) {
+  let b = {}, r = { ok: false };
+  try { b = JSON.parse(e.postData.contents) || {}; } catch (err) { b = {}; }
+  const on = !!PropertiesService.getScriptProperties().getProperty("linked");
+  if (b.t) r = { ok: on, v: VER }; // 관리자에서 주소를 넣을 때 하는 시험
+  else if (on && /^\w{16}$/.test(String(b.id || ""))) {
+    const lock = LockService.getScriptLock();
+    if (lock.tryLock(12000)) try { const res = {}; outbox_(b.id, res); r = res[b.id] || r; } catch (err) { r = { ok: false }; } finally { lock.releaseLock(); }
+  }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function outbox_(go, res) { // go = 바로 보낼 글 하나의 번호, res = 그 결과
   const props = PropertiesService.getScriptProperties();
-  const j = call_({ op: "outbox", v: VER, seen: props.getProperty("outSeen") || "" });
+  const j = call_({ op: "outbox", v: VER, go: go || "", seen: props.getProperty("outSeen") || "" });
   let n = 0;
   for (const x of j.items || []) {
     const k = "s:" + x.id, was = props.getProperty(k) || "";
@@ -119,8 +133,10 @@ function outbox_() {
         clean_(new RegExp(j.own, "i"));
       }
     }
+    if (res) res[x.id] = { done: 1, ok: ok, err: err, said: said };
     call_({ op: "outdone", id: x.id, ok: ok, err: err, said: said });
   }
+  if (go) return n; // 나머지(첨부 옮기기 등)는 1분마다 도는 쪽이 한다
   try { files_(j.get || []); } catch (e) { Logger.log("첨부 옮기기 실패(다음에 다시): " + e); return n; }
   if (!j.more && (j.flag || "") !== (props.getProperty("outSeen") || "")) {
     props.setProperty("outSeen", j.flag || "");
