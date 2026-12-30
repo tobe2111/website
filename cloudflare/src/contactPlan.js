@@ -10,7 +10,7 @@ import { esc, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from ".
 import { askedLine } from "./adsPages.js";
 import { callSpan, sameOrigin } from "./gadsPages.js";
 import { restMap, setRest, dropRest, restForm } from "./adsRest.js";
-import { sentMap, markSent, sentState, sentWords, WAIT, WAIT_HOT } from "./contactSent.js";
+import { sentMap, markSent, sentState, sentWords, sentAttrs, WAIT, WAIT_HOT } from "./contactSent.js";
 
 const MARGIN_ASK = "1만 원어치 팔면 원가 · 배송비 · 수수료를 빼고 얼마쯤 남으시나요? 알려 주시면 매출이 아니라 '실제로 남는 돈' 기준으로 광고를 봐 드립니다.";
 const MEDIA = { google: "구글", meta: "메타(인스타그램 · 페이스북)" }, SHORT = { naver: "네이버", google: "구글", meta: "메타" };
@@ -75,6 +75,8 @@ export function contactText(c, asks, link = "") {
 ${list.every((a) => a.k === INTRO) ? "궁금한 점은 이 메시지에 답장 주세요." : "이 메시지에 답장 주시면 됩니다."}${link ? `\n\n${neverSeen(c) ? "우리 가게 광고 리포트입니다. 로그인 없이 누르면 바로 열리고, 매일 아침 새로 바뀝니다" : "리포트 보기"}: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 const contactKey = (c) => (c.kind ? `${c.kind[0]}${c.id}` : `n${c.customer_id}`);
+// 이 고객의 기록이 있을 수 있는 열쇠: 네이버 고객이면 묶인 구글 · 메타 계정까지
+const linkedKeys = (c) => [contactKey(c), ...(c.kind ? [] : [c.google_customer_id && `g${G.digits(c.google_customer_id)}`, c.meta_account_id && `m${M.digits(c.meta_account_id)}`].filter(Boolean))];
 export async function contactList(db, clients, now = Date.now(), chan = []) {
   const [wins, urgent, clicks] = await Promise.all([A.costWindows(db).catch(() => new Map()), A.urgentOf(db, now).catch(() => new Map()),
     D.all(db, "SELECT customer_id AS id, CASE WHEN json_valid(json) THEN json_extract(json,'$.totals.clk') END AS n FROM ads_reports").then((l) => new Map(l.map((x) => [String(x.id), Number(x.n) || 0]))).catch(() => new Map())]);
@@ -96,7 +98,7 @@ export async function contactList(db, clients, now = Date.now(), chan = []) {
   }
   const hot = (x) => (x.asks.some((a) => a.hot) ? 1 : 0);
   const sent = await sentMap(db);
-  for (const x of rows) if (x) x.sent = sentState(sent[contactKey(x.c)], x.asks, now);
+  for (const x of rows) if (x) x.sent = sentState(Object.assign({}, ...linkedKeys(x.c).map((k) => sent[k])), x.asks, now);
   return rows.filter(Boolean).sort((a, b) => hot(b) - hot(a) || b.cost - a.cost);
 }
 // 답장으로 온 숫자를 넣는 칸. 마진율은 물어본 매체(kind)에, 네이버면 같은 업체로 묶인 구글 · 메타에도 함께
@@ -147,7 +149,7 @@ export async function superAsked(ctx) {
   if (!own) return json({ error: "없는 고객입니다." }, 404);
   let kinds = [];
   try { kinds = JSON.parse(f.get("kinds") || "[]"); } catch {}
-  await markSent(db, m[0], kinds);
+  await markSent(db, m[1] === "n" ? linkedKeys(own) : m[0], kinds);
   if (m[1] === "n") await D.run(db, "UPDATE ads_clients SET asked_at=? WHERE customer_id=?", new Date().toISOString(), own.customer_id);
   return json({ ok: true });
 }
@@ -180,7 +182,7 @@ export function contactPanel(rows, origin, csrf) {
       ${c.kind ? "" : `${neverSeen(c) ? `<span class="ads-sub2">리포트 본 적 없음</span>` : ""}`}
       ${asks.slice(0, MAX_ASKS).map((a) => answerForm(a, a.margin && a.margin !== "naver" ? a.margin : "naver", c, name, csrf)).join("")}
       ${asks.filter((a) => a.rest).map((a) => restForm(restKey(c, a.rest), name, `${SHORT[a.rest]} 일부러 쉬는 중`, csrf)).join(" ")}</div>
-      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-asked="${esc(key)}" data-asked-kinds="${esc(JSON.stringify(asks.slice(0, MAX_ASKS).map((a) => a.k)))}" data-csrf="${esc(csrf)}" data-copy="${esc(contactText(c, asks, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">카톡 문구 복사</button></li>`;
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${sentAttrs(key, asks.slice(0, MAX_ASKS).map((a) => a.k), csrf)} data-copy="${esc(contactText(c, asks, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">카톡 문구 복사</button></li>`;
   };
   return `<section class="panel" id="contact"><h2 class="panel-title">연락할 고객 <span class="badge badge-muted">${todo.length}곳</span></h2>
     ${unseen ? `<p class="ads-small" id="contact-unseen"><b>${unseen}곳은 리포트를 한 번도 열지 않았습니다.</b> 이 고객들의 문구에는 무슨 링크인지 소개하는 말이 함께 들어갑니다.</p>` : ""}

@@ -9,6 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { restMap, dropRest, restForm, quietNaver } from "./adsRest.js";
+import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { machineOpen } from "./traffic.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
@@ -1343,6 +1344,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const readyP = early(A.readyOf(db, clients).catch(() => []));
   const soldP = early(A.soldQuestions(db, autoOn).catch(() => []));
   const wins = await winsP, backOn = A.dropResumed(wins, await urgentP);      // 멈췄다가 오늘 다시 나가기 시작한 고객
+  const sent = await sentMap(db), nk = (c) => `n${c.customer_id}`;             // 누구에게 무엇을 언제 보냈는지
   const rested = dropRest(await restMap(db), wins, await urgentP);          // 고객이 일부러 쉰다고 한 곳
   // 문의 추적, 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
   const leadCounts = new Map();
@@ -1463,21 +1465,21 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">${A.STOP_DAYS}일 이상 광고비가 0원입니다. 일부러 끈 것인지 먼저 물어보세요. '안내 문구 복사'를 눌러 카톡으로 보내면 됩니다.</p>
     <ul class="ads-todo">${halted.map((c) => {
       const al = (urgent.get(c.customer_id) || {}).stopped || null, days = wins.get(c.customer_id).stopped;
-      return `<li><span class="ads-todo-k">${days}일째</span><div><b>${esc(c.name)}</b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)}${al && CAUSE[al.cause] ? ` · ${CAUSE[al.cause]}` : ""}</span></div>
-      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">안내 문구 복사</button>${restForm(`n${c.customer_id}`, c.name, "일부러 쉬는 중", csrf, { to: "ads" })}</li>`;
+      return `<li><span class="ads-todo-k">${days}일째</span><div><b>${esc(c.name)}</b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)}${al && CAUSE[al.cause] ? ` · ${CAUSE[al.cause]}` : ""}</span>${sentLine(sent[nk(c)], nk(c), "광고 멈춤")}</div>
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${sentAttrs(nk(c), "광고 멈춤", csrf)} data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">안내 문구 복사</button>${restForm(`n${c.customer_id}`, c.name, "일부러 쉬는 중", csrf, { to: "ads" })}</li>`;
     }).join("")}</ul></section>` : "";
   const restLine = rested.size ? `<p class="ads-small ads-muted">쉬는 중으로 표시해 알림을 뺀 고객 ${rested.size}곳: ${clients.filter((c) => rested.has(String(c.customer_id))).map((c) => esc(c.name)).join(", ")} · <a href="/super/channels#rest">표시 풀기</a></p>` : "";
   const backLine = backOn.length ? `<p class="flash flash-ok" id="ads-back">오늘 광고가 다시 나가기 시작했습니다: ${backOn.map((b) => `<b>${esc((clients.find((c) => String(c.customer_id) === b.id) || {}).name || b.id)}</b> (${b.days}일 만에, ${esc(stamp(b.at))} 확인)`).join(", ")}</p>` : "";
   // 멈추기 전에: 잔액이 곧 떨어질 고객(적게 남은 순) · 심사에서 반려된 광고가 있는 고객
   const byU = (k) => clients.filter((c) => (urgent.get(c.customer_id) || {})[k]).map((c) => ({ c, u: urgent.get(c.customer_id)[k], link: `${origin}/ads/r/${c.token}` }));
   const low = byU("balance").filter((x) => !halted.includes(x.c)).sort((a, b) => Number(a.u.daysLeft) - Number(b.u.daysLeft)), rej = byU("review");
-  const soonRow = (k, x, sub, text) => `<li><span class="ads-todo-k">${esc(k)}</span><div><b>${esc(x.c.name)}</b><span class="ads-sub2">${esc(sub)}</span></div>
-      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(text)}">안내 문구 복사</button></li>`;
+  const soonRow = (k, x, sub, text, kind) => `<li><span class="ads-todo-k">${esc(k)}</span><div><b>${esc(x.c.name)}</b><span class="ads-sub2">${esc(sub)}</span>${sentLine(sent[nk(x.c)], nk(x.c), kind)}</div>
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${sentAttrs(nk(x.c), kind, csrf)} data-copy="${esc(text)}">안내 문구 복사</button></li>`;
   const soonPanel = low.length || rej.length ? `<section class="panel" id="ads-soon">
     <h2 class="panel-title">미리 연락할 고객 <span class="badge badge-wait">${new Set([...low, ...rej].map((x) => x.c.customer_id)).size}곳</span></h2>
     <p class="panel-hint">충전금은 1시간마다 다시 확인해, 3일치 넘게 충전한 고객은 저절로 빠집니다. 반려된 광고는 다음 아침 리포트에서 바뀝니다.</p>
-    <ul class="ads-todo">${low.map((x) => soonRow(Number(x.u.stoppedDays) > 0 ? "멈춤" : chargeWords(x.u).empty ? "바닥" : Number(x.u.daysLeft) < 1 ? "오늘" : `${Math.floor(Number(x.u.daysLeft))}일 뒤`, x, `충전금 ${won(x.u.bizmoney)} 남음${Number(x.u.stoppedDays) > 0 ? ` · 광고가 ${Number(x.u.stoppedDays)}일째 안 나감` : ""} · 하루 광고비 ${won(x.u.avgCost)}`, balanceAsk(x.c, x.u, x.link))).join("")}
-    ${rej.map((x) => soonRow("반려", x, String(x.u.title || "네이버 심사에서 반려된 광고가 있음"), reviewAsk(x.c, x.link, x.u))).join("")}</ul></section>` : "";
+    <ul class="ads-todo">${low.map((x) => soonRow(Number(x.u.stoppedDays) > 0 ? "멈춤" : chargeWords(x.u).empty ? "바닥" : Number(x.u.daysLeft) < 1 ? "오늘" : `${Math.floor(Number(x.u.daysLeft))}일 뒤`, x, `충전금 ${won(x.u.bizmoney)} 남음${Number(x.u.stoppedDays) > 0 ? ` · 광고가 ${Number(x.u.stoppedDays)}일째 안 나감` : ""} · 하루 광고비 ${won(x.u.avgCost)}`, balanceAsk(x.c, x.u, x.link), Number(x.u.stoppedDays) > 0 ? "광고 멈춤" : chargeWords(x.u).k)).join("")}
+    ${rej.map((x) => soonRow("반려", x, String(x.u.title || "네이버 심사에서 반려된 광고가 있음"), reviewAsk(x.c, x.link, x.u), "심사 반려")).join("")}</ul></section>` : "";
   // 바로 적용할 수 있는 것: 리포트를 하나씩 열지 않고 여기서 누름 (추천이 쌓이기만 하고 아무도 적용하지 않던 것)
   const ready = (await readyP).filter((x) => naverAdsReady(ctx.env) || x.c.naver_creds);
   const READY_BTN = { bid_down: "낮추기", off: "끄기", add_keyword: "등록" };

@@ -4,6 +4,7 @@
 // 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
 // 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import { restMap, quietReport } from "./adsRest.js";
+import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList, googleFound } from "./adsFound.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, KAKAO_CHAT, kstStamp, callName } from "./util.js";
@@ -232,13 +233,15 @@ export function stopAsk(kind, name, al) {
   return `[유어팀 광고 리포트] ${callName(name, "담당자님")}, ${m} 광고가 ${n > 1 ? `${n}일째` : "어제"} 나가지 않${n > 1 ? "고 있습니다" : "았습니다"}.\n\n${how}\n\n일부러 멈추신 거라면 그대로 두셔도 됩니다. 아니라면 답장 주세요, 함께 확인해 드리겠습니다.\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 
-export function alertsBlock(report, kind = "", name = "") {
+// log: {key, csrf, rec} 문구를 복사하면 보낸 때를 적고, 이미 보냈으면 알려 준다
+export function alertsBlock(report, kind = "", name = "", log = null) {
+  const stopK = kind === "meta" ? "메타 광고 멈춤" : "구글 광고 멈춤";
   const fresh = Date.now() - Date.parse((report && report.generatedAt) || "") < 2 * 86400000 && !(report.account && report.account.demo);   // 오래된 리포트로 '지금 멈췄다'고 묻지 않게
   const al = Array.isArray(report && report.alerts) ? report.alerts : [];
   const rest = report && report.resting ? `<p class="honest-line"><b>쉬는 중</b>으로 표시해 둔 계정이라 멈춤 알림을 띄우지 않습니다. 광고가 다시 나가면 저절로 풀립니다. <a href="/super/channels#rest">표시 풀기</a></p>` : "";
   if (!al.length) return rest;
   const held = Number(report.heldGrow) || 0;
-  return `${rest}<div class="ads-alerts" role="alert">${al.map((x) => `<div class="ads-alert${x.level === "주의" ? " is-warn" : ""}"><b>${esc(x.title)}</b><p>${esc(x.detail)}</p>${kind && fresh && x.type === "stopped" ? `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(stopAsk(kind, name, x))}">고객에게 물어볼 문구 복사</button> <a class="ads-small" href="/super/channels#contact">일부러 쉬는 곳이면 여기서 표시</a>` : ""}</div>`).join("")}
+  return `${rest}<div class="ads-alerts" role="alert">${al.map((x) => `<div class="ads-alert${x.level === "주의" ? " is-warn" : ""}"><b>${esc(x.title)}</b><p>${esc(x.detail)}</p>${kind && fresh && x.type === "stopped" ? `${log ? sentLine(log.rec, log.key, stopK) : ""}<button type="button" class="btn btn-ghost btn-xs" ${log ? sentAttrs(log.key, stopK, log.csrf) : ""} data-copy="${esc(stopAsk(kind, name, x))}">고객에게 물어볼 문구 복사</button> <a class="ads-small" href="/super/channels#contact">일부러 쉬는 곳이면 여기서 표시</a>` : ""}</div>`).join("")}
     ${held ? `<p class="ads-small ads-muted">그래서 늘리는 제안 ${held}건은 이번에 내지 않았습니다. 원인을 확인하면 다음 리포트에서 다시 판단합니다.</p>` : ""}</div>`;
 }
 
@@ -288,7 +291,7 @@ function reportBlock(a, report, applied, undo = null) {
   // 리포트 요약 줄: 앞의 '- ' 를 떼고 목록으로. 위 숫자 칸과 같은 말(광고비 · 남은 돈)은 두 번 쓰지 않는다
   const comment = (report.comment || []).map((l) => String(l || "").replace(/^\s*[-·•]\s*/, "").trim())
     .filter((l) => l && !/^최근 \d+일 .*광고비.*인정 매출|^실제로 남은 돈/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
-  const alerts = alertsBlock(report, "google", a.name);
+  const alerts = alertsBlock(report, "google", a.name, undo && { key: `g${undo.cid}`, csrf: undo.csrf, rec: undo.sent });
   const covered = new Set(planOf(report).flatMap((x) => x.covers || []));      // 할 일에 이미 나온 진단은 아래에서 한 번 더 말하지 않는다
   return `${alerts}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
     <div class="kpi-grid">
@@ -320,7 +323,7 @@ export async function superGads(ctx) {
   if (accounts.length && !missing.length) links = await G.clientLinks(env).catch(() => null);
   const blocks = [];
   let anyReport = false;
-  const rests = await restMap(db);
+  const rests = await restMap(db), sent = await sentMap(db);
   for (const a of accounts) {
     const [report, actions, months] = await Promise.all([G.getReport(db, a.customer_id).then((r) => quietReport(rests, `g${G.digits(a.customer_id)}`, r)), G.listActions(db, a.customer_id), G.listMonths(db, a.customer_id)]);
     if (report) anyReport = true;
@@ -330,7 +333,7 @@ export async function superGads(ctx) {
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || G.dashed(a.customer_id))} <span class="badge badge-muted">${esc(G.dashed(a.customer_id))}</span>
         ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
       ${linkHelp(links, a, csrf)}
-      ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions })}
+      ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions, sent: sent[`g${G.digits(a.customer_id)}`] })}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(G.digits(a.customer_id))}/month/${esc(m)}" target="_blank" rel="noopener">${esc(m.replace("-", "년 "))}월 ↗</a>`).join(" ") : `<span class="ads-muted">매달 1일 아침에 지난달 것이 만들어집니다 (그달에 광고비를 쓴 계정만).</span>`}</p>
       <p class="ads-small"><a href="/super/track?gads=${esc(G.digits(a.customer_id))}">구매 추적 점검표 열기</a>, 홈페이지 태그와 구매 전환이 제대로 붙었는지 봅니다.</p>
       ${historyRows(a, actions, csrf)}
@@ -542,7 +545,7 @@ function callsRow(c, name, where, m, origin, csrf) {
   return `<li><div><b><a href="/super/track?naver=${esc(c.customer_id)}">${esc(name)}</a></b><span class="ads-sub2">네이버 ${esc(where)} · 최근 28일 광고비 ${won(c.last_cost)}${s ? ` · ${callSpan({ ...o, done: o.done && s.through === o.through, through: s.through })} <b>${per(s)}</b>` : last ? ` · ${Number(last.month.slice(5))}월 ${per(last)}` : ""}</span>
     ${o ? `<form method="post" action="/super/track/calls" class="ads-margin-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="customer_id" value="${esc(c.customer_id)}" /><input type="hidden" name="month" value="${esc(o.month)}" />
       <label class="ads-small" style="align-items:center">${callSpan(o)} <input name="n" inputmode="numeric" maxlength="7" placeholder="예: 12" value="${s ? esc(s.n) : ""}" /> 건</label><button class="btn btn-ghost btn-xs">${s ? "고치기" : "저장"}</button>
-      <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(callsAsk(name, o, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">물어볼 문구 복사</button></form>`
+      <button type="button" class="btn btn-ghost btn-xs" ${sentAttrs(`n${c.customer_id}`, "전화 건수", csrf)} data-copy="${esc(callsAsk(name, o, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">물어볼 문구 복사</button></form>`
       : `<span class="ads-sub2">1일부터 빠짐없이 쌓인 광고비 기록이 아직 없어, 건수는 다음 달부터 넣을 수 있습니다.</span>`}</div></li>`;
 }
 export async function superTrackCalls(ctx) {
@@ -565,7 +568,7 @@ function trackOverview(A, clients, months = {}, origin = "", csrf = "") {
   const list = (xs, sub) => xs.map((x) => `<a href="${link(x.c)}">${esc(nm(x.c))}</a>${sub ? sub(x) : ""}`).join(", ");
   return `<section class="panel" id="track-all"><h2 class="panel-title">네이버 고객 매출 추적 <span class="badge badge-muted">최근 광고비가 있는 ${live.length}곳</span></h2>
     ${fix.length ? `<h3 class="ads-h3">고치면 되는 곳 ${fix.length}곳</h3><ul class="ads-todo">${fix.map(({ c, s }) => `<li><div><b><a href="${link(c)}">${esc(nm(c))}</a></b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)} · ${s.key === "silent" ? "코드는 있는데 구매가 한 건도 잡히지 않음. 결제 · 문의 완료 페이지의 전환 스크립트를 확인" : "홈페이지에 네이버 추적 코드가 없음. 다른 회사 사이트 안의 페이지면 붙일 수 없을 수 있음"}</span></div>
-      ${s.key === "install" ? `<button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(T.trackAsk(nm(c)))}">안내 문구 복사</button>` : ""}</li>`).join("")}</ul>` : `<p class="panel-hint">지금 코드를 붙이거나 고쳐야 하는 고객이 없습니다.</p>`}
+      ${s.key === "install" ? `<button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${sentAttrs(`n${c.customer_id}`, "추적 코드", csrf)} data-copy="${esc(T.trackAsk(nm(c)))}">안내 문구 복사</button>` : ""}</li>`).join("")}</ul>` : `<p class="panel-hint">지금 코드를 붙이거나 고쳐야 하는 고객이 없습니다.</p>`}
     ${ok.length ? `<p class="ads-small"><b>매출 · 문의가 잡히는 곳 ${ok.length}곳</b>: ${list(ok)}</p>` : ""}
     ${plat.length ? `<h3 class="ads-h3" id="track-calls">전화 · 예약 건수를 물어봐야 하는 곳 ${plat.length}곳</h3><p class="ads-small">광고가 네이버 화면(플레이스 · 블로그)으로 바로 가서 추적 코드를 붙일 수 없습니다. 고장이 아닙니다. 문구를 복사해 고객에게 보내고, 답장으로 온 숫자를 넣으면 1건당 광고비가 나옵니다.</p>
       <ul class="ads-todo">${plat.map(({ c, s }) => callsRow(c, nm(c), s.where, months[c.customer_id], origin, csrf)).join("")}</ul>` : ""}
