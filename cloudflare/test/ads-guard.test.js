@@ -2119,3 +2119,27 @@ test("심사에서 거절된 AI 문구: 끈 지 4주 뒤 · 지금도 꺼져 있
   assert.deepEqual([next.gone, next.r.done.length], [["nad-r1", "nad-r2"], 1]);     // 네이버가 하나를 거절하면 다음 것
   assert.deepEqual((await run([["r1", bad, {}, 40], ["r2", bad, {}, 40]], () => 500)).gone, ["nad-r1"]);      // 지워졌을 수 있으면 멈춤
 });
+
+test("되돌리기 (매출을 모르는 고객): 클릭 몇 번의 우연한 단가 · 계정 전체가 함께 오른 단가는 이 조치 탓이 아님", async () => {
+  const day = (n) => new Date(Date.parse("2026-12-20T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  const mk = (clk0, cpc0, clk1, cpc1) => {
+    const row = { id: 1, platform: "naver", item_id: "nkw-y", item_name: "Y", op: "bid_down", done_at: "2026-12-20T01:00:00.000Z", applied: 1, undone_at: "",
+      before_json: JSON.stringify({ cost: clk0 * cpc0, clk: clk0, sales: 0, profit: -clk0 * cpc0, days: 28, since: day(-28), until: day(-1), perDay: { cost: Math.round(clk0 * cpc0 / 28), clk: Math.round(clk0 / 2.8) / 10, sales: 0, profit: -Math.round(clk0 * cpc0 / 28) } }) };
+    const rep = { mode: "efficiency", period: { since: day(1), until: day(28), days: 28 }, totals: {}, items: [{ id: "nkw-y", cost: clk1 * cpc1, clk: clk1, sales: 0, profit: -clk1 * cpc1 }] };
+    return { row, rep, e: A.actionEffect(row, rep, null, day(30)) };
+  };
+  assert.equal(mk(280, 1000, 224, 1500).e.worse, true);        // 클릭이 넉넉하고 확실히 비싸짐
+  assert.equal(mk(28, 1000, 6, 1400).e.worse, false);          // 클릭 6번의 +40% 는 우연일 수 있음
+  assert.equal(mk(28, 1000, 14, 2000).e.worse, true);          // 적어도 두 배면 확실
+  const db = makeEnv().DB, x = mk(280, 1000, 224, 1500);
+  // 계정: 하루 60번 클릭, 이 항목(하루 10번 → 8번)을 뺀 다른 항목의 단가만 바꿔 봄
+  const fill = async (cid, cpc, clk = 50) => { for (let i = -28; i <= 28; i++) if (i) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES (?,?,?,0,?,0,0)", cid, day(i),
+    i < 0 ? 10000 + clk * 1000 : 12000 + clk * cpc, clk + (i < 0 ? 10 : 8)); };
+  await fill("9111", 1000); await fill("9112", 1400); await fill("9113", 600); await fill("9114", 3000, 0.5);
+  const w = (cid) => A.worseThanAccount(db, cid, x.row, x.e, x.rep);
+  assert.equal(await w("9111"), true);       // 다른 항목은 그대로인데 이것만 오름
+  assert.equal(await w("9112"), false);      // 다른 항목도 40% 오름
+  assert.equal(await w("9113"), true);       // 다른 항목이 싸진 것은 이 항목 탓을 더하지 않음 (기준은 그대로)
+  assert.equal(await w("9114"), true);       // 견줄 다른 클릭이 거의 없으면 보정하지 않음
+  assert.equal(await w("9115"), true);       // 일별 기록 없음
+});
