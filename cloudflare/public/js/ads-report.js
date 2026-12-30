@@ -154,7 +154,7 @@
   function opBtn(op, id, label) { return ' <button type="button" class="ads-mark ads-apply" data-apply-op="' + op + '" data-apply-id="' + esc(id) + '">' + esc(label) + "</button>"; }
   function posBtn(x) { return APPLY && x.adgroupId ? opBtn("add_keyword", "pos:" + x.adgroupId + "|" + x.term, "키워드로 등록") : ""; }
   function adTestBtn(x) { return APPLY && x.loserAdId ? opBtn("off", String(x.loserAdId), "진 문구 끄기") : ""; }
-  function budgetBtn(x) { return APPLY && x.campaignId && (x.verdict === "증액" || x.verdict === "유지") ? opBtn("budget_up", String(x.campaignId), "하루 예산 +" + STEP + "%") : ""; }
+  function budgetBtn(x) { return APPLY && !x.once && x.campaignId && (x.verdict === "증액" || x.verdict === "유지") ? opBtn("budget_up", String(x.campaignId), "하루 예산 +" + STEP + "%") : ""; }
   function verdictCell(i, grp) {
     var mark = grp && grp.platform === "coupang" ? markBtn("coupang", grp.key + "|" + (i.campaign || "") + "|" + (i.name || ""), i)
       : grp && grp.platform === "naver" ? markBtn("naver", i.id != null ? String(i.id) : "", i) : "";
@@ -588,7 +588,7 @@
     var bl2 = arr(R.budgetLimited).filter(function (x) { return x && (x.title || x.campaign); });
     var budget = bl2.length ? panel('<h2 class="ads-h3">하루 예산이 일찍 떨어지는 캠페인</h2><div class="ads-cards">' + bl2.map(function (x) {
       return '<div class="ads-card"><span class="ads-tag">' + esc(x.campaign) + "</span><b>" + esc(x.title || "예산 소진") + "</b><p>" + esc(x.detail || "") +
-        '</p><p class="ads-small ads-muted">하루 예산 ' + won(x.budget) + " · 쓴 돈 " + won(x.spent) + (x.stopHour != null ? " · 보통 " + esc(x.stopHour) + "시쯤 멈춤" : "") + (x.verdict ? " · 판단 " + esc(x.verdict) : "") + "</p>" + budgetBtn(x) + "</div>";
+        '</p><p class="ads-small ads-muted">하루 예산 ' + won(x.budget) + " · 쓴 돈 " + won(x.spent) + (x.stopHour != null ? (x.once ? " · 어제 " : " · 보통 ") + esc(x.stopHour) + "시쯤 멈춤" : "") + (x.verdict ? " · 판단 " + esc(x.verdict) : "") + "</p>" + budgetBtn(x) + "</div>";
     }).join("") + "</div>") : "";
     var expLine = data.experiment ? '<div class="ads-alert is-info"><b>' + esc(data.experiment) + "</b>" + (R.experiment && R.experiment.note ? "<p>" + esc(R.experiment.note) + "</p>" : "") +
       "<p>추천을 따르는 '실험군' 과 일부러 그대로 두는 '대조군' 을 나눠, 추천이 정말 돈이 되는지 견줍니다.</p></div>" : "";
