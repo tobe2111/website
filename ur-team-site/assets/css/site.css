@@ -5181,6 +5181,11 @@ img, svg, a { -webkit-user-drag: none; }
 /* 3D프린팅 짧은 문의 칸 (글 끝 · 소재 · 용도별 페이지 끝) */
 .sec .post__cta--p3 { padding-top: 0; border-top: 0; }
 .sec .post__cta--p3 { margin-top: 0; }
+/* 문의 칸을 첫 화면 바로 아래에 둔 페이지 (askTop) */
+.p3x-ask { border-top: 1px solid var(--line, #e4e7ec); }
+.p3x-hero:has(+ .p3x-ask) { padding-bottom: 40px; }
+@media (max-width: 760px) { .p3x-hero:has(+ .p3x-ask) { padding-bottom: 28px; } }
+.p3x-ask textarea { min-height: 44px; }
 .prose .ask-in .ask-in__file { width: 100%; font-size: 14px; }
 .prose .ask-in .ask-in__file a { text-decoration: underline; text-underline-offset: 3px; }
 .rf-mbar:has(a:nth-child(3)) { grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr) minmax(0, .9fr); gap: 6px; }
