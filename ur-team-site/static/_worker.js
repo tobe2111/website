@@ -109,7 +109,7 @@ async function sessKey(env) { const c = await creds(env); return unhex(c.verify)
 // 추가 관리자 계정 (KV admin:users). 계정마다 쓸 수 있는 메뉴(perms)를 사장님 계정이 정한다.
 // 서버가 주소마다 권한을 확인하므로, 화면에서 메뉴를 숨기는 것만으로 끝나지 않는다.
 // 사장님 계정만: 관리자 계정 · 모델 보관함(온등 · 아득 원본) · JLC 연결 시험. perms 가 없는 계정은 DEFAULT_PERMS.
-const PERMS = { dash: "오늘", inbox: "문의함 · 견적서 · 배송", p3: "문의함 · 3D프린팅 문의만", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
+const PERMS = { dash: "오늘", inbox: "문의함 · 견적서 · 배송", p3: "문의함 · 3D프린팅 문의만", stats: "3D 도구 통계", quote: "3D 가격 설정, 견적 기록", subs: "3D 도구 구독, 출력소", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
 const DEFAULT_PERMS = ["dash", "inbox", "stats"];
 const ACCOUNT_DEFAULT = {}; // 계정별 기본 권한 (지금은 없음)
 const permsOf = (u) => (u && ACCOUNT_DEFAULT[u.id] && !u.custom ? ACCOUNT_DEFAULT[u.id] : u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
@@ -3600,7 +3600,7 @@ async function venGate(req, env, url) {
       const first = !a.ven;
       a.ven = { ...(a.ven || {}), ...v, status: (a.ven && a.ven.status) || "new", at: (a.ven && a.ven.at) || now, upd: now };
       await venSave(env, a);
-      if (first) await ownerAlert(env, `💬 출력소 입점 신청 · ${v.name} (${v.region}) · 장비 ${v.equip.slice(0, 60)} — 결제하면 바로 견적 요청을 받기 시작해요. 관리자 > 구독 탭에서 멈출 수 있어요`, "subs/ven").catch(() => {});
+      if (first) await ownerAlert(env, `💬 출력소 입점 신청 · ${v.name} (${v.region}) · 장비 ${v.equip.slice(0, 60)} — 결제하면 바로 견적 요청을 받기 시작해요. 관리자 > 3D 도구 > 출력소 입점에서 멈출 수 있어요`, "subs/ven").catch(() => {});
       return tgJ({ ok: true, ...venMe(a, now) });
     }
     if (p === "/api/ven/start") { // 카드 등록 (토스 빌링) 준비
@@ -5067,7 +5067,7 @@ async function bkAuto(env, now = Date.now(), force = false) {
     for (const nm of names.sort().reverse()) { if (n >= BK_MAX) { partial = true; break; } const v = await kv.get(nm, "json").catch(() => null); if (v != null) { S.k[nm] = v; n++; } } }
   const body = JSON.stringify(S); if (body.length > 20e6) return { error: "big" };
   const d = kday(now); await kv.put("bk:" + d, body, { expirationTtl: 91 * 86400, metadata: { n, size: body.length, partial } }); await kv.put("bk:last", String(now));
-  if (partial) await ownerLater(env, `주간 백업: 자료가 많아 ${n}건까지만 담았어요. 관리자 → 설정 → '자동 백업'에서 내려받아 따로 보관하세요.`, "set/backup").catch(() => {});
+  if (partial) await ownerLater(env, `주간 백업: 자료가 많아 ${n}건까지만 담았어요. 관리자 → 설정 → '백업'에서 내려받아 따로 보관하세요.`, "set/backup").catch(() => {});
   return { d, n, size: body.length, partial };
 }
 async function taxAuto(env, now = Date.now()) {
@@ -5093,7 +5093,7 @@ async function taxAuto(env, now = Date.now()) {
     const pm = new Date(Date.UTC(y, +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7), k = "tax:rec:" + pm;
     if (!(await kv.get(k))) { const R = await tossRecon(env, pm, true, now).catch(() => null);
       if (R && !R.error) { await kv.put(k, JSON.stringify({ n: R.n || 0, miss: (R.missing || []).length, diff: (R.diff || []).length, fixed: R.fixed || 0 }), { expirationTtl: 400 * 86400 }); out.recon = { n: R.n, miss: (R.missing || []).length, fixed: R.fixed };
-        if ((R.missing || []).length || (R.diff || []).length) await ownerLater(env, `장부 대조 ${+pm.slice(5)}월: 토스 결제 ${R.n}건 중 장부에 없던 ${R.missing.length}건${R.fixed ? `(${R.fixed}건은 매출로 채웠어요)` : R.many ? "(너무 많아 채우지 않았어요)" : ""}${R.diff.length ? ` · 금액이 다른 ${R.diff.length}건` : ""} — 관리자 → 세금 계산 → '토스 ↔ 장부 대조'에서 확인하세요.`, "tax/recon").catch(() => {}); } }
+        if ((R.missing || []).length || (R.diff || []).length) await ownerLater(env, `장부 대조 ${+pm.slice(5)}월: 토스 결제 ${R.n}건 중 장부에 없던 ${R.missing.length}건${R.fixed ? `(${R.fixed}건은 매출로 채웠어요)` : R.many ? "(너무 많아 채우지 않았어요)" : ""}${R.diff.length ? ` · 금액이 다른 ${R.diff.length}건` : ""} — 관리자 → 장부 → '토스 대조'에서 확인하세요.`, "tax/recon").catch(() => {}); } }
   }
   return out;
 }
@@ -5227,7 +5227,7 @@ async function shopAuto(env, now = Date.now()) {
   await shopHome(kv, orders, now).then((ch) => { if (ch) out.home = true; }).catch(() => {}); // 첫 화면 베스트 · 후기 띠
   const quiet = cfg.quiet ?? 7, lastPaid = orders.reduce((m, o) => (o.src === "shop" && o.paidAt > m ? o.paidAt : m), 0); // 며칠째 결제가 없으면 (사이트 · 결제 고장일 수 있어) 한 번 알림
   if (quiet > 0 && lastPaid && now - lastPaid > quiet * 864e5 && +((await kv.get("shop:quiet")) || 0) !== lastPaid) { await kv.put("shop:quiet", String(lastPaid)); out.quiet = true;
-    await ownerLater(env, `쇼핑몰에 ${Math.floor((now - lastPaid) / 864e5)}일째 결제가 없어요. 사이트 · 결제가 잘 되는지 한 번 확인해 보세요 (관리자 → 쇼핑몰 → 출시 점검표).`, "shop/check").catch(() => {}); }
+    await ownerLater(env, `쇼핑몰에 ${Math.floor((now - lastPaid) / 864e5)}일째 결제가 없어요. 사이트 · 결제가 잘 되는지 한 번 확인해 보세요 (관리자 → 쇼핑몰 → 설정 → 출시 점검표).`, "shop/check").catch(() => {}); }
   if (lateIds.length) await ownerLater(env, `쇼핑몰 발송 지연 ${lateIds.length}건 (${lateIds.slice(0, 5).join(", ")}) — 약속한 기간(아득 ${lateOf(cfg, { items: [{ sku: "ADEUK-" }] })}일, 그 밖 ${lateOf(cfg, {})}일)이 지나 손님께 지연 안내를 보냈어요`, lateIds.length === 1 ? "shop/" + lateIds[0] : "shop").catch(() => {});
   const K = new Date(now + 9 * 3600e3), day = K.toISOString().slice(0, 10);
   if (cfg.report !== false && K.getUTCHours() >= 8 && (await kv.get("shop:daily")) !== day) {
