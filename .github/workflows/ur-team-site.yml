@@ -4,7 +4,8 @@
 #   1) 사이트를 실제로 빌드 (페이지 · 블로그 글 · 예전 주소 넘김 표)
 #   2) 사이트 안 링크 · 사진 · 영상 경로가 모두 실제 파일을 가리키는지, 예전 주소가 다 이어지는지
 #   3) 검색 노출 진단 점수가 100점인지 (아래로 내려가면 실패로 알림)
-#   4) 완성본을 '결과물'로 올려 둔다 — Actions 화면에서 내려받아 바로 열어 볼 수 있다
+#   4) 깨진 3D 파일을 모든 3D 도구에 넣어 보고 손님 화면에 오류가 나지 않는지 (실제 크롬, tools/tool-errors.mjs)
+#   5) 완성본을 '결과물'로 올려 둔다 — Actions 화면에서 내려받아 바로 열어 볼 수 있다
 #
 # 상인회 엔진(cloudflare/)과는 따로 돈다.
 
@@ -55,3 +56,27 @@ jobs:
           name: ur-team-site
           path: ur-team-site/dist/
           retention-days: 14
+
+  # 3D 도구 오류 검사: 새 도구 페이지를 만들면 저절로 들어간다. 여덟 묶음으로 나눠 함께 돌린다
+  tool-errors:
+    name: 3D 도구 오류 검사
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 빌드
+        run: node ur-team-site/build.mjs
+
+      - name: 깨진 파일 · 이상한 값으로 모든 3D 도구 열어 보기 (크롬은 GitHub 컴퓨터에 깔린 것을 쓴다)
+        run: |
+          npm i --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright-core@1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" CHROME="$(command -v google-chrome)" node ur-team-site/tools/tool-errors.mjs --v --shard ${{ matrix.part }}/8

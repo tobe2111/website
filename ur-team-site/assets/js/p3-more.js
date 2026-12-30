@@ -236,7 +236,7 @@
         ], total > 1 ? t2("조각을 출력한 뒤 핀을 끼우고 순간접착제 · 에폭시로 붙이면 됩니다. 이음매 메우기 · 도색 같은 후가공은 따로 문의해 주세요. 큰 출력물을 한 번에 맡기시면 유어팀이 나누고 출력까지 합니다.", "Print the pieces, push in the pins and glue them with super glue or epoxy. Ask us separately about finishing such as filling seams or painting. If you send us the whole large print, UrTeam will split and print it for you.") : t2("그대로 출력하시면 됩니다.", "You can print it as it is."));
         if (open) say(t2(`잘린 면 ${open}곳은 모델에 구멍이 있어 메우지 못했습니다. 먼저 'STL 자동 수리'로 고친 뒤 나누면 깔끔합니다.`, `${open} cut faces could not be closed because the model has holes. Repair the model first, then split it for clean results.`), true);
         track("p3_split");
-      } catch (e) { say(t2("나누지 못했습니다: ", "Could not split the model: ") + (e.message || e), true); }
+      } catch (e) { say(t2("나누지 못했습니다: ", "Could not split the model: ") + window.p3Why(e), true); }
     }, 30);
   }
 
@@ -266,7 +266,7 @@
           [t2("모양 확인", "Shape check"), i && i.open ? t2(`열린 모서리 ${fmt(i.open, 0)}곳 (원본에도 있었는지 확인)`, `${fmt(i.open, 0)} open edges (check whether the original had them too)`) : t2("열린 모서리 없음", "No open edges")],
         ], t2("줄인 뒤 화면에서 돌려 보며 글자 · 얇은 곳이 뭉개지지 않았는지 보세요. 지나치게 줄였다면 퍼센트를 올려 다시 누르면 됩니다(원본은 그대로 남아 있습니다).", "Rotate the reduced model and check that text and thin areas are still sharp. If it went too far, choose a higher percentage and press again (the original is kept)."));
         track("p3_slim");
-      } catch (e) { say(t2("줄이지 못했습니다: ", "Could not reduce the model: ") + (e.message || e), true); } finally { slimming = false; }
+      } catch (e) { say(t2("줄이지 못했습니다: ", "Could not reduce the model: ") + window.p3Why(e), true); } finally { slimming = false; }
     }, 30);
   }
 
@@ -482,7 +482,7 @@
   // ── 연결 ───────────────────────────────────────────────────
   const runs = { split, slim, logo: logo3d, fit: () => fitCalc(true), qr: qrKey, time: ptime };
   let t = 0;
-  const run = () => { clearTimeout(t); t = setTimeout(() => { try { runs[kind](); } catch (e) { say(t2("만들지 못했습니다: ", "Could not create the model: ") + (e.message || e), true); } }, 200); };
+  const run = () => { clearTimeout(t); t = setTimeout(() => { try { runs[kind](); } catch (e) { say(t2("만들지 못했습니다: ", "Could not create the model: ") + window.p3Why(e), true); } }, 200); };
   if (form) {
     form.addEventListener("submit", (e) => { e.preventDefault(); run(); });
     if (kind === "qr") form.addEventListener("input", (e) => { if (e.target.type !== "file") run(); });
