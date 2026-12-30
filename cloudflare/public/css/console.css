@@ -86,6 +86,9 @@
 .nx-acts span{color:var(--a-sub);font-size:13.5px;line-height:1.5}
 /* 알림 판과 다음 판 사이 */
 .nx[data-console] .console-main>.flash,.nx[data-console] .console-main>.ads-alert{margin:0 0 14px}
+.nx[data-console] .ads-alerts:not(:last-child){margin-bottom:14px}
+/* 고객 카드 접는 줄: 휴대폰에서만, 스크립트가 켜진 때만 보임 */
+.ads-client-fold{display:none}
 /* 할 일 줄 끝의 단추 묶음 */
 .ads-todo-acts{display:flex;flex-wrap:wrap;gap:6px;flex:none;margin-left:auto}
 /* 아주 긴 표: 판 안에서만 넘기고 제목 줄은 붙여 둠 */
@@ -322,6 +325,17 @@
   .nx[data-console] .ads .ads-client-last{display:block;margin:0 0 10px}
   .nx[data-console] .ads .ads-client-last .ads-cm{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-radius:0;border-bottom:1px solid #e1e6ef;background:none;font-size:13.5px}
   .nx[data-console] .ads .ads-cm-at{display:flex;padding-top:8px}
+  .nx[data-console] .is-fold{gap:0}
+  .nx[data-console] .ads .is-fold .ads-client{margin:0 0 8px;padding:0 15px 15px}
+  .is-fold .ads-client-fold{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:2px 10px;width:calc(100% + 30px);min-height:52px;margin:0 -15px;padding:10px 15px;border:0;border-radius:16px;background:none;color:var(--a-ink);font:inherit;text-align:left;cursor:pointer}
+  .is-fold .ads-client-fold b{grid-column:1;grid-row:1;font-size:15.5px;font-weight:600;overflow-wrap:anywhere}
+  .is-fold .ads-client-cost{grid-column:2;grid-row:1;font-size:14px;font-variant-numeric:tabular-nums;color:var(--a-sub)}
+  .is-fold .ads-client-fold::after{content:"";grid-column:3;grid-row:1;width:8px;height:8px;border:solid #667085;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+  .is-fold .is-open>.ads-client-fold::after{transform:translateY(2px) rotate(225deg)}
+  .is-fold .ads-client-risk{grid-column:1/-1;grid-row:2}
+  .is-fold .is-open .ads-client-risk,.is-fold .ads-client-name{display:none}
+  .nx[data-console] .ads .is-fold .ads-client:not(.is-open){padding-bottom:0}
+  .is-fold .ads-client:not(.is-open)>:not(.ads-client-fold){display:none}
   .nx[data-console] .ads-list-ctl,.nx[data-console] .ads-list-ctl .ads-filter{width:100%}
   .nx[data-console] .ads-bulkon label{display:grid;gap:6px;margin-bottom:8px}
   .nx[data-console] .ads-bulkon input[type=email]{width:100%;min-height:44px;padding:0 12px;border:1px solid #cbd3e0;border-radius:10px;font:inherit}

@@ -117,6 +117,11 @@
       form.submit();
     });
   });
+  window.adsFoldCard = function (card, open) { var b = card && card.querySelector("[data-client-fold]"); if (!b) return; card.classList.toggle("is-open", open); b.setAttribute("aria-expanded", open ? "true" : "false"); };
+  // 휴대폰: 고객 카드는 이름과 광고비 한 줄로 접어 두고, 누르면 편다 (넓은 화면은 늘 펼침, 모양은 console.css)
+  document.querySelectorAll(".ads-clients").forEach(function (l) { l.classList.add("is-fold"); });
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-client-fold]"); if (b) window.adsFoldCard(b.parentNode, !b.parentNode.classList.contains("is-open")); });
+
   var q = document.querySelector("[data-ads-filter]");
   if (q) q.addEventListener("input", function () {
     var v = q.value.trim().toLowerCase(), fold = document.querySelector("[data-idle-fold]");
@@ -135,6 +140,7 @@
     var el = document.getElementById(id);
     var fold = el && el.closest("[data-idle-fold]");
     if (fold && !fold.open) { fold.open = true; el.scrollIntoView(); }
+    if (el && el.classList.contains("ads-client")) window.adsFoldCard(el, true);
     var more = el && el.querySelector("[data-client-more]");
     if (more) more.open = true;
   }

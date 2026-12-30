@@ -146,3 +146,11 @@ test("메타 광고 화면의 단추마다 한 줄 설명이 붙고, 메뉴에�
   const m = src("../src/metaPages.js");
   for (const u of ["check", "leads", "alerts", "clients", "catalog"]) assert.match(m, new RegExp(`\\["${u}", "[^"]+", "[^"]+"\\]`));
 });
+
+test("고객 카드: 접는 줄에 이름과 광고비가 있고, 접기는 스크립트가 켠 휴대폰 화면에만 걸린다", async () => {
+  const h = await page("/super/ads"), css = src("../public/css/console.css"), js = src("../public/js/ads-console.js");
+  assert.match(h, /<button type="button" class="ads-client-fold" data-client-fold aria-expanded="false"><b>가나 꽃집<\/b>/);
+  assert.doesNotMatch(h, /class="ads-clients[^"]*is-fold/);
+  assert.ok(css.indexOf(".is-fold .ads-client:not(.is-open)>") > css.indexOf("@media (max-width:860px)"));
+  assert.match(js, /classList\.contains\("ads-client"\)\) window\.adsFoldCard\(el, true\)/);      // 다른 판에서 고객 이름을 누르면 펼쳐서 보여 줌
+});
