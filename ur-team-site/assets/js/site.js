@@ -437,7 +437,7 @@
         return;
       }
       // 방문 통계(구글 애널리틱스): 문의서 보냈다는 신호만 남긴다(이름 · 연락처는 보내지 않음)
-      try { window.gtag && ["lead_submit", "generate_lead"].forEach((n) => gtag("event", n, { lead_page: location.pathname })); } catch (e4) {}
+      try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname }); } catch (e4) {}
       try { localStorage.removeItem("ut-lastq"); } catch (e6) {} // 지난 견적 띠(아래)를 더 띄우지 않는다
       // 견적 창의 '추천받기'로 들어온 문의도 견적 화면 A/B 숫자에 한 번 센다 (p3-tools.js 의 abHit 과 같은 열쇠)
       try { const v = sessionStorage.getItem("ut-ab-adv"); if (v && !sessionStorage.getItem("ut-ab:lead")) { sessionStorage.setItem("ut-ab:lead", "1"); navigator.sendBeacon?.(`/api/t?e=ab&p=/lead/${v}`); } } catch (e5) {}
