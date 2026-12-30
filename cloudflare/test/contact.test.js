@@ -5,7 +5,8 @@ import { makeEnv } from "./shim.js";
 import * as D from "../src/db.js";
 import { ensureSchema } from "../src/schema.js";
 import { callName } from "../src/util.js";
-import { asksOf, contactText, contactList, contactPanel, introAsk } from "../src/contactPlan.js";
+import { sentState, sameAsk, markSent, sentMap } from "../src/contactSent.js";
+import { asksOf, contactText, contactList, contactPanel, introAsk, superAsked } from "../src/contactPlan.js";
 import { superChannels } from "../src/channelsPage.js";
 import { startGuide, balanceAsk, reviewAsk, stoppedAsk } from "../src/adsPages.js";
 
@@ -64,7 +65,7 @@ test("모든 매체 한눈에: 급한 곳이 위, 이름은 안전하게, 복사
   assert.deepEqual(keys(rows[0].asks), ["충전금 오늘 바닥", "추적 코드"]);
   const page = await (await superChannels({ db: e.DB, env: e, url: new URL("https://app.ur-team.com/super/channels"), user: { name: "운영", role: "SUPERADMIN" }, csrf: "tk", query: new URLSearchParams() })).text();
   assert.match(page, /연락할 고객 <span[^>]*>2곳/);
-  assert.match(page, /data-asked="2" data-csrf="tk" data-copy="\[유어팀 광고 리포트\] 급한 가게 사장님, 2가지만/);
+  assert.match(page, /data-asked="n2" data-asked-kinds="[^"]*" data-csrf="tk" data-copy="\[유어팀 광고 리포트\] 급한 가게 사장님, 2가지만/);
   assert.match(page, /https:\/\/app\.ur-team\.com\/ads\/r\/tok2/);
   assert.match(page, /ads-console\.js/);
   assert.ok(!page.includes("큰 가게<i>"));
@@ -83,7 +84,7 @@ test("구글 · 메타 고객도: 멈춤 · 성과 확인, 문의가 잡히면 �
   assert.deepEqual(rows.map((r) => [r.c.name, keys(r.asks)]), [["멈춘집", ["구글 광고 10일째 멈춤", "구글 성과 확인"]]]);
   const h = contactPanel(rows, "https://app.ur-team.com", "c");
   assert.match(h, /멈춘집 담당자님, 2가지만/); assert.match(h, /까닭은 &#39;예산 종료&#39;|까닭은 '예산 종료'/); assert.match(h, /#g-3334445555/);
-  assert.doesNotMatch(h, /data-asked|리포트 보기/);
+  assert.doesNotMatch(h, /리포트 보기/);
   assert.deepEqual(mediaAsks("google", { ai: true, cost: 3000, tracked: false }), []);      // 광고비가 적으면 없는 것이 이상하지 않다
   assert.deepEqual(mediaAsks("google", { cost: 900000, tracked: false }), []);
 });
@@ -222,4 +223,26 @@ test("조회수: 카톡 미리보기 · 로봇은 빼고, 카톡 안에서 사�
   assert.ok(m("Mozilla/5.0 Chrome/140", { "sec-purpose": "prefetch" })); assert.ok(m("Mozilla/5.0 Chrome/140", {}, "HEAD"));
   assert.ok(!m("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 KAKAOTALK 25.1.0"));
   assert.ok(!m("Mozilla/5.0 (Linux; Android 15; SM-S928N) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36;KAKAOTALK 2411"));
+});
+test("보낸 고객은 답을 기다리는 동안 접어 두고, 그대로면 다시 올린다", async () => {
+  const D1 = 86400000, now = Date.now(), at = (d) => new Date(now - d * D1).toISOString();
+  const stop = { k: "광고 6일째 멈춤", hot: true, text: "t" }, soft = { k: "마진율", text: "t" }, rec = (d, ...k) => ({ at: at(d), k: k.map(sameAsk) });
+  assert.equal(sameAsk("구글 광고 5일째 멈춤"), "구글 광고 멈춤");
+  assert.equal(sentState(rec(1, "광고 5일째 멈춤"), [stop], now).waiting, true);
+  assert.equal(sentState(rec(2.1, "광고 5일째 멈춤"), [stop], now).again, true);
+  assert.equal(sentState(rec(2.1, "마진율"), [soft], now).waiting, true); assert.equal(sentState(rec(3.1, "마진율"), [soft], now).waiting, false);
+  assert.equal(sentState(rec(1, "마진율"), [stop, soft], now).waiting, false, "새로 급한 일이 생기면 바로");
+  assert.equal(sentState(rec(1, "마진율"), [soft, { k: "추적 코드", text: "t" }], now).waiting, true, "덜 급한 말은 답을 받은 뒤에");
+  assert.equal(sentState(rec(1, "전화 건수"), [soft], now), null); assert.equal(sentState(null, [soft], now), null);
+  const e = makeEnv(); await ensureSchema(e.DB);
+  await D.run(e.DB, "INSERT INTO gads_accounts (customer_id,name,managed) VALUES ('1112223333','가상 학원',1)");
+  await markSent(e.DB, "m1", ["옛것"], now - 70 * D1);
+  const call = (key, origin = "https://x.test") => superAsked({ db: e.DB, env: e, user: { id: "u" }, url: new URL("https://x.test/"), request: new Request("https://x.test/", { headers: { origin, host: "x.test" } }), form: new Map([["key", key], ["kinds", JSON.stringify(["구글 광고 5일째 멈춤"])]]) });
+  assert.equal((await call("g999")).status, 404); assert.equal((await call("g1112223333")).status, 200);
+  const m = await sentMap(e.DB); assert.deepEqual(m.g1112223333.k, ["구글 광고 멈춤"]); assert.equal(m.m1, undefined, "두 달 지난 기록은 지움");
+  const row = (sent, name) => ({ c: { kind: "google", id: "1112223333", name, link: "/super/gads#g-1" }, asks: [stop], cost: 1000, sent });
+  const h = contactPanel([row({ days: 1, waiting: true }, "기다림"), row(null, "새 연락")], "", "c"), [a, b] = h.split('id="contact-wait"');
+  assert.match(a, /연락할 고객 <span class="badge badge-muted">1곳/); assert.match(a, /새 연락/); assert.doesNotMatch(a, /기다림/);
+  assert.match(b, /답을 기다리는 고객 1곳/); assert.match(b, /1일 전 문구 복사/); assert.match(b, /data-asked="g1112223333"/);
+  assert.match(contactPanel([row({ days: 1, waiting: true }, "기다림")], "", "c"), /새로 연락할 고객은 없습니다/);
 });
