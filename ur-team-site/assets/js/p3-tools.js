@@ -560,8 +560,8 @@
     return r.meshes.flatMap((m, i) => { const P = m.attributes.position.array, I = m.index.array, flat = new Float32Array(I.length * 3);
       for (let k = 0; k < I.length; k++) { flat[k * 3] = P[I[k] * 3]; flat[k * 3 + 1] = P[I[k] * 3 + 1]; flat[k * 3 + 2] = P[I[k] * 3 + 2]; }
       // 색: 면(brep_faces)마다 정한 색 > 바디 색
-      const nt = I.length / 3, body = m.color ? rgbKey(...m.color) : null, keys = new Array(nt).fill(body);
-      for (const bf of m.brep_faces || []) if (bf.color) { const k = rgbKey(...bf.color); for (let t = bf.first; t <= bf.last && t < nt; t++) keys[t] = k; }
+      const nt = I.length / 3, srgb = (c) => rgbKey(...[...c].slice(0, 3).map((v) => (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055))), body = m.color ? srgb(m.color) : null, keys = new Array(nt).fill(body);
+      for (const bf of m.brep_faces || []) if (bf.color) { const k = srgb(bf.color); for (let t = bf.first; t <= bf.last && t < nt; t++) keys[t] = k; }
       return byColor(m.name || (EN ? "Body " : "바디 ") + (i + 1), weld(flat), keys); });
   }
   // ── VRML(.wrl, 풀컬러 3D 프린터가 많이 쓰는 형식) · X3D: 같은 노드 구조로 읽는다 ─────────────
@@ -2313,7 +2313,7 @@
   const pick = $("input[type=file]"), zone = $("[data-drop]");
   pick.addEventListener("change", () => load(pick.files));
   if (!zone.hidden) { tryIt(EN ? "Try it with a sample model" : "예시 모델로 해 보기", () => openDemo()); // ?sample=step 처럼 형식을 주면 그 예시를 바로 연다 (예시 파일 페이지에서 옴)
-    const q = new URLSearchParams(location.search).get("sample"); if (q && /^[a-z0-9]{2,5}$/.test(q)) setTimeout(() => openDemo("/assets/samples/ur-team-sample-bracket." + q).catch(() => {}), 50); }
+    const q = new URLSearchParams(location.search).get("sample"); if (q && /^[a-z0-9]{2,8}$/.test(q)) setTimeout(() => openDemo("/assets/samples/ur-team-sample-" + ({ assembly: "assembly.step", color: "color.glb" }[q] || "bracket." + q)).catch(() => {}), 50); }
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("is-over"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("is-over"));
   zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("is-over"); load(e.dataTransfer.files); });
