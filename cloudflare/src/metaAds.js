@@ -553,6 +553,30 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
 // 문제가 있으면 운영사(최고 관리자) 메일로 알리고, 메타 광고 화면 맨 위에도 띄운다(metaPages.js).
 export const META_WATCH_KEY = "meta_watch";
 const WATCH_AT = 9 * 60 + 30, STALE_HOURS = 30;
+// 운영사가 콘솔을 열지 않아도 알아야 할 것. did: 지난 점검 뒤 자동 운영이 바꾼 것 · 되돌린 것, todo: 사람이 풀어야 할 것(거절 · 결제, 자동 운영이 남긴 것 · 쉬는 이유)
+export async function watchNews(db, accounts, since, now = Date.now()) {
+  const did = [], todo = [], from = new Date(since).toISOString();
+  for (const a of accounts) {
+    const name = a.name || `act_${a.account_id}`;
+    const val = (x, v) => showVal(x.kind, x.kind === "pause" ? v : Number(v));
+    const backs = await backIds(db, a.account_id);
+    const rows = await D.all(db, "SELECT * FROM meta_actions WHERE account_id=? AND by_name=? AND (done_at > ? OR undone_at > ?) ORDER BY id LIMIT 50", digits(a.account_id), AUTO_BY, from, from);
+    for (const x of rows) {
+      const what = `${name}: ${LEVELS[x.level] || "광고세트"} '${x.name}' ${KINDS[x.kind] || ""}`;
+      if (x.done_at > from) did.push(`${what} ${val(x, x.before_v)} → ${val(x, x.after_v)}`);
+      if (x.undone_at > from && backs.includes(Number(x.id))) did.push(`${what} ${val(x, x.after_v)} → ${val(x, x.before_v)} (늘린 뒤 손해라 되돌림)`);
+    }
+    const rep = await getReport(db, a.account_id), gen = Date.parse((rep && rep.generatedAt) || "");
+    if (!rep || (rep.account && rep.account.demo) || !Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) continue;
+    const dx = rep.diagnosis && Array.isArray(rep.diagnosis.todo) ? rep.diagnosis.todo : [];
+    for (const x of dx) if (x && x.type === "health") todo.push(`${name}: ${str(x.title).slice(0, 150)}. ${str(x.how).slice(0, 300)}`);
+    const st = Number(a.auto_level) ? await autoState(db, a.account_id) : null;
+    if (!st || now - Date.parse(st.at) > STALE_HOURS * 3600 * 1000) continue;
+    if (st.stop) todo.push(`${name}: 자동 운영이 쉬었습니다. ${st.stop}`);
+    for (const h of Array.isArray(st.held) ? st.held : []) if (/사람이 확인/.test(h.why)) todo.push(`${name}: '${h.name}' ${h.why}`);
+  }
+  return { did, todo: todo.slice(0, 30) };
+}
 export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
   const db = env.DB;
   const t = new Date(now + 9 * 3600 * 1000), today = t.toISOString().slice(0, 10);
@@ -591,20 +615,32 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
     }
     if (stale.length) out.problems.push(`오늘 아침 분석이 안 올라온 계정 ${stale.length}곳: ${stale.slice(0, 10).join(", ")}${stale.length > 10 ? " 외" : ""}. GitHub → Actions → 메타 광고 AI 리포트의 실행 기록을 확인해 주세요.`);
   }
-  await D.setSetting(db, META_WATCH_KEY, JSON.stringify(out));
-  if (!out.problems.length) return out;
+  const last = Date.parse((prev && (prev.newsAt || prev.at)) || ""), since = Number.isFinite(last) && last < now && now - last < 3 * DAY ? last : now - DAY;
+  const news = await watchNews(db, accounts, since, now).catch(() => ({ did: [], todo: [] }));
+  // 풀리지 않은 같은 일로 매일 보내지 않게, 지난번에 알린 것과 다를 때만 (메일을 보낼 때는 남은 것을 모두 적음)
+  const seen = prev && Array.isArray(prev.seen) ? prev.seen : [], fresh = news.todo.some((t) => !seen.includes(t));
+  const quiet = !out.problems.length && !news.did.length && !fresh;
+  // 알렸거나 알릴 것이 없을 때만 '여기까지 알림'으로 넘어감. 메일이 실패하면 내일 다시 알리게 지난 값을 둔다
+  const save = (told) => D.setSetting(db, META_WATCH_KEY, JSON.stringify({ ...out, seen: told ? news.todo : seen, newsAt: new Date(told ? now : since).toISOString() }));
+  await save(quiet);
+  if (quiet) return out;
   const { mailShell } = await import("./email.js"), { adsSender } = await import("./adsOutbox.js");
   const sender = send || await adsSender(env, db, "", "ops");
   if (!sender) return { ...out, mailed: 0 };
   const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
   const e = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
   let mailed = 0;
+  const ul = (title, rows) => rows.length ? `<h2 style="font-size:16px;margin:18px 0 6px">${title}</h2><ul style="padding-left:18px;margin:6px 0">${rows.map((t) => `<li style="margin:4px 0">${e(t)}</li>`).join("")}</ul>` : "";
+  const subject = out.problems.length ? "오늘 아침 분석을 확인해 주세요" : [news.did.length ? `자동 운영이 ${news.did.length}건 바꿨습니다` : "", news.todo.length ? `확인할 일 ${news.todo.length}건` : ""].filter(Boolean).join(" · ");
+  const body = `${out.problems.map((p) => `<p>${e(p)}</p>`).join("")}${out.problems.length ? "<p>고치면 내일 아침부터 정상으로 돕니다.</p>" : ""}
+    ${ul("확인할 일", news.todo)}${ul("자동 운영이 바꾼 것", news.did)}
+    <p>자세한 내용은 운영사 콘솔 → 메타 광고에서 볼 수 있습니다.${news.did.length ? ` 바꾼 것은 ${UNDO_DAYS}일 안에 '바꾼 기록'에서 되돌릴 수 있습니다.` : ""}</p>`;
   for (const to of ops) {
-    const r = await sender({ to, subject: "[메타 광고] 오늘 아침 분석을 확인해 주세요",
-      html: mailShell("메타 광고 확인 필요", `${out.problems.map((p) => `<p>${e(p)}</p>`).join("")}
-        <p>운영사 콘솔 → 메타 광고 맨 위에서도 볼 수 있습니다. 고치면 내일 아침부터 정상으로 돕니다.</p>`, "유어팀 광고 리포트") }).catch(() => null);
+    const r = await sender({ to, subject: `[메타 광고] ${subject}`,
+      html: mailShell(out.problems.length || news.todo.length ? "메타 광고 확인 필요" : "메타 자동 운영 소식", body, "유어팀 광고 리포트") }).catch(() => null);
     if (r && r.sent) mailed++;
   }
+  if (mailed) await save(true);
   return { ...out, mailed };
 }
 
