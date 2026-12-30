@@ -19,7 +19,7 @@ import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
 import * as gadsMonth from "./gadsMonth.js";
 import { superMonthSent } from "./monthBox.js";
-import { mediaHome, mediaShareMonth, superShare, superPubName } from "./mediaShare.js";
+import { mediaHome, linkedHome, mediaShareMonth, superShare, superPubName } from "./mediaShare.js";
 import * as metaPages from "./metaPages.js";
 import * as metaAssetPages from "./metaAssetPages.js";
 import * as channelsPage from "./channelsPage.js";
@@ -156,6 +156,8 @@ export const GLOBAL = [
   ["GET", "/ads/r/:token", adsPages.adsDashboard],
   ["GET", "/ads/r/:token/m/:ym", adsPages.adsMonthly],
   ["GET", "/ads/r/:token/m/:ym/:ch", adsPages.adsMonthlyMedia],
+  ["GET", "/ads/r/:token/google", (ctx) => linkedHome(ctx, "g")],
+  ["GET", "/ads/r/:token/meta", (ctx) => linkedHome(ctx, "m")],
   ["GET", "/ads/r/:token/setup", adsPages.adsSetupPage],
   ["POST", "/ads/r/:token/setup", adsPages.adsSetupSave],
   ["GET", "/ads/r/:token/mail", adsPages.adsMailStopPage],

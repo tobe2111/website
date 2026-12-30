@@ -11,7 +11,7 @@ import { restMap, quietReport } from "./adsRest.js";
 import { setPubName } from "./pubName.js";
 import { machineOpen } from "./traffic.js";
 import { sameOrigin } from "./gadsPages.js";
-import { PRODUCT, REPORT_CSS, PRIVATE_HEADERS, PRIVATE_HEAD, offSite, isOperator, svgDaily } from "./adsPages.js";
+import { PRODUCT, REPORT_CSS, PRIVATE_HEADERS, PRIVATE_HEAD, offSite, isOperator, svgDaily, clientFromToken, liveMedia } from "./adsPages.js";
 
 const KEY = "ads_share";      // {비밀 주소: "g구글번호" | "m메타번호"}
 async function shareMap(db) {
@@ -32,17 +32,18 @@ async function recordOpen(ctx, key) {
 }
 // 콘솔이 한 번에 읽는 것: {tokens, seen, linked}. linked = 네이버 고객에 묶인 계정 → 그 고객의 주소 (이미 볼 곳이 있어 따로 만들지 않음)
 export async function shareState(db) {
-  const [tokens, seen, clients] = await Promise.all([shareTokens(db), seenMap(db), D.all(db, "SELECT token, google_customer_id AS g, meta_account_id AS m FROM ads_clients WHERE google_customer_id<>'' OR meta_account_id<>''").catch(() => [])]);
+  const [tokens, seen, clients, live] = await Promise.all([shareTokens(db), seenMap(db), D.all(db, "SELECT token, google_customer_id AS g, meta_account_id AS m FROM ads_clients WHERE google_customer_id<>'' OR meta_account_id<>''").catch(() => []),
+    D.all(db, "SELECT 'g'||a.customer_id AS k FROM gads_accounts a JOIN gads_reports r ON r.customer_id=a.customer_id WHERE a.managed=1 UNION ALL SELECT 'm'||a.account_id FROM meta_accounts a JOIN meta_reports r ON r.account_id=a.account_id WHERE a.managed=1").catch(() => [])]);
   const linked = new Map();
   for (const c of clients) { if (G.digits(c.g || "")) linked.set(`g${G.digits(c.g)}`, c.token); if (M.digits(c.m || "")) linked.set(`m${M.digits(c.m)}`, c.token); }
-  return { tokens, seen, linked };
+  return { tokens, seen, linked, report: new Set(live.map((v) => v.k)) };
 }
 const helloText = (name, label, url) => `[유어팀 광고 리포트] ${callName(name, "담당자님")}, ${label} 광고 성과를 언제든 보실 수 있는 주소입니다.\n\n${url}\n\n로그인 없이 누르면 바로 열리고, 매일 아침 새로 바뀝니다. 한 달이 끝나면 월간 결산도 같은 곳에 생깁니다.\n궁금한 점은 여기로 편하게 물어봐 주세요.\n${KAKAO_CHAT}`;
 // 계정 카드의 한 줄 (구글 · 메타 화면). to = 누른 뒤 돌아올 곳
 export function shareLine(st, a, origin, csrf, to) {
   const key = a.customer_id ? `g${G.digits(a.customer_id)}` : `m${M.digits(a.account_id)}`, name = clientName(a, key.slice(1));
   const t = st.tokens.get(key), own = st.linked.get(key), s = st.seen[key], label = key[0] === "g" ? "구글" : "메타";
-  if (own) return `<p class="ads-small"><b>고객이 보는 주소</b> <a class="btn btn-ghost btn-sm" href="/ads/r/${esc(own)}" target="_blank" rel="noopener noreferrer">고객 화면 ↗</a> <span class="ads-muted">묶인 네이버 고객의 리포트에서 함께 보입니다.</span></p>`;
+  if (own) return `<p class="ads-small"><b>고객이 보는 주소</b> <a class="btn btn-ghost btn-sm" href="/ads/r/${esc(own)}${st.report && st.report.has(key) ? `/${key[0] === "g" ? "google" : "meta"}` : ""}" target="_blank" rel="noopener noreferrer">고객 화면 ↗</a> <span class="ads-muted">묶인 네이버 고객의 리포트 맨 위 '함께 맡기신 광고'에서 열립니다.</span></p>`;
   const form = (off, l) => `<form method="post" action="/super/channels/share" class="inline-form"${off ? ` data-confirm="고객에게 이미 보낸 주소가 더는 열리지 않습니다. 없앨까요?"` : ""}><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="key" value="${esc(key)}" /><input type="hidden" name="to" value="${esc(to)}" />${off ? `<input type="hidden" name="off" value="1" />` : ""}<button class="btn btn-ghost btn-sm" aria-label="${esc(`${name} ${l}`)}">${l}</button></form>`;
   const nameForm = `<details class="ads-diag"><summary>고객에게 보일 이름: <b>${esc(name)}</b></summary>
     <form method="post" action="/super/channels/pub-name" class="ads-margin-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="key" value="${esc(key)}" /><input type="hidden" name="to" value="${esc(to)}" />
@@ -75,8 +76,18 @@ const ko = (ym) => `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월`;
 // 지금 성과(매일 아침 바뀜)와 월간 결산 목록
 export async function mediaHome(ctx) {
   const x = await fromToken(ctx);
-  if (!x) return wrong();
-  const [raw, months, rest, acts, words] = await Promise.all([x.X.getReport(ctx.db, x.id), x.X.listMonths(ctx.db, x.id), restMap(ctx.db), x.X.listActions(ctx.db, x.id), x.words(), recordOpen(ctx, x.key).catch(() => {})]);
+  return x ? homeOf(ctx, { ...x, month: (ym) => `/ads/v/${x.token}/m/${ym}` }) : wrong();
+}
+// 네이버 고객에게 묶인 구글 · 메타 계정의 지금 성과 (/ads/r/:token/google · meta). 예전엔 지난달 결산만 열려 지금 성과를 볼 곳이 없었다
+export async function linkedHome(ctx, k) {
+  const c = await clientFromToken(ctx), ch = k === "g" ? "google" : "meta";
+  if (!c || !(await liveMedia(ctx.db, c)).includes(ch)) return wrong();
+  const x = await accountOf(ctx.db, `${k}${String(k === "g" ? c.google_customer_id : c.meta_account_id).replace(/\D/g, "")}`);
+  // 이름은 광고 계정 이름이 아니라 고객 이름으로 (월간 결산과 같게)
+  return x ? homeOf(ctx, { ...x, a: { ...x.a, name: c.name || c.naver_name || x.a.name, pub_name: "" }, key: `${k}${x.id}`, month: (ym) => `/ads/r/${c.token}/m/${ym}/${ch}`, back: `/ads/r/${c.token}` }) : wrong();
+}
+async function homeOf(ctx, x) {
+  const [raw, months, rest, acts, words] = await Promise.all([x.X.getReport(ctx.db, x.id), x.X.listMonths(ctx.db, x.id), restMap(ctx.db), x.X.listActions(ctx.db, x.id), x.words(), x.back ? null : recordOpen(ctx, x.key).catch(() => {})]);
   const r = quietReport(rest, x.key, raw), t = (r && r.totals) || {}, n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), won = (v) => `${Math.round(Number(v) || 0).toLocaleString("ko-KR")}원`;
   const kpi = (k, v, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${esc(s)}</span></div>`;
   const prof = r && r.mode === "profit", at = Date.parse((r && r.generatedAt) || ""), day = Number.isFinite(at) ? new Date(at + 9 * 3600e3) : null;
@@ -95,6 +106,7 @@ export async function mediaHome(ctx) {
   const stop = r && (Array.isArray(r.alerts) ? r.alerts : []).some((v) => v && v.type === "stopped");
   const title = `${x.label} 광고 리포트`;
   return page(`${clientName(x.a, "광고")} ${title}`, `<div class="ads"><section class="section"><div class="container narrow">
+    ${x.back ? `<p><a class="btn btn-ghost btn-sm" href="${esc(x.back)}">← 네이버 광고 리포트로</a></p>` : ""}
     <h1 class="ads-h2">${esc(clientName(x.a, "고객"))} 님 ${esc(title)}</h1>
     ${stop ? `<p class="flash flash-error">지금 광고가 나가지 않고 있습니다. 담당자가 확인하고 있으며, 궁금하시면 아래 카카오톡으로 물어봐 주세요.</p>` : ""}
     ${r ? `<h2 class="ads-h3">최근 ${Number((r.period || {}).days) || 28}일 성과</h2><div class="ads-kpis">${kpis.join("")}</div>
@@ -105,7 +117,7 @@ export async function mediaHome(ctx) {
         : `<p class="ads-muted">이 기간에는 바꾼 것이 없습니다. 매일 아침 살펴보고, 바꿀 까닭이 있을 때만 바꿉니다.</p>`}
       ${seen && better ? `<p class="ads-small" style="margin-top:10px">그동안 바꾼 것 ${n(seen)}건을 앞뒤 같은 날수로 견줬더니 <b>${n(better)}건이 좋아졌습니다</b>. 계절 · 경쟁 영향도 섞여 있습니다.</p>` : ""}` : ""}
     <h2 class="ads-h3" style="margin-top:28px">월간 결산</h2>
-    ${months.length ? `<p class="ads-months">${months.map((ym) => `<a class="btn btn-ghost btn-sm" href="/ads/v/${esc(x.token)}/m/${esc(ym)}">${ko(ym)}</a>`).join(" ")}</p>` : `<p class="ads-muted">한 달이 지나면 첫 결산이 여기에 생깁니다.</p>`}
+    ${months.length ? `<p class="ads-months">${months.map((ym) => `<a class="btn btn-ghost btn-sm" href="${esc(x.month(ym))}">${ko(ym)}</a>`).join(" ")}</p>` : `<p class="ads-muted">한 달이 지나면 첫 결산이 여기에 생깁니다.</p>`}
     <p style="margin-top:28px"><a class="btn btn-primary btn-sm" href="${KAKAO_CHAT}" target="_blank" rel="noopener noreferrer">카카오톡으로 물어보기</a></p>
   </div></section></div>`);
 }

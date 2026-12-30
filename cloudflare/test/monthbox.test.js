@@ -182,6 +182,24 @@ test("고객 화면: 날짜별 광고비 · 바꿔 드린 것(되돌린 것 · �
   const m = await open("m777777"); assert.match(m, /이 기간에는 바꾼 것이 없습니다/); assert.doesNotMatch(m, /날짜별/);
 });
 
+test("네이버에 묶인 구글 · 메타: 네이버 리포트에서 지금 성과로 가고, 이름은 고객 이름 · 묶지 않거나 맡지 않으면 닫힌다", async () => {
+  const e = makeEnv(), d = e.DB, worker = (await import("../src/index.js")).default, T = "linkedtokenlinkedtoken1"; await ensureSchema(d);
+  await D.createUser(d, { email: "s3@example.test", passwordHash: "x", salt: "x", name: "운영", role: "SUPERADMIN", associationId: null });
+  await D.run(d, "INSERT INTO ads_clients (customer_id, name, added_at, token, enabled, google_customer_id, meta_account_id) VALUES ('9','묶인가게','2026-11-01',?,1,'333-444-5555','act_888888')", T);
+  await G.saveAccount(d, "3334445555", G.normalizeAccount((k) => ({ name: "내부계정이름" })[k])); await D.run(d, "UPDATE gads_accounts SET managed=1");
+  await D.run(d, "INSERT INTO meta_accounts (account_id, name, managed) VALUES ('888888','메타내부',1)");
+  const f = async (p) => { const r = await worker.fetch(new Request(`http://localhost${p}`), e, { waitUntil() {}, passThroughOnException() {} }); return [r.status, await r.text()]; };
+  const put = (demo) => D.run(d, "INSERT OR REPLACE INTO gads_reports (customer_id, json, updated_at) VALUES ('3334445555',?,'x')", JSON.stringify({ generatedAt: new Date().toISOString(), mode: "efficiency", account: { demo }, totals: { cost: 5000, clk: 9 }, daily: [] }));
+  assert.equal((await f(`/ads/r/${T}/google`))[0], 404, "리포트가 없으면 닫힘"); assert.doesNotMatch((await f(`/ads/r/${T}`))[1], /함께 맡기신/);
+  await put(true); assert.equal((await f(`/ads/r/${T}/google`))[0], 404, "보기용 가짜 리포트는 고객에게 안 보임");
+  await put(false); await G.saveMonth(d, "3334445555", "2026-11", { month: "2026-11", totals: { cost: 1000 } });
+  const home = (await f(`/ads/r/${T}`))[1]; assert.match(home, /함께 맡기신 광고의 지금 성과/); assert.ok(home.includes(`/ads/r/${T}/google"`)); assert.ok(!home.includes(`/ads/r/${T}/meta"`));
+  const [s, g] = await f(`/ads/r/${T}/google`); assert.equal(s, 200); assert.match(g, /묶인가게 님 구글 광고 리포트/); assert.doesNotMatch(g, /내부계정이름|\/super\//); assert.ok(g.includes(`/ads/r/${T}/m/2026-11/google"`)); assert.ok(g.includes(`href="/ads/r/${T}"`));
+  assert.equal((await f(`/ads/r/${T}/m/2026-11/google`))[0], 200); assert.equal((await f(`/ads/r/${T}/meta`))[0], 404); assert.equal((await f("/ads/r/wrongtokenwrongtoken12/google"))[0], 404);
+  await D.run(d, "UPDATE gads_accounts SET managed=0"); assert.equal((await f(`/ads/r/${T}/google`))[0], 404, "맡지 않는 계정");
+  await D.run(d, "UPDATE gads_accounts SET managed=1"); await D.run(d, "UPDATE ads_clients SET google_customer_id=''"); assert.equal((await f(`/ads/r/${T}/google`))[0], 404, "묶음을 풀면 닫힘");
+});
+
 test("남은 돈의 변화: 손해인데 좋아진 것처럼 % 로 말하지 않는다", async () => {
   const { profitDelta: d } = await import("../src/adsPages.js"), t = (a, b) => d(a, b).replace(/<[^>]+>/g, "");
   assert.equal(t(120, 100), "▲ 20%"); assert.equal(t(80, 100), "▼ 20%"); assert.equal(t(100, 0), "");
