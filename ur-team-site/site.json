@@ -63,7 +63,10 @@
         }
       }
     },
-    "sameAs": []
+    "sameAs": [
+      "https://www.google.com/maps?cid=4567523564179884856",
+      "https://blog.naver.com/lister_official_"
+    ]
   },
   "verification": {
     "google": "",
