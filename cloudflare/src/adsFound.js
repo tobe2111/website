@@ -37,6 +37,16 @@ export async function googleFound(db, accounts) {
   const have = new Set(accounts.map((a) => G.digits(a.customer_id)));
   return ((w && Array.isArray(w.found) && w.found) || []).filter((c) => c && G.validCid(c.id) && !have.has(String(c.id)));
 }
+// 구글 계정 연결이 막힌 곳: 수락을 기다리는 곳과 끊긴 · 거절된 곳을 나눠 (할 일이 서로 다르다)
+export async function linkTodo(db, now = Date.now()) {
+  const [waits, list] = await Promise.all([G.linkWaits(db), G.listAccounts(db)]);
+  const on = list.filter((a) => Number(a.managed) && waits[G.digits(a.customer_id)]).map((a) => ({ a, w: waits[G.digits(a.customer_id)] }));
+  const line = (rows) => rows.slice(0, 4).map(({ a, w }) => { const d = Math.floor((now - Date.parse(w.at)) / 86400000); return `<a href="/super/gads#g-${esc(G.digits(a.customer_id))}">${esc(a.name || G.dashed(a.customer_id))}</a>${d > 0 ? ` (${d}일째)` : ""}`; }).join(", ") + (rows.length > 4 ? ` 외 ${rows.length - 4}곳` : "");
+  const wait = on.filter((x) => x.w.st === "PENDING"), cut = on.filter((x) => x.w.st !== "PENDING"), out = [];
+  if (cut.length) out.push(`<b>구글 연결이 끊긴 광고주 ${cut.length}곳</b>: 분석이 멈춰 있습니다. 광고주에게 확인하고 연결 초대를 다시 보내 주세요. ${line(cut)}`);
+  if (wait.length) out.push(`<b>구글 연결 수락을 기다리는 광고주 ${wait.length}곳</b>: 수락해야 분석이 시작됩니다. 수락 방법을 카톡으로 보내 주세요. ${line(wait)}`);
+  return out;
+}
 // '모든 매체 한눈에' 할 일 한 줄. 메타는 지금 광고 중인 것만 센다 (쉬는 계정까지 재촉하지 않게)
 export async function foundTodo(db) {
   const [ga, ma] = await Promise.all([G.listAccounts(db), M.listAccounts(db)]);

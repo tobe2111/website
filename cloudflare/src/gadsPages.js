@@ -97,12 +97,18 @@ function linkBadge(links, a) {
   const st = links.get(G.digits(a.customer_id)) || "NONE";
   return ` <span class="badge ${st === "ACTIVE" ? "badge-ok" : "badge-muted"}">${esc(G.LINK_KO[st] || st)}</span>`;
 }
-function linkHelp(links, a, csrf) {
+// 연결 초대를 받은 고객에게: 무엇을 왜 누르는지 모르면 수락하지 않는다
+const ACCEPT_K = "구글 연결 수락";
+export function acceptAsk(name, cid) {
+  return `[유어팀 광고 리포트] ${callName(name, "담당자님")}, 구글 광고를 저희가 매일 살펴볼 수 있도록 연결 요청을 보내 드렸습니다. 수락하셔야 시작됩니다. 1분이면 됩니다.\n\n1) PC에서 ads.google.com 에 로그인합니다 (광고 계정 ${cid}).\n2) 왼쪽 메뉴의 '관리자' → '액세스 및 보안'을 누릅니다.\n3) 위쪽 '관리자' 탭에서 유어팀의 요청을 찾아 '수락'을 누릅니다.\n\n계정 주인은 그대로 사장님이고, 언제든 같은 화면에서 연결을 끊으실 수 있습니다. 어려우시면 답장 주세요, 화면을 보며 도와드리겠습니다.\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
+}
+function linkHelp(links, a, csrf, sent = null) {
   if (!links) return "";
   const st = links.get(G.digits(a.customer_id)) || "NONE";
   if (st === "ACTIVE") return "";
-  if (st === "PENDING") return `<p class="panel-hint">광고주가 연결 초대를 아직 수락하지 않았습니다. 광고주가 구글 광고 → 관리자 → 액세스 및 보안 → 관리자 탭에서 수락하면 다음 아침부터 분석합니다.</p>`;
-  const cid = esc(G.digits(a.customer_id));
+  const cid = esc(G.digits(a.customer_id)), key = `g${G.digits(a.customer_id)}`;
+  const ask = () => `${sentLine(sent, key, ACCEPT_K, false)}<button type="button" class="btn btn-ghost btn-xs" ${sentAttrs(key, ACCEPT_K, csrf)} data-copy="${esc(acceptAsk(clientName(a), G.dashed(a.customer_id)))}">수락 방법 카톡 문구 복사</button>`;
+  if (st === "PENDING") return `<div class="ads-row"><span class="panel-hint">광고주가 연결 초대를 아직 수락하지 않았습니다. 수락하면 다음 아침부터 분석합니다.</span> ${ask()}</div>`;
   return `<div class="ads-row"><span class="panel-hint">${st === "NONE" ? "관리자 계정에 아직 연결되지 않은 계정입니다." : `${esc(G.LINK_KO[st] || st)} 상태라 분석하지 못합니다.`}</span>
     <form method="post" action="${HERE}/account/${cid}/invite" class="inline-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
     <button class="btn btn-ghost btn-xs">연결 초대 보내기</button></form></div>`;
@@ -322,6 +328,7 @@ export async function superGads(ctx) {
   // 관리자 계정 연결 상태 (연결됨 · 광고주 수락 대기 …). 읽지 못하면 표시만 빼고 화면은 그대로 연다.
   let links = null;
   if (accounts.length && !missing.length) links = await G.clientLinks(env).catch(() => null);
+  if (links) await G.saveWaits(db, accounts, links).catch(() => {});      // 방금 수락했으면 '오늘 할 일'에서도 바로 사라지게
   const blocks = [];
   let anyReport = false;
   const [rests, sent, share] = await Promise.all([restMap(db), sentMap(db), shareState(db)]);
@@ -334,7 +341,7 @@ export async function superGads(ctx) {
     blocks.push(`<section class="panel" id="g-${esc(G.digits(a.customer_id))}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || G.dashed(a.customer_id))} <span class="badge badge-muted">${esc(G.dashed(a.customer_id))}</span>
         ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
-      ${linkHelp(links, a, csrf)}
+      ${linkHelp(links, a, csrf, sent[`g${G.digits(a.customer_id)}`])}
       ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions, sent: sent[`g${G.digits(a.customer_id)}`] })}
       ${shareLine(share, a, origin, csrf, "gads")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(G.digits(a.customer_id))}/month/${esc(m)}" target="_blank" rel="noopener">${esc(m.replace("-", "년 "))}월 ↗</a>`).join(" ") : `<span class="ads-muted">매달 1일 아침에 지난달 것이 만들어집니다 (그달에 광고비를 쓴 계정만).</span>`}</p>

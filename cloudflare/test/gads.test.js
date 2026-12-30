@@ -285,6 +285,19 @@ test("계정 찾기: 하위 관리자 아래 · 관리자 계정 밖의 계정�
   } finally { globalThis.fetch = real; for (const i of ["6000000002", "7000000001", "7000000009"]) await G.deleteAccount(env.DB, i); }
 });
 
+test("구글 연결 상태: 수락 대기 · 끊김을 할 일에 띄우고, 끊긴 날 한 번만 알리고, 읽지 못하면 그대로 둔다", async () => {
+  const { makeEnv: mk } = await import("./shim.js"), { ensureSchema: es } = await import("../src/schema.js"), { linkTodo } = await import("../src/adsFound.js"), { acceptAsk } = await import("../src/gadsPages.js");
+  const db = mk().DB; await es(db);
+  for (const [id, name] of [["1000000001", "대기<b>"], ["1000000002", "끊김"], ["1000000003", "정상"], ["1000000004", "안봄"]]) { await G.saveAccount(db, id, G.normalizeAccount((k) => ({ name })[k])); await db.prepare("UPDATE gads_accounts SET managed=? WHERE customer_id=?").bind(id.endsWith("4") ? 0 : 1, id).run(); }
+  const acc = await G.listAccounts(db), t = Date.parse("2026-12-20T01:00:00Z"), day = 86400000, m = (o) => new Map(Object.entries(o));
+  const base = { "1000000001": "PENDING", "1000000002": "INACTIVE", "1000000003": "ACTIVE", "1000000004": "INACTIVE" };
+  const a = await G.saveWaits(db, acc, m(base), t); assert.deepEqual(a.lost, [{ name: "끊김", st: "INACTIVE" }]); assert.deepEqual(Object.keys(a.now), ["1000000001", "1000000002"]);
+  assert.deepEqual((await G.saveWaits(db, acc, m(base), t + day)).lost, [], "이튿날 또 알리지 않음"); assert.equal(Object.keys((await G.saveWaits(db, acc, null, t + day)).now).length, 2);
+  const todo = (await linkTodo(db, t + 3 * day)).join("|"); assert.match(todo, /끊긴 광고주 1곳.*끊김<\/a> \(3일째\).*\|.*기다리는 광고주 1곳.*대기&lt;b&gt;<\/a> \(3일째\)/); assert.doesNotMatch(todo, /안봄|정상/);
+  await G.saveWaits(db, acc, m({ ...base, "1000000001": "ACTIVE", "1000000002": "ACTIVE" }), t); assert.deepEqual(await linkTodo(db, t), []);
+  const k = acceptAsk("꽃집", "100-000-0001"); assert.match(k, /100-000-0001/); assert.match(k, /pf\.kakao\.com\/_AITdn\/chat/); assert.doesNotMatch(k, /\u2014/);
+});
+
 test("매일 아침 분석 지킴이: 09:30 전엔 쉼 · 하루 한 번 · 연결 끊김과 리포트 안 온 계정을 알림", async () => {
   const { getSetting, setSetting } = await import("../src/db.js");
   await env.DB.prepare("UPDATE gads_accounts SET created_at='2026-01-01 00:00:00'").run();
