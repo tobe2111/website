@@ -11,6 +11,8 @@ export const WORDS = [
   ["캘리퍼스", "2026-12-30-how-to-read-vernier-caliper"],
   ["DWG", "2026-12-30-how-to-open-dwg-file"],
   ["1/24", "2026-12-30-model-scale-size-chart"],
+  ["RC카", "2026-12-30-rc-car-parts-making"],
+  ["다리 캡|서랍 롤러", "2026-12-30-furniture-plastic-parts-making"],
   ["스탬프", "2026-12-30-custom-stamp-making"],
   ["캠핑용품|유모차|스키 용품", "2026-12-30-leisure-goods-replacement-parts"],
   ["코스터|컵받침", "2026-12-30-custom-coaster-making"],
