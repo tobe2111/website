@@ -2840,6 +2840,31 @@ export async function stuckTasks(db, today = kstToday()) {
   return out.sort((a, b) => b.days - a.days);
 }
 
+// 예산 옮기기가 중간에 끊겨(네이버가 답이 없음 · 프로그램이 멈춤) 줄이기만 된 짝을 다음 날부터 사흘 동안 이어서 올림.
+// 예전엔 줄인 쪽만 남아, 총 예산이 말없이 줄고 잘 되는 캠페인은 7일 잠금이 풀릴 때까지 모자란 채였음 (12-30).
+// 올리기 기록이 하나라도 있으면(됐는지 모름 · 되돌림 포함) 두 번 올릴 수 있어 하지 않음. 둘 중 하나라도 사람이 바꿨으면 그대로 둠
+const SHIFT_FINISH_DAYS = 3;
+async function finishShift(env, db, client, report, o, done, skipped) {
+  const cid = client.customer_id;
+  const rows = await D.all(db, `SELECT id, item_id, op, apply_json, undone_at FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1
+    AND op IN ('budget_down','budget_up') AND done_at > ? ORDER BY id`, cid, new Date(Date.now() - SHIFT_FINISH_DAYS * DAY).toISOString()).catch(() => []);
+  const apOf = (a) => { try { return JSON.parse(a.apply_json || "{}") || {}; } catch { return {}; } };
+  const hands = rows.length ? await handsOf(db, cid) : null;
+  for (const a of rows) {
+    const ap = apOf(a), pr = ap.pair;
+    if (a.op !== "budget_down" || a.undone_at || ap.tag !== "shift" || !pr || !pr.id || !(Number(pr.amount) > 0)) continue;
+    if (ap.status === "pending" || ap.status === "uncertain" || ap.readback === "mismatch" || ap.drift !== undefined) continue;      // 줄이기가 됐는지부터 모름 · 그 뒤 바뀜
+    if (rows.some((x) => x.id > a.id && x.op === "budget_up" && String(x.item_id) === String(pr.id))) continue;
+    if (hands.has(String(a.item_id)) || hands.has(String(pr.id))) continue;
+    const got = await getObject(env, cid, "campaign", String(a.item_id), o).catch(() => null);
+    if (!got || !got.ok || !got.data || Number(got.data.dailyBudget) !== Number(ap.afterValue)) continue;      // 줄인 값 그대로일 때만
+    const name = pr.name || String(pr.id), so = { ...o, amount: Number(pr.amount), tag: "shift" };
+    const pv = await applyAction(env, db, client, { itemId: String(pr.id), op: "budget_up", preview: true }, report, so);
+    const u = pv && pv.preview ? await applyAction(env, db, client, { itemId: String(pr.id), op: "budget_up", expected: String(pv.after) }, report, so) : pv;
+    if (u && u.ok) done.push({ name, op: "budget_up", before: pv.before, after: pv.after, shift: true });
+    else skipped.push({ name, reason: `지난번 옮기다 만 예산을 아직 못 올림: ${(u && u.error) || ""}` });
+  }
+}
 export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
   let restored = [];
   if (task === "undo" && client && client.autopilot && isManaged(client) && (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) !== "1") {
@@ -3037,7 +3062,10 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       n++;
       // 예산 옮기기로 줄인 쪽만 되돌리면 받은 쪽은 늘어난 채라 총 광고비가 늚 → 짝(바로 다음 기록)을 먼저 되돌리고 나서 (12-28)
       if (chain.some((a) => a.op === "budget_down" && tagOf(a) === "shift")) {
-        const pair = chain.length === 1 ? rows.find((x) => x.id > chain[0].id && x.op === "budget_up" && tagOf(x) === "shift" && Date.parse(x.done_at) - Date.parse(chain[0].done_at) < 10 * 60000) : null;
+        // 다음 날 이어서 올린 짝도 찾게 캠페인 번호로 (번호를 안 적던 옛 기록은 10분 안의 다음 기록)
+        const pairId = ap0.pair && ap0.pair.id;
+        const pair = chain.length === 1 ? rows.find((x) => x.id > chain[0].id && x.op === "budget_up" && tagOf(x) === "shift"
+          && (pairId ? String(x.item_id) === String(pairId) : Date.parse(x.done_at) - Date.parse(chain[0].done_at) < 10 * 60000)) : null;
         const u = pair ? await undoAction(env, db, client, pair.id, opts) : { error: "그 뒤로 예산을 더 옮겨 짝을 맞출 수 없음" };
         if (!u || !u.ok) { skipped.push({ name: chain[0].item_name, reason: `예산을 받은 캠페인을 함께 되돌리지 못해 그대로 둠 (한쪽만 되돌리면 총 광고비가 늘어남): ${(u && u.error) || ""}` }); continue; }
         done.push({ name: pair.item_name, op: "undo", steps: 1, shift: true });
@@ -3268,6 +3296,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 광고비 합계가 늘지 않아 기본 자동 운영에서 · 켠 뒤 2주에도 함. 줄이기가 성공해야만 올림. 캠페인마다 7일에 한 번(잠금).
     // 캠페인 예산 바꾸기는 공식 예제로 확인 못 한 호출, 실제 계정에서 한 번 맞게 확인(다시 읽기)되기 전엔 하루 한 쌍만
     const budgetOk = !!(await D.getSetting(db, READBACK_OK + "budget").catch(() => ""));
+    await finishShift(env, db, client, report, o, done, skipped);
     for (const s of (Array.isArray(report.budgetShift) ? report.budgetShift : []).filter((x) => x && x.fromId && x.toId && Number(x.amount) > 0).slice(0, budgetOk ? 2 : 1)) {
       const amt = Math.round(Number(s.amount));
       // 주는 쪽이 예산을 다 쓰지 않던 캠페인이면 안 쓰던 몫(idle)까지 함께 줄여야 받는 쪽이 더 쓰는 만큼 실제로 덜 씀 (12-28)
@@ -3279,7 +3308,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       // 양쪽 한도(±30%) 때문에 줄이는 금액과 올리는 금액이 달라질 수 있음, 작은 쪽으로 맞춰 두 쪽을 똑같이 (총액 그대로)
       const moved = Math.floor(Math.min(Number(pvD.before) - Number(pvD.after) - idle, Number(pvU.after) - Number(pvU.before)) / 100) * 100;
       if (!(moved >= 1000)) { skipped.push({ name: `${s.from} → ${s.to}`, reason: "옮길 금액이 너무 작음" }); continue; }
-      const so2 = { ...o, amount: moved, tag: "shift" }, soD = { ...so2, amount: moved + idle };
+      const so2 = { ...o, amount: moved, tag: "shift" }, soD = { ...so2, amount: moved + idle, pair: { id: String(s.toId), name: cap(String(s.to || ""), 100), amount: moved } };
       const pD = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", preview: true }, report, soD);
       const pU = pD && pD.preview ? await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", preview: true }, report, so2) : null;
       if (!pD || !pD.preview || !pU || !pU.preview || Math.abs(Number(pD.before) - Number(pD.after) - idle - (Number(pU.after) - Number(pU.before))) > (idle ? 10 : 0)) {
@@ -3298,7 +3327,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
         u = await raise();
       }
       if (u && u.ok) done.push({ name: s.to, op: "budget_up", before: pvU.before, after: pvU.after, shift: true });
-      else skipped.push({ name: s.to, reason: `예산 올리기 실패, 줄인 쪽은 그대로 둠: ${(u && u.error) || ""}` });
+      else skipped.push({ name: s.to, reason: `예산 올리기 실패, 내일 아침 이어서 함: ${(u && u.error) || ""}` });
     }
   } else if (task === "budget") {
     if (!isMonday(today)) return { ok: true, skipped: "예산은 월요일에만", done: [] };
@@ -3769,7 +3798,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   const r = await applyLogged(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
     apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1)
       : level === "ad" && field === "adAttr" ? !!(obj.adAttr && (obj.adAttr.useGroupBidAmt === true || obj.adAttr.useGroupBidAmt === 1)) : false,
-      beforeValue, afterValue, ...(opts && opts.tag ? { tag: String(opts.tag).slice(0, 20) } : {}) } }, () => putObject(env, cid, level, modified, field, opts),
+      beforeValue, afterValue, ...(opts && opts.tag ? { tag: String(opts.tag).slice(0, 20) } : {}), ...(opts && opts.pair ? { pair: opts.pair } : {}) } }, () => putObject(env, cid, level, modified, field, opts),
     async () => { const g = await getObject(env, cid, level, itemId, opts); return g.ok ? fieldValue(g.data, field) : undefined; });
   if (r.mismatch) return { error: r.error, mismatch: true };
   // 광고 끄기 · 캠페인 예산은 공식 예제로 확인하지 못한 호출이라, 거절되면 직접 바꾸는 길을 함께 안내한다
