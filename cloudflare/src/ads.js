@@ -3557,6 +3557,14 @@ export function checkSetupDraft(sd) {
   return { ok: true, keywords: n };
 }
 const hostOf = (u) => { try { return new URL(String(u)).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
+// 이름으로 우리가 만들다 만 캠페인 찾기 (만들기 응답이 끊겨 번호를 모를 때). 꺼진 채인 것만: 켜져 있으면 사람이 쓰는 것
+// 돌려주는 값: 번호 · ""(없음) · null(목록을 못 읽음, 모르는 것)
+async function findSetupCampaign(env, cid, name, opts) {
+  const l = await naverCall(env, cid, "GET", "/ncc/campaigns", opts).catch(() => null);
+  if (!l || !l.ok || !Array.isArray(l.data)) return null;
+  const hit = l.data.find((c) => c && c.nccCampaignId && String(c.name || "") === String(name) && c.status !== "DELETED" && fieldValue(c, "userLock") === 1);
+  return hit ? String(hit.nccCampaignId) : "";
+}
 async function applySetup(env, db, client, { itemId, preview }, report, opts) {
   if (itemId !== SETUP_ITEM) return { error: "최신 리포트에 없는 세팅안입니다." };
   const sd = report.setupDraft;
@@ -3576,13 +3584,30 @@ async function applySetup(env, db, client, { itemId, preview }, report, opts) {
   const name = cut(`${String(brief.business || "세팅안").trim()} 파워링크 (세팅안 ${new Date().toISOString().slice(0, 10)})`, 30);
   if (preview) return { preview: true, label: `캠페인 '${name}' 을(를) 꺼진 상태로 만들고 광고그룹 ${sd.groups.length}개 · 키워드 ${ok.keywords}개 · 문구를 넣습니다 (연결: ${ch.name || ch.channelKey}${budget ? `, 하루 예산 ${budget.toLocaleString("ko-KR")}원` : ""}). 광고비는 네이버 검수 뒤 광고시스템에서 켜야 나갑니다.`,
     before: "", after: String(ok.keywords) };
+  // 기록을 먼저 남기고 만듦. 예전엔 다 만든 뒤에 적어, 도중에 끊기면 기록 없는 캠페인이 남아 되돌릴 수도 없었고
+  // 지우기까지 실패해도 '지웠습니다'라고 안내했음 (12-30)
+  const ap = { level: "campaign", field: "userLock", objId: "", created: true, beforeValue: "", afterValue: String(ok.keywords), status: "pending" };
+  let logId;
+  try { logId = await logApplied(db, client, { by: opts && opts.by, itemId, name, level: "campaign", campaign: name, op: "setup_create", stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report, apply: ap }); } catch {}
+  if (!logId) return { error: "조치 기록을 남기지 못해 네이버에 만들지 않았습니다. 잠시 뒤 다시 해 주세요." };
+  const save = (x) => D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify(Object.assign(ap, x)), logId).catch(() => {});
+  const forget = () => D.run(db, "DELETE FROM ads_actions WHERE id=?", logId).catch(() => {});
+  const fail = async (why, id) => {
+    const d = id ? await deleteCampaign(env, cid, id, opts).catch(() => null) : null;      // 반쯤 만든 것을 남기지 않음
+    if (id === "" || (d && (d.ok || d.status === 404))) {
+      await forget();
+      return { error: `${why} ${id ? "만들던 캠페인은 지웠습니다. " : ""}네이버 광고시스템에서 직접 만들어 주세요.` };
+    }
+    await save({ objId: id || "", status: "partial" });
+    return { error: `${why} 만들던 캠페인 '${name}' 이(가) 네이버에 꺼진 채 남아 있을 수 있습니다 (광고비는 나가지 않음). 조치 기록의 '되돌리기'를 누르면 지웁니다.` };
+  };
   const camp = await createCampaign(env, cid, { name, dailyBudget: budget }, opts);
   const campId = camp.ok && camp.data ? String(camp.data.nccCampaignId || "") : "";
-  if (!campId) return { error: `${camp.error || "캠페인을 만들지 못했습니다."} 네이버 광고시스템에서 직접 만들어 주세요.` };
-  const fail = async (why) => {
-    await deleteCampaign(env, cid, campId, opts).catch(() => null);      // 반쯤 만든 것을 남기지 않음
-    return { error: `${why} 만들던 캠페인은 지웠습니다. 네이버 광고시스템에서 직접 만들어 주세요.` };
-  };
+  if (!campId) {      // 네이버가 거절(4xx)했으면 안 만들어진 것, 응답이 끊겼으면 만들어졌을 수 있어 이름으로 찾아봄
+    const refused = !camp.ok && Number(camp.status) >= 400 && Number(camp.status) < 500;
+    return fail(camp.error || "캠페인을 만들지 못했습니다.", refused ? "" : await findSetupCampaign(env, cid, name, opts));
+  }
+  await save({ objId: campId });
   let made = 0;
   for (const g of sd.groups) {
     const kws = (g.keywords || []).map((k) => ({ keyword: String(k.keyword), bidAmt: Math.max(BID_FLOOR, Math.round((Number(k.bid) || 0) / 10) * 10) || BID_FLOOR }));
@@ -3590,17 +3615,16 @@ async function applySetup(env, db, client, { itemId, preview }, report, opts) {
     const gb = Math.max(BID_FLOOR, Math.round(kws.reduce((t, k) => t + k.bidAmt, 0) / kws.length / 10) * 10);
     const ag = await createAdgroup(env, cid, { campaignId: campId, name: cut(g.name, 30), channelId: ch.nccBusinessChannelId, bidAmt: gb }, opts);
     const agId = ag.ok && ag.data ? String(ag.data.nccAdgroupId || "") : "";
-    if (!agId) return fail(`광고그룹 '${g.name}': ${ag.error || "만들지 못했습니다."}`);
+    if (!agId) return fail(`광고그룹 '${g.name}': ${ag.error || "만들지 못했습니다."}`, campId);
     for (let i = 0; i < kws.length; i += 100) {
       const kr = await createKeywords(env, cid, agId, kws.slice(i, i + 100), opts);
-      if (!kr.ok) return fail(`'${g.name}' 키워드: ${kr.error}`);
+      if (!kr.ok) return fail(`'${g.name}' 키워드: ${kr.error}`, campId);
     }
     const ad = await createTextAd(env, cid, agId, { ...setupCopy(g, brief), url }, opts);
-    if (!ad.ok) return fail(`'${g.name}' 광고 문구: ${ad.error}`);
+    if (!ad.ok) return fail(`'${g.name}' 광고 문구: ${ad.error}`, campId);
     made += kws.length;
   }
-  await logApplied(db, client, { by: opts && opts.by, itemId, name, level: "campaign", campaign: name, op: "setup_create", stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
-    apply: { level: "campaign", field: "userLock", objId: campId, created: true, beforeValue: "", afterValue: String(made), status: camp.status } });
+  await save({ afterValue: String(made), status: camp.status });
   return { ok: true, campaignId: campId, keywords: made };
 }
 
@@ -4071,9 +4095,18 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   if (a.op === "negative") return undoNegative(env, db, client, a, ap, opts);
   if (a.op === "setup_create") {
     // 세팅안으로 만든 캠페인은 끄는 대신 통째로 지움 (광고그룹 · 키워드 · 문구도 함께)
+    const half = ap.status === "pending" || ap.status === "partial";      // 만들다 끊긴 것: 지우면 기록도 없애 바로 다시 만들 수 있게
+    if (ap.status === "pending" && Date.now() - Date.parse(a.done_at) < 10 * 60000) return { error: "아직 만드는 중일 수 있습니다. 10분 뒤 다시 눌러 주세요." };
+    if (!ap.objId) {
+      const id = await findSetupCampaign(env, client.customer_id, a.item_name, opts);
+      if (id === null) return { error: "네이버 캠페인 목록을 읽지 못했습니다. 잠시 뒤 다시 해 주세요." };
+      if (!id) { await D.run(db, "DELETE FROM ads_actions WHERE id=?", a.id); return { ok: true }; }      // 안 만들어졌거나 이미 지움
+      ap.objId = id;
+    }
     const at = new Date().toISOString();
     await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
     const r = await deleteCampaign(env, client.customer_id, ap.objId, opts);
+    if (half && (r.ok || r.status === 404)) { await D.run(db, "DELETE FROM ads_actions WHERE id=?", a.id).catch(() => {}); return { ok: true }; }
     if (!r.ok && r.status !== 404) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
     return { ok: true };
   }
