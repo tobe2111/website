@@ -411,3 +411,13 @@ export function reviewWhat(item) {
   if (i < 1) return "";
   return s.slice(0, i).replace(/\s+/g, " ").replace(/ +([,)])/g, "$1").trim() + (item.listed ? ". 전체 목록은 아래 리포트의 '나가지 않는 광고'에 있습니다" : "");
 }
+
+// 기간을 사람이 읽는 말로: 2026-11-01, 2026-11-30 → "2026년 11월 1일부터 30일까지"
+export function periodKo(since, until) {
+  const p = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? m.slice(1).map(Number) : null; };
+  const a = p(since), b = p(until);
+  if (!a || !b) return [since, until].filter(Boolean).join(" ~ ");
+  const head = `${a[0]}년 ${a[1]}월 ${a[2]}일`;
+  if (String(since).slice(0, 10) === String(until).slice(0, 10)) return head;
+  return `${head}부터 ${a[0] !== b[0] ? `${b[0]}년 ` : ""}${a[0] !== b[0] || a[1] !== b[1] ? `${b[1]}월 ` : ""}${b[2]}일까지`;
+}

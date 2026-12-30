@@ -164,6 +164,11 @@ test("고객 보고서: 리포트 앞날을 쌓아 둔 기록으로 이어 붙�
   assert.equal(got.length, 29); assert.equal(got[0].date, day(-29)); assert.equal(got.at(-1).date, day(-1)); assert.equal(got.at(-1).sales, 500);
   assert.equal((await A.earlierDays(db, "77", daily, 20)).length, 6);
   assert.deepEqual(await A.earlierDays(db, "77", []), []);
+  // 돈은 나갔는데 클릭이 0인 날은 클릭을 쌓기 전 기록이라 거기서 멈춘다. 광고를 쉰 날(0원)은 그대로 잇는다
+  await D.run(db, "UPDATE ads_history SET clk=0 WHERE customer_id='77' AND date<?", day(-6)); await D.run(db, "UPDATE ads_history SET cost=0, clk=0 WHERE customer_id='77' AND date=?", day(-3));
+  assert.equal((await A.earlierDays(db, "77", daily)).length, 6);
+  const { periodKo } = await import("../src/util.js");
+  assert.equal(periodKo("2026-11-01", "2026-11-30"), "2026년 11월 1일부터 30일까지"); assert.equal(periodKo("2026-12-30", "2027-01-02"), "2026년 12월 30일부터 2027년 1월 2일까지"); assert.equal(periodKo("", ""), "");
 });
 
 test("추천 적중률은 맞춰 본 추천이 다섯 건은 되어야 고객에게 보인다", () => {
@@ -182,4 +187,18 @@ test("모든 매체 화면: 멈춘 날 수가 14일에서 끊기지 않고 네�
     daily: Array.from({ length: 14 }, (_, i) => ({ date: day(14 - i), cost: 0 })), alerts: [{ type: "stopped", days: 14, title: "멈춤" }] }));
   const want = (await A.costWindows(db)).get("88").stopped, [row] = await channelRows(db, now);
   assert.ok(want > 14, String(want)); assert.equal(row.naver.alert.days, want);
+});
+
+test("오늘 화면: 멈춘 광고는 며칠째인지 말하고, 닫아 둔 고객사의 결제 안내는 구독 표에서 뺀다", async () => {
+  const { homeSummary } = await import("../src/channelsPage.js"), { customerRows } = await import("../src/consoleHome.js");
+  const row = (days) => ({ name: "가상 꽃집", cost: 1000, profit: null, stopped: true, waits: {}, google: null, meta: null, naver: { link: "/l", cost: 1000, daily: [], alert: { type: "stopped", days } } });
+  const h = customerRows(homeSummary([row(9), row(1)]).list);
+  assert.match(h, /광고가 9일째 멈춰 있어요/); assert.match(h, /광고가 멈췄어요/); assert.equal((h.match(/>멈춤</g) || []).length, 2);
+  const env2 = makeEnv(), { ensureSchema } = await import("../src/schema.js"), { superBillingList } = await import("../src/pages.js"), B = await import("../src/billing.js"); await ensureSchema(env2.DB); const db = env2.DB;
+  const id = await D.createAssociation(db, { name: "닫은상회", slug: "shut-a" }), id2 = await D.createAssociation(db, { name: "열린상회", slug: "open-a" });
+  const num = (x) => Number((x && x.id) || x);
+  for (const i of [id, id2]) await B.saveOffer(db, num(i), { plan: "상인회", monthly: 90000, setup: 0 });
+  await D.setAssociationActive(db, num(id), false);
+  const t = await superBillingList(db, env2), rows = t.split("<tbody>")[1].split("</tbody>")[0];
+  assert.match(rows, /열린상회/); assert.doesNotMatch(rows, /닫은상회/); assert.match(t, /닫아 둔 곳 1곳은 뺐어요/);
 });

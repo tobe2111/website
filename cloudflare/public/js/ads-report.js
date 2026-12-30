@@ -489,10 +489,13 @@
       }).join("")) : "";
     // 맨 위 경고 상자에 나온 글이 요약에 그대로 한 번 더 나오지 않게
     var said = arr(R.alerts).map(function (a) { return String((a && a.title) || ""); }).filter(Boolean);
-    var fresh = arr(R.summary).filter(function (l) { return !said.some(function (s) { return String(l).trim().indexOf(s) === 0; }); });
+    // 잔액은 하루에도 바뀐다: 위 알림이 지금 잔액을 말하면 아침에 적은 잔액 문장은 뺀다(한 화면에 두 금액이 서지 않게)
+    var liveBal = arr(R.alerts).some(function (a) { return a && a.type === "balance"; });
+    var fresh = arr(R.summary).filter(function (l) { return !(liveBal && /^\s*비즈머니 잔액/.test(String(l))) && !said.some(function (s) { return String(l).trim().indexOf(s) === 0; }); });
     var text = plain(R.aiComment || (fresh.length ? fresh : arr(R.summary)).join("\n"));
+    var planSum = arr(R.plan).reduce(function (s, x) { return s + Math.max(n(x && x.saveDay), n(x && x.gainDay)); }, 0) * 30 >= 10000;      // 맨 위가 이미 '한 달 얼마'를 말하면 기준이 다른 금액을 또 적지 않는다
     var comment = panel('<div class="ads-ai-top"><h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><span class="ads-ai-time">' + esc(String(R.generatedAt || "").replace("T", " ").slice(5, 16)) + "</span></div>" + commentHtml(text) +
-      (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""), "ads-aipanel");
+      (n(R.saving) > 0 && !planSum ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""), "ads-aipanel");
     var lag = arr(R.daily).filter(function (d) { return d && d.partial; }).length || n(p.lagDays);
     var noDays = HALT && HALT === ALLD.length;      // 그릴 날이 모두 0원: 빈 그래프 대신 한 줄로
     var charts = '<div class="ads-two">' + (noDays ? panel('<h2 class="ads-h3">일별 광고비</h2><p class="ads-muted">최근 ' + cnt(HALT) + "일 동안 나간 광고가 없습니다. 다시 켜면 다음 날부터 날짜별로 그려 드립니다.</p>") : chartBox(EFF ? "일별 광고비" : NOMARGIN ? "일별 광고비 · 전환매출" : "일별 광고비 · 전환매출 · 실제 이익", "nv-c1")) + chartBox("광고비가 어디로 가나", "nv-c2") + "</div>" +

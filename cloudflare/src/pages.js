@@ -6905,7 +6905,7 @@ export async function superConsole(ctx) {
   const monthOpts = (months.length ? months.map((x) => x.m) : [selMonth]).map((m) =>
     `<option value="${esc(m)}"${m === selMonth ? " selected" : ""}>${esc(m)}</option>`).join("");
   const settlementPanel = `<section class="panel" id="p-settle"><div class="panel-head">
-      <h2 class="panel-title">월별 정산 · 마진 <span class="badge ${margin > 0 ? "badge-ok" : "badge-muted"}">${margin.toLocaleString()}원 (${marginPct}%)</span></h2>
+      <h2 class="panel-title">월별 정산 · 마진 <span class="badge ${margin > 0 ? "badge-ok" : "badge-muted"}">${margin.toLocaleString()}원${sT.rev > 0 ? ` (${marginPct}%)` : ""}</span></h2>
       <form method="get" action="/super" class="inline-form"><select name="m" data-autosubmit aria-label="볼 달">${monthOpts}</select><button class="btn btn-xs btn-ghost">이동</button></form></div>
     <div class="stat-cards">
       <div class="stat-card left"><div class="stat-top"><span class="stat-label">발송</span></div><span class="stat-num">${sT.sent.toLocaleString()}</span><div class="stat-delta mut">건 (성공분만)</div></div>
@@ -7241,7 +7241,7 @@ export async function superConsole(ctx) {
         <div class="nx-hd"><h2>알림톡·정산</h2><p>충전 승인, 단가, 달마다 남은 돈을 여기서 봐요</p></div>
         ${await superBillingList(db, env)}
         <section class="panel"><h2 class="panel-title">이번 달 알림톡 손익 <span class="badge ${margin > 0 ? "badge-ok" : "badge-muted"}">${margin.toLocaleString()}원</span></h2>
-          <p class="panel-hint">건당 판매 ${unitPrice.toLocaleString()}원 · 마진율 ${marginPct}%.</p></section>
+          <p class="panel-hint">건당 판매 ${unitPrice.toLocaleString()}원 · ${sT.rev > 0 ? `마진율 ${marginPct}%` : "이번 달에 판 알림톡이 아직 없어요"}.</p></section>
         ${notifySuperPanel}
         ${settlementPanel}
         ${pricePanel}
@@ -8296,7 +8296,9 @@ export async function superBillingPanel(db, a, ret) {
 
 // 운영사 콘솔, 알림톡·정산 탭의 '월 구독' 한눈에 보기.
 export async function superBillingList(db, env) {
-  const subs = await B.listSubscriptions(db).catch(() => []);
+  const all = await B.listSubscriptions(db).catch(() => []);
+  // 닫아 둔 고객사에 열어 둔 채 남은 결제 안내: 챙길 일이 아니라 표에서 빼고 몇 곳인지만 적는다. 카드가 걸린 곳은 그대로 보인다
+  const shut = all.filter((s) => s.status === "offered" && s.assoc_active === 0), subs = all.filter((s) => !shut.includes(s));
   const keys = B.tossKeys(env);
   const monthStart = `${D.kstToday().slice(0, 7)}-01`;
   const rev = await B.revenueSince(db, monthStart).catch(() => ({ sum: 0, n: 0 }));
@@ -8311,5 +8313,6 @@ export async function superBillingList(db, env) {
         <td><span class="badge ${b}">${esc(l)}</span>${s.status === "past_due" ? `<br /><small>${esc(s.last_error)}</small>` : ""}</td>
         <td>${won(s.monthly_amount)}</td><td>${esc(s.status === "past_due" ? `재시도 ${s.retry_on}` : s.next_charge_on || "-")}</td><td>${esc(s.card_label || "-")}</td></tr>`; }).join("")}
     </tbody></table></div>` : `<p class="panel-hint">아직 구독 고객이 없습니다. 고객사 상세 화면의 '월 구독' 칸에서 금액을 정하면 시작됩니다.</p>`}
+    ${shut.length ? `<p class="panel-hint">닫아 둔 곳 ${shut.length}곳은 뺐어요: ${shut.map((s) => `<a href="/super/org/${s.association_id}#p-billing">${esc(s.assoc_name)}</a>`).join(", ")}</p>` : ""}
   </section>`;
 }

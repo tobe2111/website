@@ -7,7 +7,7 @@ import { restMap, quietReport } from "./adsRest.js";
 import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList, googleFound } from "./adsFound.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
-import { esc, KAKAO_CHAT, kstStamp, callName } from "./util.js";
+import { esc, KAKAO_CHAT, kstStamp, callName, periodKo } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, json, back } from "./http.js";
 import * as D from "./db.js";
@@ -309,7 +309,7 @@ function reportBlock(a, report, applied, undo = null) {
     ${proposalRows(a, report, applied)}
     ${effectsBlock(report, undo)}
     ${camps ? `<details class="ads-diag"><summary>캠페인 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${camps}</tbody></table></div></details>` : ""}
-    <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
+    <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc(periodKo((report.period || {}).since, (report.period || {}).until))}</p>`;
 }
 
 export async function superGads(ctx) {

@@ -1,6 +1,6 @@
 // 구글 월간 보고서: 광고주에게 PDF 로 드리는 한 달 결산 (/super/gads/:id/month/:ym)
 // 자료는 매일 자동 실행(revate googleads/month_google.py)이 1일에 만들고 8일에 숫자를 한 번 더 맞춘다. 마진율 · 내부 판정은 싣지 않는다
-import { esc, kstStamp } from "./util.js";
+import { esc, kstStamp, periodKo } from "./util.js";
 import { layout, assetUrl } from "./render.js";
 import { html, back } from "./http.js";
 import * as G from "./googleAds.js";
@@ -62,7 +62,7 @@ export function monthBody(a, m, acts, title, pub = null) {
       <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.${pub ? "" : " '모든 매체' 화면의 '보고서 보내기'에서 고객이 여는 주소를 만들 수 있습니다."}</span></p>
     ${pub && pub.others && pub.others.length ? `<p class="ads-noprint ads-print-bar"><span class="ads-small">같은 달 다른 광고 결산</span> ${pub.others.map(([u, l]) => `<a class="btn btn-ghost btn-sm" href="${esc(u)}">${esc(l)} 광고</a>`).join(" ")}</p>` : ""}
     <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(a.name || G.dashed(a.customer_id))} 님</h1>
-      <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc((m.period || {}).since || "")} ~ ${esc((m.period || {}).until || "")} · 구글</p></section>
+      <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc(periodKo((m.period || {}).since, (m.period || {}).until))} · 구글</p></section>
     <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${pdays !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}${
       num(t.other) >= 1 ? `<p class="ads-muted ads-small">이 밖에 문의 · 가입 같은 다른 전환이 ${cnt(t.other)}건 있었습니다. 구매에는 넣지 않았습니다.</p>` : ""}${settleLine(m)}</section>
     ${sec("한 달 요약", text ? `<div class="ads-summary">${esc(text)}</div>` : "")}

@@ -95,7 +95,7 @@ export function chartNote(days) {
 const STATE = { bad: "고쳐야 해요", warn: "봐 주세요", ok: "잘 돌아요" };
 export function customerRows(list) {
   return `<div class="table-scroll"><table class="nx-tb"><thead><tr><th scope="col">광고주</th><th scope="col" class="l">상태</th><th scope="col" class="l nx-wide">지금 상황</th><th scope="col" class="nx-wide">쓴 돈</th><th scope="col">남은 돈</th></tr></thead><tbody>${list.map((r) => `<tr>
-    <td><a href="${esc(r.link)}">${esc(r.name)}</a></td><td class="l">${tag(r.why === "광고가 멈췄어요" ? "멈춤" : STATE[r.tone] || STATE.ok, r.tone)}</td><td class="l nx-wide nx-sub">${esc(r.why)}</td>
+    <td><a href="${esc(r.link)}">${esc(r.name)}</a></td><td class="l">${tag(r.word || r.why === "광고가 멈췄어요" ? "멈춤" : STATE[r.tone] || STATE.ok, r.tone)}</td><td class="l nx-wide nx-sub">${esc(r.why)}</td>
     <td class="n nx-wide">${won(r.cost)}</td><td class="n${r.profit == null ? " nx-sub" : r.profit < 0 ? " is-minus" : " is-plus"}">${r.profit == null ? "계산 전" : pm(r.profit)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
