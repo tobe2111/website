@@ -76,8 +76,8 @@ test("요약: 보고서 주소 · 신청 · 고객사를 준다, 보냄 표시�
 });
 
 test("넘어온 로그인으로 되는 일과 안 되는 일", () => {
-  for (const [m, p] of [["GET", "/super"], ["GET", "/super/channels"], ["POST", "/super/meta/1/apply"], ["GET", "/super/org/3"], ["POST", "/super/application/3/stage"]]) assert.ok(scopeOk(m, p), m + p);
-  for (const [m, p] of [["POST", "/super/keys"], ["POST", "/super/secret-drop"], ["POST", "/super/association/3/delete"], ["POST", "/super/admin/3/reset-password"], ["POST", "/super/association/3/plan"], ["POST", "/super/credit/3"], ["GET", "/account"], ["GET", "/superb"], ["GET", "/super/adsx"]]) assert.ok(!scopeOk(m, p), m + p);
+  for (const [m, p] of [["GET", "/super"], ["GET", "/super/channels"], ["POST", "/super/meta/1/apply"], ["GET", "/super/org/3"], ["POST", "/super/application/3/stage"], ["POST", "/super/association/3/plan"], ["POST", "/super/association/3/billing/end"], ["POST", "/super/credit/3"]]) assert.ok(scopeOk(m, p), m + p);
+  for (const [m, p] of [["POST", "/super/keys"], ["POST", "/super/secret-drop"], ["POST", "/super/association/3/delete"], ["POST", "/super/admin/3/reset-password"], ["POST", "/super/association/3/delete/x"], ["POST", "/super/billing-mode"], ["POST", "/super/signup-settings"], ["GET", "/account"], ["GET", "/superb"], ["GET", "/super/adsx"]]) assert.ok(!scopeOk(m, p), m + p);
   assert.equal(safeTo("/super/channels#month"), "/super/channels#month");
   assert.equal(safeTo("/super#s-sales"), "/super#s-sales");
   for (const x of ["//evil.com", "https://evil.com", "/super/../account", "/super/sso?t=1", "/account", ""]) assert.equal(safeTo(x), "/super/ads", x);

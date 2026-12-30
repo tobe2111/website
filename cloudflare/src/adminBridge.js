@@ -15,12 +15,13 @@ const mediaOf = (r) => MEDIA.filter(([k]) => r[k]).map((x) => x[1]);
 const STAGE = { new: "신규", contacted: "연락함", meeting: "미팅", proposal: "제안" };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
-// 관리자에서 넘어온 로그인(scope=ads)으로 열 수 있는 주소. 광고 화면과 상담은 모두, 홈페이지 고객사는 보기와 영업 처리까지.
-// 열쇠 · 보안 설정 · 고객사 지우기 · 비밀번호 바꾸기 · 요금 변경은 콘솔에 직접 로그인해야 한다.
+// 관리자에서 넘어온 로그인(scope=ads)으로 되는 일. 광고 화면과 상담, 홈페이지 고객사 돌보기(신청 · 고객사 설정 · 충전 확인).
+// 열쇠 · 가입과 결제 방식 · 비밀번호 바꾸기 · 고객사 지우기는 콘솔에 직접 로그인해야 한다.
 const ADS_AREA = /^\/super\/(ads|channels|gads|meta|track|chat|powerlink)(\/|$)/;
 export const scopeOk = (method, path) => ADS_AREA.test(path)
   || (method === "GET" && (/^\/super\/?$/.test(path) || path === "/super/find" || /^\/super\/org\/\d+$/.test(path)))
-  || (method === "POST" && (path === "/super/prospect" || /^\/super\/application\/\d+\/(stage|note|approve|reject)$/.test(path)));
+  || (method === "POST" && (path === "/super/prospect" || path === "/super/association" || path === "/super/association/clone" || /^\/super\/application\/\d+\/(stage|note|approve|reject)$/.test(path)
+    || /^\/super\/credit\/\d+$/.test(path) || /^\/super\/association\/\d+\/(?!delete(\/|$))[a-z/-]+$/.test(path)));
 // 로그인한 뒤 바로 열 화면 (그 밖의 주소는 네이버 광고로)
 export const safeTo = (to) => { const p = String(to || "").split(/[?#]/)[0]; return /^\/super[\w/?#=&.-]*$/.test(String(to || "")) && !p.startsWith("/super/sso") && scopeOk("GET", p) ? String(to) : "/super/ads"; };
 
@@ -31,7 +32,7 @@ async function adsPart(db, fresh, now) {
   const C = await import("./channelsPage.js"), rows = await C.channelRows(db, now), counts = C.todoCounts(rows), home = C.homeSummary(rows);
   const order = { bad: 0, warn: 1, ok: 2 };
   const out = { at: now, n: rows.length, cost: home.cost, profit: home.profit, profitN: home.profitN, look: home.look, stop: counts[0], worse: counts[1], pend: counts[2], loss: counts[3],
-    rows: rows.map((r) => { const [tone, why] = C.rowState(r); return { name: r.name, media: mediaOf(r), cost: Math.round(r.cost), profit: r.profit == null ? null : Math.round(r.profit), tone, why, link: C.firstLink(r) }; })
+    rows: rows.map((r) => { const [tone, why] = C.rowState(r); return { key: r.client ? `n${r.client}` : r.unlinked ? r.unlinked.kind[0] + r.unlinked.id : "", name: r.name, media: mediaOf(r), cost: Math.round(r.cost), profit: r.profit == null ? null : Math.round(r.profit), tone, why, link: C.firstLink(r) }; })
       .sort((a, b) => order[a.tone] - order[b.tone] || b.cost - a.cost) };
   await D.setSetting(db, KEY, JSON.stringify(out)).catch(() => {});
   return out;
@@ -97,7 +98,8 @@ async function form(ctx, fn, vals) {
 export async function handleBridge(ctx) {
   const { db, request, url } = ctx, why = await ssoTicket(db, request.headers.get("x-ur-ticket") || "");
   if (why) return J({ error: "ticket" }, 403);
-  const { publicOrigin } = await import("./adsPages.js"), origin = await publicOrigin(ctx);
+  // 고객에게 나갈 주소의 머리: 관리자 서버가 알려 준 우리 도메인 (입장권을 가진 요청만 여기까지 온다)
+  const said = request.headers.get("x-ur-origin") || "", { publicOrigin } = await import("./adsPages.js"), origin = /^https:\/\/[a-z]+\.ur-team\.com$/.test(said) ? said : await publicOrigin(ctx);
   if (request.method === "POST") {
     const b = await request.json().catch(() => ({})), key = String(b.key || ""), ym = String(b.ym || "");
     if (!/^[ngm]\d{1,20}$/.test(key)) return J({ error: "어느 고객인지 알 수 없습니다." }, 400);
