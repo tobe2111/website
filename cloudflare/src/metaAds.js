@@ -5,7 +5,8 @@
 // 바꾸는 것은 revate metaads/apply.py 와 같은 두 가지뿐: 하루 예산(예산이 걸린 광고세트 또는 캠페인) · 손해 나는 광고세트 / 소재 끄기.
 // 반영한 것은 기록에 남고, 그 사이 메타에서 값이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import * as D from "./db.js";
-import { stoppedNote } from "./util.js";
+import { stoppedNote, clientName } from "./util.js";
+import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
 
 export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET", "META_SANDBOX_TOKEN"];
@@ -24,8 +25,8 @@ export const ACCOUNT_RE = /^(act_)?\d{5,20}$/i;
 export const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 
 // ---------- 계정 ----------
-export const listAccounts = (db) => D.all(db, "SELECT * FROM meta_accounts ORDER BY managed DESC, name");
-export const getAccount = (db, id) => D.first(db, "SELECT * FROM meta_accounts WHERE account_id=?", digits(id));
+export const listAccounts = (db) => withPubs(db, "m", "account_id", D.all(db, "SELECT * FROM meta_accounts ORDER BY managed DESC, name"));
+export const getAccount = (db, id) => withPub(db, "m", "account_id", D.first(db, "SELECT * FROM meta_accounts WHERE account_id=?", digits(id)));
 export const listActions = (db, id) => D.all(db, "SELECT * FROM meta_actions WHERE account_id=? ORDER BY id DESC LIMIT 200", digits(id));
 
 const emailOk = (v) => /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i.test(str(v));
@@ -654,7 +655,7 @@ const mesc = (x) => String(x ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", 
 const mpct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
 export async function weeklyMail(db, account, report, now = Date.now()) {
   const { mailShell } = await import("./email.js");
-  const name = account.name || `act_${account.account_id}`;
+  const name = clientName(account, `act_${account.account_id}`);
   const t = report.totals || {}, prof = report.mode === "profit";
   const known = Number(account.margin_confirmed) === 1;      // 마진율을 모르면 남은 돈을 말하지 않음
   const since = new Date(now - 7 * DAY).toISOString();
@@ -709,7 +710,7 @@ export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
 const alertKey = (id) => `meta_alert:${digits(id)}`;
 export async function alertMail(account, report) {
   const { mailShell } = await import("./email.js");
-  const name = account.name || `act_${account.account_id}`;
+  const name = clientName(account, `act_${account.account_id}`);
   const al = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && a.level === "높음");
   const inner = `<p style="margin:0 0 12px">${mesc(name)} 메타(페이스북 · 인스타그램) 광고에서 바로 확인하실 일이 생겼습니다.</p>
     ${al.map((a) => `<div style="border-left:3px solid #d70015;padding:8px 12px;margin:10px 0;background:#fff5f5">

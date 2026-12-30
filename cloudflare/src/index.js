@@ -19,7 +19,7 @@ import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
 import * as gadsMonth from "./gadsMonth.js";
 import { superMonthSent } from "./monthBox.js";
-import { mediaHome, mediaShareMonth, superShare } from "./mediaShare.js";
+import { mediaHome, mediaShareMonth, superShare, superPubName } from "./mediaShare.js";
 import * as metaPages from "./metaPages.js";
 import * as metaAssetPages from "./metaAssetPages.js";
 import * as channelsPage from "./channelsPage.js";
@@ -227,6 +227,7 @@ export const GLOBAL = [
   ["GET", "/super/channels", channelsPage.superChannels, "SUPERADMIN"],
   ["POST", "/super/channels/month-sent", superMonthSent, "SUPERADMIN"],
   ["POST", "/super/channels/share", superShare, "SUPERADMIN"],
+  ["POST", "/super/channels/pub-name", superPubName, "SUPERADMIN"],
   ["POST", "/super/channels/link", channelsPage.superChannelsLink, "SUPERADMIN"],
   ["POST", "/super/channels/answer", contactPlan.superContactAnswer, "SUPERADMIN"],
   ["POST", "/super/channels/rest", contactPlan.superRest, "SUPERADMIN"],

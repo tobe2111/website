@@ -3,7 +3,7 @@
 // 네이버 리포트 안의 메타 · 구글 칸(revate naverads channels.attach)과 구글 AI 리포트(gads_reports)가 둘 다 있으면
 // 구글 AI 리포트를 쓴다 (구매 전환만 · 원가 반영이 더 정확).
 import { adsSide } from "./adsNav.js";
-import { esc, kstStamp, leadConv } from "./util.js";
+import { esc, kstStamp, leadConv, clientName } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
@@ -122,8 +122,8 @@ export async function channelRows(db, now = Date.now()) {
   const gRest = gAccounts.filter((a) => !used.has(G.digits(a.customer_id)));
   const mRest = mAccounts.filter((a) => !mUsed.has(a.account_id));
   const [gCells, mCells] = await Promise.all([Promise.all(gRest.map(async (a) => quiet(await gadsCell(a), `g${G.digits(a.customer_id)}`))), Promise.all(mRest.map(async (a) => quiet(await metaCell(a), `m${a.account_id}`)))]);
-  gRest.forEach((a, i) => { const google = gCells[i]; if (google) rows.push({ name: a.name || G.dashed(a.customer_id), naver: null, google, meta: null, unlinked: { kind: "google", id: G.digits(a.customer_id) } }); });
-  mRest.forEach((a, i) => { const meta = mCells[i]; if (meta) rows.push({ name: a.name || `act_${a.account_id}`, naver: null, google: null, meta, unlinked: { kind: "meta", id: a.account_id } }); });
+  gRest.forEach((a, i) => { const google = gCells[i]; if (google) rows.push({ name: a.name || G.dashed(a.customer_id), naver: null, google, meta: null, unlinked: { kind: "google", id: G.digits(a.customer_id), pub: clientName(a) } }); });
+  mRest.forEach((a, i) => { const meta = mCells[i]; if (meta) rows.push({ name: a.name || `act_${a.account_id}`, naver: null, google: null, meta, unlinked: { kind: "meta", id: a.account_id, pub: clientName(a) } }); });
   for (const r of rows) {
     const cells = [r.naver, r.google, r.meta].filter(Boolean);
     r.cost = cells.reduce((s, c) => s + c.cost, 0);

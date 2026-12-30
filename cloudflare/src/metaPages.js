@@ -6,7 +6,7 @@ import { restMap, quietReport } from "./adsRest.js";
 import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList } from "./adsFound.js";
-import { esc, kstStamp, periodKo } from "./util.js";
+import { esc, kstStamp, periodKo, clientName } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
@@ -229,7 +229,7 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = [], sen
     .filter((l) => l && !/^최근 \d+일 메타 광고비.*누르고 산 매출|^실제로 남은 돈|^마진율을 아직 넣지 않아/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
   const tired = (report.fatigue || []).slice(0, 6).map((f) => `<li>${esc(f.name)} <span class="ads-muted">${esc(f.adset || "")}</span></li>`).join("");
   const skip = M.skipped(report);
-  return `${alertsBlock(report, "meta", a.name, { key: `m${M.digits(a.account_id)}`, csrf, rec: sentRec })}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기 · 적용이 되지 않습니다.</p>` : ""}
+  return `${alertsBlock(report, "meta", clientName(a), { key: `m${M.digits(a.account_id)}`, csrf, rec: sentRec })}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기 · 적용이 되지 않습니다.</p>` : ""}
     <div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${M.won(t.cost)}</b></div>
       <div class="kpi"><span class="kpi-k">인정 매출 (누르고 산 것)</span><b class="kpi-v">${prof ? M.won(t.sales) : "-"}</b></div>
@@ -299,7 +299,7 @@ export async function superMeta(ctx) {
       ${autoBlock(a, auto)}
       ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`])}
       ${historyRows(a, actions, csrf)}
-      ${shareLine(share, `m${M.digits(a.account_id)}`, a.name || `act_${a.account_id}`, origin, csrf, "meta")}
+      ${shareLine(share, a, origin, csrf, "meta")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/month/${esc(m)}" target="_blank" rel="noopener">${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월</a>`).join(" ")
         : `<span class="ads-muted">다음 아침 분석 때 지난달 것을 만듭니다 (지난달에 광고를 한 계정만).</span>`}</p>
       <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/campaigns">캠페인 목록 · 꺼진 캠페인 만들기</a></p>
@@ -498,7 +498,7 @@ export async function superMetaMonth(ctx) {
   const m = M.validMonth(ym) ? await M.getMonth(ctx.db, a.account_id, ym) : null;
   if (!m) return back(`${HERE}#m-${a.account_id}`, "그 달 보고서가 아직 없습니다.", true);
   const acts = await M.monthActions(ctx.db, a.account_id, ym);
-  const name = a.name || `act_${a.account_id}`, title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 메타 광고 결산`;
+  const name = clientName(a, `act_${a.account_id}`), title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 메타 광고 결산`;
   return html(layout({ title: `${name} ${title}`, body: monthBody(a, m, acts, title), user: ctx.user, csrf: ctx.csrf, product: PRODUCT, noIndex: true, head: REPORT_CSS(),
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, NOSTORE);
 }
@@ -530,7 +530,7 @@ export function monthBody(a, m, acts, title, pub = null) {
       <button type="button" class="btn btn-primary btn-sm" data-print>PDF로 저장 · 인쇄</button>
       <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.${pub ? "" : " '모든 매체' 화면의 '보고서 보내기'에서 고객이 여는 주소를 만들 수 있습니다."}</span></p>
     ${pub && pub.others && pub.others.length ? `<p class="ads-noprint ads-print-bar"><span class="ads-small">같은 달 다른 광고 결산</span> ${pub.others.map(([u, l]) => `<a class="btn btn-ghost btn-sm" href="${esc(u)}">${esc(l)} 광고</a>`).join(" ")}</p>` : ""}
-    <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(a.name || `act_${a.account_id}`)} 님</h1>
+    <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(clientName(a, `act_${a.account_id}`))} 님</h1>
       <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc(periodKo((m.period || {}).since, (m.period || {}).until))} · 인스타그램 · 페이스북</p></section>
     <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${Number(p.days) !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}${settleLine(m)}</section>
     ${sec("한 달 요약", m.aiComment || (m.summary || []).length ? `<div class="ads-summary">${esc(m.aiComment || (m.summary || []).join("\n"))}</div>` : "")}
