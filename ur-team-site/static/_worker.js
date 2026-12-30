@@ -177,7 +177,7 @@ async function admin(req, env, url) {
   const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
-    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/p3board": ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/leadmailfile": ["inbox", "p3"], "/api/admin/leadmailatt": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
+    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/p3board": ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/leadmailfile": ["inbox", "p3"], "/api/admin/leadmailatt": ["inbox", "p3"], "/api/admin/leadquote": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
       "/api/admin/jlc": "owner", "/api/admin/tosskey": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
@@ -312,7 +312,7 @@ async function admin(req, env, url) {
     if (!/^[\w-]{6,40}$/.test(id)) return J({ error: "id" });
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     if (req.method === "DELETE") { const old = await kv.get("lead:" + id, "json").catch(() => null); await kv.delete("lead:" + id); await vfDel(env, kv, "leadfile:" + id);
-      for (const x of [...((old && old.files) || []), ...((old && old.mail && old.mail.att) || [])]) await vfDel(env, kv, "leadfile:" + id + "-" + x.n).catch(() => {}); await kv.delete("mailead:a:" + id).catch(() => {}); await kv.delete("mailead:g:" + id).catch(() => {}); return J({ ok: true }); }
+      for (const x of [...((old && old.files) || []), ...((old && old.mail && old.mail.att) || [])]) await vfDel(env, kv, "leadfile:" + id + "-" + x.n).catch(() => {}); await kv.delete("mailead:a:" + id).catch(() => {}); await kv.delete("leadjlc:" + id).catch(() => {}); await kv.delete("mailead:g:" + id).catch(() => {}); return J({ ok: true }); }
     if (b.scan) { const r = await p3ScanPut(kv, id, b.scan); return J(r ? { ok: true, scan: r } : { error: "bad" }); } // 접수 파일 자동 검사 결과 (문의 기록은 건드리지 않는다)
     const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
     if (b.reply) { // 답장을 문자로 보내기 (사람이 확인하고 누른 것만)
@@ -364,6 +364,8 @@ async function admin(req, env, url) {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     const fn = Math.max(1, Math.min(99, Math.round(+url.searchParams.get("n") || 1))); // 51부터는 메일에 붙어 온 파일
+    if (url.searchParams.has("e")) { const m = await leadModel(env, kv, id, fn, +url.searchParams.get("e")).catch(() => null); // zip 안의 모델 하나
+      return m && m.buf ? new Response(m.buf, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(m.name)}`, "cache-control": "no-store", "x-content-type-options": "nosniff" } }) : new Response("", { status: 404 }); }
     const r = await vfGet(env, kv, "leadfile:" + id + (fn > 1 ? "-" + fn : "")); if (!r) return new Response("", { status: 404 });
     const name = (r.metadata && r.metadata.name) || "file";
     if (url.searchParams.get("show") === "1") { // 사진 · PDF · 글은 화면에서 바로 연다. 이름이 아니라 파일 속을 보고 정하고, 그 밖의 것(웹 페이지, SVG 등)은 늘 내려받기만 된다
@@ -371,6 +373,10 @@ async function admin(req, env, url) {
       return new Response(v ? v.body : buf, { headers: { "content-type": v ? v.type : "application/octet-stream", "content-disposition": `${v ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-content-type-options": "nosniff", ...(v && v.type !== "application/pdf" ? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}) } }); }
     return new Response(r.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
   }
+  if (p === "/api/admin/leadquote" && req.method === "POST") { // 손님 3D 파일로 견적서 채우기 (문의 상세 '견적서' 칸)
+    const b = await req.json().catch(() => ({})), id = String(b.id || ""), L = kv && /^[\w-]{6,40}$/.test(id) ? await kv.get("lead:" + id, "json").catch(() => null) : null;
+    if (!L) return J({ error: "lead" }); if (only3d && !is3dLead(L)) return NOPERM();
+    return J(await leadQuote(env, kv, id, L, b)); }
   if (p === "/api/admin/qdocs") { // 견적서
     if (!kv) return J({ kv: false });
     if (req.method === "GET") {
@@ -896,7 +902,7 @@ async function jlcPrice(env, id, matId, colorId, qty, fast = false) {
   const cost = (e) => (+e.shippingMoney || 0) + (+e.serviceChargeMoney || 0) + (e.taxIncluded ? +e.taxIncludedMoney || 0 : 0) + (+e.remoteAreaShippingFee || 0);
   const best = ex.sort((a, c) => cost(a) - cost(c))[0];
   if (!(usd > 0)) return { ok: false, why: jlcWhy(r) };
-  return { ok: true, usd, ship: best ? cost(best) : null, dutyIn: !!(best && best.taxIncluded), del, fastOk: !!quick, tech: String(mat.materialTechnicsName || ""), freight: best ? String(best.expressName || "") : "", trade: best ? +best.typeOfTrade || 1 : 1, express: best ? `${best.expressFullName || best.expressName || ""} ${best.expressDate || ""}`.trim() : "", weight: +d.tdpTotalWeight || 0, name: mat.materialName };
+  return { ok: true, usd, ship: best ? cost(best) : null, dutyIn: !!(best && best.taxIncluded), tax: best && best.taxIncluded ? +best.taxIncludedMoney || 0 : 0, del, fastOk: !!quick, tech: String(mat.materialTechnicsName || ""), freight: best ? String(best.expressName || "") : "", trade: best ? +best.typeOfTrade || 1 : 1, express: best ? `${best.expressFullName || best.expressName || ""} ${best.expressDate || ""}`.trim() : "", weight: +d.tdpTotalWeight || 0, name: mat.materialName };
 }
 // 실제 원가(마진 없음) 원화로: 관리자 '원가 받기' · 자동 원가 계산 공용
 async function jlcCostKrw(env, jp, qty) {
@@ -912,21 +918,77 @@ const CA_QTY = 10, CA_AGE = 7 * 864e5, CA_TECH = { SLA: "레진", SLS: "나일�
 const jlcKeys = (env) => !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
 // zip 안의 모델 하나 꺼내기 (온등 원본은 …_obj.zip): 가장 큰 STL · OBJ · 3MF · STEP (전구 뚜껑 cap 파일 · __MACOSX 제외)
 async function unzipModel(buf) {
-  const u = new Uint8Array(buf), dv = new DataView(buf); let e = -1;
+  const best = zipModels(buf).filter((x) => !/(^|[\/_-])cap[_.-]/i.test(x.path)).sort((a, b) => b.size - a.size)[0];
+  if (!best || best.size > 30 * 1024 * 1024) return best ? { big: true, name: best.name } : null;
+  return { name: best.name, buf: await zipTake(buf, best) };
+}
+// zip 안의 모델 목록 [{ name, path, size, … }] · 하나 꺼내기. 한글 파일 이름은 UTF-8 표시가 없으면 윈도우 한글(euc-kr)로도 읽어 본다
+function zipModels(buf) {
+  const u = new Uint8Array(buf), dv = new DataView(buf), out = []; let e = -1;
   for (let i = u.length - 22; i >= Math.max(0, u.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
-  if (e < 0) return null;
-  const n = dv.getUint16(e + 10, true); let o = dv.getUint32(e + 16, true), best = null;
+  if (e < 0) return out;
+  const n = dv.getUint16(e + 10, true); let o = dv.getUint32(e + 16, true);
   for (let k = 0; k < n && o + 46 <= u.length; k++) {
     if (dv.getUint32(o, true) !== 0x02014b50) break;
     const method = dv.getUint16(o + 10, true), csize = dv.getUint32(o + 20, true), size = dv.getUint32(o + 24, true), fl = dv.getUint16(o + 28, true), xl = dv.getUint16(o + 30, true), cl = dv.getUint16(o + 32, true), lo = dv.getUint32(o + 42, true);
-    const name = new TextDecoder().decode(u.subarray(o + 46, o + 46 + fl)); o += 46 + fl + xl + cl;
-    if (!/\.(stl|obj|3mf|step|stp)$/i.test(name) || /(^|\/)__MACOSX\/|(^|[\/_-])cap[_.-]/i.test(name) || (method !== 0 && method !== 8)) continue;
-    if (!best || size > best.size) best = { name: name.split("/").pop(), method, csize, size, lo };
+    const nb = u.subarray(o + 46, o + 46 + fl); let path; try { path = new TextDecoder("utf-8", { fatal: true }).decode(nb); } catch { path = new TextDecoder("euc-kr").decode(nb); } o += 46 + fl + xl + cl;
+    if (!/\.(stl|obj|3mf|step|stp)$/i.test(path) || /(^|\/)(__MACOSX\/|\._)/i.test(path) || (method !== 0 && method !== 8)) continue;
+    out.push({ name: path.split("/").pop(), path, method, csize, size, lo });
   }
-  if (!best || best.size > 30 * 1024 * 1024) return best ? { big: true, name: best.name } : null;
-  const lo = best.lo, start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u.slice(start, start + best.csize);
-  const out = best.method === 0 ? raw.buffer : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
-  return { name: best.name, buf: out };
+  return out;
+}
+async function zipTake(buf, x) {
+  const dv = new DataView(buf), start = x.lo + 30 + dv.getUint16(x.lo + 26, true) + dv.getUint16(x.lo + 28, true), raw = new Uint8Array(buf).slice(start, start + x.csize);
+  return x.method === 0 ? raw.buffer : new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+}
+// ── 문의에 온 3D 파일로 견적서 채우기 ──────────────────────────────────
+// 2026-12-30 사용자: 자동 금액은 JLC 에 맡기는 것(레진 · 나일론 · 금속 · 풀컬러)만. FDM 은 출력해 주시는 분께 사람이 물어본다 → 여기서는 FDM 가격을 내지 않는다.
+// 손님 파일은 관리자가 '금액 받기'를 눌렀을 때만 JLC 에 올라간다(문의를 열기만 해서는 올라가지 않음). 올린 번호는 KV leadjlc:<문의> 에 20일 기억한다.
+const LQ_KIND = { resin: /^SLA/i, nylon: /^(SLS|MJF)/i, metal: /^(SLM|BJ)/i, color: /^WJP/i };
+async function leadModel(env, kv, id, n, e) { // 파일 하나 → { name, buf }. e 가 있으면 zip 안의 그 차례 모델
+  const r = await vfBuf(env, kv, "leadfile:" + id + (n > 1 ? "-" + n : "")); if (!r || !r.value) return null;
+  const name = String((r.metadata && r.metadata.name) || "model.stl"); if (!(e >= 0)) return { name, buf: r.value };
+  if (!/\.zip$/i.test(name)) return null;
+  const x = zipModels(r.value)[Math.round(e)]; return x ? (x.size > 30 * 1048576 ? { name: x.name, big: 1 } : { name: x.name, buf: await zipTake(r.value, x) }) : null;
+}
+async function leadQuote(env, kv, id, L, b) {
+  const n = Math.max(1, Math.min(99, Math.round(+b.n || 1))), e = b.e === undefined || b.e === null || b.e === "" ? -1 : Math.max(0, Math.min(99, Math.round(+b.e))), key = (a, c) => a + (c >= 0 ? "." + c : "");
+  if (b.op === "zip") { const r = await vfBuf(env, kv, "leadfile:" + id + (n > 1 ? "-" + n : "")); if (!r || !r.value) return { error: "file" }; return { ok: true, files: zipModels(r.value).slice(0, 20).map((x) => ({ name: x.name.slice(0, 120), size: x.size })) }; }
+  if (!jlcKeys(env)) return { error: "keys" };
+  const mk = "leadjlc:" + id, J0 = (await kv.get(mk, "json").catch(() => null)) || {};
+  if (b.op === "up") { // 파일을 JLC 에 올리고, 만들 수 있는 소재를 돌려준다 (분석이 끝날 때까지 done:false)
+    const k = key(n, e); let fid = J0[k] && Date.now() - J0[k].at < 20 * 864e5 ? J0[k].f : "";
+    if (!fid) {
+      const m = await leadModel(env, kv, id, n, e).catch(() => null); if (!m) return { error: "file" }; if (m.big || m.buf.byteLength > 30 * 1048576) return { error: "big" };
+      if (!/\.(stl|obj|3mf|step|stp)$/i.test(m.name)) return { error: "ext" };
+      let r = null; for (const w of [0, 1500, 3500]) { if (w) await new Promise((ok) => setTimeout(ok, w)); // 잠깐 거절하면 쉬고 다시 (손님 즉시 견적과 같음)
+        r = await jlc(env, TDP.upload, { file: new Blob([m.buf]), name: "model" + (m.name.match(/\.[a-z0-9]+$/i) || [".stl"])[0].toLowerCase(), meta: {} }).catch(() => null); // 손님이 지은 파일 이름은 보내지 않는다
+        const dd = dataOf(r), msg = r && r.data && r.data.message; fid = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : "");
+        if (fid || (r && (r.status === 401 || r.status === 403))) break; }
+      if (!fid) return { error: "upload" };
+      const now = (await kv.get(mk, "json").catch(() => null)) || {}; now[k] = { f: String(fid), at: Date.now() }; await kv.put(mk, JSON.stringify(now), { expirationTtl: 30 * 86400 });
+    }
+    const r = await tdpResult(env, String(fid)), d = dataOf(r) || {}; if (!okOf(r)) return { error: "jlc" };
+    if (d.finishFlag === false || !Array.isArray(d.threeDimensionsMaterials) || !d.threeDimensionsMaterials.length) return { ok: true, done: false };
+    const mats = []; for (const m of d.threeDimensionsMaterials) { const kind = Object.keys(LQ_KIND).find((q) => LQ_KIND[q].test(String(m.materialTechnicsName || ""))); if (!kind || m.enableFlag === false || m.unableReason) continue;
+      const dl = (m.materialDeliveryVOList || []).filter((x) => x.openFlag !== false), dv = dl.find((x) => x.deliveryType === 2) || dl[0] || {}, c = (m.materialColorList || [])[0] || {};
+      mats.push({ kind, mat: String(m.materialAccessId), color: String(c.materialColorAccessId || ""), name: pubMatName(String(m.materialName || ""), String(m.materialTechnicsName || "")), cn: jlcColorKo(String(c.materialColor || "")), perG: +dv.price || 0, min: +dv.startPrice || 0 }); }
+    mats.sort((a, c) => (a.min + a.perG * 20) - (c.min + c.perG * 20)); // 싼 것부터
+    return { ok: true, done: true, mats: mats.map(({ perG, min, ...m }) => m) };
+  }
+  if (b.op === "price") { // 여러 파일을 한 번에: 손님 즉시 견적과 같은 공식. 국제 배송비는 한 번만(가장 비싼 것) 넣는다
+    const P = (Array.isArray(b.lines) ? b.lines : []).slice(0, 12).map((x) => ({ k: key(Math.round(+x.n || 1), x.e === undefined || x.e === null || x.e === "" ? -1 : Math.round(+x.e)), mat: String(x.mat || "").slice(0, 60), color: String(x.color || "").slice(0, 60), qty: Math.min(1000, Math.max(1, Math.round(+x.qty || 1))) }));
+    if (!P.length) return { error: "lines" }; const cfg = await quoteCfg(env), fx = await fxRate(env, cfg);
+    await Promise.all(P.map(async (x) => { x.jp = J0[x.k] ? await jlcPrice(env, J0[x.k].f, x.mat, x.color, x.qty).catch(() => ({ ok: false })) : { ok: false }; }));
+    const good = P.filter((x) => x.jp.ok), out = leadQuoteKrw(cfg, good, fx.rate), hrs = Math.max(0, ...good.map((x) => (x.jp.del && +x.jp.del.deliveryDate) || 0));
+    return { ok: true, lines: P.map((x) => (x.jp.ok ? { k: x.k, unit: out[good.indexOf(x)], qty: x.qty } : { k: x.k, fail: 1 })), days: hrs ? `${Math.ceil(hrs / 24) + 5}~${Math.ceil(hrs / 24) + 10}` : cfg.days };
+  }
+  return { error: "op" };
+}
+function leadQuoteKrw(cfg, P, rate) { // → 줄마다 단가(원, 부가세 포함)
+  if (!P.length) return []; const U = P.reduce((s, x) => s + x.jp.usd, 0), tax = P.map((x) => (x.jp.dutyIn ? x.jp.tax || 0 : 0)), base = Math.max(...P.map((x, i) => (x.jp.ship ?? cfg.ship) - tax[i]));
+  const raw = P.map((x, i) => (x.jp.usd + base * (x.jp.usd / U) + tax[i]) * (x.jp.dutyIn ? 1 : 1 + cfg.customs / 100) * rate * (1 + (cfg.fxPad || 0) / 100) * mgOf(cfg, x.jp.tech)), up = Math.max(1, cfg.min / raw.reduce((s, v) => s + v, 0));
+  return P.map((x, i) => { const st = x.qty >= 10 ? 10 : 100; return Math.ceil(raw[i] * up / x.qty / st - 1e-6) * st; });
 }
 async function costAuto(env, budget = 12, now = Date.now(), only = "") {
   const kv = store(env); if (!kv || !jlcKeys(env)) return "off";

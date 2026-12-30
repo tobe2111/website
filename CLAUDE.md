@@ -52,6 +52,9 @@
 - 2026-11-28: 열쇠 3개를 Pages Secret(JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY)에 넣음. 서버 주소 `https://open.jlcpcb.com`.
   서명(JOP · HMAC-SHA256 · Base64)은 `ur-team-site/static/_worker.js` 의 `jlc()` — 문서 예시 키로 결과가 같은 것을 확인.
   관리자 → 설정 · 백업 → 'JLC 연결 확인' 카드에서 API 주소 · JSON 을 넣어 시험할 수 있다(로그인 필요).
+- **2026-12-30 문의 상세 '손님 3D 파일로 채우기'**(사용자: 자동 금액은 JLC 에 맡기는 레진 등만, **FDM 은 출력해 주시는 분께 사람이 물어본다**): '견적서' 칸 `#qfl`(`qf*` 함수) · 서버 `/api/admin/leadquote`(op zip · up · price).
+  레진 · 나일론 · 금속 · 풀컬러는 손님 즉시 견적과 같은 공식(여러 파일이면 국제 배송비는 가장 비싼 것 한 번만), FDM 은 물어볼 글만 만들고 금액 칸은 비워 둔다(빈 단가가 있으면 견적서를 만들지 않음).
+  손님 파일은 단추를 눌렀을 때만 JLC 로 올라가고 파일 이름은 보내지 않는다. 크기 · 부피는 뷰어를 뒤에서 `size=1` 로 열어 브라우저 안에서 잰다. zip 은 안의 모델로 펼친다(`lead-file?…&e=차례`). 시험 `tools/lead-quote.test.mjs`.
 - 즉시 견적(`/api/quote/*`, 화면은 `assets/js/p3-tools.js` 의 '소재별 즉시 견적'): (JLC 원가 + 배송) × (1 + 관부가세 %) × 환율 × 마진(**최소 1.5배**, 사용자 결정).
   관리자 → '즉시 견적' 탭에서 켜고 끔. 고객 화면에는 JLC 이름 · 달러 원가를 내보내지 않습니다. JLC 응답 모양은 `normOptions` · `/api/quote/price` 한 곳에서 읽으니
   3D 권한 승인 뒤 실제 응답을 보고 거기만 맞추면 됩니다. 주문 만들기(order/create)는 실제 결제라 사용자 허락 전에는 만들지 않습니다.
