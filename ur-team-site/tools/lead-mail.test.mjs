@@ -25,7 +25,7 @@ function setup() {
   const raw = (path, body, headers = {}) => worker.fetch(new Request("https://ur-team.com" + path, { method: "POST", body, headers }), env, { waitUntil() {}, passThroughOnException() {} });
   const leads = () => [...m].filter(([k, v]) => k.startsWith("lead:") && JSON.parse(v).at).map(([k, v]) => ({ id: k.slice(5), ...JSON.parse(v) }));
   const cron = () => call("/api/shop/track", {}, { "x-cron-key": "cron" }).then((r) => r.json());
-  const un = () => sent.filter((s) => s.includes("답하지 않은 문의"));
+  const un = () => sent.filter((s) => s.includes("■ 답할 문의"));
   return { m, sent, tg, sms, env, call, raw, leads, cron, un, stat };
 }
 // 흉내 Gmail
@@ -80,12 +80,12 @@ test("'문의' 라벨을 붙이면 등록되고, 관리자에서 지운 문의�
   t.lb.add("문의"); await g.run("scan"); assert.equal(w.leads().length, 1);
   w.m.delete("lead:" + w.leads()[0].id); T += 6e5; t.ms.push(cust({ from: "f@c.com", at: T })); T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 0);
 });
-test("새 메일 문의는 알림, 24시간 뒤 미답변 알림은 한 번, 답장하면 멈추고, 손님이 다시 답하면 다시 센다", async () => {
+test("새 메일 문의는 바로 알리고, 답할 문의는 아침 정리에 하루 한 번, 답장하면 빠지고, 손님이 다시 답하면 다시 센다", async () => {
   const w = setup(), g = gmail(w); await g.run("setup"); T += 6e5;
   const t = g.mk("thread-21", [cust({ at: T - 60e3 })]); await g.run("scan");
   assert.equal(w.sent.filter((s) => s.includes("새 메일 문의")).length, 1);
-  T += 20 * 3600e3; await w.cron(); assert.equal(w.un().length, 0, "24시간 전에는 조용");
-  T += 5 * 3600e3; await g.run("scan"); await w.cron(); await w.cron(); assert.equal(w.un().length, 1); assert.match(w.un()[0], /정신영.*가공품/); assert.match(w.un()[0], /api\/lq\?/);
+  assert.match(w.sent[0], /^💬 새 메일 문의 · 정신영\n[^\n]*가공품/);
+  T += 25 * 3600e3; await g.run("scan"); await w.cron(); await w.cron(); assert.equal(w.un().length, 1); assert.match(w.un()[0], /답할 문의 1명 \(하루 넘은 분 1명\)\n정신영/); assert.match(w.un()[0], /api\/lq\?/);
   T += 3600e3; t.ms.push({ from: "jiwon@ur-team.com", to: "jung@example.com", at: T }); T += 6e5; await g.run("scan");
   assert.ok(w.leads()[0].mail.out > w.leads()[0].mail.in); T += 2 * DAY; await g.run("scan"); await w.cron(); assert.equal(w.un().length, 1);
   T += 3600e3; t.ms.push(cust({ at: T, body: "색상도 바꿔 주세요" })); T += 6e5; await g.run("scan"); assert.equal(w.leads()[0].mail.last, "색상도 바꿔 주세요"); T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(w.un().length, 2);
@@ -95,7 +95,7 @@ test("등록된 문의에 손님이 다시 보낸 답장도 한 번만 알린다
   const t = g.mk("thread-22", [cust({ at: T - 60e3 })]), step = async () => { T += 6e5; await g.run("scan"); }; await g.run("scan"); assert.equal(re().length, 0, "첫 메일은 새 문의 알림만");
   t.ms.push({ from: "jiwon@ur-team.com", to: "jung@example.com", at: T }); await step(); assert.equal(re().length, 0, "우리 답장은 알리지 않는다");
   T += DAY; t.ms.push(cust({ at: T, body: "색상도 바꿔 주세요\nhttps://evil.example.com/a" })); await step(); await step();
-  assert.equal(re().length, 1, "같은 메일은 한 번만"); assert.match(re()[0], /정신영 · 색상도 바꿔 주세요/); assert.match(re()[0], new RegExp("inbox/" + w.leads()[0].id)); assert.ok(!re()[0].includes("evil.example.com"), "손님 글의 주소는 눌리지 않게");
+  assert.equal(re().length, 1, "같은 메일은 한 번만"); assert.match(re()[0], /^💬 메일 문의에 답장이 왔어요 · 정신영\n색상도 바꿔 주세요/); assert.match(re()[0], new RegExp("inbox/" + w.leads()[0].id)); assert.ok(!re()[0].includes("evil.example.com"), "손님 글의 주소는 눌리지 않게");
   T += 3600e3; t.ms.push(cust({ at: T, body: "하나 더요" })); await step(); assert.equal(re().length, 2);
   T += 3600e3; t.ms.push(cust({ at: T, body: "확인했습니다" })); t.ms.push({ from: "jiwon@ur-team.com", to: "jung@example.com", at: T + 60e3 }); await step(); assert.equal(re().length, 2, "이미 답했으면 조용");
   t.ms.push(cust({ at: T, body: "늦게 본 메일" })); T += 7 * 3600e3; await g.run("scan"); assert.equal(re().length, 2, "6시간 지난 것은 조용"); assert.equal(w.sent.filter((s) => s.includes("새 메일 문의")).length, 1);
@@ -104,7 +104,7 @@ test("같은 손님이 새 메일로 보내도 알리고, 텔레그램이 한 �
   const w = setup(), g = gmail(w), re = () => w.sent.filter((s) => s.includes("답장이 왔어요")); await g.run("setup");
   w.m.set("lead:20261222100000-aaaaaa", JSON.stringify({ status: "new", at: T - 3600e3, name: "손님", email: "Web@example.com", message: "키링 문의" }));
   T += 6e5; g.mk("thread-23", [cust({ from: "web@example.com", at: T })]); const f = globalThis.fetch; let n = 0; globalThis.fetch = async (u, i) => (String(u).includes("api.telegram.org") && !n++ ? new Response("", { status: 500 }) : f(u, i));
-  T += 6e5; await g.run("scan"); globalThis.fetch = f; assert.equal(w.leads().length, 1); assert.equal(n, 2); assert.equal(re().length, 1); assert.match(re()[0], /손님 · /);
+  T += 6e5; await g.run("scan"); globalThis.fetch = f; assert.equal(w.leads().length, 1); assert.equal(n, 2); assert.equal(re().length, 1); assert.match(re()[0], /왔어요 · 손님\n/);
 });
 test("우리가 먼저 보낸 제안 메일: 사람이 쓴 답장만 한 번 알리고(문의함에는 안 넣음), 반송 · 자동응답 · 수신거부는 조용", async () => {
   const w = setup(), g = gmail(w), re = () => w.sent.filter((s) => s.includes("보낸 메일에 답장이 왔어요")); await g.run("setup"); T += 6e5;
@@ -117,7 +117,7 @@ test("우리가 먼저 보낸 제안 메일: 사람이 쓴 답장만 한 번 알
   ans("ad-5555", { body: "문의가 정상적으로 접수되었습니다. 본 메일은 발신 전용입니다." });
   ans("ad-6666", { body: "수신거부" + quote }); ans("ad-7777", { body: "다시는 보내지 마세요." + quote });
   ad("ad-8888", "quiet@example.com"); await g.run("scan");
-  assert.equal(re().length, 1, re().join("\n")); assert.match(re()[0], /가게 · 자료 보내주시면 말씀드리겠습니다/); assert.ok(!re()[0].includes("evil.example.com")); assert.ok(!re()[0].includes("Original"));
+  assert.equal(re().length, 1, re().join("\n")); assert.match(re()[0], /· 가게\n자료 보내주시면 말씀드리겠습니다/); assert.ok(!re()[0].includes("evil.example.com")); assert.ok(!re()[0].includes("Original"));
   assert.match(re()[0], /mail\.google\.com\/mail\/\?authuser=\S+#all\/ad-1111$/); assert.equal(w.leads().length, 0); assert.ok(!w.m.get("mailead:back").includes("가게"), "이름 · 글은 남기지 않는다");
   T += 6e5; await g.run("scan"); assert.equal(re().length, 1, "같은 답장은 한 번만");
   g.threads.find((t) => t.id === "ad-1111").ms.push({ from: "jiwon@ur-team.com", to: "shop@example.com", at: T }, { from: '"가게" <shop@example.com>', subject: "RE: [제안]", body: "좋습니다", at: T + 60e3 }); T += 6e5; await g.run("scan"); assert.equal(re().length, 2, "다시 답하면 다시 알린다");
@@ -136,14 +136,14 @@ test("홈페이지 문의에 메일로 답하면 답장한 것으로 알아보�
   assert.equal(w.leads()[0].mail.out, T - 6e5);
   g.mk("thread-32", [cust({ from: "web@example.com", at: T })]); T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 1); assert.ok(w.leads()[0].mail.in > w.leads()[0].mail.out);
 });
-test("미답변 알림: 답장 필요 없는 것 · 오래된 것 · 밤에는 보내지 않고, 3일 · 7일에 다시", async () => {
+test("아침 정리의 답할 문의: 답장 필요 없는 것 · 오래된 것은 빼고, 밤에는 보내지 않고, 답할 때까지 하루 한 번", async () => {
   const w = setup(), put = (id, o) => w.m.set("lead:" + id, JSON.stringify({ status: "new", at: T - 25 * 3600e3, name: id, ...o }));
   w.m.set("lead:kakao", JSON.stringify({ code: "x", on: true }));
   put("web-aaaaaa", {}); put("notify-aaa", { funnel: "shop-notify" }); put("doc-aaaaaa", { message: "[소개서 다운로드] x" }); put("old-aaaaaa", { at: T - 20 * DAY }); put("done-aaaaa", { status: "done" }); put("kakao-aaaa", { ansAt: T - 3600e3 });
   put("quote-aaaa", { status: "quoted", quotedAt: T - 25 * 3600e3, funnel: "instant-quote" }); put("ask-aaaaaa", { status: "quoted", quotedAt: T - 25 * 3600e3, asks: [{ at: T - 25 * 3600e3, msg: "?" }] });
   const T0 = T; T = Date.parse("2026-12-22T15:00:00Z"); await w.cron(); assert.equal(w.un().length, 0, "밤 12시"); T = T0; await w.cron();
-  const s = w.un()[0]; assert.match(s, /문의 2건/); assert.match(s, /web-aaaaaa/); assert.match(s, /ask-aaaaaa/);
-  T += DAY; await w.cron(); assert.equal(w.un().length, 1); T += DAY; await w.cron(); assert.equal(w.un().length, 2); T += 4 * DAY; await w.cron(); assert.equal(w.un().length, 3); T += DAY; await w.cron(); assert.equal(w.un().length, 3);
+  const s = w.un()[0]; assert.match(s, /답할 문의 2명/); assert.match(s, /web-aaaaaa/); assert.match(s, /ask-aaaaaa/);
+  await w.cron(); assert.equal(w.un().length, 1); T += DAY; await w.cron(); assert.equal(w.un().length, 2); T += 13 * DAY; await w.cron(); assert.equal(w.un().length, 2, "14일이 지난 것은 뺀다");
 });
 test("알림 속 '이미 답했으면' 주소를 누르면 답장함이 된다 (열기만 해서는 안 바뀜)", async () => {
   const w = setup(); w.m.set("lead:web-aaaaaa", JSON.stringify({ status: "new", at: T - 25 * 3600e3, name: "손님" })); await w.cron();
@@ -298,7 +298,7 @@ test("5판으로 바꾸면 이미 등록된 문의도 한 번 바로잡고, 직�
   put(5, { status: "lost" }); put(6, { followAt: f }); put(7, { mail: { ...get(7).mail, out: f + 5e3 }, mails: [{ id: "x", at: f, sentAt: f + 5e3, st: "sent" }] }); const up = get(1).updatedAt; g.props.delete("outFix"); w.sent.length = 0;
   T += 6e5; await g.run("scan"); assert.equal(w.sent.length, 0, "바로잡을 때는 알리지 않는다"); for (const i of [1, 2, 3, 4]) { assert.equal(get(i).mail.out, 0); assert.ok(needs(get(i))); } assert.equal(get(1).updatedAt, up);
   assert.equal(get(5).status, "lost"); assert.equal(get(6).followAt, f); assert.ok(!needs(get(6))); assert.equal(get(7).mail.out, f + 5e3); assert.equal(get(8).mail.out, f, "손님께 답한 것은 그대로");
-  await w.cron(); await w.cron(); assert.equal(w.un().length, 1, "한 통으로 모아서"); assert.match(w.un()[0], /문의 4건/); assert.equal(g.props.get("outFix"), "done"); const p = w.stat.puts; T += 6e5; await g.run("scan"); assert.equal(w.stat.puts, p, "한 번만 한다");
+  await w.cron(); await w.cron(); assert.equal(w.un().length, 1, "한 통으로 모아서"); assert.match(w.un()[0], /답할 문의 4명/); assert.equal(g.props.get("outFix"), "done"); const p = w.stat.puts; T += 6e5; await g.run("scan"); assert.equal(w.stat.puts, p, "한 번만 한다");
   put(1, { email: "changed@example.com", mail: { ...get(1).mail, out: f } }); w.m.set("mailead:t:thread-k1", JSON.stringify({ id: id(1), in: a, out: f })); g.props.delete("outFix"); T += 6e5; await g.run("scan"); assert.equal(get(1).mail.out, f, "손님 주소를 모르는 대화는 그대로 둔다");
 });
 const gmOuts = Function(readFileSync(new URL("admin/index.html", st), "utf8").match(/const gmOuts = .*/)[0] + "\nreturn gmOuts")();
@@ -367,25 +367,44 @@ test("연결: 30분이 지나면 요청이 사라지고 스크립트는 스스�
 const ADM = "https://ur-team.com/admin/", end = (s) => s.split("\n").pop();
 test("알림은 굵은 제목 한 줄 + 내용이고, 주소는 글에 없이 맨 아래 단추 하나: 한 건이면 그 문의, 여럿이면 목록, 시험 알림은 설정, 미리 보기는 끔", async () => {
   const w = setup(), g = gmail(w); await g.run("setup"); T += 6e5; g.mk("thread-81", [cust({ at: T - 60e3 })]); await g.run("scan"); const id = w.leads()[0].id;
-  assert.equal(end(w.sent[0]), ADM + "#inbox/" + id); T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(end(w.un()[0]), ADM + "#inbox/" + id); assert.match(w.un()[0], /https:\/\/ur-team\.com\/api\/lq\?\S+a=ans\S*&t=[\w-]{40,}\n/, "한 번 누르기 주소는 그대로");
+  assert.equal(end(w.sent[0]), ADM + "#inbox/" + id); T += 25 * 3600e3; await g.run("scan"); await w.cron(); assert.equal(end(w.un()[0]), ADM + "#dash"); assert.ok(w.un()[0].includes("답할 문의\n" + ADM + "#inbox/" + id)); assert.match(w.un()[0], /https:\/\/ur-team\.com\/api\/lq\?\S+a=ans\S*&t=[\w-]{40,}\n/, "한 번 누르기 주소는 그대로");
   const n = w.sent.length; T += 6e5; for (const i of [1, 2, 3]) g.mk("thread-9" + i, [cust({ from: `"${"긴이름".repeat(26)}" <c${i}@example.com>`, subject: "견적 문의 " + "가나다라".repeat(12), at: T - 60e3 })]); await g.run("scan");
-  const s = w.sent[n]; assert.match(s, /…\n목록 보기\nhttps:\/\/ur-team\.com\/admin\/#inbox\/need$/, "글만 자르고 단추는 남긴다"); assert.ok(s.length < 370);
+  const s = w.sent[n]; assert.match(s, /^💬 새 메일 문의 3건\n· [^]*\n목록 보기\nhttps:\/\/ur-team\.com\/admin\/#inbox\/need$/); assert.ok(s.length < 400);
   assert.equal((await (await own(w, "POST", "/api/admin/alert")).json()).ok, true); assert.equal(end(w.sent.at(-1)), ADM + "#set/alert");
-  for (const x of w.tg) { assert.deepEqual(x.link_preview_options, { is_disabled: true }); assert.ok(!/https?:/.test(x.text), "글에는 주소가 없다"); assert.equal(x.reply_markup.inline_keyboard.at(-1).length, 1); assert.deepEqual(x.entities, [{ type: "bold", offset: 0, length: x.text.split("\n")[0].length }]); }
+  for (const x of w.tg) { assert.deepEqual(x.link_preview_options, { is_disabled: true }); assert.ok(!/https?:/.test(x.text), "글에는 주소가 없다"); assert.equal(x.reply_markup.inline_keyboard.at(-1).length, 1); assert.deepEqual(x.entities.map((e) => x.text.substr(e.offset, e.length)), x.text.split("\n").filter((l, i) => !i || l.startsWith("■ ")), "제목과 소제목만 굵게"); }
 });
-test("답 없는 손님 알림은 짧게: 주소 없이 이름만, 같은 손님은 한 분으로, 이미 알린 분은 다시 알리지 않는다", async () => {
+test("아침 정리: 답 없는 손님은 이름만, 같은 손님은 한 분으로, 이미 알린 분은 다시 적지 않는다", async () => {
   const w = setup(); Object.assign(w.env, { ALIGO_API_KEY: "k", ALIGO_USER_ID: "u", ALIGO_SENDER: "0212345678", ALERT_PHONE: "0212345678" });
   const put = (i, o) => w.m.set(`lead:2026121010000${i}-aaaaa${i}`, JSON.stringify({ status: "quoted", at: T - 9 * DAY, quotedAt: T - 5 * DAY, name: "손님" + i, no: "1210-000" + i, ...o })), run = () => w.call("/api/sub/renew", {}, { "x-cron-key": "cron" });
   for (let i = 0; i < 6; i++) put(i, {}); put(6, { name: "혜지", email: "H@example.com" }); put(7, { name: "혜지", email: "h@example.com", phone: "010-2222-3333" }); put(8, { name: "손님0" });
-  await run(); const all = () => w.tg.filter((x) => x.text.includes("답이 없는 손님")), s = all()[0].text, m = w.sms.find((x) => x.includes("답이 없는 손님"));
-  assert.match(s, /^답이 없는 손님 8명\n/, "혜지 두 건은 한 분, 이름만 같은 손님0 은 따로"); assert.ok(!/https?:|api\/lq/.test(s)); assert.ok(s.length < 200, s); assert.equal(all()[0].reply_markup.inline_keyboard.length, 1); assert.equal(end(w.sent.find((x) => x.includes("답이 없는 손님"))), ADM + "#inbox/stale");
-  assert.equal(end(m), ADM + "#inbox/stale"); T += DAY; await run(); assert.equal(all().length, 1, "새로 조용해진 분이 없으면 조용");
-  put(9, { name: "새손님", quotedAt: T - 4 * DAY }); T += DAY; await run(); assert.equal(all().length, 2); assert.match(all()[1].text, /^답이 없는 손님 1명\n[^]*새손님[^]*모두 9명/);
+  await run(); await run(); const all = () => w.tg.filter((x) => x.text.includes("연락해 볼 손님")), s = all()[0].text; assert.equal(all().length, 1, "하루 한 통");
+  assert.match(s, /^📋 아침 정리 12월 22일\n\n■ 연락해 볼 손님 8명\n/, "혜지 두 건은 한 분, 이름만 같은 손님0 은 따로"); assert.ok(!/https?:|api\/lq/.test(s)); assert.ok(s.length < 250, s);
+  assert.deepEqual(all()[0].reply_markup.inline_keyboard[0][0], { text: "연락할 손님", url: ADM + "#inbox/stale" }); const m = w.sms.find((x) => x.includes("연락해 볼 손님")); assert.match(m, /^\[유어팀\] 아침 정리/, "문자에는 그림 글자를 넣지 않는다"); assert.equal(end(m), ADM + "#dash");
+  T += DAY; await run(); assert.equal(all().length, 1, "새로 조용해진 분이 없으면 적지 않는다");
+  put(9, { name: "새손님", quotedAt: T - 4 * DAY }); T += DAY; await run(); assert.equal(all().length, 2); assert.match(all()[1].text, /연락해 볼 손님 1명\n[^]*새손님/);
 });
-test("텔레그램이 단추를 받지 않으면 글과 주소로 다시 보내고, 화면 오류 알림은 같은 오류를 7일에 한 번만", async () => {
+const jserr = (w, t) => w.raw(`/api/t?e=jserr&p=/3d-tools/x/&w=${encodeURIComponent(t)}`, "");
+test("급하지 않은 알림은 바로 울리지 않고 아침 정리 한 통에 모이며, 보낸 뒤에는 비운다. 같은 화면 오류는 7일에 한 번만", async () => {
+  const w = setup(), later = () => [...w.m.keys()].filter((k) => k.startsWith("later:")).length, brief = () => w.tg.filter((x) => x.text.startsWith("📋"));
+  await jserr(w, "a.js:1 boom"); assert.equal(w.tg.length, 0, "바로 울리지 않는다"); assert.equal(later(), 1);
+  w.m.delete("alert:jserr"); await jserr(w, "a.js:1 boom"); assert.equal(later(), 1); T += 1e3; await jserr(w, "b.js:2 other"); assert.equal(later(), 2);
+  w.m.set("later:1-shop", JSON.stringify({ t: "쇼핑몰 새 후기 ★5", to: "shop/review" })); const f = globalThis.fetch; globalThis.fetch = async (u, i) => (String(u).includes("api.telegram.org") ? new Response("", { status: 500 }) : f(u, i));
+  await w.cron(); globalThis.fetch = f; assert.equal(brief().length, 0); assert.equal(later(), 3, "못 보냈으면 남겨 둔다"); await w.cron();
+  assert.equal(brief().length, 1); assert.match(brief()[0].text, /■ 쇼핑몰\n· 쇼핑몰 새 후기 ★5\n\n■ 사이트 · 자동 작업\n· .*boom\n· .*other$/); assert.equal(later(), 0); assert.deepEqual(brief()[0].reply_markup.inline_keyboard[0].map((b) => b.url), [ADM + "#shop/review", ADM + "#stats"]);
+  T += DAY; await w.cron(); assert.equal(brief().length, 1, "모인 것도 할 일도 없으면 조용");
+  w.m.set("later:" + T + "-x", JSON.stringify({ t: "재고 부족", to: "shop/goods" })); const j = await (await own(w, "POST", "/api/admin/alert?brief=1")).json(); assert.ok(j.ok); assert.equal(brief().length, 2); assert.equal(later(), 1, "미리 보기는 지우지 않는다");
+  assert.equal((await own(w, "POST", "/api/admin/alert?brief=1", undefined, false)).status === 200, false);
+});
+test("밤 10시부터 아침 8시까지는 소리 없이 보낸다", async () => {
+  const w = setup(), at = async (iso) => { T = Date.parse(iso); await own(w, "POST", "/api/admin/alert"); return w.tg.at(-1).disable_notification; };
+  assert.equal(await at("2026-12-22T12:59:00Z"), undefined); assert.equal(await at("2026-12-22T13:00:00Z"), true); assert.equal(await at("2026-12-22T22:59:00Z"), true); assert.equal(await at("2026-12-22T23:00:00Z"), undefined);
+});
+test("텔레그램이 단추를 받지 않으면 글과 주소로 다시 보낸다", async () => {
   const w = setup(), f = globalThis.fetch; globalThis.fetch = async (u, i) => (String(u).includes("api.telegram.org") && JSON.parse(i.body).reply_markup ? new Response("", { status: 400 }) : f(u, i));
-  const err = (t) => w.raw(`/api/t?e=jserr&p=/3d-tools/x/&w=${encodeURIComponent(t)}`, ""); await err("a.js:1 boom"); globalThis.fetch = f; assert.equal(w.tg.length, 1); assert.equal(end(w.tg[0].text), ADM + "#stats"); assert.match(w.tg[0].text, /^사이트 화면에 오류가 났어요\n/);
-  w.m.delete("alert:jserr"); await err("a.js:1 boom"); assert.equal(w.tg.length, 1); await err("b.js:2 other"); assert.equal(w.tg.length, 2);
+  await own(w, "POST", "/api/admin/alert"); globalThis.fetch = f; assert.equal(w.tg.length, 1); assert.equal(end(w.tg[0].text), ADM + "#set/alert");
+});
+test("바로 울리는 알림은 모두 종류 표시로 시작하고 열 화면이 있다 (나머지는 ownerLater)", () => {
+  const src = readFileSync(new URL("_worker.js", st), "utf8"), bare = [...src.matchAll(/ownerAlert\(env, (?:q\w* \? )?[`"](?!💬 |💳 |🚨 |📋 |📊 |알림 시험)([^`"]{0,30})/g)].map((m) => m[1]); assert.deepEqual(bare, []);
 });
 test("서버가 알림에 쓰는 '자세히' 말은 모두 관리자 화면이 안다", () => {
   const src = readFileSync(new URL("_worker.js", st), "utf8"), go = Function("return " + readFileSync(new URL("admin/index.html", st), "utf8").match(/const GO_SUB = (\{[\s\S]*?\});\n/)[1])();

@@ -857,7 +857,7 @@ body.qk-open{overflow:hidden}
           <div class="ibon"><span id="ion" role="status"></span><label class="ifw"><span>상태 더 보기</span><select id="ifl"><option value="">모든 상태</option><option value="need" selected>답장 필요</option><option value="work">진행 중 (주문 확정부터 발송까지)</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 손님 (3일 넘음)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label></div>
         </div>
         <div class="ibs"><details class="ibsp" id="ispam" hidden><summary></summary><ul></ul></details><div id="irows"></div>
-          <p class="ibe">홈페이지와 메일로 온 문의가 여기 모입니다. 24시간 넘게 답하지 않으면 휴대폰으로 알려 드리고, 받은 지 365일이 지나면 저절로 지워집니다.</p></div>
+          <p class="ibe">홈페이지와 메일로 온 문의가 여기 모입니다. 답하지 않은 문의는 매일 아침 휴대폰으로 모아 알려 드리고, 받은 지 365일이 지나면 저절로 지워집니다.</p></div>
       </div>
       <div class="ibd" id="ibd"><p class="ibn">왼쪽에서 문의를 골라 주세요.</p></div>
     </div>
@@ -1463,7 +1463,7 @@ body.qk-open{overflow:hidden}
     <details style="margin-top:8px"><summary class="muted">등록할 템플릿 문구 보기</summary><pre id="lkTpl" style="white-space:pre-wrap;background:#f4f5f7;padding:12px;font:inherit;font-size:13px"></pre></details>
   </div>
   <div class="card" id="mlCard" hidden><h2>메일 문의 자동 등록</h2>
-    <p class="muted">회사 Gmail 로 직접 온 문의를 10분마다 문의함에 넣습니다. 메일로 답장하면 '답장함'으로 바뀌고, 24시간 넘게 답하지 않으면 휴대폰으로 알려 드립니다. 스팸함에 들어간 홈페이지 상담 신청 메일도 받은편지함으로 꺼냅니다. 연결하면 문의함에서 답장을 메일로 바로 보낼 수도 있습니다. Gmail 에 쓰던 초안은 그 손님 문의의 답장 칸에 뜹니다. 직접 보내기를 누른 답장만 나가고, 받은 메일과 보낸 메일은 지우지 않습니다(보낸 초안만 지웁니다).</p>
+    <p class="muted">회사 Gmail 로 직접 온 문의를 10분마다 문의함에 넣습니다. 메일로 답장하면 '답장함'으로 바뀌고, 답하지 않은 문의는 매일 아침 휴대폰으로 모아 알려 드립니다. 스팸함에 들어간 홈페이지 상담 신청 메일도 받은편지함으로 꺼냅니다. 연결하면 문의함에서 답장을 메일로 바로 보낼 수도 있습니다. Gmail 에 쓰던 초안은 그 손님 문의의 답장 칸에 뜹니다. 직접 보내기를 누른 답장만 나가고, 받은 메일과 보낸 메일은 지우지 않습니다(보낸 초안만 지웁니다).</p>
     <p id="mlState" class="muted">불러오는 중…</p>
     <div id="mlReq" role="status"></div>
     <details id="mlDrop" hidden style="margin-bottom:8px"><summary></summary><p class="muted">세금계산서, 거래명세서, 영업 제안으로 보고 문의함에 넣지 않은 메일입니다. Gmail 에는 '문의-걸러짐' 라벨로 그대로 있습니다. 문의라면 '되살리기'를 눌러 주세요(10분 안에 들어옵니다).</p><ul id="mlDropL" style="padding-left:18px"></ul></details>
@@ -1493,9 +1493,9 @@ body.qk-open{overflow:hidden}
     <details style="margin-top:8px"><summary class="muted">최근 만든 기록</summary><div id="aiLog" class="muted" style="font-size:13px"></div></details>
   </div>
   <div class="card" id="alertCard" hidden><h2>휴대폰 알림</h2>
-    <p class="muted">새 문의 · 견적서 카드 결제 · 3D 도구 구독이 생기면 사장님 휴대폰으로 바로 알립니다. 문자(네이버 SENS 또는 알리고, 받을 번호 Secret ALERT_PHONE)나 텔레그램 중 하나만 연결하면 됩니다. 열쇠는 Cloudflare 의 Variables and Secrets 에 넣습니다.</p>
+    <p class="muted"><b>바로 알림</b>: 💬 문의 · 답장, 💳 결제 · 주문 · 취소, 🚨 결제나 견적이 멈춘 것. <b>아침 정리</b>: 답할 문의, 연락해 볼 손님, 배송 · 재고 · 후기 · 자동 작업처럼 급하지 않은 것은 매일 아침 9시 20분쯤 한 통으로 모읍니다. 밤 10시부터 아침 8시까지는 소리 없이 옵니다. 문자(네이버 SENS 또는 알리고, 받을 번호 Secret ALERT_PHONE)나 텔레그램 중 하나만 연결하면 됩니다. 열쇠는 Cloudflare 의 Variables and Secrets 에 넣습니다.</p>
     <p id="alertState" class="muted">불러오는 중…</p>
-    <div class="row"><button class="btn" type="button" id="alertTest">시험 알림 보내기</button><span class="muted" id="alertMsg" role="status"></span></div>
+    <div class="row"><button class="btn" type="button" id="alertTest">시험 알림 보내기</button><button class="btn" type="button" id="alertBrief">아침 정리 지금 보기</button><span class="muted" id="alertMsg" role="status"></span></div>
   </div>
   <div class="card" id="usersCard" hidden><h2>관리자 계정</h2>
     <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 계정마다 쓸 수 있는 메뉴를 체크해 주세요. 체크하지 않은 메뉴는 그 계정에 보이지 않고 서버도 막습니다. '관리자 계정' · '모델 보관함' · 'JLC 연결 확인'은 사장님 계정만 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
@@ -1736,7 +1736,7 @@ async function inboxBadge() {
 inboxBadge(); setInterval(inboxBadge, 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) inboxBadge(); });
 async function alertState() {
   const r = await fetch("/api/admin/alert", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); $("#alertCard").hidden = false;
-  $("#alertState").textContent = `문자${j.via ? "(" + j.via + ")" : ""} ${j.sms ? "켜짐" : "연결 안 됨"} · 텔레그램 ${j.tg ? "켜짐" : "연결 안 됨"}`; $("#alertTest").disabled = !(j.sms || j.tg);
+  $("#alertState").textContent = `문자${j.via ? "(" + j.via + ")" : ""} ${j.sms ? "켜짐" : "연결 안 됨"} · 텔레그램 ${j.tg ? "켜짐" : "연결 안 됨"}`; $("#alertTest").disabled = $("#alertBrief").disabled = !(j.sms || j.tg);
 }
 lazy("set", () => alertState().catch(() => {}));
 lazy("set", () => { lkLoad().catch(() => {}); mlLoad().catch(() => {}); }); // lkLoad · mlLoad 는 아래에 있다
@@ -1802,7 +1802,7 @@ $("#lkForm").addEventListener("submit", async (e) => { e.preventDefault(); $("#l
 $("#lkTest").addEventListener("click", async () => { $("#lkMsg").textContent = "보내는 중…";
   const j = await (await fetch("/api/admin/leadkakao", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: $("#lkPhone").value }) })).json().catch(() => ({}));
   $("#lkMsg").textContent = j.ok ? "보냈습니다. 카카오톡을 확인해 주세요 (예시 내용, 꺼져 있어도 시험은 보냅니다)." : ({ nokey: "SENS 열쇠가 없습니다.", nocode: "템플릿 코드를 먼저 저장해 주세요.", phone: "휴대폰 번호를 확인해 주세요." }[j.why] || "보내지 못했습니다" + (j.msg ? ": " + j.msg : ". 템플릿 코드와 검수 상태를 확인해 주세요.")); });
-$("#alertTest").addEventListener("click", async () => { $("#alertMsg").textContent = "보내는 중…"; const j = await (await fetch("/api/admin/alert", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
+for (const [b, q] of [["#alertTest", ""], ["#alertBrief", "?brief=1"]]) $(b).addEventListener("click", async () => { $("#alertMsg").textContent = "보내는 중…"; const j = await (await fetch("/api/admin/alert" + q, { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
   $("#alertMsg").textContent = j.sent ? (j.ok ? "보냈습니다. 휴대폰을 확인해 주세요." : "보내지 못한 곳이 있습니다. 열쇠 값을 확인해 주세요.") : "연결된 알림이 없습니다."; });
 // ── 백업 · 비밀번호 ─────────────────────────────────────────
 $("#bk").addEventListener("click", () => dl(new Blob([JSON.stringify(DB, null, 1)], { type: "application/json" }), `유어팀_장부_백업_${today()}.json`));
