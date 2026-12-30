@@ -1369,6 +1369,10 @@ const BOTS = [
   ["PerplexityBot", "Perplexity"], ["Perplexity-User", "Perplexity 가 사용자 대신 읽을 때"],
   ["ClaudeBot", "Anthropic Claude"], ["Claude-Web", "Anthropic Claude"], ["Claude-SearchBot", "Claude 검색"], ["Claude-User", "Claude 가 사용자 대신 읽을 때"],
   ["Google-Extended", "Gemini · Google AI"], ["Applebot", "Apple 검색 · Siri"], ["Applebot-Extended", "Apple Intelligence"],
+  ["meta-webindexer", "메타 AI 검색"], ["meta-externalagent", "메타 AI"], ["meta-externalfetcher", "메타 AI 가 사용자 대신 읽을 때"],
+  ["MistralAI-Index", "미스트랄 검색"], ["MistralAI-User", "미스트랄이 사용자 대신 읽을 때"], ["DuckAssistBot", "덕덕고 AI 답변"],
+  ["Amzn-SearchBot", "알렉사 검색"], ["Amzn-User", "알렉사가 사용자 대신 읽을 때"],
+  // 그록(xAI)은 수집기 이름을 공개하지 않아 위의 '*' 로 연다
   ["Baiduspider", "바이두 (중국 검색 · 중국 환자 · 수출 마케팅)"],
 ];
 // 관리자 · 견적서 · 주문 조회 · 내부 API 는 검색에 나올 이유가 없고, 수집기가 두드리면 무료 사용량만 쓴다
