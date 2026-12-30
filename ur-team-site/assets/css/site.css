@@ -1276,6 +1276,7 @@ a.prod:hover b { color: var(--accent); }
 @media (max-width: 760px) {
   .crumb a { display: inline-block; padding: 10px 6px; margin: -10px -6px; }
   .ft a { display: inline-block; padding-block: 6px; }
+  .ft a.ft__join { display: inline-flex; padding-block: 12px; }
 }
 
 /* ═══ 블로그 글 아래: 함께 읽으면 좋은 글 ═══ */

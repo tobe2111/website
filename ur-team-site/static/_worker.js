@@ -3727,15 +3727,30 @@ function shopBusy(req, max) {
   if (t.length >= max) return true; t.push(now); shopHits.set(ip, t); if (shopHits.size > 5000) shopHits.clear(); return false;
 }
 let shopSeenAt = 0;
+// 쇼핑몰 사이트맵에 '마지막으로 바뀐 날'을 붙인다. 구글은 IndexNow 를 받지 않아 이 날짜로 바뀐 페이지를 알아챈다.
+// 빌드가 만든 페이지별 내용 지문(shop/hash.json)이 KV shop:lm {주소: [지문, 날짜]} 와 다르면 그 페이지만 오늘 날짜로 고친다 (글 · 사진이 그대로면 날짜도 그대로)
+async function shopSitemap(req, env, url) {
+  const get = (f) => env.ASSETS.fetch(new Request(url.origin + "/shop/" + f)), r = await get("sitemap.xml");
+  if (!r.ok) return r;
+  let xml = await r.text();
+  try {
+    const kv = store(env), [hr, old] = await Promise.all([get("hash.json"), kv.get("shop:lm", "json")]), H = await hr.json(), day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), lm = {};
+    for (const [u, h] of Object.entries(H)) lm[u] = old && old[u] && old[u][0] === h ? old[u] : [h, day];
+    if (JSON.stringify(lm) !== JSON.stringify(old)) await kv.put("shop:lm", JSON.stringify(lm));
+    xml = xml.replace(/<loc>([^<]+)<\/loc>/g, (m, u) => (lm[u] ? `${m}<lastmod>${lm[u][1]}</lastmod>` : m));
+  } catch { /* 날짜를 못 붙여도 목록은 나간다 */ }
+  return new Response(req.method === "HEAD" ? null : xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=600", "x-content-type-options": "nosniff" } });
+}
 async function shopHostServe(req, env, url) {
   const p = url.pathname;
   if (Date.now() - shopSeenAt > 3600e3) { shopSeenAt = Date.now(); const kv = store(env); if (kv) await kv.put("shop:seen", String(shopSeenAt)).catch(() => {}); } // 출시 점검표: shop 주소가 연결돼 손님이 들어오는가
   if (p === "/robots.txt") { // 검색엔진과 AI 검색 로봇은 상품 페이지를 읽어도 된다 (장바구니 · 주문 조회 · API 는 빼고)
     const no = "Allow: /\nDisallow: /cart/\nDisallow: /order/\nDisallow: /api/\nDisallow: /admin/\n";
     const bots = ["Googlebot", "Yeti", "Daumoa", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Google-Extended", "Applebot", "Applebot-Extended"];
-    return new Response(`${bots.map((b) => `User-agent: ${b}\n${no}`).join("\n")}\nUser-agent: *\n${no}\nSitemap: https://${SHOP_HOST}/shop/sitemap.xml\n# AI 검색용 요약: https://${SHOP_HOST}/llms.txt\n`, { headers: { "content-type": "text/plain; charset=utf-8" } }); }
+    return new Response(`${bots.map((b) => `User-agent: ${b}\n${no}`).join("\n")}\nUser-agent: *\n${no}\nSitemap: https://${SHOP_HOST}/sitemap.xml\n# AI 검색용 요약: https://${SHOP_HOST}/llms.txt\n`, { headers: { "content-type": "text/plain; charset=utf-8" } }); }
   if (p.startsWith("/admin")) return Response.redirect("https://ur-team.com" + p + url.search, 302);
   if (p === "/22fa6e8084f0e8334006d608e6ce3266.txt") return env.ASSETS.fetch(new Request(url.origin + p)); // IndexNow 소유 확인 (shop-indexnow.yml 이 바뀐 상품 페이지를 네이버 · 빙에 알린다)
+  if (p === "/sitemap.xml") return shopSitemap(req, env, url);
   if (p === "/feed.xml") return shopFeed(env, url);
   if (p === "/naver.tsv") return shopNaver(env, url);
   const r = await env.ASSETS.fetch(new Request(url.origin + "/shop" + p + url.search, { method: req.method === "HEAD" ? "HEAD" : "GET", headers: req.headers }));
