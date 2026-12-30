@@ -2518,7 +2518,7 @@
         const r = await fetch("/api/lead", { method: "POST", body: fd, signal: late(120000) }).catch(() => null); btn.disabled = false; btn.textContent = FL.go;
         if (!r || !r.ok) { msg.textContent = FL.err; return; }
         try { localStorage.removeItem("ut-lastq"); sessionStorage.setItem("ut-qsent:" + name, mail ? "email" : "sms"); } catch (er) {} asked = true; fbox._sent = name; fromDone();
-        abHit("lead"); beacon("lead"); try { window.gtag && ["lead_submit", "generate_lead"].forEach((n) => gtag("event", n, { lead_page: location.pathname, qab: "from" })); } catch (er) {}
+        abHit("lead"); beacon("lead"); try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: "from" }); } catch (er) {}
       });
     }
     if (wantMat) { const s = fbox.querySelector("select"); s.selectedIndex = wantMat; s.dispatchEvent(new Event("change")); wantMat = 0; }
@@ -2582,7 +2582,7 @@
       const r = await fetch("/api/lead", { method: "POST", body: fd }).catch(() => null);
       if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "무료로 전체 견적 바로 보기"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
       box.dataset.via = via; let kept = false; try { localStorage.removeItem("ut-lastq"); sessionStorage.setItem("ut-qsent:" + baseName, via); kept = !!qSent(); } catch (er) {}
-      abHit("lead"); beacon("lead"); try { window.gtag && ["lead_submit", "generate_lead"].forEach((n) => gtag("event", n, { lead_page: location.pathname, qab: AB })); } catch (er) {}
+      abHit("lead"); beacon("lead"); try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: AB }); } catch (er) {}
       if (kept) d.dispatchEvent(new Event("ut-qopen")); else thanks(); // 전체 견적을 바로 연다 (저장소가 막힌 브라우저는 감사 안내만)
     });
     const cta = PICK && d.querySelector('.rf-mbar a[href$="#compare"]'); // 연락처 칸이 떠 있는 동안 휴대폰 아래 띠의 첫 단추는 '파일 올리기'가 아니라 이 칸으로
@@ -3226,7 +3226,7 @@
             if (!a || !a.ok || a.status === 204) { msg.textContent = "지금은 보내지 못했어요. 잠시 뒤 다시 누르거나 카카오톡 채널 '유어팀'으로 보내 주세요."; btn.disabled = false; return; }
             const no = ((await a.json().catch(() => ({}))) || {}).no; QCART.length = 0; cartDraw(); btn.textContent = "문의를 받았어요";
             msg.textContent = `견적서 대신 문의로 받았어요${no ? ` (문의 번호 ${no})` : ""}. 모델을 보고 영업일 1일 안에 연락드릴게요.`;
-            try { window.gtag && ["lead_submit", "generate_lead"].forEach((n) => gtag("event", n, { lead_page: location.pathname, qab: AB })); } catch (er) {}
+            try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: AB }); } catch (er) {}
           };
           if (q) { await plain(); return; }
           msg.textContent = (j.message || "주문서를 만들지 못했어요.") + " "; const pb = d.createElement("button"); pb.type = "button"; pb.className = "tl__golink"; pb.textContent = "이 내용으로 문의 남기기";
