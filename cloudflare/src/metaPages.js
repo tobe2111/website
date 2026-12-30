@@ -3,6 +3,7 @@
 // 매일 자동 실행(revate metaads/run.py sync)이 올린 리포트를 보고, '적용하면 바뀔 것'을 한 줄씩
 // [미리보기] → 메타의 지금 값과 바뀔 값 확인 → [적용]. 반영한 것은 기록에 남고 [되돌리기] 한 번으로 원래대로.
 import { restMap, quietReport } from "./adsRest.js";
+import { splitFound, skipFromForm, skipButton, skippedList } from "./adsFound.js";
 import { esc, kstStamp } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
@@ -309,13 +310,13 @@ export async function superMeta(ctx) {
     ? `<section class="panel ads-alarm" role="alert"><h2 class="panel-title">확인이 필요합니다 <span class="badge badge-muted">${esc(kstStamp(watch.at, { year: false }))} 점검</span></h2>
       ${watch.problems.map((p) => `<p class="ads-small">${esc(p)}</p>`).join("")}</section>` : "";
   // 토큰으로 볼 수 있는데 아직 등록하지 않은 계정: 매일 아침 자동 실행이 알려 준 목록에서 골라 한 번에 추가
-  const found = await M.foundAccounts(db, new Set(accounts.map((a) => a.account_id)));
+  const { found, skipped } = await splitFound(db, "m", await M.foundAccounts(db, new Set(accounts.map((a) => a.account_id)))), skippedHtml = skippedList(skipped, `${HERE}/found`, csrf);
   const foundPanel = found.length ? `<section class="panel" id="meta-found"><h2 class="panel-title">아직 추가하지 않은 광고 계정 <span class="badge badge-wait">${found.length}곳</span></h2>
     <p class="panel-hint">우리 메타 토큰으로 볼 수 있는 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
     <form method="post" action="${HERE}/found">${hidden(csrf)}
       <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b>${c.active === true ? ` <span class="badge badge-ok">광고 중</span>` : c.active === false ? ` <span class="badge badge-muted">최근 28일 광고 없음</span>` : ""}<span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}${c.access === "client" ? " · 고객사가 넘겨줌" : ""}</span></span></label>
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
-      <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button></div></form></section>` : "";
+      <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button>${skipButton}</div></form>${skippedHtml}</section>` : skippedHtml ? `<section class="panel">${skippedHtml}</section>` : "";
   const prep = [
     [!missing.length, "메타 토큰 넣기", `<a href="/super#s-keys">키와 연결</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣습니다. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`],
     [accounts.length > 0, "광고 계정 추가", found.length ? "아래 '아직 추가하지 않은 광고 계정'에서 고릅니다. 마진율은 나중에 넣어도 됩니다." : missing.length ? "토큰을 넣으면 볼 수 있는 계정을 불러와 골라서 추가합니다." : `<a href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a>에서 골라서 추가합니다.`],
@@ -357,6 +358,8 @@ export async function superMetaSave(ctx) {
 export async function superMetaFound(ctx) {
   const { db, form } = ctx;
   const names = new Map((await M.foundAccounts(db, new Set((await M.listAccounts(db)).map((a) => a.account_id)))).map((c) => [c.id, c.name]));
+  const sk = await skipFromForm(db, "m", form, names);
+  if (sk) return back(HERE, sk.msg, sk.err);
   let n = 0;
   for (const id of new Set(form.getAll("id").map(String))) {
     if (!names.has(id)) continue;

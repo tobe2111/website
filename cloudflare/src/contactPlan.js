@@ -145,12 +145,13 @@ export async function superRest(ctx) {
   const who = `${own.name || own.naver_name || id} (${SHORT[{ n: "naver", g: "google", m: "meta" }[m[1]]]})`;
   return back(to, undo ? `${who}: 쉬는 중 표시를 풀었습니다. 광고가 멈춰 있으면 다시 알려 드립니다.` : `${who}: 쉬는 중으로 표시했습니다. 멈춤 알림을 띄우지 않고, 광고가 다시 나가면 저절로 풀립니다.`);
 }
+const REST_LONG = 30;      // 이만큼(일) 쉬면 잊고 있는 것일 수 있어 한 번 더 묻게
 export function restPanel(rows, csrf) {
-  const list = rows.flatMap((r) => ["naver", "google", "meta"].filter((k) => r[k] && r[k].resting).map((k) => ({ name: r.name, k, key: r[k].resting })));
+  const list = rows.flatMap((r) => ["naver", "google", "meta"].filter((k) => r[k] && r[k].resting).map((k) => ({ name: r.name, k, key: r[k].resting, days: Math.max(0, Math.floor((Date.now() - Date.parse(r[k].restAt)) / 86400000)) })));
   if (!list.length) return "";
   return `<section class="panel" id="rest"><h2 class="panel-title">쉬는 중으로 표시한 광고 <span class="badge badge-muted">${list.length}곳</span></h2>
     <p class="panel-hint">멈춤 · 충전 알림을 띄우지 않습니다. 광고가 다시 나가면 저절로 풀립니다.</p>
-    <ul class="ads-todo">${list.map((x) => `<li><div><b>${esc(x.name)}</b> <span class="badge badge-muted">${SHORT[x.k]}</span></div><span style="margin-left:auto">${restForm(x.key, x.name, "표시 풀기", csrf, { undo: true })}</span></li>`).join("")}</ul></section>`;
+    <ul class="ads-todo">${list.map((x) => `<li><div><b>${esc(x.name)}</b> <span class="badge badge-muted">${SHORT[x.k]}</span><span class="ads-sub2">${x.days ? `표시한 지 ${x.days}일` : "오늘 표시함"}${x.days >= REST_LONG ? `. <b>한 달이 넘었습니다. 다시 하실 계획인지 물어보세요</b>` : ""}</span></div><span style="margin-left:auto">${restForm(x.key, x.name, "표시 풀기", csrf, { undo: true })}</span></li>`).join("")}</ul></section>`;
 }
 export function contactPanel(rows, origin, csrf) {
   if (!rows.length) return "";

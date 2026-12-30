@@ -4,6 +4,7 @@
 // 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
 // 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import { restMap, quietReport } from "./adsRest.js";
+import { splitFound, skipFromForm, skipButton, skippedList, googleFound } from "./adsFound.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, KAKAO_CHAT, kstStamp, callName } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
@@ -358,14 +359,13 @@ export async function superGads(ctx) {
     ${!missing.length && accounts.some((a) => a.managed) ? await runNowRow(db, "google", `${HERE}/run`, csrf) : ""}
   </section>`;
   // 관리자 계정에 이미 연결된 광고주: 매일 아침 찾아 둔 목록에서 골라 한 번에 추가 (번호를 손으로 치지 않게)
-  const have = new Set(accounts.map((a) => G.digits(a.customer_id)));
-  const found = ((watch && Array.isArray(watch.found) && watch.found) || []).filter((c) => c && G.validCid(c.id) && !have.has(c.id));
+  const { found, skipped } = await splitFound(db, "g", await googleFound(db, accounts)), skippedHtml = skippedList(skipped, `${HERE}/found`, csrf);
   const foundPanel = found.length ? `<section class="panel" id="gads-found"><h2 class="panel-title">아직 추가하지 않은 광고주 <span class="badge badge-wait">${found.length}곳</span></h2>
     <p class="panel-hint">관리자 계정에 이미 연결된 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
     <form method="post" action="${HERE}/found"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
       <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b><span class="ads-sub2">${esc(G.dashed(c.id))}</span></span></label>
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="100" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
-      <div class="ads-row"><button class="btn btn-primary btn-sm">고른 광고주 추가</button></div></form></section>` : "";
+      <div class="ads-row"><button class="btn btn-primary btn-sm">고른 광고주 추가</button>${skipButton}</div></form>${skippedHtml}</section>` : skippedHtml ? `<section class="panel">${skippedHtml}</section>` : "";
   const addPanel = `<details class="panel panel-fold" id="gads-add"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
     <p class="panel-hint">광고주의 <b>고객 ID</b>(광고 계정 오른쪽 위 10자리)만 넣으면 됩니다. 마진율은 알면 넣고 모르면 비워 두세요. 관리자 계정(MCC)에 아직 없는 계정이면 <b>연결 초대를 자동으로 보내고</b>, 광고주가 수락하면 다음 아침 자동 실행부터 분석해 제안을 올립니다. 이미 연결된 계정은 위 <b>연결 확인</b>을 눌러 목록에서 골라 채울 수 있습니다.</p>
     ${settingsForm(null, csrf)}</details>`;
@@ -406,6 +406,8 @@ export async function superGadsFound(ctx) {
   let watch = null;
   try { watch = JSON.parse((await D.getSetting(db, G.GADS_WATCH_KEY)) || "null"); } catch {}
   const names = new Map(((watch && watch.found) || []).map((c) => [String(c.id), c.name]));
+  const sk = await skipFromForm(db, "g", form, names);
+  if (sk) return back(HERE, sk.msg, sk.err);
   let n = 0;
   for (const id of new Set(form.getAll("id").map(String))) {
     if (!names.has(id) || await G.getAccount(db, id)) continue;

@@ -10,6 +10,7 @@ import * as D from "./db.js";
 import * as A from "./ads.js";
 import { getLive, liveAlerts } from "./adsLive.js";
 import { restMap, restingOf } from "./adsRest.js";
+import { foundTodo } from "./adsFound.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { contactList, contactPanel, restPanel } from "./contactPlan.js";
@@ -77,7 +78,7 @@ export async function channelRows(db, now = Date.now()) {
   const live = await getLive(db).catch(() => ({})), rests = await restMap(db);
   // 쉬는 중으로 표시한 매체: 멈춤 · 충전 알림을 거두고 '쉬는 중'만 남긴다
   const quiet = (cell, key, lv = null) => {
-    if (cell && restingOf(rests, key, cell.daily.map(([date, cost]) => ({ date, cost })), lv)) Object.assign(cell, { alert: null, resting: key, askCalls: false });
+    if (cell && restingOf(rests, key, cell.daily.map(([date, cost]) => ({ date, cost })), lv)) Object.assign(cell, { alert: null, resting: key, restAt: rests[key], askCalls: false });
     return cell;
   };
   // 네이버 리포트의 날짜별 광고비는 14일뿐이라, 매일 쌓아 둔 기록(ads_history)으로 그 앞날을 채운다 (같은 날은 리포트 값이 먼저)
@@ -272,7 +273,7 @@ export async function superChannels(ctx) {
   const { db, user, csrf, query } = ctx;
   const [rows, allClients] = await Promise.all([channelRows(db), A.listClients(db)]);
   const clients = allClients.slice(0, 300);
-  const [contacts, origin, months] = await Promise.all([contactList(db, clients, Date.now(), rows).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : "", monthRows(db, clients).catch(() => ({ rows: [] }))]);
+  const [contacts, origin, months, more] = await Promise.all([contactList(db, clients, Date.now(), rows).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : "", monthRows(db, clients).catch(() => ({ rows: [] })), foundTodo(db).catch(() => "")]);
   const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const cost = sum("cost"), tCost = sum("trackedCost"), tSales = sum("trackedSales"), trackedN = rows.filter((r) => r.trackedCost > 0).length;
@@ -304,7 +305,7 @@ export async function superChannels(ctx) {
         <div class="kpi"><span class="kpi-k">광고 수익률${trackedN ? ` · 매출이 잡히는 ${trackedN}곳` : ""}</span><b class="kpi-v">${tCost ? pct(tSales / tCost) : "-"}</b></div>
         <div class="kpi"><span class="kpi-k">연락할 광고주 (멈춤 · 충전)</span><b class="kpi-v">${counts[0]}곳</b></div>
       </div></section>
-      ${(() => { const t = todoItems(rows); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
+      ${(() => { const t = [...todoItems(rows), more].filter(Boolean); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
         : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 멈춘 광고 · 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
       ${monthBox(months, origin, csrf)}
       <section class="panel">${table}

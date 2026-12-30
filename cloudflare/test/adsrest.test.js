@@ -8,6 +8,9 @@ import * as G from "../src/googleAds.js";
 import * as M from "../src/metaAds.js";
 import { ensureSchema } from "../src/schema.js";
 import { restMap, restingOf, quietReport, dropRest, kstDay } from "../src/adsRest.js";
+import { superMetaFound } from "../src/metaPages.js";
+import { superGadsFound } from "../src/gadsPages.js";
+import { restPanel } from "../src/contactPlan.js";
 import { superChannels, channelRows } from "../src/channelsPage.js";
 import { superRest } from "../src/contactPlan.js";
 import { superGads, alertsBlock } from "../src/gadsPages.js";
@@ -67,4 +70,25 @@ test("없는 고객 · 이상한 값은 저장하지 않는다. 저장된 원본
   assert.equal((await M.getReport(db, "777777")).alerts.length, 1);
   assert.match(alertsBlock({ resting: true, alerts: [] }), /저절로 풀립니다/);
   assert.equal(A.STOP_DAYS, 3);
+});
+test("한 달 넘게 쉰 곳은 다시 물어보게", () => {
+  const row = (n) => [{ name: "가<i>", google: { resting: "g1", restAt: new Date(now - n * DAY).toISOString() } }];
+  assert.match(restPanel(row(3), "c"), /표시한 지 3일/); assert.doesNotMatch(restPanel(row(3), "c"), /한 달이/);
+  assert.match(restPanel(row(31), "c"), /한 달이 넘었습니다/); assert.match(restPanel(row(0), "c"), /오늘 표시함/); assert.doesNotMatch(restPanel(row(3), "c"), /<i>/);
+});
+test("분석하지 않는 계정: 할 일에 뜨고, 빼면 사라지고, 되돌릴 수 있다", async () => {
+  await M.saveFound(db, [{ id: "888881", name: "새 카페<i>", status: 1, active: true }, { id: "888882", name: "쉬는 카페", status: 1, active: false }]);
+  await D.setSetting(db, G.GADS_WATCH_KEY, JSON.stringify({ at: new Date(now).toISOString(), problems: [], found: [{ id: "2223334444", name: "새 학원" }] }));
+  const msg = async (f, form) => decodeURIComponent((await f(ctx(form))).headers.get("location"));
+  assert.match(await page(superChannels), /분석하지 않는 광고 계정 2곳.*구글 1곳.*메타 1곳 \(광고 중\)/);
+  assert.match(await msg(superMetaFound, [["id", "888881"], ["skip", "1"]]), /1곳을 목록에서 뺐습니다/);
+  assert.match(await msg(superGadsFound, [["id", "2223334444"], ["skip", "1"]]), /1곳을 목록에서 뺐습니다/);
+  assert.doesNotMatch(await page(superChannels), /분석하지 않는 광고 계정/);
+  const m = await page(superMeta); assert.match(m, /추가하지 않은 광고 계정 <span class="badge badge-wait">1곳/); assert.match(m, /목록에서 뺀 계정 1곳/); assert.doesNotMatch(m, /새 카페<i>/);
+  const g = await page(superGads); assert.doesNotMatch(g, /id="gads-found"/); assert.match(g, /목록에서 뺀 계정 1곳/);
+  assert.equal(await G.getAccount(db, "2223334444"), null, "빼기는 추가가 아님");
+  assert.match(await msg(superMetaFound, [["id", "999"], ["skip", "1"]]), /먼저 골라/); assert.match(await msg(superMetaFound, [["skip", "1"]]), /먼저 골라/);
+  assert.match(await msg(superMetaFound, [["id", "888881"], ["skip", "0"]]), /다시 넣었습니다/);
+  assert.match(await page(superChannels), /분석하지 않는 광고 계정 1곳/);
+  assert.match(await msg(superGadsFound, [["id", "2223334444"]]), /1곳을 추가/);
 });
