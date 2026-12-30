@@ -8,7 +8,7 @@ import * as D from "./db.js";
 import { stoppedNote, clientName } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
-import { contractStats, contractHold } from "./metaContracts.js";
+import { contractStats, contractHold, contractTodos, monthDeals } from "./metaContracts.js";
 
 export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET", "META_SANDBOX_TOKEN"];
 const VERSION = "v26.0";
@@ -104,7 +104,10 @@ export async function foundAccounts(db, have) {
 export const validMonth = (ym) => /^20\d\d-(0[1-9]|1[0-2])$/.test(str(ym));
 export async function getMonth(db, id, ym) {
   const r = await D.first(db, "SELECT json FROM meta_monthly WHERE account_id=? AND month=?", digits(id), str(ym));
-  try { return r ? JSON.parse(r.json) : null; } catch { return null; }
+  let m = null;
+  try { m = r ? JSON.parse(r.json) : null; } catch {}
+  if (m) m.deals = await monthDeals(db, await D.first(db, "SELECT lead_org FROM meta_accounts WHERE account_id=?", digits(id)), str(ym));      // 계약은 늦게 나오므로 열 때마다 새로 셈
+  return m;
 }
 export const listMonths = async (db, id) =>
   (await D.all(db, "SELECT month FROM meta_monthly WHERE account_id=? ORDER BY month DESC LIMIT 36", digits(id))).map((r) => r.month);
@@ -576,6 +579,7 @@ export async function watchNews(db, accounts, since, now = Date.now()) {
     if (!rep || (rep.account && rep.account.demo) || !Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) continue;
     const dx = rep.diagnosis && Array.isArray(rep.diagnosis.todo) ? rep.diagnosis.todo : [];
     for (const x of dx) if (x && x.type === "health") todo.push(`${name}: ${str(x.title).slice(0, 150)}. ${str(x.how).slice(0, 300)}`);
+    for (const x of contractTodos(await contractStats(db, a, rep))) todo.push(`${name}: ${x}`);
     const st = Number(a.auto_level) ? await autoState(db, a.account_id) : null;
     if (!st || now - Date.parse(st.at) > STALE_HOURS * 3600 * 1000) continue;
     if (st.stop) todo.push(`${name}: 자동 운영이 쉬었습니다. ${st.stop}`);
@@ -668,10 +672,13 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const eff = Array.isArray(report.effects) ? report.effects : [];
   const sm = report.effectsSummary || {};
   const pending = planItems(report).length, stop = stoppedNote(report, now);
+  const deals = await contractStats(db, account, report), dt = deals && deals.total.n ? deals.total : null;
   const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
   const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
     ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, won(t.cost))}
-    ${prof ? row("광고로 생긴 매출", won(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", won(t.profit)) : ""}</table>`;
+    ${prof ? row("광고로 생긴 매출", won(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", won(t.profit)) : ""}
+    ${dt ? row("홈페이지 상담 신청", `${dt.n28}건`) + row("그중 지금까지 계약", `${dt.contract28}건`) + (dt.contract28 ? row("계약 1건에 든 광고비", won(dt.cost / dt.contract28)) : "") : ""}</table>
+    ${dt && dt.wait ? `<p style="margin:10px 0;padding:8px 12px;background:#fff8e6;border-left:3px solid #b25000"><b>이틀 넘게 연락을 기다리는 신청이 ${dt.wait}건 있습니다.</b> 빨리 연락할수록 계약이 잘 됩니다. 이미 연락하셨다면 상담 DB 에서 상태를 바꿔 주세요.</p>` : ""}`;
   const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
     `<li style="margin:3px 0">${mesc(LEVELS[x.level] || "")} ${mesc(KINDS[x.kind] || x.kind)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${mesc(showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))})</span></li>`).join("")}</ul>`
     : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. ${stop ? "광고가 멈춰 있어 새로 판단할 자료가 없습니다." : "데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다."}</p>`;
