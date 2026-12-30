@@ -22,9 +22,9 @@
     var done = function () { var t = b.textContent; b.textContent = "복사됨"; setTimeout(function () { b.textContent = t; }, 1500); };
     copyText(text, done);
     // 부탁 문구를 복사하면 그때를 적어 둠 (누구에게 보냈는지)
-    var cid = b.getAttribute("data-asked");
-    if (cid) fetch("/super/ads/client/" + encodeURIComponent(cid) + "/asked", { method: "POST", credentials: "same-origin",
-      headers: { "content-type": "application/x-www-form-urlencoded" }, body: "_csrf=" + encodeURIComponent(b.getAttribute("data-csrf") || "") })
+    var cid = b.getAttribute("data-asked"), kinds = b.getAttribute("data-asked-kinds");
+    if (cid) fetch(kinds ? "/super/channels/asked" : "/super/ads/client/" + encodeURIComponent(cid) + "/asked", { method: "POST", credentials: "same-origin",
+      headers: { "content-type": "application/x-www-form-urlencoded" }, body: "_csrf=" + encodeURIComponent(b.getAttribute("data-csrf") || "") + (kinds ? "&key=" + encodeURIComponent(cid) + "&kinds=" + encodeURIComponent(kinds) : "") })
       .then(function (r) {
         if (!r.ok || r.redirected) return;
         document.querySelectorAll('[data-asked-line="' + cid + '"]').forEach(function (el) { el.textContent = "방금 문구 복사 · 카톡으로 보내 주세요"; });

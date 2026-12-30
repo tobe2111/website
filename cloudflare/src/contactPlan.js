@@ -5,11 +5,12 @@ import * as A from "./ads.js";
 import * as D from "./db.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
-import { back } from "./http.js";
+import { back, json } from "./http.js";
 import { esc, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
 import { askedLine } from "./adsPages.js";
 import { callSpan, sameOrigin } from "./gadsPages.js";
 import { restMap, setRest, dropRest, restForm } from "./adsRest.js";
+import { sentMap, markSent, sentState, sentWords, WAIT, WAIT_HOT } from "./contactSent.js";
 
 const MARGIN_ASK = "1만 원어치 팔면 원가 · 배송비 · 수수료를 빼고 얼마쯤 남으시나요? 알려 주시면 매출이 아니라 '실제로 남는 돈' 기준으로 광고를 봐 드립니다.";
 const MEDIA = { google: "구글", meta: "메타(인스타그램 · 페이스북)" }, SHORT = { naver: "네이버", google: "구글", meta: "메타" };
@@ -73,6 +74,7 @@ export function contactText(c, asks, link = "") {
 
 ${list.every((a) => a.k === INTRO) ? "궁금한 점은 이 메시지에 답장 주세요." : "이 메시지에 답장 주시면 됩니다."}${link ? `\n\n${neverSeen(c) ? "우리 가게 광고 리포트입니다. 로그인 없이 누르면 바로 열리고, 매일 아침 새로 바뀝니다" : "리포트 보기"}: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
+const contactKey = (c) => (c.kind ? `${c.kind[0]}${c.id}` : `n${c.customer_id}`);
 export async function contactList(db, clients, now = Date.now(), chan = []) {
   const [wins, urgent, clicks] = await Promise.all([A.costWindows(db).catch(() => new Map()), A.urgentOf(db, now).catch(() => new Map()),
     D.all(db, "SELECT customer_id AS id, CASE WHEN json_valid(json) THEN json_extract(json,'$.totals.clk') END AS n FROM ads_reports").then((l) => new Map(l.map((x) => [String(x.id), Number(x.n) || 0]))).catch(() => new Map())]);
@@ -93,6 +95,8 @@ export async function contactList(db, clients, now = Date.now(), chan = []) {
     if (asks.length) rows.push({ c: { kind, id: r.unlinked.id, name: r.name, link: r[kind].link }, asks, cost: r.cost });
   }
   const hot = (x) => (x.asks.some((a) => a.hot) ? 1 : 0);
+  const sent = await sentMap(db);
+  for (const x of rows) if (x) x.sent = sentState(sent[contactKey(x.c)], x.asks, now);
   return rows.filter(Boolean).sort((a, b) => hot(b) - hot(a) || b.cost - a.cost);
 }
 // 답장으로 온 숫자를 넣는 칸. 마진율은 물어본 매체(kind)에, 네이버면 같은 업체로 묶인 구글 · 메타에도 함께
@@ -134,11 +138,23 @@ export async function superContactAnswer(ctx) {
   return back(TO, `${name}: 마진율 ${v}%로 저장했습니다 (${did.join(" · ")}). 남은 돈은 다음 아침 분석부터 이 값으로 계산합니다.`);
 }
 const restKey = (c, kind) => (c.kind ? `${kind[0]}${c.id}` : kind === "naver" ? `n${c.customer_id}` : kind === "google" ? `g${G.digits(c.google_customer_id || "")}` : `m${M.digits(c.meta_account_id || "")}`);
+// 열쇠(n · g · m + 번호)의 고객 · 계정. 없으면 null
+const ownerOf = async (db, m) => (!m ? null : m[1] === "n" ? A.getClient(db, m[2]) : m[1] === "g" ? (await G.listAccounts(db)).find((a) => G.digits(a.customer_id) === m[2]) : M.getAccount(db, m[2]));
+const KEY_RE = /^([ngm])(\d{1,20})$/;
+// [카톡 문구 복사]를 누르면: 무엇을 언제 보냈는지 적는다
+export async function superAsked(ctx) {
+  const { db, form: f } = ctx, m = KEY_RE.exec(String(f.get("key") || "")), own = sameOrigin(ctx) ? await ownerOf(db, m) : null;
+  if (!own) return json({ error: "없는 고객입니다." }, 404);
+  let kinds = [];
+  try { kinds = JSON.parse(f.get("kinds") || "[]"); } catch {}
+  await markSent(db, m[0], kinds);
+  if (m[1] === "n") await D.run(db, "UPDATE ads_clients SET asked_at=? WHERE customer_id=?", new Date().toISOString(), own.customer_id);
+  return json({ ok: true });
+}
 export async function superRest(ctx) {
   const { db, form: f } = ctx, to = f.get("to") === "ads" ? "/super/ads" : "/super/channels", undo = f.get("undo") === "1";
   if (!sameOrigin(ctx)) return back(to, "다른 사이트에서 보낸 요청은 받지 않습니다.", true);
-  const m = /^([ngm])(\d{1,20})$/.exec(String(f.get("key") || "")), id = m && m[2];
-  const own = !m ? null : m[1] === "n" ? await A.getClient(db, id) : m[1] === "g" ? (await G.listAccounts(db)).find((a) => G.digits(a.customer_id) === id) : await M.getAccount(db, id);
+  const m = KEY_RE.exec(String(f.get("key") || "")), id = m && m[2], own = await ownerOf(db, m);
   if (!own) return back(to, "고객을 찾지 못했습니다. 새로고침한 뒤 다시 해 주세요.", true);
   await setRest(db, m[0], !undo);
   await D.logAudit(db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.rest", detail: `${m[0]} ${undo ? "표시 풂" : "쉬는 중"}` }).catch(() => {});
@@ -155,18 +171,20 @@ export function restPanel(rows, csrf) {
 }
 export function contactPanel(rows, origin, csrf) {
   if (!rows.length) return "";
-  const unseen = rows.filter((x) => neverSeen(x.c)).length;
-  const li = ({ c, asks, cost }) => {
-    const rest = asks.length - MAX_ASKS, id = c.kind ? c.id : c.customer_id, name = c.name || c.naver_name || id;
+  const todo = rows.filter((x) => !(x.sent && x.sent.waiting)), wait = rows.filter((x) => x.sent && x.sent.waiting), unseen = todo.filter((x) => neverSeen(x.c)).length;
+  const li = ({ c, asks, cost, sent }) => {
+    const rest = asks.length - MAX_ASKS, key = contactKey(c), id = c.kind ? c.id : c.customer_id, name = c.name || c.naver_name || id;
     return `<li><div><b><a href="${esc(c.kind ? c.link : `/super/ads#c-${id}`)}">${esc(name)}</a></b>
       <span class="ads-sub2">${asks.slice(0, MAX_ASKS).map((a) => (a.hot ? `<b class="ch-loss">${esc(a.k)}</b>` : esc(a.k))).join(" · ")}${rest > 0 ? ` · 외 ${rest}가지는 다음에` : ""} · ${c.kind ? `${SHORT[c.kind]} · ` : ""}최근 28일 광고비 ${won(cost)}</span>
-      ${c.kind ? "" : `<span class="ads-sub2" data-asked-line="${esc(id)}">${esc(askedLine(c).text)}</span>${neverSeen(c) ? `<span class="ads-sub2">리포트 본 적 없음</span>` : ""}`}
+      <span class="ads-sub2" data-asked-line="${esc(key)}">${esc(sent ? sentWords(sent) : c.kind ? "" : askedLine(c).text)}</span>
+      ${c.kind ? "" : `${neverSeen(c) ? `<span class="ads-sub2">리포트 본 적 없음</span>` : ""}`}
       ${asks.slice(0, MAX_ASKS).map((a) => answerForm(a, a.margin && a.margin !== "naver" ? a.margin : "naver", c, name, csrf)).join("")}
       ${asks.filter((a) => a.rest).map((a) => restForm(restKey(c, a.rest), name, `${SHORT[a.rest]} 일부러 쉬는 중`, csrf)).join(" ")}</div>
-      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${c.kind ? "" : `data-asked="${esc(id)}" data-csrf="${esc(csrf)}" `}data-copy="${esc(contactText(c, asks, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">카톡 문구 복사</button></li>`;
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-asked="${esc(key)}" data-asked-kinds="${esc(JSON.stringify(asks.slice(0, MAX_ASKS).map((a) => a.k)))}" data-csrf="${esc(csrf)}" data-copy="${esc(contactText(c, asks, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">카톡 문구 복사</button></li>`;
   };
-  return `<section class="panel" id="contact"><h2 class="panel-title">연락할 고객 <span class="badge badge-muted">${rows.length}곳</span></h2>
+  return `<section class="panel" id="contact"><h2 class="panel-title">연락할 고객 <span class="badge badge-muted">${todo.length}곳</span></h2>
     ${unseen ? `<p class="ads-small" id="contact-unseen"><b>${unseen}곳은 리포트를 한 번도 열지 않았습니다.</b> 이 고객들의 문구에는 무슨 링크인지 소개하는 말이 함께 들어갑니다.</p>` : ""}
-    <p class="panel-hint">고객마다 할 말을 한 통으로 모았습니다. 복사해서 카톡으로 보내고, 답장으로 온 숫자는 그 자리에 넣으세요. 급한 곳이 위에 있습니다.</p>
-    <ul class="ads-todo">${rows.slice(0, 5).map(li).join("")}</ul>${rows.length > 5 ? `<details class="ads-diag"><summary>${rows.length - 5}곳 더 보기</summary><ul class="ads-todo">${rows.slice(5).map(li).join("")}</ul></details>` : ""}</section>`;
+    ${todo.length ? `<p class="panel-hint">고객마다 할 말을 한 통으로 모았습니다. 복사해서 카톡으로 보내고, 답장으로 온 숫자는 그 자리에 넣으세요. 급한 곳이 위에 있습니다.</p>
+    <ul class="ads-todo">${todo.slice(0, 5).map(li).join("")}</ul>${todo.length > 5 ? `<details class="ads-diag"><summary>${todo.length - 5}곳 더 보기</summary><ul class="ads-todo">${todo.slice(5).map(li).join("")}</ul></details>` : ""}` : `<p class="panel-hint">지금 새로 연락할 고객은 없습니다.</p>`}
+    ${wait.length ? `<details class="ads-diag" id="contact-wait"><summary>답을 기다리는 고객 ${wait.length}곳</summary><p class="ads-small ads-muted">문구를 복사한 고객입니다. ${WAIT_HOT}~${WAIT}일이 지나도 그대로이거나 새로 급한 일이 생기면 위로 다시 올라옵니다.</p><ul class="ads-todo">${wait.map(li).join("")}</ul></details>` : ""}</section>`;
 }
