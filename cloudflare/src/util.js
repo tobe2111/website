@@ -357,6 +357,16 @@ export function outletTone(name) {
   return ((h >>> 28) ^ (h >>> 20) ^ (h >>> 12)) & 7;
 }
 
+// 고객 화면: 분석이 이틀 넘게 새로 오지 않았으면 언제 숫자인지와 까닭. 예전엔 옛 숫자에도 '매일 아침 새로 바뀝니다'라고 적혔다
+// why: "off"(맡지 않아 분석을 안 함) · "idle"(광고가 없어 정리할 것이 없음) · "cut"(계정 연결이 풀림) · ""(까닭을 모름)
+export function staleNote(report, why = "", now = Date.now()) {
+  const at = Date.parse((report && report.generatedAt) || "");
+  if (!(now - at > 2 * 86400000)) return "";
+  const d = new Date(at + 9 * 3600e3), day = `${d.getUTCFullYear() === new Date(now + 9 * 3600e3).getUTCFullYear() ? "" : `${d.getUTCFullYear()}년 `}${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+  return `아래는 ${day}에 정리한 숫자입니다. ${{ off: "지금은 매일 아침 분석을 쉬고 있어 새로 바뀌지 않습니다.", idle: "그 뒤로 나간 광고가 없어 새로 정리할 숫자가 없습니다. 광고를 다시 시작하면 새로 바뀝니다.",
+    cut: "광고 계정 연결이 풀려 새 숫자를 가져오지 못하고 있습니다. 카카오톡으로 알려 주시면 다시 연결하는 방법을 안내해 드립니다." }[why] || "새 숫자가 아직 올라오지 않아 지금과 다를 수 있습니다. 급하시면 카카오톡으로 물어봐 주세요."}`;
+}
+
 // 주간 요약 메일 맨 위: 광고가 멈춰 있으면 그것부터. 며칠 지난 리포트면 그 사이 다시 나갔을 수 있어 적지 않는다
 export function stoppedNote(report, now = Date.now()) {
   const al = (Array.isArray(report && report.alerts) ? report.alerts : []).find((a) => a && a.type === "stopped");

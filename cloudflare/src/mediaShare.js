@@ -1,6 +1,6 @@
 // 구글 · 메타만 하는 고객이 로그인 없이 여는 주소 (/ads/v/:token). 네이버 고객과 묶이지 않은 계정은 볼 주소가 없어 PDF 로만 보냈다.
 // 주소는 운영자가 '고객 주소 만들기'를 누를 때만 생기고, '주소 없애기'를 누르면 그 자리에서 열리지 않는다. 읽기 전용이다.
-import { esc, KAKAO_CHAT, callName, clientName, kstStamp, leadConv } from "./util.js";
+import { esc, KAKAO_CHAT, callName, clientName, kstStamp, leadConv, staleNote } from "./util.js";
 import { layout, assetUrl } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
@@ -86,6 +86,12 @@ export async function linkedHome(ctx, k) {
   // 이름은 광고 계정 이름이 아니라 고객 이름으로 (월간 결산과 같게)
   return x ? homeOf(ctx, { ...x, a: { ...x.a, name: c.name || c.naver_name || x.a.name, pub_name: "" }, key: `${k}${x.id}`, month: (ym) => `/ads/r/${c.token}/m/${ym}/${ch}`, back: `/ads/r/${c.token}` }) : wrong();
 }
+// 새 숫자가 안 오는 까닭 (staleNote 의 why)
+async function staleWhy(db, x) {
+  if (!Number(x.a.managed)) return "off";
+  if (x.key[0] === "g") { const w = (await G.linkWaits(db))[x.id]; return w ? "cut" : ""; }
+  return (await M.metaCuts(db))[x.id] ? "cut" : await M.idleAt(db, x.id) ? "idle" : "";
+}
 async function homeOf(ctx, x) {
   const [raw, months, rest, acts, words] = await Promise.all([x.X.getReport(ctx.db, x.id), x.X.listMonths(ctx.db, x.id), restMap(ctx.db), x.X.listActions(ctx.db, x.id), x.words(), x.back ? null : recordOpen(ctx, x.key).catch(() => {})]);
   const r = quietReport(rest, x.key, raw), t = (r && r.totals) || {}, n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), won = (v) => `${Math.round(Number(v) || 0).toLocaleString("ko-KR")}원`;
@@ -103,14 +109,16 @@ async function homeOf(ctx, x) {
   // 우리가 바꿔 드린 것: 최근 28일, 되돌린 것은 뺌
   const from = Date.now() - 28 * 864e5, did = acts.filter((v) => (v.status == null || v.status === "applied") && !v.undone_at && Date.parse(v.done_at) > from);
   const sm = (r && r.effectsSummary) || {}, seen = Number(sm.measured) || (Array.isArray(r && r.effects) ? r.effects.length : 0), better = Number(sm.better) || 0;
-  const stop = r && (Array.isArray(r.alerts) ? r.alerts : []).some((v) => v && v.type === "stopped");
+  const stale = r && staleNote(r) ? staleNote(r, await staleWhy(ctx.db, x).catch(() => "")) : "";
+  const stop = r && !stale && (Array.isArray(r.alerts) ? r.alerts : []).some((v) => v && v.type === "stopped");
   const title = `${x.label} 광고 리포트`;
   return page(`${clientName(x.a, "광고")} ${title}`, `<div class="ads"><section class="section"><div class="container narrow">
     ${x.back ? `<p style="margin-bottom:18px"><a class="btn btn-ghost btn-sm" href="${esc(x.back)}">← 네이버 광고 리포트로</a></p>` : ""}
     <h1 class="ads-h2">${esc(clientName(x.a, "고객"))} 님 ${esc(title)}</h1>
-    ${stop ? `<p class="flash flash-error">지금 광고가 나가지 않고 있습니다. 담당자가 확인하고 있으며, 궁금하시면 아래 카카오톡으로 물어봐 주세요.</p>` : ""}
-    ${r ? `<h2 class="ads-h3">최근 ${Number((r.period || {}).days) || 28}일 성과</h2><div class="ads-kpis">${kpis.join("")}</div>
-      ${day ? `<p class="ads-muted ads-small" style="margin-top:10px">${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일에 정리한 숫자입니다. 매일 아침 새로 바뀝니다.</p>` : ""}` : `<p class="ads-muted">아직 정리된 성과가 없습니다. 분석이 끝나면 여기에 보입니다.</p>`}
+    ${stop ? `<p class="flash flash-err">지금 광고가 나가지 않고 있습니다. 담당자가 확인하고 있으며, 궁금하시면 아래 카카오톡으로 물어봐 주세요.</p>` : ""}
+    ${stale ? `<p class="flash flash-warn">${esc(stale)}</p>` : ""}
+    ${r ? `<h2 class="ads-h3">${stale ? "그때까지" : "최근"} ${Number((r.period || {}).days) || 28}일 성과</h2><div class="ads-kpis">${kpis.join("")}</div>
+      ${day && !stale ? `<p class="ads-muted ads-small" style="margin-top:10px">${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일에 정리한 숫자입니다. 매일 아침 새로 바뀝니다.</p>` : ""}` : `<p class="ads-muted">아직 정리된 성과가 없습니다. 분석이 끝나면 여기에 보입니다.</p>`}
     ${daily.some((d) => d.cost > 0) ? `<h2 class="ads-h3" style="margin-top:28px">날짜별 광고비</h2>${svgDaily(daily, true)}` : ""}
     ${r ? `<h2 class="ads-h3" style="margin-top:28px">최근 28일 동안 바꿔 드린 것${did.length ? ` ${did.length}건` : ""}</h2>
       ${did.length ? `<div style="overflow-x:auto"><table class="ads-table ads-left" style="min-width:0;white-space:normal"><thead><tr><th>날짜</th><th>대상</th><th class="ads-l">바꾼 내용</th></tr></thead><tbody>${words.changeRows(did.slice(0, 10))}</tbody></table></div>${did.length > 10 ? `<p class="ads-muted ads-small">최근 10건만 보입니다. 나머지는 월간 결산에 있습니다.</p>` : ""}`

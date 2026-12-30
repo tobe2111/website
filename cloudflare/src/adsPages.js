@@ -12,7 +12,7 @@ import { restMap, dropRest, restForm, quietNaver } from "./adsRest.js";
 import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { machineOpen } from "./traffic.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
-import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat, periodKo } from "./util.js";
+import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat, periodKo, staleNote } from "./util.js";
 import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse, redirect } from "./http.js";
@@ -354,6 +354,7 @@ export async function adsDashboard(ctx) {
   const note = flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok")
     + (now1.resumed ? flash(`오늘 광고가 다시 나가기 시작했습니다 (${stamp(now1.at)} 확인).`, "ok") : now1.charged ? flash(`충전하신 것을 확인했습니다 (${stamp(now1.at)} 확인).`, "ok") : "")
     + (resting && report ? flash("지금은 광고를 쉬는 중으로 알고 있어 멈춤 · 충전 알림을 띄우지 않습니다. 광고가 다시 나가면 저절로 바뀝니다.", "ok") : "");
+  const stale = staleNote(report, A.isManaged(c) ? "" : "off"), staleBar = stale ? `<p class="flash flash-warn">${esc(stale)}</p>` : "";
   if (!report && !coupang) {
     // 처음 링크를 연 사장님이 '무엇을 하면 언제 무엇이 오는지'를 한눈에 보게: 3단계와 지금 어디인지
     const keyed = !!c.naver_creds;
@@ -383,7 +384,7 @@ export async function adsDashboard(ctx) {
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
   const earlier = report ? await A.earlierDays(ctx.db, c.customer_id, report.daily).catch(() => []) : [];      // 리포트는 14일치 날짜뿐이라 그 앞날
-  const body = `<div class="ads ads-app"><div class="container">${note}${monthBar}
+  const body = `<div class="ads ads-app"><div class="container">${note}${staleBar}${monthBar}
     <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), calls, experiment: experiment ? A.experimentLine(experiment) : "",
       ...leadData(c, leads, weekly), haltLine, resumed: now1.resumed, earlier })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>

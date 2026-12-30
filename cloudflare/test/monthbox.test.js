@@ -182,6 +182,25 @@ test("고객 화면: 날짜별 광고비 · 바꿔 드린 것(되돌린 것 · �
   const m = await open("m777777"); assert.match(m, /이 기간에는 바꾼 것이 없습니다/); assert.doesNotMatch(m, /날짜별/);
 });
 
+test("고객 화면: 분석이 이틀 넘게 안 왔으면 언제 숫자인지와 까닭을 적고, 매일 바뀐다거나 지금 멈췄다고 하지 않는다", async () => {
+  const S = await import("../src/mediaShare.js"), M = await import("../src/metaAds.js"), P = await import("../src/adsPages.js"), { staleNote } = await import("../src/util.js"), d = makeEnv().DB, url = new URL("http://localhost/x"); await ensureSchema(d);
+  const now = Date.parse("2027-01-02T03:00:00Z"), at = (s) => ({ generatedAt: s });
+  assert.equal(staleNote(at("2026-12-31T04:00:00Z"), "", now), ""); assert.equal(staleNote(null), ""); assert.equal(staleNote({}), ""); assert.match(staleNote(at("2026-12-30T22:50:00Z"), "", now), /2026년 12월 31일에 정리한/);
+  const request = new Request(url, { method: "POST", headers: { origin: "http://localhost" } }), ago = (n) => new Date(Date.now() - n * 864e5).toISOString();
+  await D.run(d, "INSERT INTO meta_accounts (account_id, name, managed) VALUES ('777777', '옷집', 1)"); await S.superShare({ db: d, request, url, form: new URLSearchParams({ key: "m777777" }) });
+  const t = (await S.shareTokens(d)).get("m777777"), put = (n) => D.run(d, "INSERT OR REPLACE INTO meta_reports (account_id, json, updated_at) VALUES ('777777',?,'x')", JSON.stringify({ generatedAt: ago(n), mode: "profit", totals: { cost: 5000, clk: 9 }, alerts: [{ type: "stopped" }], daily: [] }));
+  const open = async () => (await S.mediaHome({ db: d, env: {}, url, request, params: { token: t } })).text();
+  await put(0); let h = await open(); assert.match(h, /매일 아침 새로 바뀝니다\./); assert.match(h, /flash-err">지금 광고가 나가지/); assert.doesNotMatch(h, /flash-warn/);
+  await put(5); h = await open(); assert.match(h, /flash-warn">아래는 .*일에 정리한 숫자입니다\. 새 숫자가 아직/); assert.doesNotMatch(h, /매일 아침 새로 바뀝니다\.|지금 광고가 나가지|최근 28일 성과/);
+  await M.saveIdle(d, "777777"); assert.match(await open(), /나간 광고가 없어/);
+  await M.saveCuts(d, { 777777: { at: ago(1) } }); assert.match(await open(), /연결이 풀려/);
+  await D.run(d, "UPDATE meta_accounts SET managed=0"); assert.match(await open(), /분석을 쉬고 있어/);
+  // 네이버 고객 화면도 같게
+  await D.run(d, "INSERT INTO ads_clients (customer_id, name, added_at, token, enabled, managed) VALUES ('8','가게','2026-11-01',?,1,1)", "E".repeat(24));
+  const nav = async (n) => { await D.run(d, "INSERT OR REPLACE INTO ads_reports (customer_id, json, updated_at) VALUES ('8',?,'x')", JSON.stringify({ generatedAt: ago(n), mode: "efficiency", totals: { cost: 5000, clk: 9 }, daily: [], items: [] })); return (await P.adsDashboard({ db: d, env: {}, url, request, query: new URLSearchParams(), params: { token: "E".repeat(24) } })).text(); };
+  assert.doesNotMatch(await nav(0), /flash-warn/); assert.match(await nav(4), /flash-warn">아래는/); await D.run(d, "UPDATE ads_clients SET managed=0"); assert.match(await nav(4), /분석을 쉬고 있어/);
+});
+
 test("네이버에 묶인 구글 · 메타: 네이버 리포트에서 지금 성과로 가고, 이름은 고객 이름 · 묶지 않거나 맡지 않으면 닫힌다", async () => {
   const e = makeEnv(), d = e.DB, worker = (await import("../src/index.js")).default, T = "linkedtokenlinkedtoken1"; await ensureSchema(d);
   await D.createUser(d, { email: "s3@example.test", passwordHash: "x", salt: "x", name: "운영", role: "SUPERADMIN", associationId: null });
