@@ -313,7 +313,7 @@ export async function superMeta(ctx) {
   const foundPanel = found.length ? `<section class="panel" id="meta-found"><h2 class="panel-title">아직 추가하지 않은 광고 계정 <span class="badge badge-wait">${found.length}곳</span></h2>
     <p class="panel-hint">우리 메타 토큰으로 볼 수 있는 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
     <form method="post" action="${HERE}/found">${hidden(csrf)}
-      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b>${c.active === true ? ` <span class="badge badge-ok">광고 중</span>` : c.active === false ? ` <span class="badge badge-muted">최근 28일 광고 없음</span>` : ""}<span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}</span></span></label>
+      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b>${c.active === true ? ` <span class="badge badge-ok">광고 중</span>` : c.active === false ? ` <span class="badge badge-muted">최근 28일 광고 없음</span>` : ""}<span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}${c.access === "client" ? " · 고객사가 넘겨줌" : ""}</span></span></label>
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
       <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button></div></form></section>` : "";
   const prep = [
@@ -324,7 +324,8 @@ export async function superMeta(ctx) {
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">메타 연결 ${prepBadge(prep)}</h2>
     ${prepList(prep) || `<p class="panel-hint">메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다.</p>`}
     ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/check">연결 확인</a> 토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다.</p>
-      <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/leads">상담 신청자 보기 (Leads)</a> 페이지 상담 신청서에 들어온 최근 신청을 읽기만 합니다.</p>`}
+      <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/leads">상담 신청자 보기 (Leads)</a> 페이지 상담 신청서에 들어온 최근 신청을 읽기만 합니다.</p>
+      <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/alerts">신청 알림 (Lead alerts)</a> <a class="btn btn-ghost btn-sm" href="${HERE}/clients">고객사 광고 계정 (Client ad accounts)</a> <a class="btn btn-ghost btn-sm" href="${HERE}/catalog">상품 목록 광고 (Catalog ads)</a></p>`}
     ${!missing.length && accounts.some((a) => a.managed) ? await runNowRow(db, "meta", `${HERE}/run`, csrf) : ""}</section>`;
   const addPanel = `<details class="panel panel-fold"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
     <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)를 넣으면(마진율은 모르면 비워 두기), 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>

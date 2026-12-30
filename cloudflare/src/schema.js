@@ -1285,6 +1285,15 @@ CREATE TABLE IF NOT EXISTS meta_actions (
   undone_at   TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_meta_actions_a ON meta_actions(account_id, done_at);
+-- 메타 상담 신청 알림(metaAssets.js): 신청 번호 · 페이지 · 신청서 번호만. 신청자의 이름 · 연락처는 남기지 않는다
+CREATE TABLE IF NOT EXISTS meta_lead_events (
+  leadgen_id  TEXT PRIMARY KEY,
+  page_id     TEXT NOT NULL,
+  form_id     TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT '',
+  received_at TEXT NOT NULL,
+  alerted     INTEGER NOT NULL DEFAULT 0
+);
 -- 상담 챗봇 (chat.js), 대화방 하나 = 방문자 브라우저 하나. 열쇠(id)는 그 브라우저만 안다. IP 는 남기지 않는다
 CREATE TABLE IF NOT EXISTS chat_threads (
   id            TEXT PRIMARY KEY,
@@ -1376,7 +1385,7 @@ CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_chec
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대, migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "68";
+export const SCHEMA_VERSION = "69";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -2284,6 +2293,14 @@ async function migrateColumns(db) {
   undone_at   TEXT NOT NULL DEFAULT ''
 )`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_meta_actions_a ON meta_actions(account_id, done_at)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS meta_lead_events (
+  leadgen_id  TEXT PRIMARY KEY,
+  page_id     TEXT NOT NULL,
+  form_id     TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT '',
+  received_at TEXT NOT NULL,
+  alerted     INTEGER NOT NULL DEFAULT 0
+)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_outbox (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   customer_id TEXT NOT NULL,

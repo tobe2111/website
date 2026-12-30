@@ -20,6 +20,7 @@ import * as gadsPages from "./gadsPages.js";
 import * as gadsMonth from "./gadsMonth.js";
 import { superMonthSent } from "./monthBox.js";
 import * as metaPages from "./metaPages.js";
+import * as metaAssetPages from "./metaAssetPages.js";
 import * as channelsPage from "./channelsPage.js";
 import * as contactPlan from "./contactPlan.js";
 import * as adsTrack from "./adsTrack.js";
@@ -242,6 +243,13 @@ export const GLOBAL = [
   ["GET", "/super/gads/:id/month/:ym", gadsMonth.superGadsMonth, "SUPERADMIN"],
   ["GET", "/super/meta/leads", metaPages.superMetaLeads, "SUPERADMIN"],
   ["POST", "/super/meta/leads/forms", metaPages.superMetaLeadFormCreate, "SUPERADMIN"],
+  ["GET", "/super/meta/alerts", metaAssetPages.superMetaAlerts, "SUPERADMIN"],
+  ["POST", "/super/meta/alerts/connect", metaAssetPages.superMetaAlertsConnect, "SUPERADMIN"],
+  ["POST", "/super/meta/alerts/page", metaAssetPages.superMetaAlertsPage, "SUPERADMIN"],
+  ["GET", "/super/meta/clients", metaAssetPages.superMetaClients, "SUPERADMIN"],
+  ["GET", "/super/meta/catalog", metaAssetPages.superMetaCatalog, "SUPERADMIN"],
+  ["POST", "/super/meta/catalog/sets", metaAssetPages.superMetaSetCreate, "SUPERADMIN"],
+  ["POST", "/super/meta/catalog/campaigns", metaAssetPages.superMetaCatalogCampaign, "SUPERADMIN"],
   ["GET", "/super/meta/:id/campaigns", metaPages.superMetaCampaigns, "SUPERADMIN"],
   ["POST", "/super/meta/:id/campaigns", metaPages.superMetaCampaignCreate, "SUPERADMIN"],
   ["POST", "/super/meta/:id/campaigns/ads", metaPages.superMetaAdCreate, "SUPERADMIN"],
@@ -823,6 +831,12 @@ async function handle(request, env) {
   // 인증은 운영사 콘솔에서 발급한 연동 키(Bearer)로만 한다 (ads.js).
   if (pathname === "/ads/api" || pathname.startsWith("/ads/api/")) {
     const res = await ads.handleApi({ env, db, url, request });
+    return finalize(res, setCookies, env, timing);
+  }
+
+  // 메타가 새 상담 신청을 알려 오는 길 (metaAssets.js). 로그인도 폼 토큰도 없고, 문턱은 앱 시크릿으로 만든 서명이다.
+  if (pathname === "/hooks/meta") {
+    const res = await (await import("./metaAssets.js")).leadHook({ env, db, url, request });
     return finalize(res, setCookies, env, timing);
   }
 

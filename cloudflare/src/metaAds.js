@@ -76,6 +76,7 @@ export const settingsOut = (a) => ({ margin: Number(a.margin), marginConfirmed: 
 
 // 토큰으로 볼 수 있는 광고 계정: 매일 아침 자동 실행이 알려 준다. 메타 토큰이 GitHub 에만 있어도 콘솔에서 골라 추가할 수 있게
 export const META_FOUND_KEY = "meta_found";
+export const META_BIZ_KEY = "meta_business";
 export async function saveFound(db, list, now = Date.now()) {
   const accounts = (Array.isArray(list) ? list : []).slice(0, 100).map((a) => ({ id: digits(a && a.id), name: str(a && a.name).slice(0, 60),
     status: Number(a && a.status) || 0, currency: str(a && a.currency).slice(0, 5),
@@ -87,7 +88,12 @@ export async function saveFound(db, list, now = Date.now()) {
 export async function foundAccounts(db, have) {
   let v = null;
   try { v = JSON.parse((await D.getSetting(db, META_FOUND_KEY)) || "null"); } catch {}
-  return ((v && Array.isArray(v.accounts) && v.accounts) || []).filter((a) => a && ACCOUNT_RE.test(str(a.id)) && a.status === 1 && !have.has(a.id))
+  // 고객사가 비즈니스로 넘겨준 계정(metaAssets.js 가 하루 한 번 읽어 둠)도 함께: 토큰에 아직 배정하지 않은 계정까지 보인다
+  let biz = null;
+  try { biz = JSON.parse((await D.getSetting(db, META_BIZ_KEY)) || "null"); } catch {}
+  const list = (v && Array.isArray(v.accounts) && v.accounts) || [], seen = new Set(list.map((a) => a && a.id));
+  for (const a of (biz && Array.isArray(biz.accounts) && biz.accounts) || []) if (a && !seen.has(a.id)) { seen.add(a.id); list.push(a); }
+  return list.filter((a) => a && ACCOUNT_RE.test(str(a.id)) && a.status === 1 && !have.has(a.id))
     .sort((a, b) => (b.active === true) - (a.active === true));                 // 광고 중인 계정부터
 }
 
@@ -143,7 +149,7 @@ export const skipped = (report) => (Array.isArray(report && report.plan) ? repor
 export const showVal = (kind, v) => kind === "pause" ? (v === "PAUSED" ? "꺼짐" : v === "ACTIVE" ? "켜짐" : str(v)) : won(v);
 
 // ---------- 메타 API ----------
-async function hmacHex(secret, data) {
+export async function hmacHex(secret, data) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
@@ -173,7 +179,7 @@ export async function graph(env, method, path, params = {}, opts = {}) {
     return graphWith(env, sb, method, path, params, opts);
   }
 }
-async function graphWith(env, token, method, path, params = {}, opts = {}) {
+export async function graphWith(env, token, method, path, params = {}, opts = {}) {
   if (!token) throw new MetaError(0, "메타 토큰이 없습니다.");
   // 토큰은 주소가 아니라 머리말로 (주소는 로그 · 오류 메시지에 남기 쉬움). 주소에는 서명(appsecret_proof)만
   const p = new URLSearchParams(params);
@@ -678,6 +684,9 @@ export async function createdList(db) {
   try { const v = JSON.parse((await D.getSetting(db, META_CREATED_KEY)) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 const saveCreated = (db, list) => D.setSetting(db, META_CREATED_KEY, JSON.stringify(list.slice(-CREATED_MAX)));
+export async function recordCreated(db, { id, account, name, by }) {
+  await saveCreated(db, [...(await createdList(db)), { id, account, name, at: new Date().toISOString(), by: str(by).slice(0, 40), deleted: "" }]);
+}
 export async function listCampaigns(env, accountId, opts = {}) {
   if (missingKeys(env).length) return { error: "No Meta token. 메타 토큰이 없습니다." };
   try {
@@ -728,7 +737,7 @@ export async function deleteCampaign(env, db, account, id, by, opts = {}) {
 // 토큰이 관리하는 페이지 → 그 페이지의 상담 신청서 → 최근 신청 10건을 화면에만 보여 준다.
 // 페이지 토큰과 신청자 정보는 어디에도 저장 · 기록하지 않는다 (이 요청 동안 메모리에만).
 const LEAD_MAX = 10;
-const pageList = (j) => (Array.isArray(j && j.data) ? j.data : [])
+export const pageList = (j) => (Array.isArray(j && j.data) ? j.data : [])
   .map((p) => ({ id: str(p.id), name: str(p.name).slice(0, 100), token: str(p.access_token) }))
   .filter((p) => /^\d{5,25}$/.test(p.id));
 export async function leadsView(env, { page = "", form = "" } = {}, opts = {}) {
