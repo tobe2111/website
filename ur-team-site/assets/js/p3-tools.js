@@ -1137,7 +1137,7 @@
   // ── 보기 방식: "" = 입체, layer = 출력 층, wire = 삼각형 선 ──
   const LW = .42; // 노즐이 긋는 선 너비 (0.4 mm 노즐 기준)
   const HOW = { fdm: { h: .2, hs: [.08, .12, .16, .2, .28] }, resin: { h: .05, hs: [.025, .05, .1] } }; // 출력 방식마다 층 높이가 다르다
-  const QCHECK = self !== top && /[?&]check=1(&|$)/.test(location.search), QBAD = /[?&]bad=1(&|$)/.test(location.search); // 관리자 문의함에서 여는 방식: 뒤에서 검사만 · 하자 찾기를 켠 채로 보기
+  const QCHECK = self !== top && /[?&](check|size)=1(&|$)/.test(location.search), QBAD = /[?&]bad=1(&|$)/.test(location.search); // 관리자 문의함에서 여는 방식: 뒤에서 검사만 · 하자 찾기를 켠 채로 보기
   const vm = { mode: "", how: "fdm", h: .2, cur: 0, fc: "", drag: false, sync: null, n: () => (info ? Math.max(1, Math.ceil(info.size[2] / vm.h - 1e-4)) : 1),
     z: () => (vm.mode === "layer" && info && vm.cur && vm.cur < vm.n() ? info.mn[2] + vm.cur * vm.h : 1e9),
     kind: () => vm.fc === "kind" || (vm.fc === "" && parts.length < 2 && !fx.some(Boolean)) };
@@ -3230,9 +3230,10 @@
   }
   // 관리자 문의함에서 '3D 뷰어로 보기'로 열면 첨부 파일을 바로 불러온다 (로그인한 관리자만 받을 수 있는 주소)
   { const qs = new URLSearchParams(location.search), src = qs.get("src");
-    if (src && /^\/api\/admin\/lead-file\?id=[\w-]{6,40}(&n=\d{1,2})?$/.test(src)) fetch(src, { credentials: "same-origin" }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+    if (src && /^\/api\/admin\/lead-file\?id=[\w-]{6,40}(&n=\d{1,2})?(&e=\d{1,2})?$/.test(src)) fetch(src, { credentials: "same-origin" }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
       .then((b) => load([new File([b], (qs.get("name") || "model.stl").replace(/[\\/]/g, "_"))]))
       .then(async () => { if (QBAD && parts.length) vm.badOn?.(); if (!QCHECK) return;
+        if (qs.get("size") === "1") return parent.postMessage({ p3check: info ? { size: info.size.map((v) => Math.round(v * 10) / 10), vol: Math.round(info.vol) / 1000, unit: root.querySelector(".tl__unit") ? 1 : 0 } : { fail: 1 } }, location.origin); // 견적서 채우기: 크기(mm) · 부피(cm³)만
         let r = null; try { r = parts.length && vm.scan ? await vm.scan(() => true) : null; } catch (e) {} parent.postMessage({ p3check: r ? { ...r, unit: root.querySelector(".tl__unit") ? 1 : 0 } : { fail: 1 } }, location.origin); }) // 관리자 문의함의 '접수 파일 자동 검사'에 결과를 돌려준다
       .catch(() => QCHECK ? parent.postMessage({ p3check: { fail: 1 } }, location.origin) : say(EN ? "Could not open the attachment (log in to admin first)." : "첨부 파일을 열지 못했습니다(관리자 로그인이 필요합니다).", true)); }
 

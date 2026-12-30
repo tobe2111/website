@@ -672,10 +672,12 @@ td a:not(.btn),.muted a:not(.btn){color:var(--accent)}
 select.ctag{width:auto;min-height:0;max-width:none;margin:0 6px 0 0;padding:0 18px 0 7px;border:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23667085' stroke-width='1.500'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center;background-size:8px;-webkit-appearance:none;appearance:none;cursor:pointer}#idet #idSub select.ctag{width:auto;max-width:none;height:22px;min-height:0;line-height:22px;padding:0 18px 0 7px;font-size:12px}
 /* 손님이 보낸 파일 */
 #idFj{color:var(--accent)}#idFj svg{width:14px;height:14px;margin:-2px 3px 0 0;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}@keyframes fhi{from{box-shadow:0 0 0 3px var(--accent)}to{box-shadow:0 0 0 3px transparent}}.fbx.hi{animation:fhi 1.4s ease-out}
+/* 손님 3D 파일로 견적서 채우기 */
+.qfl{margin:0 0 22px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.qfl h3{margin:0 0 2px;font-size:15px}.qfl ul{list-style:none;margin:10px 0 0;padding:0}.qfl li{display:grid;grid-template-columns:minmax(0,1fr) 84px 170px;gap:4px 10px;align-items:end;margin:0 0 8px;padding:9px 10px;border-radius:9px;background:#fff;border:1px solid var(--line)}.qfl li>div{align-self:center;min-width:0}.qfl li b{display:block;font-size:14px;overflow-wrap:anywhere}.qfl li span{font-size:13px;color:var(--muted)}.qfl li label{font-size:12.5px;margin:0}.qfl li input,.qfl li select{width:100%;height:38px;margin-top:2px}.qfl li .qfm{grid-column:1/-1}.qfl li .bad{color:var(--bad)}.qfl__a{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.qfl__a textarea{width:100%;margin-top:6px}
 .fbx{margin:0 0 18px;padding:12px 14px 4px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.fbx h3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:14px}.fbx ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:0 8px;list-style:none;margin:0;padding:0}.fbx .fi{flex-wrap:nowrap;background:#fff;margin:0 0 8px;padding:7px 9px}.fbx .fi>div{flex:1 1 0}.fbx .fi b{white-space:nowrap}.fbx>.muted{margin:0 0 10px}
 .fk{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--soft2);font-style:normal;font-size:12px;font-weight:700;color:var(--ink2)}.fpic{flex:none;display:block;width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--soft2)}.fpic img{display:block;width:100%;height:100%;object-fit:cover}
 @media(max-width:900px){.icat{gap:7px}.icat button{height:44px;font-size:14.5px}.ibc{margin:0 0 10px;padding:0;overflow:hidden}.ibc button{height:auto;padding:7px 2px 8px;border-radius:0;font-size:12.5px;line-height:1.35}.ibc button b{font-size:17px}.ibon{font-size:14px}.ibon select{width:120px;min-height:38px;font-size:14px}.ifw>span{font-size:14px}.ibon .lkb{min-height:38px;font-size:14px}
-  .ibq{display:none}#idet #idSub select.ctag{height:26px;line-height:26px;font-size:13px}.fbx{padding:12px 10px 4px}.fbx ul{display:block}.fbx .fi{flex-wrap:nowrap;padding:8px}.fbx .fi .btn{flex:none;min-height:42px;padding:0 11px}.fbx .fi>div{flex:1 1 0}.fbx .fi b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:1.35}}
+  .qfl li{grid-template-columns:92px minmax(0,1fr)}.qfl li>div{grid-column:1/-1}.qfl li input,.qfl li select{height:44px}.ibq{display:none}#idet #idSub select.ctag{height:26px;line-height:26px;font-size:13px}.fbx{padding:12px 10px 4px}.fbx ul{display:block}.fbx .fi{flex-wrap:nowrap;padding:8px}.fbx .fi .btn{flex:none;min-height:42px;padding:0 11px}.fbx .fi>div{flex:1 1 0}.fbx .fi b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:1.35}}
 /* 설정 칸: 짧은 이름, 설명은 아래 작은 글씨 */
 .hint{display:block;margin-top:4px;font-size:12.5px;font-weight:400;line-height:1.45;color:var(--muted)}label.chk .hint{margin-top:1px}.chks{display:grid;gap:10px;margin-bottom:14px}.chks label.chk{align-items:flex-start;color:var(--ink);font-weight:500}.chks label.chk input{margin-top:2px}
 .two2{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:12px}
@@ -884,6 +886,7 @@ body.qk-open{overflow:hidden}
       <div data-pane="talk" id="idBody"></div>
       <div data-pane="quote">
         <div id="idQuoted"></div>
+        <section id="qfl" class="qfl" hidden></section>
         <h3>견적서 만들기</h3>
         <p class="muted">만들면 손님에게 보낼 주소가 나옵니다. 손님이 '주문 확정'을 누르면 상태가 저절로 바뀝니다.</p>
         <div id="qItems"></div>
@@ -1950,13 +1953,13 @@ async function spamBox() { // 스팸함 의심 메일 (사장님만): 설정까�
 $("#ispam").addEventListener("click", async (e) => { const t = e.target.dataset.mlrv; if (!t) return; e.target.disabled = true; e.target.textContent = "되살리는 중…"; await fetch("/api/admin/mailleads", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "revive", tid: t }) }).catch(() => {}); spamBox().catch(() => {}); });
 // ── 접수 파일 자동 검사: 손님이 붙인 3D 파일을 3D 뷰어의 '하자 찾기'로 뒤에서 하나씩 검사한다 (사람이 단추를 누르지 않아도 결과가 보이게) ──
 const scanFiles = (l) => [l.file ? { n: 1, name: l.file.name, size: l.file.size } : null, ...(l.files || []).filter((x) => x.n > 1 && x.n <= 10)].filter((x) => x && MESH.test(x.name || "") && x.size < 40e6);
-const scanUrl = (l, f, how) => `/3d-viewer/?src=${encodeURIComponent("/api/admin/lead-file?id=" + l.id + (f.n > 1 ? "&n=" + f.n : ""))}&name=${encodeURIComponent(f.name)}&${how}=1`;
+const scanUrl = (l, f, how) => `/3d-viewer/?src=${encodeURIComponent("/api/admin/lead-file?id=" + l.id + (f.n > 1 ? "&n=" + f.n : "") + (f.e >= 0 ? "&e=" + f.e : ""))}&name=${encodeURIComponent(f.name)}&${how}=1`;
 let scanBusy = false, scanLeft = 6; // 화면을 한 번 열 때 6개까지 (휴대폰이 느려지지 않게, 나머지는 다음에 열 때)
-function scanOne(l, f) {
+function scanOne(l, f, how = "check") {
   return new Promise((ok) => {
     const fr = document.createElement("iframe"); fr.title = "파일 자동 검사"; fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true"); fr.style.cssText = "position:fixed;left:0;bottom:0;width:900px;height:700px;opacity:0;pointer-events:none;border:0;z-index:-1";
     const end = (r) => { clearTimeout(t); removeEventListener("message", on); fr.remove(); ok(r); }, on = (e) => { if (e.source === fr.contentWindow && e.origin === location.origin && e.data && e.data.p3check) end(e.data.p3check); }, t = setTimeout(() => end({ fail: 1 }), 90e3);
-    addEventListener("message", on); fr.src = scanUrl(l, f, "check"); document.body.appendChild(fr); });
+    addEventListener("message", on); fr.src = scanUrl(l, f, how); document.body.appendChild(fr); });
 }
 async function scanRun(l, f) {
   const r = await scanOne(l, f), j = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: l.id, scan: { n: f.n, r } }) }).then((x) => x.json()).catch(() => ({}));
@@ -2291,6 +2294,54 @@ $("#ifl").addEventListener("change", drawInbox); $("#iload").addEventListener("c
 function qRow(it = {}) { const d = document.createElement("div"); d.className = "row"; d.style.marginTop = "6px";
   d.innerHTML = `<label style="flex:2">품목<input class="qn" value="${esc(it.name || "")}"></label><label>수량<input class="qq" type="number" min="1" value="${it.qty || 1}" style="width:80px"></label><label>단가 (원)<input class="qp" inputmode="numeric" value="${it.price ? won(it.price) : ""}" style="width:130px"></label><button type="button" class="btn sm">빼기</button>`;
   d.querySelector("button").addEventListener("click", () => { d.remove(); qCalc(); }); $("#qItems").appendChild(d); qCalc(); }
+// ── 손님 3D 파일로 견적서 채우기 ('견적서' 칸) ──────────────────────────
+// 2026-12-30 사용자: 금액을 저절로 받는 것은 JLC 에 맡기는 레진 · 나일론 · 금속 · 풀컬러만. FDM 은 출력해 주시는 분께 사람이 물어본다 → 물어볼 글을 만들고 금액 칸은 비워 둔다.
+// 파일은 '금액 받아 채우기'를 눌렀을 때만 JLC 로 간다. 크기 재기는 3D 뷰어를 뒤에서 열어 이 컴퓨터 안에서만 한다.
+const QFM = /\.(stl|obj|3mf|step|stp)$/i, QFJ = [["resin", "레진"], ["nylon", "나일론"], ["metal", "금속"], ["color", "풀컬러 레진"]], QFF = [["", "소재 추천받기"], ["PLA", "PLA"], ["PETG", "PETG"], ["ABS", "ABS"], ["ASA", "ASA"], ["TPU", "TPU (말랑)"]];
+let QF = null; const QFS = new Map(); // QFS: 한 번 잰 크기
+const qfFdm = (x) => x.how.startsWith("fdm"), qfMat = (x) => x.how.slice(4), qfK = (x) => x.n + (x.e >= 0 ? "." + x.e : ""), qfNm = (x) => x.name.replace(/\.[^.]+$/, "").slice(0, 70);
+function qfHow(t) { t = String(t || "").toLowerCase(); const w = (re) => new RegExp("(^|[^a-z])(" + re + ")(?![a-z])").test(t);
+  if (/레진|resin/.test(t) || w("sla")) return "resin"; if (/나일론|nylon/.test(t) || w("pa ?1[12]|sls|mjf")) return "nylon"; if (/스테인|알루미늄|티타늄|금속/.test(t) || w("sus|316l|slm")) return "metal";
+  for (const m of ["TPU", "PETG", "ASA", "ABS", "PLA"]) if (w(m.toLowerCase() + "\\+?")) return "fdm:" + m; return /필라멘트/.test(t) || w("fdm|fff") ? "fdm:" : ""; }
+const qfPost = (l, b) => fetch("/api/admin/leadquote", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: l.id, ...b }) }).then((r) => r.json()).catch(() => ({ error: "net" }));
+function qfFiles(l) { return leadFiles(l).filter((f) => !f.shot && !f.old && (f.web || (l.att && l.att.f[f.n]))).map((f) => ({ ...f, n: f.n || 1 })); }
+function qfOpen(l) { const F = qfFiles(l).filter((f) => QFM.test(f.name || "") || /\.zip$/i.test(f.name || "")); QF = null; $("#qfl").hidden = !(F.some((f) => QFM.test(f.name)) || (F.length && leadCat(l) === "3d")); if ($("#qfl").hidden) return;
+  QF = { id: l.id, src: F, rows: null, msg: "" }; $("#qfl").innerHTML = ""; if ($("#idet").dataset.d === "quote") qfStart(); }
+async function qfStart() { // '견적서' 칸을 처음 열 때: zip 을 펼치고 크기를 잰다
+  const q = QF, l = cur; if (!q || q.rows || !l || q.id !== l.id) return; q.rows = []; $("#qfl").innerHTML = '<h3>손님 3D 파일로 채우기</h3><p class="muted" role="status">파일을 보고 있어요…</p>';
+  const say = (l.message || "") + " " + (l.mail && l.mail.subject || ""), all = qfHow(say), add = (f, name, e) => q.rows.push({ n: f.n, e, name, size: f.size, qty: Math.min(1000, Math.max(1, +(name.match(/(?:^|[_\s-])[x×](\d{1,3})(?=[_.\s-]|$)/i) || [])[1] || 1)), how: qfHow(name) || all || "resin" });
+  for (const f of q.src) { if (!/\.zip$/i.test(f.name)) { add(f, f.name, -1); continue; } const j = await qfPost(l, { op: "zip", n: f.n }); (j.files || []).forEach((x, i) => add({ ...f, size: x.size }, x.name, i)); }
+  if (QF !== q) return; q.rows = q.rows.slice(0, 12); if (!q.rows.length) { $("#qfl").hidden = true; return; } qfDraw();
+  for (const x of q.rows) { if (QF !== q) return; const k = l.id + "|" + qfK(x); let m = QFS.get(k); if (!m) { m = x.size > 40e6 ? { fail: 1 } : await scanOne(l, x, "size"); QFS.set(k, m); } x.m = m; if (QF === q) qfLine(x); }
+}
+const qfSize = (x) => (!x.m ? "크기를 재는 중…" : x.m.fail ? "크기를 재지 못했어요. 3D로 열어 확인해 주세요." : `${x.m.size.join(" × ")} mm, 부피 ${x.m.vol < 10 ? x.m.vol.toFixed(1) : Math.round(x.m.vol)} cm³${x.m.unit ? ' <span class="bad">단위가 mm 가 아닐 수 있어요</span>' : ""}`);
+function qfLine(x) { const li = $(`#qfl [data-qk="${qfK(x)}"]`); if (li) li.querySelector(".qfs").innerHTML = qfSize(x); qfAsk(); }
+function qfDraw() { const q = QF, f = q.rows.filter(qfFdm).length, j = q.rows.length - f;
+  $("#qfl").innerHTML = `<h3>손님 3D 파일로 채우기</h3><p class="muted">수량과 만드는 방법을 확인하고 단추를 눌러 주세요.</p><ul>${q.rows.map((x, i) => `<li data-qk="${qfK(x)}" data-i="${i}"><div><b>${esc(x.name)}</b><span class="qfs">${qfSize(x)}</span></div><label>수량<input class="qfq" type="number" min="1" max="1000" value="${x.qty}"></label><label>만드는 방법<select class="qfh"><optgroup label="JLC 금액을 받아 옴">${QFJ.map(([k, t]) => `<option value="${k}"${x.how === k ? " selected" : ""}>${t}</option>`).join("")}</optgroup><optgroup label="FDM, 직접 물어보기">${QFF.map(([k, t]) => `<option value="fdm:${k}"${x.how === "fdm:" + k ? " selected" : ""}>FDM ${t}</option>`).join("")}</optgroup></select></label>${!qfFdm(x) && x.mats && x.mats.length ? `<label class="qfm">소재<select class="qfmt">${x.mats.map((m, k) => `<option value="${k}"${m === x.pick ? " selected" : ""}>${esc(m.name)}${m.cn ? ", " + esc(m.cn) : ""}</option>`).join("")}</select></label>` : ""}${x.err ? `<span class="qfm bad">${esc(x.err)}</span>` : ""}</li>`).join("")}</ul>
+    <div class="row"><button class="btn pri" type="button" id="qflGo">${j ? "금액 받아 채우기" : "품목만 채우기"}</button><span class="muted" id="qflMsg" role="status">${esc(q.msg)}</span></div>${j ? '<p class="muted" style="margin:8px 0 0">누르면 FDM 이 아닌 파일이 금액 계산을 위해 JLC 로 올라가요. 도면을 밖에 주지 말라는 손님이면 먼저 여쭤보세요.</p>' : ""}
+    ${f ? `<div class="qfl__a"><b>FDM ${f}개는 이렇게 물어보세요</b><p class="muted" style="margin:2px 0 0">손님 이름과 연락처는 넣지 않았어요. 파일은 '대화' 칸에서 받아 함께 보내 주세요.</p><textarea id="qflAsk" rows="9" aria-label="FDM 견적을 물어볼 글"></textarea><div class="row" style="margin-top:8px"><button class="btn" type="button" id="qflCopy">물어볼 글 복사</button></div></div>` : ""}`; qfAsk(1); }
+function qfAsk(force) { const t = $("#qflAsk"); if (!t || (!force && t.dataset.own)) return; if (force && QF.own) { t.value = QF.own; t.dataset.own = 1; return; }
+  t.value = `안녕하세요 선생님, 유어팀 정지원입니다.\nFDM 출력 견적을 부탁드립니다.\n\n${QF.rows.filter(qfFdm).map((x, i) => `${i + 1}. ${x.name}\n수량: ${x.qty}개\n소재: ${qfMat(x) || "추천 부탁드립니다"}${x.m && !x.m.fail ? `\n크기: ${x.m.size.join(" × ")} mm, 부피 ${x.m.vol.toFixed(1)} cm³` : ""}`).join("\n\n")}\n\n파일을 함께 보내 드립니다. 금액과 걸리는 기간을 알려 주시면 감사하겠습니다.`; }
+$("#qfl").addEventListener("input", (e) => { if (e.target.id === "qflAsk") { e.target.dataset.own = 1; QF.own = e.target.value; } else if (e.target.classList.contains("qfq")) { const x = QF.rows[e.target.closest("li").dataset.i]; x.qty = Math.min(1000, Math.max(1, Math.round(+e.target.value) || 1)); qfAsk(); } });
+$("#qfl").addEventListener("change", (e) => { const li = e.target.closest("li"); if (!li) return; const x = QF.rows[li.dataset.i];
+  if (e.target.classList.contains("qfh")) { const was = qfFdm(x); x.how = e.target.value; x.mats = x.pick = null; x.err = ""; if (was || qfFdm(x)) QF.own = ""; QF.msg = ""; qfDraw(); $(`#qfl [data-qk="${qfK(x)}"] .qfh`).focus(); } else if (e.target.classList.contains("qfmt")) { x.pick = x.mats[+e.target.value]; QF.msg = "소재를 바꿨어요. 단추를 다시 누르면 금액이 바뀌어요."; $("#qflMsg").textContent = QF.msg; } });
+$("#qfl").addEventListener("click", async (e) => { if (e.target.id === "qflCopy") { const t = $("#qflAsk"); try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand("copy"); } e.target.textContent = "복사했어요"; return; } if (e.target.id === "qflGo") qfGo(); });
+async function qfGo() {
+  const q = QF, l = cur, on = () => QF === q && cur === l, msg = (t) => { q.msg = t; if (on() && $("#qflMsg")) $("#qflMsg").textContent = t; }, J = q.rows.filter((x) => !qfFdm(x)); $("#qflGo").disabled = true; $("#qfl").querySelectorAll("select,input").forEach((x) => { x.disabled = true; });
+  const ERR = { big: "30MB 가 넘어 금액을 받을 수 없어요.", file: "파일을 찾지 못했어요.", upload: "JLC 가 파일을 받지 않았어요. 잠시 뒤 다시 눌러 주세요.", keys: "JLC 연결이 없어요.", net: "인터넷 연결을 확인해 주세요." };
+  for (let i = 0; i < J.length; i++) { const x = J[i]; x.err = ""; if (x.pick) continue; msg(`${i + 1}/${J.length} 소재를 확인하는 중… (한 개에 10~40초)`); let j = {};
+    for (let t = 0; t < 40 && on(); t++) { j = await qfPost(l, { op: "up", n: x.n, e: x.e >= 0 ? x.e : "" }); if (j.done || !j.ok) break; await new Promise((ok) => setTimeout(ok, 2500)); }
+    if (!on()) return; if (!j.done) { x.err = ERR[j.error] || "소재를 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요."; continue; }
+    x.mats = j.mats.filter((m) => m.kind === x.how); x.pick = x.mats[0] || null; if (!x.pick) x.err = `이 파일은 ${QFJ.find(([k]) => k === x.how)[1]}으로 만들 수 없다고 나와요. 다른 방법을 골라 주세요.`; }
+  const P = J.filter((x) => x.pick); let days = ""; if (P.length) { msg("금액을 받는 중…"); const j = await qfPost(l, { op: "price", lines: P.map((x) => ({ n: x.n, e: x.e >= 0 ? x.e : "", mat: x.pick.mat, color: x.pick.color, qty: x.qty })) }); if (!on()) return; days = j.days || "";
+    P.forEach((x) => { const y = (j.lines || []).find((v) => v.k === qfK(x)); x.unit = y && y.unit; if (!x.unit) x.err = "금액을 받지 못했어요. 소재를 바꾸거나 다시 눌러 주세요."; }); }
+  const old = {}; [...$("#qItems").children].forEach((d) => { if (d.dataset.qf && d.querySelector(".qp").placeholder) old[d.dataset.qf] = num(d.querySelector(".qp").value); if (d.dataset.qf || !d.querySelector(".qp").value.trim()) d.remove(); }); // 앞서 채운 줄과 빈 줄은 새로 쓴다. 손으로 금액을 적은 줄과 FDM 금액은 그대로
+  q.rows.forEach((x) => { const fd = qfFdm(x), ok = !fd && x.pick && x.unit; if (!fd && !ok) return; qRow({ name: `${qfNm(x)} ${fd ? (qfMat(x) ? "FDM 출력, " + qfMat(x) : "FDM 출력") : `${x.pick.name}${/레진|나일론/.test(x.pick.name) ? "" : " " + QFJ.find(([k]) => k === x.how)[1]} 출력${x.pick.cn && !x.pick.name.includes(x.pick.cn) ? ", " + x.pick.cn : ""}`}`.slice(0, 120), qty: x.qty, price: ok ? x.unit : old[qfK(x)] || 0 });
+    const d = $("#qItems").lastElementChild; d.dataset.qf = qfK(x); if (fd) d.querySelector(".qp").placeholder = "답 받고 적기"; });
+  if (!$("#qItems").children.length) qRow({ qty: 1 }); if (P.length) $("#qVat").checked = true; qCalc();
+  const n = P.filter((x) => x.unit).length, bad = J.length - n, fd = q.rows.length - J.length;
+  q.msg = [n && `${n}개 금액을 아래에 채웠어요.`, n && days && `받는 기간은 약 ${days}일이에요.`, bad && `${bad}개는 금액을 받지 못했어요.`, fd && "FDM 금액은 답을 받으면 남길 돈을 더해 적어 주세요."].filter(Boolean).join(" "); qfDraw();
+}
 // ── 외주 생산 가격 계산 (서버 즉시 견적과 같은 공식) ──────────────
 let QC = null;
 async function qcfg() { if (QC) return QC; try { const r = await fetch("/api/admin/quote", { credentials: "same-origin" }); if (r.ok) { const j = await r.json(); if (j.cfg) QC = { ...j.cfg, fxNow: j.fx && j.fx.rate }; } } catch (e) {} return QC; }
@@ -2462,7 +2513,7 @@ function sayBox() { // 문의 상세 맨 위 한 문장 (저장하면 다시 그
 }
 const FUN = { "instant-pay": "즉시 견적에서 '바로 결제'를 누름", "instant-quote": "즉시 견적에서 견적서만 받음", "quote-gate": "견적 문의서", "shop-notify": "쇼핑몰 출시 알림", mail: "메일", "mk-print": "산 모델의 출력 견적 요청", reorder: "다시 주문", ai3d: "AI 3D 만들기 구독" };
 // 상세의 네 화면: 대화 / 견적서 / 제작과 배송(3D, 쇼핑몰) / 손님 정보
-function idPane(p) { const D = $("#idet"), b = $(`#idTabs [data-p="${p}"]`); if (!b || b.hidden) p = "talk"; D.dataset.d = p; $$("#idTabs [data-p]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.p === p))); $("#idComp").hidden = p !== "talk"; $("#idScroll").scrollTop = 0; }
+function idPane(p) { const D = $("#idet"), b = $(`#idTabs [data-p="${p}"]`); if (!b || b.hidden) p = "talk"; D.dataset.d = p; $$("#idTabs [data-p]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.p === p))); $("#idComp").hidden = p !== "talk"; $("#idScroll").scrollTop = 0; if (p === "quote") qfStart(); }
 $("#idTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (b) idPane(b.dataset.p); });
 const iwhen = (ms) => { const t = tKST(ms), d = t.slice(0, 10), n = tKST(Date.now()); return `${d === n.slice(0, 10) ? "오늘" : (d.slice(0, 4) === n.slice(0, 4) ? "" : d.slice(0, 4) + "년 ") + `${+d.slice(5, 7)}월 ${+d.slice(8)}일`} ${t.slice(11)}`; };
 const ibub = (out, who, at, text, foot) => { const long = text.length > 900 || text.split("\n").length > 22; return `<div class="mg${out ? " out" : ""}"><small>${who}, ${iwhen(at)}</small><p${long ? ' class="cut"' : ""}>${esc(text)}</p>${long ? '<button class="lkb" type="button" data-cut>모두 보기</button>' : ""}${foot || ""}</div>`; };
@@ -2487,7 +2538,7 @@ function fjump(l) { const n = leadFiles(l).length, b = $("#idFj"); b.hidden = !n
 $("#idFj").addEventListener("click", () => { idPane("talk"); const f = $("#idTalk .fbx"); if (!f) return; $("#idScroll").scrollTop = 0; f.classList.remove("hi"); void f.offsetWidth; f.classList.add("hi"); });
 function attPoll(l, left = 30) { clearTimeout(attPoll.t); if (!left || !l.att || !l.att.wait) return; attPoll.t = setTimeout(async () => { if (cur !== l || $("#idet").hidden) return;
   const j = await fetch("/api/admin/leads?q=" + encodeURIComponent(l.id), { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})); if (j.att) attSet(l, j.att); attPoll(l, left - 1); }, 1e4); }
-function attSet(l, a) { const was = JSON.stringify(l.att); l.att = a; if (cur === l && was !== JSON.stringify(a) && $("#idTalk")) $("#idTalk").innerHTML = talkHtml(l); if (cur === l) fjump(l); }
+function attSet(l, a) { const was = JSON.stringify(l.att); l.att = a; if (cur === l && was !== JSON.stringify(a) && $("#idTalk")) $("#idTalk").innerHTML = talkHtml(l); if (cur === l) { fjump(l); if (was !== JSON.stringify(a) && qfFiles(l).length !== ((QF && QF.src) || []).length && !(QF && QF.rows && QF.rows.length)) qfOpen(l); } }
 document.addEventListener("click", async (e) => { const b = e.target.closest("[data-attget]"); if (!b || !cur) return; const l = cur; b.disabled = true; b.textContent = "부탁하는 중…";
   const j = await fetch("/api/admin/leadmailatt", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: l.id }) }).then((r) => r.json()).catch(() => ({}));
   if (j.ok) { attSet(l, { ...(l.att || { f: {} }), e: {}, wait: true }); attPoll(l); } else { b.textContent = j.error === "oldscript" ? "Gmail 스크립트를 새 판으로 바꿔 주세요" : j.error === "nolink" ? "Gmail 연결이 멈춰 있어요" : "가져오지 못했어요"; } });
@@ -2540,7 +2591,7 @@ function openLead(id, pane) {
   const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xKrw").value = x.krw || ""; $("#xV").value = x.v || ""; $("#xDom").checked = !!x.dom; $("#xEv").value = x.ev || "tax_invoice"; xDomUI(); $("#xDuty").value = x.duty || ""; $("#xCvat").value = x.cvat || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; $("#xJst").textContent = x.jst ? `자동 추적: ${x.jst}${x.jstAt ? " · " + new Date(x.jstAt).toLocaleDateString("ko-KR") : ""}${x.auto ? " · 금액은 JLC 실제 값" : ""}` : (x.no ? "JLC 번호를 넣으면 몇 시간 안에 금액 · 진행 · 국제 송장이 저절로 채워져요" : ""); xCalc();
   $("#idFollow").hidden = cur.status !== "quoted"; $("#idAns").hidden = !needAns(cur); $("#idEv").value = cur.q && cur.q.paidAt && !cur.q.bank ? "card" : "tax_invoice";
   $("#idSay").innerHTML = ""; sayBox(); if (cur.qdoc || (cur.email && LGM2)) quoteLoad(cur);
-  idPane(pane || "talk"); idMark(); $$("#irows [data-id]").forEach((r) => r.classList.toggle("is-sel", r.dataset.id === cur.id)); idNextUI();
+  qfOpen(cur); idPane(pane || "talk"); idMark(); $$("#irows [data-id]").forEach((r) => r.classList.toggle("is-sel", r.dataset.id === cur.id)); idNextUI();
   if ($("#idTalk").querySelectorAll(":scope>:not(.fbx)").length > 3) $("#idScroll").scrollTop = $("#idScroll").scrollHeight; // 오간 말이 있으면 가장 최근 말부터
 }
 document.addEventListener("click", async (e) => { const v = e.target.dataset && e.target.dataset.cp; if (!v) return; try { await navigator.clipboard.writeText(v); e.target.textContent = "복사했어요"; } catch { e.target.textContent = "복사하지 못했어요"; } });
@@ -2609,6 +2660,7 @@ $("#idDel").addEventListener("click", async () => { if (!confirm("이 문의와 
   await fetch("/api/admin/leads", { method: "DELETE", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cur.id }) });
   LEADS = LEADS.filter((l) => l.id !== cur.id); idMark(); idShut(); drawInbox(); idFirst(); });
 $("#qMake").addEventListener("click", async () => {
+  const noP = [...$("#qItems").children].find((d) => d.querySelector(".qn").value.trim() && !num(d.querySelector(".qp").value)); if (noP) { $("#qMsg").textContent = "단가가 빈 품목이 있어요. 금액을 적거나 '빼기'를 눌러 주세요."; noP.querySelector(".qp").focus(); return; }
   const items = [...$("#qItems").children].map((d) => ({ name: d.querySelector(".qn").value.trim(), qty: +d.querySelector(".qq").value, price: num(d.querySelector(".qp").value) })).filter((i) => i.name && i.qty && i.price);
   if (!items.length) { $("#qMsg").textContent = "품목 · 수량 · 단가를 넣어 주세요."; return; }
   const r = await fetch("/api/admin/qdocs", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: cur.id, customer: cur.name || "", items, vatIncluded: $("#qVat").checked, validDays: +$("#qDays").value, memo: $("#qMemo").value }) });
