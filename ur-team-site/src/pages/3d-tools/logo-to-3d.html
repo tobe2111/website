@@ -19,11 +19,12 @@
           <label>만들 것<select name="shape"><option value="plate" selected>명판 (판 + 튀어나온 로고)</option><option value="stamp">도장 (좌우 뒤집어 찍는 면)</option><option value="cutter">쿠키 틀 (윤곽 벽)</option><option value="logo">로고만 (판 없이)</option></select></label>
           <label>가로 크기 (mm)<input name="w" type="number" value="60" min="15" max="250"></label>
           <label>밝기 기준 (%)<input name="thr" type="number" value="50" min="5" max="95" step="5"></label>
-          <label>판 두께 (mm)<input name="base" type="number" value="3" min="1" max="20" step="0.5"></label>
-          <label>로고 두께 (mm)<input name="raise" type="number" value="1.6" min="0.4" max="10" step="0.2"></label>
-          <label>여백 (mm)<input name="pad" type="number" value="4" min="0" max="30"></label>
-          <label>쿠키 틀 높이 (mm)<input name="cuth" type="number" value="14" min="6" max="40"></label>
-          <label>쿠키 틀 벽 (mm)<input name="wall" type="number" value="1.2" min="0.8" max="4" step="0.2"></label>
+          <label data-for="plate stamp">판 두께 (mm)<input name="base" type="number" value="3" min="1" max="20" step="0.5"></label>
+          <label data-for="plate stamp logo">로고 두께 (mm)<input name="raise" type="number" value="1.6" min="0.4" max="10" step="0.2"></label>
+          <label data-for="plate stamp">여백 (mm)<input name="pad" type="number" value="4" min="0" max="30"></label>
+          <label data-for="cutter">쿠키 틀 높이 (mm)<input name="cuth" type="number" value="14" min="6" max="40"></label>
+          <label data-for="cutter">쿠키 틀 벽 (mm)<input name="wall" type="number" value="1.2" min="0.8" max="4" step="0.2"></label>
+          <label data-for="plate">색<select name="two"><option value="1" selected>한 색 (한 덩어리)</option><option value="2">두 색 (판과 무늬 따로)</option></select></label>
           <label class="tl__gen-chk"><input name="inv" type="checkbox"> 흑백 뒤집기</label>
           <button class="btn btn--blue">만들기</button>
         </form>
@@ -63,6 +64,7 @@
 </section>
 <script defer src="/assets/js/tool-gate.js"></script>
 <script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
 <script defer src="/assets/js/p3-gen.js"></script>
 <script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
   <div class="wrap">
@@ -71,7 +73,7 @@
       <li>'로고 그림'에서 PNG · JPG · SVG 파일을 고릅니다. 배경이 투명한 PNG · SVG가 가장 깔끔합니다.</li>
       <li>'만들 것'에서 명판 · 도장 · 쿠키 틀 · 로고만 중 하나를 고르고, 가로 크기를 mm로 정합니다.</li>
       <li>흰 배경 그림은 어두운 부분을 로고로 읽습니다. 반대로 나오면 '흑백 뒤집기'를 누르고, 일부가 빠지면 '밝기 기준'을 바꿔 봅니다.</li>
-      <li>돌려 보고 내려받거나, '이 결과물 그대로 무료 출력 견적 받기'로 바로 맡깁니다.</li>
+      <li>돌려 보고 내려받거나, '이대로 출력 견적 받기'로 바로 맡깁니다.</li>
     </ol>
     <h3 class="tl__h3">잘 나오는 로고</h3>
     <ul class="tl__notes">

@@ -16,13 +16,15 @@
         </label>
         <form class="tl__gen" data-gen="keychain">
           <label class="tl__gen-wide">새길 글자<input name="text" value="UrTeam" maxlength="24" autocomplete="off"></label>
-          <label>모양<select name="shape"><option value="key">키링 (고리 구멍)</option><option value="plate">명판 (구멍 없음)</option></select></label>
+          <label>모양<select name="shape"><option value="key">키링 (고리 구멍)</option><option value="out">글자 모양 테두리 (고리 구멍)</option><option value="plate">명판 (구멍 없음)</option></select></label>
           <label>글자 방식<select name="style"><option value="up">튀어나오게 (양각)</option><option value="down">파이게 (음각)</option></select></label>
+          <label>글씨체<select name="face"><option value="">기본 (고딕)</option><option value="jua">둥근 글씨</option><option value="block">각진 간판 글씨</option><option value="heavy">아주 굵은 글씨</option><option value="hand">손글씨</option></select></label>
           <label>글자 굵기<select name="weight"><option value="800">굵게</option><option value="600">보통</option></select></label>
           <label>글자 높이 (mm)<input name="th" type="number" value="10" min="3" max="60" step="0.5"></label>
           <label>판 두께 (mm)<input name="base" type="number" value="3" min="1.2" max="10" step="0.2"></label>
           <label>글자 두께 (mm)<input name="raise" type="number" value="1.2" min="0.4" max="5" step="0.2"></label>
           <label>여백 (mm)<input name="pad" type="number" value="3" min="1" max="20" step="0.5"></label>
+          <label>색<select name="two"><option value="1" selected>한 색 (한 덩어리)</option><option value="2">두 색 (판과 무늬 따로)</option></select></label>
           <button class="btn btn--blue">만들기</button>
         </form>
 
@@ -73,6 +75,7 @@
 </section>
 <script defer src="/assets/js/tool-gate.js"></script>
 <script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
 <script defer src="/assets/js/p3-gen.js"></script><section class="sec" id="how">
   <div class="wrap">
     <h2 class="h2">3D 키링 만드는 방법</h2>

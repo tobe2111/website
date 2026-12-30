@@ -19,11 +19,12 @@
           <label>Make<select name="shape"><option value="plate" selected>Name plate (plate + raised logo)</option><option value="stamp">Stamp (mirrored face)</option><option value="cutter">Cookie cutter (outline wall)</option><option value="logo">Logo only (no plate)</option></select></label>
           <label>Width (mm)<input name="w" type="number" value="60" min="15" max="250"></label>
           <label>Brightness threshold (%)<input name="thr" type="number" value="50" min="5" max="95" step="5"></label>
-          <label>Plate thickness (mm)<input name="base" type="number" value="3" min="1" max="20" step="0.5"></label>
-          <label>Logo thickness (mm)<input name="raise" type="number" value="1.6" min="0.4" max="10" step="0.2"></label>
-          <label>Margin (mm)<input name="pad" type="number" value="4" min="0" max="30"></label>
-          <label>Cookie cutter height (mm)<input name="cuth" type="number" value="14" min="6" max="40"></label>
-          <label>Cookie cutter wall (mm)<input name="wall" type="number" value="1.2" min="0.8" max="4" step="0.2"></label>
+          <label data-for="plate stamp">Plate thickness (mm)<input name="base" type="number" value="3" min="1" max="20" step="0.5"></label>
+          <label data-for="plate stamp logo">Logo thickness (mm)<input name="raise" type="number" value="1.6" min="0.4" max="10" step="0.2"></label>
+          <label data-for="plate stamp">Margin (mm)<input name="pad" type="number" value="4" min="0" max="30"></label>
+          <label data-for="cutter">Cookie cutter height (mm)<input name="cuth" type="number" value="14" min="6" max="40"></label>
+          <label data-for="cutter">Cookie cutter wall (mm)<input name="wall" type="number" value="1.2" min="0.8" max="4" step="0.2"></label>
+          <label data-for="plate">Colors<select name="two"><option value="1" selected>One color (one solid)</option><option value="2">Two colors (separate parts)</option></select></label>
           <label class="tl__gen-chk"><input name="inv" type="checkbox"> Invert</label>
           <button class="btn btn--blue">Make it</button>
         </form>
@@ -62,6 +63,7 @@
 </section>
 <script defer src="/assets/js/tool-gate.js"></script>
 <script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
 <script defer src="/assets/js/p3-gen.js"></script>
 <script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
   <div class="wrap">
@@ -70,7 +72,7 @@
       <li>Choose a PNG, JPG or SVG file under “Logo image”. A PNG or SVG with a transparent background gives the cleanest result.</li>
       <li>Under “Make”, choose name plate, stamp, cookie cutter or logo only, and set the width in mm.</li>
       <li>On a white background, the dark parts are read as the logo. If it comes out reversed, tick Invert. If parts are missing, change the brightness threshold.</li>
-      <li>Rotate it to check and download it, or press “Get a free print quote for this result”.</li>
+      <li>Rotate it to check and download it, or press “Get a print quote”.</li>
     </ol>
     <h3 class="tl__h3">Logos that work well</h3>
     <ul class="tl__notes">

@@ -27,13 +27,7 @@
       res.appendChild(dl);
     }
     if (note) { const p = d.createElement("p"); p.className = "tl__res-n"; p.textContent = note; res.appendChild(p); }
-    const box = d.createElement("div"); box.className = "tl__res-b";
-    const go = d.createElement("button"); go.type = "button"; go.className = "btn btn--blue"; go.textContent = t2("이 결과물 그대로 무료 출력 견적 받기", "Get a free print quote for this result");
-    go.addEventListener("click", () => { track("p3_more_quote"); P.quote(); });
-    const dl = d.createElement("button"); dl.type = "button"; dl.className = "btn btn--ghost"; dl.textContent = t2("파일로 내려받기", "Download the file");
-    dl.addEventListener("click", () => { const b = $("[data-go]"); if (b) { const f = b.closest("details"); if (f) f.open = true; b.scrollIntoView({ behavior: "smooth", block: "center" }); b.focus(); } });
-    box.append(go, dl); res.appendChild(box);
-    const s = d.createElement("p"); s.className = "tl__res-s"; s.textContent = t2("견적 문의는 무료입니다. 만든 모델이 문의서에 자동으로 붙고, 출력 전에 파일을 먼저 검토해 알려 드립니다.", "Quotes are free. The model you made is attached to the quote form automatically, and we review the file before printing."); res.appendChild(s);
+    // 문의 · 내려받기 단추는 바로 아래에 늘 있으니 여기서 되풀이하지 않는다
   }
   const hm = (s) => { const m = Math.round(s / 60), h = Math.floor(m / 60); if (EN) return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.max(1, m)} min`; return h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${Math.max(1, m)}분`; };
 
@@ -272,12 +266,19 @@
 
   // ══ 3. 로고(SVG · PNG · JPG) → 3D 명판 · 도장 · 쿠키 틀 ═══════════════════
   let logo = null;
-  function logo3d() {
+  async function logo3d() {
     if (!logo) return say(t2("먼저 로고 그림(SVG · PNG · JPG)을 고르세요.", "First choose a logo image (SVG · PNG · JPG)."));
     const T = window.P3Terraced; if (!T) return;
     const shape = val("shape"), wmm = num("w", 15, 250), thr = num("thr", 5, 95) / 100, inv = form.elements.inv.checked;
     const base = num("base", 1, 20), raise = num("raise", 0.4, 10), pad = num("pad", 0, 30), cutH = num("cuth", 6, 40), wall = num("wall", 0.8, 4);
     const lw = logo.naturalWidth || logo.width || 512, lh = logo.naturalHeight || logo.height || 512;
+    let M = null; const S = window.P3S; try { M = S && (await S.load()); } catch (e) {}
+    if (M) {
+      const me = (logo3d.n = (logo3d.n || 0) + 1), t = S.image(logo, thr, inv); if (me !== logo3d.n) return;
+      if (!t.polys.length) return say(t2("그림에서 로고 모양을 찾지 못했습니다. '밝기 기준'을 바꾸거나 '흑백 뒤집기'를 눌러 보세요.", "Could not find a logo shape in the image. Try changing the brightness threshold or tick Invert."), true);
+      if (t.busy) return say(t2("무늬가 너무 많은 그림입니다. 색이 한두 가지인 단순한 로고를 고르거나, 그림을 그대로 문의로 보내 주시면 저희가 정리해 드립니다.", "This picture has too much detail. Use a simple logo with one or two colors, or send us the picture and we will clean it up."), true);
+      return logoShow(shape, S.logo(M, { polys: t.polys, shape, w: wmm, base, raise, pad, cutH, wall, two: form.elements.two?.value === "2" }), { base, raise, cutH, wall });
+    }
     let c = 0.2; const lgW = Math.round(wmm / c), lgH = Math.max(2, Math.round(lgW * lh / lw));
     const margin = Math.ceil((shape === "cutter" ? wall + 4 : pad + 1) / c) + 2, W = lgW + margin * 2, H = lgH + margin * 2;
     if (W * H > 4e6) return say(t2("너무 큽니다. 가로 크기를 줄여 주세요.", "This is too large. Please reduce the width."), true);
@@ -314,10 +315,14 @@
         h[y * W + x] = mask[y * W + x] ? top : bh;
       }
     }
-    const mesh = T(h, W, H, c), names = { plate: t2("명판", "Name plate"), stamp: t2("도장", "Stamp"), cutter: t2("쿠키 틀", "Cookie cutter"), logo: t2("로고", "Logo") };
-    P.put([P.mk(`${names[shape]} (${logoName})`, mesh.pos, mesh.idx)], `${logoName}_${shape}`, t2(`${names[shape]} 모델을 만들었습니다. 돌려 보고 내려받거나 바로 출력 견적을 받으세요.`, `${names[shape]} model created. Rotate it to check, then download it or get a print quote.`));
+    logoShow(shape, [{ id: "one", ...T(h, W, H, c) }], { base, raise, cutH, wall });
+  }
+  const tone = (id) => ({ c: id === "art" ? [.13, .14, .16] : [.93, .93, .9], a: 1 }); // 2색으로 나눈 부품: 밝은 판 + 어두운 무늬
+  function logoShow(shape, list, { base, raise, cutH, wall }) {
+    const names = { plate: t2("명판", "Name plate"), stamp: t2("도장", "Stamp"), cutter: t2("쿠키 틀", "Cookie cutter"), logo: t2("로고", "Logo") };
+    P.put(list.map((q) => { const m = P.mk(q.id === "one" ? `${names[shape]} (${logoName})` : q.id === "art" ? t2("로고", "Logo") : t2("판", "Plate"), q.pos, q.idx); if (q.id !== "one") m.fileCol = tone(q.id); return m; }), `${logoName}_${shape}`, t2(`${names[shape]} 모델을 만들었습니다. 돌려 보고 내려받거나 바로 출력 견적을 받으세요.`, `${names[shape]} model created. Rotate it to check, then download it or get a print quote.`));
     const i = P.info(), s = i ? i.size.map((x) => fmt(x, 0)).join(" × ") : "";
-    result(t2(`로고로 ${names[shape]}을(를) 만들었습니다`, `Your logo is now a 3D ${names[shape].toLowerCase()}`), [
+    result(t2(`로고로 ${names[shape]}${{ plate: "을", stamp: "을", cutter: "을", logo: "를" }[shape]} 만들었습니다`, `Your logo is now a 3D ${names[shape].toLowerCase()}`), [
       [t2("크기", "Size"), `${s} mm`],
       [t2("예상 무게", "Estimated weight"), i ? t2(`약 ${fmt(i.est, 1)} g (PLA, 일반 출력)`, `about ${fmt(i.est, 1)} g (PLA, standard print)`) : "-"],
       [t2("모양", "Shape"), shape === "cutter" ? t2(`벽 ${fmt(wall)} mm · 높이 ${fmt(cutH)} mm`, `wall ${fmt(wall)} mm · height ${fmt(cutH)} mm`) : shape === "stamp" ? t2("찍었을 때 바로 보이게 좌우를 뒤집음", "mirrored so the print reads correctly") : shape === "plate" ? t2(`판 ${fmt(base)} mm + 로고 ${fmt(raise)} mm`, `plate ${fmt(base)} mm + logo ${fmt(raise)} mm`) : t2(`로고 두께 ${fmt(raise)} mm`, `logo thickness ${fmt(raise)} mm`)],
@@ -363,7 +368,7 @@
       [t2("기준 핀", "Reference pin"), t2(`지름 ${fmt(D, 2)} mm · 높이 ${fmt(pinH, 1)} mm`, `${fmt(D, 2)} mm diameter · ${fmt(pinH, 1)} mm tall`)],
       [t2("방식", "Process"), `${pr.name} · ${FITN[kind2]}`],
     ], t2("핀을 구멍마다 끼워 보고, 원하는 느낌(꽉 · 부드럽게 · 헐겁게)이 나는 구멍 지름을 실제 모델에 쓰세요. 잘린 모서리 바로 옆이 가장 작은 구멍입니다.", "Try the pin in each hole and use the hole diameter that gives the feel you want (tight, smooth or loose) in your real model. The smallest hole is right next to the cut corner."));
-    track("p3_fit");
+    if (make !== "auto") track("p3_fit");
   }
 
   // ══ 5. QR코드 키링 (QR 만들기는 표준 그대로 직접 구현: 바이트 모드 · 오류 정정 M) ═════════════
@@ -421,12 +426,17 @@
     return M;
   }
   window.P3QR = qr; // 확인용
-  function qrKey() {
+  async function qrKey() {
     const T = window.P3Terraced; if (!T) return;
     const text = val("text").trim(); if (!text) return say(t2("QR에 담을 주소나 글자를 넣으세요.", "Enter the link or text for the QR code."));
     let M; try { M = qr(text); } catch (e) { return say(e.message, true); }
     const N = M.length, size = num("size", 20, 120), base = num("base", 1.2, 6), raise = num("raise", 0.4, 3), shape = val("shape"), label = val("label").trim().slice(0, 20);
-    const quiet = 2, mod = size / (N + quiet * 2), sub = Math.max(2, Math.ceil(mod / 0.2)), c = mod / sub;
+    const quiet = 2, mod = size / (N + quiet * 2), S0 = window.P3S; let K = null; try { K = S0 && (await S0.load()); } catch (e) {}
+    if (K) {
+      const me = (qrKey.n = (qrKey.n || 0) + 1), lb = label ? await S0.text(label, 8) : []; if (me !== qrKey.n) return;
+      return qrShow(S0.qr(K, { Q: M, size, base, raise, shape, label: lb, two: form.elements.two?.value === "2" }), text, N, mod);
+    }
+    const sub = Math.max(2, Math.ceil(mod / 0.2)), c = mod / sub;
     const S = (N + quiet * 2) * sub, ring = shape === "key" ? Math.round(7 / c) : 0, lab = label ? Math.round(Math.max(6, size * 0.16) / c) : 0;
     const W = S + 4, H = S + ring + lab + 4, h = new Float32Array(W * H), cv = d.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d", { willReadFrequently: true }), r = Math.round(3 / c);
@@ -441,8 +451,10 @@
       if (qx >= 0 && qy >= 0 && qx < N && qy < N && M[qy][qx]) h[i] = top;
       if (tx && tx[i * 4 + 3] > 127) h[i] = top;
     }
-    const mesh = T(h, W, H, c);
-    P.put([P.mk(t2("QR 키링", "QR keychain"), mesh.pos, mesh.idx)], "qr-keyring", t2("QR 키링을 만들었습니다. 휴대폰 카메라로 화면의 QR이 읽히는지 먼저 확인해 보세요.", "QR keychain created. Check first that your phone camera can read the QR code on screen."));
+    qrShow([{ id: "one", ...T(h, W, H, c) }], text, N, mod);
+  }
+  function qrShow(list, text, N, mod) {
+    P.put(list.map((q) => { const m = P.mk(q.id === "one" ? t2("QR 키링", "QR keychain") : q.id === "art" ? t2("QR 무늬", "QR code") : t2("판", "Plate"), q.pos, q.idx); if (q.id !== "one") m.fileCol = tone(q.id); return m; }), "qr-keyring", t2("QR 키링을 만들었습니다. 휴대폰 카메라로 화면의 QR이 읽히는지 먼저 확인해 보세요.", "QR keychain created. Check first that your phone camera can read the QR code on screen."));
     const i = P.info();
     result(t2("QR코드 키링을 만들었습니다", "QR code keychain created"), [
       [t2("담은 내용", "Content"), text.length > 40 ? text.slice(0, 40) + "…" : text],
@@ -482,14 +494,15 @@
   // ── 연결 ───────────────────────────────────────────────────
   const runs = { split, slim, logo: logo3d, fit: () => fitCalc(true), qr: qrKey, time: ptime };
   let t = 0;
-  const run = () => { clearTimeout(t); t = setTimeout(() => { try { runs[kind](); } catch (e) { say(t2("만들지 못했습니다: ", "Could not create the model: ") + window.p3Why(e), true); } }, 200); };
+  const run = () => { clearTimeout(t); t = setTimeout(() => { const no = (e) => say(t2("만들지 못했습니다: ", "Could not create the model: ") + window.p3Why(e), true); try { const r = runs[kind](); if (r && r.catch) r.catch(no); } catch (e) { no(e); } }, 200); };
   if (form) {
     form.addEventListener("submit", (e) => { e.preventDefault(); run(); });
     if (kind === "qr") form.addEventListener("input", (e) => { if (e.target.type !== "file") run(); });
     if (kind === "logo") form.addEventListener("input", (e) => { if (e.target.type !== "file" && logo) run(); });
-    if (kind === "fit") { form.addEventListener("input", () => fitCalc(false)); fitCalc(false); }
+    if (kind === "fit") { let ft = 0; form.addEventListener("input", () => { fitCalc(false); clearTimeout(ft); ft = setTimeout(() => { try { fitCalc("auto"); } catch (e) {} }, 500); }); fitCalc(false); setTimeout(() => { try { fitCalc("auto"); } catch (e) {} }, 0); } // 처음부터 시험 조각을 보여 준다
     if (kind === "time") form.addEventListener("input", () => { if (P.info()) ptime(); });
     if (kind === "split") { const bed = form.elements.bed, cus = form.querySelectorAll("[data-custom]"); const sync = () => cus.forEach((x) => { x.hidden = bed.value !== "custom"; }); bed.addEventListener("change", sync); sync(); }
+    if (kind === "logo") { const sync = () => form.querySelectorAll("[data-for]").forEach((x) => { x.hidden = !x.dataset.for.split(" ").includes(val("shape")); }); form.elements.shape.addEventListener("change", sync); sync(); } // 고른 것에 필요한 칸만
     if (kind === "logo") form.elements.img.addEventListener("change", () => {
       const f = form.elements.img.files[0]; if (!f) return; logoName = f.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|\s]+/g, "_") || "logo";
       const im = new Image(); im.onload = () => { logo = im; if (!im.naturalWidth) { im.width = 512; im.height = 512; } run(); }; im.onerror = () => say(t2("이 그림을 읽지 못했습니다. PNG · JPG · SVG 를 골라 주세요.", "Could not read this image. Please choose a PNG, JPG or SVG."), true); im.src = URL.createObjectURL(f);
