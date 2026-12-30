@@ -38,6 +38,7 @@
     ["tpu", "TPU", "고무처럼 말랑함", (o) => /^TPU/.test(o.name), 1, 1],
     ["metal", "금속", "무겁고 단단함", (o) => /금속/.test(o.process), 2, 1],
   ];
+  let FROM = true; // 시작 금액만 보이기 (2026-12-30 사장님): 레진 하나만 'OO원부터', 나머지는 견적 요청. 상태를 못 받으면 이쪽
   const model = new Map(), price = new Map(); let run = 0, started = false, sel = "", all = false, rows = [], timer = 0, touched = false, cur = null;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   async function call(u, body, ms = 25000) { // 끝없이 기다리지 않는다
@@ -77,12 +78,13 @@
   function draw() {
     const ok = rows.filter((r) => r.krw), low = ok.length > 1 && !rows.some((r) => r.busy) ? ok.reduce((a, b) => (b.krw < a.krw ? b : a)) : null, show = rows.filter((r) => r.busy || r.krw);
     if (!ok.some((r) => r.k === sel) && !rows.some((r) => r.busy)) sel = low ? low.k : ok[0] ? ok[0].k : "";
-    for (const r of show) { if (!els.has(r.k)) els.set(r.k, row(r)); const e = els.get(r.k); e.querySelector("b").textContent = r.name; e.querySelector("small").textContent = r.how + (r.days ? `, ${r.days}일` : ""); const p = e.querySelector(".pk__p"); p.textContent = r.krw ? won(r.krw) : "계산 중"; p.classList.toggle("is-wait", !r.krw); const i = e.querySelector("input"); i.disabled = !r.krw; i.checked = r.k === sel; e.classList.toggle("is-on", r.k === sel && !!r.krw); e.classList.toggle("is-low", r === low); }
+    for (const r of show) { if (!els.has(r.k)) els.set(r.k, row(r)); const e = els.get(r.k); e.querySelector("b").textContent = r.name; e.querySelector("small").textContent = r.how + (r.days ? `, ${r.days}일` : ""); const p = e.querySelector(".pk__p"); p.textContent = r.krw ? won(r.krw) + (FROM ? "부터" : "") : "계산 중"; p.classList.toggle("is-wait", !r.krw); const i = e.querySelector("input"); i.disabled = !r.krw; i.checked = r.k === sel; e.classList.toggle("is-on", r.k === sel && !!r.krw); e.classList.toggle("is-low", r === low); }
     show.forEach((r, i) => { const e = els.get(r.k); if (list.children[i] !== e) list.insertBefore(e, list.children[i] || null); }); [...list.children].forEach((e) => { if (!show.some((r) => els.get(r.k) === e)) e.remove(); });
     ask.hidden = !cur || (!ok.length && rows.some((r) => r.busy));
   }
   async function tiers() { // 10개로 늘리면 개당 얼마인지 한 줄
     const r = rows.find((x) => x.k === sel), v = cur, id = run; tier.hidden = true; if (!r || !r.krw || !v) return;
+    if (FROM) { tier.textContent = "ABS 같은 FDM 소재와 나일론, 금속, 풀컬러는 견적으로 알려 드려요."; tier.hidden = false; return; }
     if (v.q > 1) { tier.textContent = `개당 ${won(Math.round(r.krw / v.q / 10) * 10)}이에요.`; tier.hidden = false; return; }
     try { const j = await once(price, "t" + r.id + r.o.mat + r.o.color, () => call("price", { id: r.id, mat: r.o.mat, color: r.o.color, tiers: [10] })), t = (j.tiers || [])[0]; if (id !== run || sel !== r.k || !t || t.unit >= r.krw * .97) return; tier.textContent = `10개를 한 번에 만들면 개당 ${won(Math.round(t.unit / 10) * 10)}으로 내려가요.`; tier.hidden = false; } catch (e) {}
   }
@@ -101,12 +103,15 @@
   async function calc() {
     const v = near(); if (v.err) { touched = true; near(); v.el.focus(); return; }
     const id = ++run; started = true; cur = v; go.hidden = true; beacon("open"); beacon("quote"); try { history.replaceState(null, "", `?shape=${v.shape}&x=${v.s[0] / 10}&y=${v.s[1] / 10}&z=${v.s[2] / 10}&q=${v.q}`); } catch (e) {}
-    tier.hidden = true; rows = GR.filter((G) => all || !G[5]).map(([k, name, how]) => ({ k, name, how, busy: true, krw: 0 })); more.hidden = true; draw(); step(8, "이 크기로 모양을 만들어 계산하고 있어요. 10초쯤 걸려요");
+    await ready; if (id !== run) return;
+    tier.hidden = true; rows = GR.filter((G) => (FROM ? G[0] === "resin" : all || !G[5])).map(([k, name, how]) => ({ k, name, how, busy: true, krw: 0 })); more.hidden = true; draw(); step(8, "이 크기로 모양을 만들어 계산하고 있어요. 10초쯤 걸려요");
     const slow = setTimeout(() => { if (id === run) step(30, "조금만 더 기다려 주세요. 붐비면 1분쯤 걸리기도 해요"); }, 15000);
     try {
-      const m = await load(v); if (id !== run) return; if (!m.opts.length) throw new Error("none"); step(45); await fill(v, m, id, GR.filter((G) => all || !G[5])); if (id !== run) return;
+      const m = await load(v); if (id !== run) return; if (!m.opts.length) throw new Error("none"); step(45);
+      if (FROM) { const p = await once(price, "f" + m.id + v.q, () => call("from", { id: m.id, qty: v.q, name: `크기 계산기 (${NAME[v.shape]})`, size: v.s.map((n) => Math.round(n)).join(" × ") + " mm", page: location.pathname })); if (id !== run) return; if (!p.krw) price.delete("f" + m.id + v.q); Object.assign(rows[0], { busy: false, krw: p.krw || 0, days: p.days, id: m.id }); }
+      else await fill(v, m, id, GR.filter((G) => all || !G[5])); if (id !== run) return;
       if (!rows.some((r) => r.krw)) throw new Error("price");
-      draw(); step(100, line(v)); more.hidden = all; tiers();
+      draw(); step(100, line(v)); more.hidden = all || FROM; tiers();
     } catch (e) {
       if (id !== run) return; const big = e.message === "none"; rows = []; draw(); ask.hidden = false; go.hidden = big; if (!big) model.delete(v.key); go.textContent = "다시 계산하기";
       step(100, big ? `${v.text}는 한 번에 만들기 어려운 크기예요. 나눠 만들 수 있는지 보고 금액을 알려 드릴게요.` : "지금은 금액을 계산하지 못했어요. 아래로 물어보시면 바로 알려 드릴게요.");
@@ -123,10 +128,10 @@
   more.addEventListener("click", () => { all = true; calc(); });
   ask.addEventListener("click", () => { // 고른 조건을 문의 칸에 적어 준다 (손님이 이미 적은 글은 건드리지 않음)
     const t = d.querySelector("#inq [data-draft]"), r = rows.find((x) => x.k === sel); beacon("lead"); if (!t || !cur) return;
-    if (!t.value.trim() || t.value === t.dataset.auto) { t.value = t.dataset.auto = `${NAME[cur.shape]} 모양, ${cur.text}, ${cur.q}개${r && r.krw ? `, ${r.name} (계산기 예상 ${won(r.krw)})` : ""}. 만들 물건: `; t.dispatchEvent(new Event("input", { bubbles: true })); }
+    if (!t.value.trim() || t.value === t.dataset.auto) { t.value = t.dataset.auto = `${NAME[cur.shape]} 모양, ${cur.text}, ${cur.q}개${r && r.krw ? `, ${r.name} (계산기 ${FROM ? "시작 금액" : "예상"} ${won(r.krw)})` : ""}. 만들 물건: `; t.dispatchEvent(new Event("input", { bubbles: true })); }
   });
   const P = new URLSearchParams(location.search); // 주소에 크기가 있으면 그대로 채운다 (공유 · 다른 페이지에서 넘어올 때)
   if (NAME[P.get("shape")]) { const s = P.get("shape"); F.shape.value = s; ["x", "y", "z"].forEach((n, i) => { const v = parseFloat(P.get(n)); F[n].value = v > 0 && v <= 300 ? v : DEF[s][i]; if (v > 0) sized = true; }); const q = parseInt(P.get("q"), 10); if (q > 0 && q <= 1000) F.q.value = q; }
   setZ(); near();
-  fetch("/api/quote/status").then((r) => r.json()).then((j) => { if (j && j.on === false) { go.hidden = true; ask.hidden = false; cur = near().err ? null : near(); step(100, "지금은 금액 계산을 잠시 쉬고 있어요. 크기를 적어 물어보시면 알려 드릴게요."); } }).catch(() => {});
+  const ready = fetch("/api/quote/status").then((r) => r.json()).then((j) => { FROM = !j || j.from !== false; if (j && j.on === false) { go.hidden = true; ask.hidden = false; cur = near().err ? null : near(); step(100, "지금은 금액 계산을 잠시 쉬고 있어요. 크기를 적어 물어보시면 알려 드릴게요."); } }).catch(() => {});
 })();

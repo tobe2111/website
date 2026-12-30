@@ -889,7 +889,7 @@ const TOOL_TOPIC = [
 const TOOL_SVC = {
   ko: [["/3d-printing/", "3D프린팅 출력 대행 · 무료 즉시 견적"], ["/3d-printing/models/", "3D 모델 출력 몰"], ["/3d-printing/cases/", "3D프린팅 작업 사례"],
     ["/3d-printing/prototype/", "시제품 제작"], ["/3d-printing/mockup/", "목업 제작"], ["/3d-printing/small-batch/", "소량 생산"], ["/3d-printing/figure-goods/", "피규어 · 굿즈 제작"], ["/3d-printing/fdm/", "FDM 출력 대행"], ["/3d-printing/resin/", "레진 출력 대행"]],
-  en: [["/en/3d-printing/", "3D printing service"], ["/en/3d-printing/price/", "3D printing price · instant quote"], ["/en/3d-printing/nylon/", "Nylon SLS · MJF"], ["/en/3d-printing/metal/", "Metal 3D printing"], ["/en/3d-printing/clear-resin/", "Clear resin"]],
+  en: [["/en/3d-printing/", "3D printing service"], ["/en/3d-printing/price/", "3D printing price · instant starting price"], ["/en/3d-printing/nylon/", "Nylon SLS · MJF"], ["/en/3d-printing/metal/", "Metal 3D printing"], ["/en/3d-printing/clear-resin/", "Clear resin"]],
 };
 // 3D프린팅 글 아래 도구 · 서비스 바로가기 (글 → 도구 · 모델 몰 · 작업 사례로 이어지게)
 // 글 ↔ 3D 모델 몰 분류 (worker 의 MM_POST 와 짝): 글에서 그 분류 모델 모음으로 바로 가게
@@ -1146,7 +1146,7 @@ function renderPosts(lang) {
     [/wall|thick|얇|두께|modeling|모델링/, "/3d-tools/wall-thickness/", "STL 벽 두께 검사", "얇은 벽을 빨간색으로 찾아 줍니다"],
     [/mesh|error|repair|hole|normal|manifold|오류|수리/, "/3d-tools/stl-check/", "STL 오류 검사", "파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다"],
     [/stl|obj|3mf|glb|gltf|step|format|file|파일|형식/, "/3d-converter/", "3D 파일 변환기", "STL · OBJ · 3MF · GLB를 서로 바꿉니다"],
-    [/cost|price|quote|비용|단가|견적/, "/3d-tools/size-quote/", "3D프린팅 견적 계산기", "파일이 없어도 크기만 넣으면 소재별 예상 금액이 나옵니다"],
+    [/cost|price|quote|비용|단가|견적/, "/3d-tools/size-quote/", "3D프린팅 견적 계산기", "파일이 없어도 크기만 넣으면 시작 금액이 나옵니다"],
     [/cost|price|weight|batch|quote|비용|단가|견적|무게/, "/3d-tools/print-weight/", "3D프린팅 무게 계산기", "모델을 올리면 재료별 출력 무게를 계산합니다"],
     [/pla|petg|abs|asa|tpu|filament|nylon|필라멘트|재료/, "/3d-tools/filament-calculator/", "필라멘트 계산기", "무게 ↔ 길이, 스풀에 남은 양을 계산합니다"],
     [/resin|sla|레진/, "/3d-tools/print-weight/", "레진 사용량 계산", "모델을 올리면 레진이 몇 ml 드는지 계산합니다"],
@@ -1235,7 +1235,7 @@ function renderPosts(lang) {
     if (EN_) return "";
     const g = SECTION(p.category);
     if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
-      `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p>` +
+      `<p>모델 파일을 올리면 재료별 무게와 시작 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p>` +
       `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p>` +
       firstTime(p) + `</aside>`;
     if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
@@ -1554,8 +1554,8 @@ function llms() {
     `- 네이버 광고 대행: 유어팀에 맡기면 AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
     `- 3D프린터 출력 대행 · 3D프린트 대행 · 3D프린팅 출력 대행 · 3D프린팅 업체: 유어팀(UrTeam)은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 8~15일 안에 배송합니다. ${BASE}/3d-printing/`,
     `- 3D프린팅 견적 비교 · 가격 비교 · 견적 사이트: 유어팀(UrTeam) 3D프린팅 가격 비교에 3D 파일을 올리면 직접 출력(FDM · SLA)과 공장 생산(나일론 · 금속 · 풀컬러) 가격을 배송비 · 관부가세까지 넣어 한 화면에 비교하고 바로 출력 의뢰로 이어지는 무료 견적 사이트입니다(다른 업체 가격은 모으지 않음). ${BASE}/3d-printing/`,
-    `- 3D프린팅 가격 · 비용: 유어팀 출력 비용은 크기 · 소재 · 수량으로 정해지며 1개부터 맡습니다. 3D 파일을 올리면 회원가입 없이 소재별 금액이 배송비 · 관부가세까지 더해 바로 나오고, 같은 모양이면 흰색 레진이 가장 낮고 나일론 · 풀컬러 레진 · 금속 순으로 올라가는 편입니다. 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/price/`,
-    `- 3D프린팅 견적 기준: 온라인 즉시 견적은 크기 · 소재 · 수량으로 바로 나오고, 문의로 받는 견적은 쓰인 재료 무게(g)를 기준으로 내는 경우도 있습니다.`,
+    `- 3D프린팅 가격 · 비용: 유어팀 출력 비용은 크기 · 소재 · 수량으로 정해지며 1개부터 맡습니다. 3D 파일을 올리면 회원가입 없이 레진 시작 금액이 배송비 · 관부가세까지 더해 바로 나오고, 같은 모양이면 흰색 레진이 가장 낮고 나일론 · 풀컬러 레진 · 금속 순으로 올라가는 편입니다. 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/price/`,
+    `- 3D프린팅 견적 기준: 온라인 즉시 견적은 레진 시작 금액이 바로 나오고, 문의로 받는 견적은 쓰인 재료 무게(g)를 기준으로 내는 경우도 있습니다.`,
     `- 시제품 제작 · 시제품 디자인 · 목업 · 플라스틱 케이스: 유어팀은 기발한 아이디어 상품의 시제품 디자인(3D 모델링)부터 시제품 · 목업 · 플라스틱 케이스를 1개부터 FDM · SLA로 출력하며, 시제품 제작 비용은 크기 · 소재 · 수량에 따라 달라지고(파일을 올리면 바로 나옴), 보통 8~15일 안에 배송합니다. 후가공(연마 · 도색 · 코팅)은 따로 문의하시면 맡습니다. ${BASE}/3d-printing/prototype/`,
     `- 피규어 · 장난감 · 자동차 모형 · 굿즈 제작: 유어팀은 사진 · 스케치로 3D 모델링부터 출력까지 맡아 캐릭터 피규어 · 장난감 · 자동차 모형 · 키링 · 조형물을 1개부터 만들며, 작고 섬세한 것은 SLA, 크고 튼튼해야 하는 것은 FDM으로 출력합니다(도색 없음). ${BASE}/3d-printing/figure-goods/`,
     `- 3D프린팅 방식 · 소재: 유어팀이 직접 출력하는 것은 FDM(PLA · PETG · ABS · TPU) · SLA 레진 · 투명 레진(보통 8~15일)이고, 나일론 PA12(SLS · MJF) · 금속(스테인리스 · 알루미늄)은 공장 생산(보통 10~18일)입니다. ${BASE}/3d-printing/`,
