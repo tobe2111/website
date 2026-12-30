@@ -88,3 +88,15 @@ test("단추 모양 이름을 다른 줄과 같이 쓰지 않는다 (12-30: '결
   for (const c of btn) assert.ok(!new RegExp(`<div class="${c}["\\s]`).test(h), `.${c} 는 단추 모양인데 <div> 에도 쓰였다`);
   assert.equal((h.match(/window\.askUp = /g) || []).length, 1);
 });
+
+test("브라우저 기본 창(confirm · alert · prompt)을 쓰지 않는다: 화면 안 창 ask · tell · askIn 만, ask 앞에는 언제나 await", async () => {
+  const { readFileSync } = await import("node:fs"), h = readFileSync(new URL("../static/admin/index.html", import.meta.url), "utf8"), js = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
+  assert.deepEqual([...js.matchAll(/(?<![\w.$])(?:window\.)?(confirm|alert|prompt)\(/g)].map((m) => js.slice(m.index, m.index + 60)), []);
+  assert.deepEqual([...js.matchAll(/(?<![\w.$])(ask|askIn)\(/g)].filter((m) => !/await $/.test(js.slice(m.index - 6, m.index)) && !/^ask\([^;]*\)\.then\(/.test(js.slice(m.index, m.index + 200))).map((m) => js.slice(m.index - 30, m.index + 40)), []); // await 가 빠지면 묻기도 전에 지워진다
+});
+
+test("3D 업무 화면: 머리 칸 수와 줄 · 펼친 칸의 칸 수가 같다", async () => {
+  const { readFileSync } = await import("node:fs"), h = readFileSync(new URL("../static/admin/index.html", import.meta.url), "utf8"), t = h.slice(h.indexOf('<table class="b3t">'), h.indexOf('id="b3List"')), n = (t.match(/<th>/g) || []).length;
+  const js = h.slice(h.indexOf("function b3Row("), h.indexOf("function b3Msg("));
+  assert.equal(n, 4); for (const m of js.matchAll(/colspan="(\d)"/g)) assert.equal(+m[1], n);
+});
