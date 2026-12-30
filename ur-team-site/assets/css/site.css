@@ -5621,6 +5621,7 @@ body.is-tlnear .float { display: none; }
 .pk .tl__fold > div { padding-bottom: 14px; }
 .pk .tl__gate-cols { grid-template-columns: minmax(0, 1fr); } .pk .tl__gate-f { order: -1; }
 /* 시작 금액만 보이는 견적 요청 칸 (2026-12-30) */
+.pk .tl__from .tl__gate-f { order: 0; } /* 시작 금액이 먼저, 연락처 칸은 그 아래 */
 .tl__from { display: grid; gap: 18px; padding: 0; border: 0; border-radius: 0; background: none; }
 .tl__from [hidden] { display: none; }
 .tl__from .tl__gate-p { margin-top: 6px; line-height: 1.5; }
@@ -5635,7 +5636,7 @@ body.is-tlnear .float { display: none; }
 .tl__from .tl__gate-msg:empty { display: none; }
 .tl__from-k { margin: 0; font-size: 14.5px; }
 .tl__from-k a { color: var(--accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-@media (min-width: 720px) { .tl__pop--wide .tl__from { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .tl__pop--wide .tl__from :is(.tl__big, .tl__from-k) { grid-column: 1; } }
+@media (min-width: 720px) { .tl__pop--wide .tl__from .tl__gate-p span { display: block; } .tl__pop--wide .tl__from { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .tl__pop--wide .tl__from :is(.tl__big, .tl__from-k) { grid-column: 1; } }
 .tl--tidy .tl__vd.is-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px; }
 .tl--tidy .tl__vd.is-pick .tl__vd-t { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl--tidy .tl__vd.is-pick .tl__lk { grid-area: 1 / 2 / 3 / 3; }
