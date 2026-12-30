@@ -1033,7 +1033,8 @@ function postTools(lang, slug) {
   const EN = lang === "en", pm = !EN && POST_MODELS[slug], sv = postSvc(lang, slug), s2 = EN ? null : postSvc2(slug, sv);
   const tools = EN ? [["/en/3d-viewer/", "Free 3D viewer"], ["/en/3d-viewer/step/", "STEP viewer"], ["/en/3d-converter/step-to-stl/", "STEP to STL"], ["/en/3d-tools/print-weight/", "Print weight calculator"], ["/en/3d-tools/filament-calculator/", "Filament calculator"], ["/en/3d-converter/split-zip/", "STL compressor"]]
     : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/size-quote/", "크기로 보는 견적 계산기"], ["/3d-tools/print-weight/", "무게 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
-  return `<ul class="tl__links">${[...(sv ? [sv] : []), ...(s2 ? [s2] : []), ...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 3)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
+  const smp = /STL|STEP|STP|3MF|GLB|OBJ|IGES|glTF/.test(posts(lang).find((x) => x.slug === slug)?.title || "") ? [EN ? ["/en/3d-tools/sample-files/", "Sample STL and STEP files"] : ["/3d-tools/sample-files/", "STL · STEP 예제 파일"]] : [];
+  return `<ul class="tl__links">${[...smp, ...(sv ? [sv] : []), ...(s2 ? [s2] : []), ...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 3)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
 }
 function toolGuide(path, lang) {
   const p = path.replace(/^\/en/, "");
@@ -1054,10 +1055,16 @@ function toolGuide(path, lang) {
   const conv = EN ? `\n    <ul class="tl__links">` + ["step-to-stl", "step-to-3mf", "iges-to-stl", "3mf-to-stl", "obj-to-stl", "glb-to-stl", "gltf-to-stl", "stl-to-obj", "stl-to-3mf", "stl-to-glb", "obj-to-glb", "ply-to-stl", "step-to-obj", "3mf-to-obj", "3mf-to-glb", "glb-to-obj", "obj-to-3mf", "stl-to-ply", "amf-to-stl", "off-to-stl"]
     .filter((c) => `/3d-converter/${c}/` !== p).map((c) => `<li><a href="/en/3d-converter/${c}/">${c.toUpperCase().replace(/-TO-/, " to ").replace("GLTF", "glTF")}</a></li>`).join("") +
     ["stl", "step", "3mf", "obj", "glb", "ply"].filter((c) => `/3d-viewer/${c}/` !== p).map((c) => `<li><a href="/en/3d-viewer/${c}/">${c.toUpperCase()} viewer</a></li>`).join("") + `</ul>` : "";
+  // 영문 새 도구는 옛 도구 화면에서 이어지지 않아 따로 잇는다 (2026-12-31)
+  const nt = EN && /^\/3d-tools\//.test(p) ? [["scale-calculator", "Scale calculator"], ["photo-measure", "Add dimensions to a photo"], ["box-maker", "Custom box maker"], ["gear-maker", "Gear generator"], ["dxf-to-3d", "DXF to STL"], ["sample-files", "Sample 3D files"]]
+    .filter(([c]) => `/3d-tools/${c}/` !== p).map(([c, n]) => `<li><a href="/en/3d-tools/${c}/">${n}</a></li>`).join("") : "";
+  // 뷰어 · 변환기에서 그 형식의 예제 파일로 (2026-12-31)
+  const sf = (p.match(/^\/3d-(?:viewer|converter)\/(stl|step|iges|3mf|obj|glb|gltf|ply|amf|off)\b/) || [])[1], SF = sf && sf.toUpperCase().replace("GLTF", "glTF");
+  const smp = /^\/3d-(viewer|converter)\//.test(p) ? `<li><a href="${pre}/3d-tools/sample-files/">${EN ? (SF ? `Sample ${SF} file` : "Sample 3D files") : SF ? `${SF} 예제 파일 받기` : "3D 예제 파일 받기"}</a></li>` : "";
   return `<section class="sec sec--soft topicposts"><div class="wrap">
     <div class="topicposts__head"><div><p class="eyebrow">${EN ? "Guides" : "안내 글"}</p><h2 class="h3">${EN ? "Guides and next steps" : "이 도구와 함께 보면 좋은 글 · 서비스"}</h2></div></div>
     ${cards}
-    <ul class="tl__links">${TOOL_SVC[EN ? "en" : "ko"].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>${conv}
+    <ul class="tl__links">${smp}${nt}${TOOL_SVC[EN ? "en" : "ko"].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>${conv}
   </div></section>
 
 `;
