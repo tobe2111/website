@@ -867,3 +867,28 @@ test("계약 소식: 연락을 기다리는 신청 · 계약 없는 소재를 �
   assert.match(h, /이 달 신청 중 지금까지 계약/); assert.match(h, /200,000원/);
   assert.equal(await C.monthDeals(db, { lead_org: 0 }, ym), null); assert.equal(await C.monthDeals(db, a, "2026-01"), null);
 });
+
+test("광고 링크 점검: 없는 페이지 · 광고 번호 빠진 광고를 찾고, 막힌 사이트는 고장이라 하지 않음", async () => {
+  const L = await import("../src/metaLinks.js"), db = env.DB, ID = "8883333", keys = { ...env, META_ACCESS_TOKEN: "EAAB" + "x".repeat(60), PUBLIC_ORIGIN: "https://home.test" };
+  await D.createAssociation(db, { slug: "linkorg", name: "링크모집", kind: "franchise" }); await D.createAssociation(db, { slug: "linkshop", name: "링크상인회", kind: "merchant" });
+  await post("/super/meta/account", { account_id: ID, name: "링크계정", margin: "50", managed: "1" });
+  const a = await M.getAccount(db, ID), one = (link, url_tags) => ({ url_tags, object_story_spec: { link_data: { link } } });
+  const data = [["1", "정상", one("https://home.test/t/linkorg", L.URL_PARAMS)], ["2", "번호없음", one("https://home.test/t/linkorg", "utm_source=ig")],
+    ["3", "없는조직", one("https://home.test/t/nope", L.URL_PARAMS)], ["4", "없는사본", one("https://home.test/t/linkorg/l/zz", L.URL_PARAMS)], ["5", "상인회", one("https://home.test/t/linkshop")],
+    ["6", "품절<b>", { object_story_spec: { video_data: { call_to_action: { value: { link: "https://shop.example/gone?x=1" } } } } }], ["7", "막힘", one("https://shop.example/blocked")],
+    ["8", "내부", one("https://192.168.0.1/gone")], ["9", "메타안", one("https://fb.me/abc")], ["10", "주소에붙임", one("https://home.test/t/linkorg?ad_id={{ad.id}}")],
+    ["11", "여러장", { asset_feed_spec: { link_urls: [{ website_url: "https://shop.example/ok" }, { website_url: "https://shop.example/gone?x=1" }] } }]].map(([id, name, creative]) => ({ id, name, creative }));
+  const hit = [], graphCalls = [];
+  const opts = { fetchImpl: async (u, i) => { graphCalls.push([i.method, String(u)]); return Response.json(!/\/ads\?/.test(String(u)) ? { id: "1" } : /after=N2/.test(String(u)) ? { data: data.slice(6) } : { data: data.slice(0, 6), paging: { next: "x", cursors: { after: "N2" } } }); },
+    pageFetch: async (u) => { hit.push(u); return new Response("", { status: /gone/.test(u) ? 404 : /blocked/.test(u) ? 403 : 200 }); } };
+  const st = await L.checkLinks(keys, db, a, opts);
+  assert.deepEqual(st.bad.map((x) => [x.name, x.type]), [["없는조직", "dead"], ["없는사본", "dead"], ["품절<b>", "dead"], ["여러장", "dead"], ["번호없음", "tag"]]);
+  assert.deepEqual([st.ads, st.linked], [11, 10]); assert.equal(hit.filter((u) => /gone/.test(u)).length, 2, "같은 주소는 한 벌만, 두 번 확인");
+  assert.ok(!hit.some((u) => /192|home\.test/.test(u)), "내부 주소 · 우리 서버는 부르지 않음"); assert.ok(graphCalls.every(([m]) => m === "GET"), "읽기만");
+  await M.saveReport(db, ID, { ...REPORT(), diagnosis: null });
+  const t = (await M.watchNews(db, [a], Date.now())).todo;
+  assert.equal(t.length, 5); assert.match(t[0], /링크계정: 광고 '없는조직'/); assert.equal(L.linkTodos(st, Date.now() + 3 * 86400000).length, 0, "오래된 결과로 알리지 않음");
+  const { linksBlock } = await import("../src/metaPages.js"), h = linksBlock(a, st, "c");
+  assert.match(h, /확인할 광고 5개/); assert.match(h, /품절&lt;b&gt;/); assert.doesNotMatch(h, /undefined|—/); assert.match(linksBlock(a, null, "c"), /아직 안 함/);
+  await M.deleteAccount(db, ID); assert.equal(await L.linksState(db, ID), null);
+});
