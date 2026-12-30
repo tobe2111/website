@@ -372,3 +372,13 @@ html.in-frame .nx[data-console] .nx-logo,html.in-frame .nx[data-console] .nx-foo
   html.in-frame .nx[data-console] .dash-shell .console-side .side-label,html.in-frame .nx[data-console] .dash-shell .console-side .side-sep{display:none}
 }
 @media (prefers-reduced-motion:no-preference){.nx-btn,.nx-conn a,.nx-keylist a{transition:background .12s}}
+
+/* 개발자만 볼 자세한 값: 평소에는 한 줄로 접어 둔다 */
+.nx-tech{margin-top:12px;border-top:1px solid var(--a-line-2);padding-top:10px}
+.nx-tech>summary{display:inline-block;padding:4px 0;color:var(--a-sub);font-size:13.5px;font-weight:600;cursor:pointer}
+.nx-tech>summary::before{content:"\25B8";display:inline-block;width:16px;transition:transform .15s}
+.nx-tech[open]>summary::before{transform:rotate(90deg)}
+.nx-tech>summary::-webkit-details-marker{display:none}
+.nx-tech>summary:hover{color:var(--a-accent)}
+.nx[data-console] .panel form+.panel-hint{margin-top:10px}
+.nx[data-console] .form-divider small{margin-left:6px;font-weight:400}
