@@ -159,6 +159,7 @@ function viewsTag(p, lang, hit) {
 // 주소(slug)는 한 번 정하면 바꾸지 않는다 (검색엔진 · 외부 링크가 이 주소를 기억한다).
 // 같은 slug 가 두 언어에 다 있으면 서로를 언어 짝(hreflang)으로 잇는다.
 //   start: '먼저 읽을 글' — 넓고 기초적인 글의 slug (날짜 부분 빼고). 없는 글을 적으면 빌드가 멈춘다
+//   answer: (선택) 그 주제에서 가장 많이 찾는 질문의 답(글 · 표). '먼저 읽을 글' 아래에 보인다
 //   links: 이어지는 서비스 · 도구 페이지 [주소, 단추 글자]. 그 언어에 없는 페이지는 빠진다
 const HUB_MIN = 3; // 글이 이보다 적은 분류(공지 등)는 모음 페이지를 만들지 않는다
 const TOPIC_HUBS = {
@@ -203,6 +204,16 @@ const TOPIC_HUBS = {
       title: "마케팅 전략 · 광고 성과 측정 · 예산 글 모음",
       description: "사장님을 위한 마케팅 퍼널, 광고 예산 정하는 법, CTR · CVR · ROAS 읽기, 전환 추적, 랜딩페이지 점검, 대행사 고르는 질문까지 전략 · 성과 글을 모았습니다.",
       intro: "광고를 어디에 하든 먼저 정해야 하는 것들을 모았습니다. 마케팅 퍼널과 목표 지표, 광고 예산과 손익분기 ROAS 계산, 문의 · 전화 · 구매를 숫자로 남기는 전환 추적, 광고비가 새는 랜딩페이지 점검, 그리고 대행사 보고서를 읽고 대행사를 고르는 기준을 다룹니다.",
+      answer: `<h2 class="h3">마케팅 성과 측정은 무엇부터 하나요?</h2>
+<p>숫자를 많이 모으는 일이 아니라, 돈과 가장 가까운 행동 하나를 정해 매주 같은 방법으로 세는 일부터 시작합니다. 문의 · 예약 · 주문 가운데 하나를 고르고, 그 한 건에 광고비가 얼마 들었는지를 봅니다. 클릭률이나 노출은 그 숫자가 나빠졌을 때 원인을 찾는 데 씁니다.</p>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>무엇을 볼까</th><th>계산하는 법</th><th>이럴 때 봅니다</th><th>자세한 글</th></tr></thead><tbody>
+<tr><th>문의 한 건의 비용</th><td>광고비 ÷ 문의 수</td><td>매주. 상담으로 파는 가게와 병원</td><td><a href="/blog/2021-12-02-marketing-kpi-for-small-business/">지표 세 개로 좁히는 법</a></td></tr>
+<tr><th>광고 수익률(ROAS)</th><td>광고로 난 매출 ÷ 광고비</td><td>매주. 온라인에서 바로 파는 상품</td><td><a href="/blog/2026-01-05-reading-ctr-cvr-roas/">CTR · CVR · ROAS 읽기</a></td></tr>
+<tr><th>본전 기준</th><td>팔고 남는 돈으로 거꾸로 계산</td><td>광고를 켜기 전에 한 번</td><td><a href="/blog/2024-12-02-break-even-roas-calculation/">손익분기 ROAS 계산</a></td></tr>
+<tr><th>전화 · 방문 손님</th><td>접수 때 한 줄 묻고 표에 적기</td><td>온라인 숫자에 안 잡히는 가게</td><td><a href="/blog/2023-04-24-measure-offline-marketing-results/">오프라인 효과 가늠하기</a></td></tr>
+<tr><th>어느 광고 덕분인지</th><td>마지막 클릭만이 아니라 앞선 접점까지</td><td>광고를 두 곳 넘게 쓸 때</td><td><a href="/blog/2024-04-01-attribution-last-click/">광고 기여 분석</a></td></tr>
+</tbody></table></div>
+<p>예를 들어 한 달 광고비가 60만 원이고 문의가 20건이면 한 건에 3만 원입니다(설명을 위한 숫자). 이 금액이 비싼지는 문의 가운데 몇 건이 계약되고 한 건에 얼마가 남는지로 판단합니다. 광고 화면의 숫자는 매체마다 세는 기준이 달라 더하면 실제보다 커지므로, 한 달에 한 번은 주문 장부와 나란히 놓고 봅니다.</p>`,
       start: ["marketing-funnel-for-owners", "ad-budget-how-to-set", "reading-ctr-cvr-roas", "conversion-tracking-basics", "choosing-marketing-agency-questions"],
       links: [["/marketing/", "유어팀 마케팅 상품 보기"]] },
     "병원 마케팅": { slug: "hospital-marketing", name: "병원 마케팅",
@@ -210,6 +221,16 @@ const TOPIC_HUBS = {
       title: "병원 마케팅 가이드 · 의료광고 · 해외 환자 유치 글 모음",
       description: "병원 광고 전에 확인할 의료법과 사전심의, 진료과 · 지역 키워드, 문의를 예약으로 잇는 응대, 플레이스 · 리뷰 관리, 해외 환자 유치까지 병원 마케팅 글을 모았습니다.",
       intro: "병원 광고는 의료법 안에서 해야 하므로, 광고 전에 확인할 주의사항과 의료광고 사전심의 대상부터 읽어 보세요. 진료과 · 지역 · 증상 키워드, 병원 블로그와 플레이스 관리, 문의가 예약으로 이어지게 하는 응대와 예약 안내, 개원 마케팅을 다루고, 외국인 환자 유치와 샤오홍슈 홍보 글도 함께 있습니다.",
+      answer: `<h2 class="h3">병원 환자 유치는 무엇부터 하나요?</h2>
+<p>광고를 늘리기 전에, 이미 우리 병원을 찾는 환자가 새는 곳부터 막습니다. 검색했을 때 진료 시간과 위치가 맞게 나오는지, 전화를 받는지, 문의에 언제 답하는지가 먼저입니다. 그다음에 지금 찾는 환자를 만나는 검색광고, 두고두고 읽히는 진료 안내 글 순서로 넓힙니다.</p>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>순서</th><th>하는 일</th><th>확인할 것</th><th>자세한 글</th></tr></thead><tbody>
+<tr><th>1. 기준 확인</th><td>의료법에서 금지하는 표현과 사전심의 대상 매체를 봅니다</td><td>문안과 매체</td><td><a href="/blog/2026-02-12-hospital-ad-medical-law-checklist/">의료법 주의사항</a></td></tr>
+<tr><th>2. 플레이스</th><td>진료 시간, 위치, 진료 과목, 사진을 채웁니다</td><td>길 찾기와 전화 수</td><td><a href="/blog/2024-08-28-hospital-naver-place-management/">병원 플레이스 관리</a></td></tr>
+<tr><th>3. 응대</th><td>첫 답변 시간과 예약 안내를 맞춥니다</td><td>문의 가운데 예약된 비율</td><td><a href="/blog/2025-02-05-hospital-inquiry-to-booking/">문의를 예약으로</a></td></tr>
+<tr><th>4. 검색광고</th><td>지역 + 진료 과목 검색어부터 좁게 켭니다</td><td>예약 한 건의 비용</td><td><a href="/blog/2025-07-14-hospital-keyword-strategy/">병원 키워드 전략</a></td></tr>
+<tr><th>5. 콘텐츠</th><td>환자가 자주 묻는 것을 글로 답합니다</td><td>글을 읽고 온 문의</td><td><a href="/blog/2026-11-09-hospital-marketing-cost-structure/">항목별 비용</a></td></tr>
+</tbody></table></div>
+<p>환자를 소개해 주면 대가를 주는 방식이나, 할인을 걸고 후기를 받는 방식은 의료법에 걸릴 수 있어 피해야 합니다. 외국인 환자를 유치하려면 의료기관이 먼저 등록해야 합니다. 이 내용은 일반적인 안내이며, 실제 적용은 관계 기관이나 전문가에게 확인하세요.</p>`,
       start: ["hospital-ad-medical-law-checklist", "medical-ad-pre-review", "hospital-keyword-strategy", "hospital-inquiry-to-booking", "global-patient-attraction-checklist"],
       links: [["/marketing/hospital/", "병원 마케팅 알아보기"], ["/marketing/global-patients/", "해외 환자 유치 알아보기"]] },
     "국내 유통": { slug: "domestic-distribution", name: "국내 유통",
@@ -1330,7 +1351,7 @@ function renderHubs(lang) {
   <div class="wrap">
     <nav class="toc hub-start" aria-labelledby="hub-start"><h2 id="hub-start">${en ? "Start here" : "먼저 읽을 글"}</h2><ol>` +
       h.start.map((p) => `<li><a href="${P}/blog/${p.slug}/">${esc(p.title)}</a></li>`).join("") + `</ol></nav>
-    <h2 class="h3 hub-all">${en ? `All ${h.posts.length} articles, newest first` : `${esc(h.name)} 글 ${h.posts.length}편 · 최신순`}</h2>
+    ${h.answer ? `<div class="hub-answer">${h.answer}</div>` : ""}<h2 class="h3 hub-all">${en ? `All ${h.posts.length} articles, newest first` : `${esc(h.name)} 글 ${h.posts.length}편 · 최신순`}</h2>
     ${h.posts.length > 12 ? searchBox(en) : ""}<div class="posts" data-prods data-solo data-hide data-page="12" data-unit="${en ? "" : "편"}">` + h.posts.map(card).join("") + `
     </div>${h.posts.length > 12 ? moreBox(en) : ""}
     ${others.length ? `<nav class="ptopics hub-others" aria-label="${en ? "Other topics" : "다른 주제"}"><b>${en ? "Other topics" : "다른 주제 보기"}</b>` +

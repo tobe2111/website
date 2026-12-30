@@ -475,6 +475,9 @@ a.prod:hover b { color: var(--accent); }
 .spec dt { font-weight: 600; }
 .spec dd { color: var(--ink-2); }
 .tbl-wrap { overflow-x: auto; border-top: 1px solid var(--ink); }
+.hub-answer { margin: 48px 0 56px; }
+.hub-answer > p { max-width: 760px; margin: 14px 0 22px; }
+.hub-answer > .tbl-wrap + p { margin-top: 22px; }
 .tbl { width: 100%; border-collapse: collapse; min-width: 560px; font-size: 16px; }
 .tbl th, .tbl td { padding: 18px 18px 18px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 .tbl thead th { font-size: 14px; color: var(--muted); font-weight: 600; }
