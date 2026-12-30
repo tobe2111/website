@@ -5,6 +5,7 @@
 import { restMap, quietReport } from "./adsRest.js";
 import * as C from "./metaContracts.js";
 import * as L from "./metaLinks.js";
+import { pulseState } from "./metaPulse.js";
 import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList } from "./adsFound.js";
@@ -375,6 +376,10 @@ export async function superMeta(ctx) {
         <form method="post" action="${HERE}/account/${esc(a.account_id)}/delete" class="inline-form" data-confirm="이 메타 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">${hidden(csrf)}<button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
     </section>`);
   }
+  const have = new Set(accounts.filter((a) => a.managed).map((a) => String(a.account_id))), pulse = await pulseState(db);
+  const nowBad = pulse ? pulse.items.filter((x) => !x.id || have.has(String(x.id))) : [];
+  const pulseBox = nowBad.length ? `<section class="panel ads-alarm" role="alert"><h2 class="panel-title">지금 확인해 주세요 <span class="badge badge-muted">${esc(kstStamp(pulse.at, { year: false }))} 점검</span></h2>
+      ${nowBad.map((x) => `<p class="ads-small">${x.name ? `<b>${esc(x.name)}</b> ` : ""}${esc(x.text)}</p>`).join("")}</section>` : "";
   let watch = null;
   try { watch = JSON.parse((await D.getSetting(db, M.META_WATCH_KEY)) || "null"); } catch {}
   const alarm = watch && Array.isArray(watch.problems) && watch.problems.length && Date.now() - Date.parse(watch.at || "") < 2 * 86400000
@@ -393,7 +398,7 @@ export async function superMeta(ctx) {
     [accounts.length > 0, "광고 계정 추가", found.length ? "아래 '아직 추가하지 않은 광고 계정'에서 고릅니다. 마진율은 나중에 넣어도 됩니다." : missing.length ? "토큰을 넣으면 볼 수 있는 계정을 불러와 골라서 추가합니다." : `<a href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a>에서 골라서 추가합니다.`],
     [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동으로 돌고, 바로 보려면 아래 <b>지금 분석</b>을 누릅니다."],
   ];
-  const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">메타 연결 ${prepBadge(prep)}</h2>
+  const keyPanel = `${pulseBox}${alarm}<section class="panel"><h2 class="panel-title">메타 연결 ${prepBadge(prep)}</h2>
     ${prepList(prep) || `<p class="panel-hint">메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다.</p>`}
     ${missing.length ? "" : `<ul class="nx-acts">${[["check", "연결 확인", "토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다."],
       ["leads", "상담 신청자 보기 (Leads)", "페이지 상담 신청서에 들어온 최근 신청을 읽기만 합니다."], ["alerts", "신청 알림 (Lead alerts)", "새 상담 신청이 들어오면 알려 줍니다."],
