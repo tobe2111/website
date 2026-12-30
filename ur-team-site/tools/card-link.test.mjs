@@ -14,7 +14,8 @@ function box(toss = true, more = {}, conf = {}) {
   globalThis.fetch = async (u, i) => { asked.push([String(u), i && i.body, i && i.headers && i.headers.authorization]); return /payments\/confirm/.test(u) ? new Response(JSON.stringify({ method: "카드", approvedAt: "2026-12-30T12:00:00+09:00", receipt: { url: "https://r.example/x" }, ...conf })) : new Response("{}"); };
   const env = { ADMIN: kv, ASSETS: { fetch: async () => new Response("") }, TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "1", ...(toss ? { TOSS_CLIENT_KEY: "test_ck_x", TOSS_SECRET_KEY: "test_sk_x" } : {}), ...more };
   const go = (path, method = "GET", body, admin = true) => worker.fetch(new Request("https://ur-team.com" + path, { method, body: body && JSON.stringify(body), redirect: "manual", headers: admin ? { cookie } : { "cf-connecting-ip": "10.1.0.1" } }), env, { waitUntil() {}, passThroughOnException() {} });
-  return { m, asked, go, make: async (o) => (await go("/api/admin/qdocs", "POST", { items: [{ name: "로고 디자인", qty: 1, price: 100000 }], vatIncluded: false, validDays: 14, customer: "홍길동", pl: "mkt", ...o })).json() };
+  const post = (path, body) => worker.fetch(new Request("https://ur-team.com" + path, { method: "POST", body: JSON.stringify(body), headers: { origin: "https://ur-team.com", "content-type": "application/json" } }), env, { waitUntil() {}, passThroughOnException() {} });
+  return { m, asked, go, post, make: async (o) => (await go("/api/admin/qdocs", "POST", { items: [{ name: "로고 디자인", qty: 1, price: 100000 }], vatIncluded: false, validDays: 14, customer: "홍길동", pl: "mkt", ...o })).json() };
 }
 test("문의 없이 만들고, 손님 화면에는 카드 결제만 보인다", async () => {
   const b = box(), r = await b.make(); assert.ok(r.ok); assert.equal(r.sum.total, 110000); assert.equal([...b.m.keys()].filter((k) => k.startsWith("lead:")).length, 0);
@@ -49,3 +50,18 @@ test("위젯 열쇠가 있으면 간편결제가 함께 나오는 결제위젯�
 test("위젯 열쇠만 있어도 되고, 입금 전 가상계좌는 결제 완료로 적지 않는다", async () => {
   const b = box(false, WK, { status: "WAITING_FOR_DEPOSIT", virtualAccount: { accountNumber: "000111" } }), r = await b.make(); assert.ok(r.ok);
   const t = await (await b.go(`/q/${r.id}/paid?paymentKey=k&orderId=Q${r.id.slice(0, 20)}-Wa1&amount=110000`, "GET", null, false)).text(); assert.match(t, /아직 입금 전/); assert.ok(!JSON.parse(b.m.get("qdoc:" + r.id)).paidAt); assert.ok(!b.m.has("admin:ledger")); });
+const hook = (b, id, x, P) => { const f = globalThis.fetch; globalThis.fetch = async (u, i) => (/payments\/k$/.test(u) ? (b.asked.push([String(u), null, i.headers.authorization]), new Response(JSON.stringify(P))) : f(u, i)); return b.go("/api/shop/toss-hook", "POST", { eventType: "PAYMENT_STATUS_CHANGED", data: { paymentKey: "k", orderId: x, status: "DONE" } }, false); };
+test("손님이 결제 뒤 창을 닫아도 토스 웹훅으로 한 번만 확정하고, 금액이 다르면 받지 않는다", async () => {
+  const b = box(true, WK, { status: "DONE" }), r = await b.make(), x = `Q${r.id.slice(0, 20)}-Wa1`, st = () => JSON.parse(b.m.get("qdoc:" + r.id));
+  await hook(b, r.id, x, { orderId: x, totalAmount: 500, status: "DONE" }); assert.ok(!st().paidAt);
+  await hook(b, r.id, x, { orderId: x, totalAmount: 110000, status: "IN_PROGRESS" }); assert.ok(st().paidAt); assert.equal(atob(b.asked.find(([u]) => /confirm/.test(u))[2].slice(6)), "test_gsk_y:");
+  await hook(b, r.id, x, { orderId: x, totalAmount: 110000, status: "DONE" }); assert.equal(JSON.parse(b.m.get("admin:ledger")).rows.length, 1);
+  const o = st(); delete o.paidAt; delete o.payment; b.m.set("qdoc:" + r.id, JSON.stringify(o)); assert.match(await (await b.go("/q/" + r.id, "GET", null, false)).text(), /결제가 끝났어요/); assert.ok(st().paidAt); });
+test("작가 모델 파일도 위젯(-W)으로 사고, 위젯 열쇠로 승인한다. 예전 창 주문은 예전 열쇠로", async () => {
+  for (const [more, tail, key] of [[WK, "-W", "test_gsk_y:"], [{}, "", "test_sk_x:"]]) { const b = box(true, more); b.m.set("mkm:abcdef1", JSON.stringify({ id: "abcdef1", owner: "z", name: "고양이", by: "작가", status: "on", price: 3000, files: [], imgs: [], at: 1 }));
+    const j = await (await b.post("/api/mk/buy", { id: "abcdef1", name: "홍", phone: "01000000000", email: "a@b.co", agree: true })).json(); assert.ok(j.ok, JSON.stringify(j)); assert.equal(!!j.w, !!tail); assert.doesNotMatch(JSON.stringify(j), /gsk|_sk_/);
+    const r = await b.go(`/api/mk/paid?paymentKey=k&orderId=${j.orderId}${tail}&amount=3000`, "GET", null, false); assert.match(r.headers.get("location"), new RegExp("\\?o=" + j.orderId + "\\.")); const c = b.asked.find(([u]) => /confirm/.test(u));
+    assert.equal(atob(c[2].slice(6)), key); assert.equal(JSON.parse(c[1]).orderId, j.orderId + tail); assert.equal(!!JSON.parse(b.m.get("mko:" + j.orderId)).w, !!tail); } });
+test("쇼핑몰 주문이 아직 입금 전이면 결제 완료로 바꾸지 않는다", async () => {
+  const b = box(true, WK, { status: "WAITING_FOR_DEPOSIT" }); b.m.set("shop:o:261230-ABCD", JSON.stringify({ status: "pending", tok: "t", oid: "SHOP-261230-ABCD-x", total: 1000, w: 1, items: [], buyer: { name: "홍" }, at: 1 }));
+  const t = await (await b.go("/api/shop/paid?o=261230-ABCD&t=t&paymentKey=k&orderId=SHOP-261230-ABCD-x&amount=1000", "GET", null, false)).text(); assert.match(t, /입금을 기다리고/); assert.equal(JSON.parse(b.m.get("shop:o:261230-ABCD")).status, "pending"); });

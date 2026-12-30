@@ -2331,17 +2331,42 @@ async function qdocBizSave(env, kv, q, id, f) {
   if (first) await ownerAlert(env, `견적 ${q.no} ${line}${q.paidAt ? " (카드 결제 — 세금계산서 대신 카드 전표)" : ""}`, "inbox/" + (q.lead || "")).catch(() => {});
   return "";
 }
+const oidQW = (oid) => /-W[a-z0-9]+$/.test(oid); // 견적서 · 결제 링크를 위젯으로 낸 주문 번호
+const qdocPay = (dt, pk, oid) => ({ key: pk, orderId: oid, ...(oidQW(oid) ? { w: 1 } : {}), method: String((dt.easyPay && dt.easyPay.provider) || dt.method || "카드"), approvedAt: String(dt.approvedAt || ""), receipt: String((dt.receipt && dt.receipt.url) || ""), card: String((dt.card && dt.card.issuerCode) || "") });
+// 결제 승인 뒤 할 일 (결제 완료 표시, 장부, 알림, 문의 상태): 손님 창이 돌아올 때와 토스 웹훅 둘 다 부른다. 견적서마다 한 번만
+async function qdocFinalize(env, kv, id, dt, pk, oid) {
+  const lock = "qfin:" + id; if (await kv.get(lock)) return false; await kv.put(lock, "1", { expirationTtl: 600 });
+  const q = await kv.get("qdoc:" + id, "json"); if (!q || q.paidAt) return false;
+  const now = Date.now(), sm = qdocSum(q);
+  q.paidAt = now; q.acceptedAt = q.acceptedAt || now;
+  q.payment = qdocPay(dt, pk, oid);
+  await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
+  await kv.put("qpaid:" + id, JSON.stringify({ paidAt: q.paidAt, acceptedAt: q.acceptedAt, payment: q.payment }), { expirationTtl: LEAD_TTL }); // 늦게 읽힌 옛 사본이 조회 수를 적으며 결제 표시를 지우지 못하게 따로 둔다
+  // 장부에 카드 매출 기록 (관리자 장부와 같은 저장 공간)
+  let ledgerId = "";
+  // 장부의 '사업' 칸: 견적에 이어진 문의가 어느 분야인지로 정한다 (3D · 마케팅 · 유통 · 수출 · 그 밖은 공통)
+  const QL = q.lead ? await kv.get("lead:" + q.lead, "json").catch(() => null) : null;
+  const biz = q.pl ? PL_BIZ[q.pl] || "공통" : !QL || is3dLead(QL) ? "3D프린팅" : /\/marketing\/|마케팅/.test((QL.page || "") + (QL.message || "")) ? "마케팅" : /\/distribution\/|유통|수출/.test((QL.page || "") + (QL.message || "")) ? "유통 · 수출" : "공통";
+  try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
+    L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz, partner: String(q.customer || ""), item: q.pl ? `${((q.items || [])[0] || {}).name || "결제"} (카드 결제 링크 ${q.no})` : "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
+    await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
+  await ownerAlert(env, q.pl ? `카드 결제 완료 ${won0(sm.total)}원 · ${((q.items || [])[0] || {}).name || ""}${q.customer ? " · " + q.customer : ""}` : `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`, q.pl ? "list" : "inbox/" + (q.lead || "")).catch(() => {});
+  if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.paidAt = L.paidAt || now; L.acceptedAt = L.acceptedAt || now; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+    if (L.jlc && L.jlc.length) await p3JlcOrder(env, kv, q.lead, false).catch(() => {}); } } // 제휴 생산 줄: 설정이 켜져 있으면 JLC 에 주문(결제 대기)을 만든다
+  return true;
+}
 async function qdocPublic(req, env, url) {
   const kv = store(env), m = url.pathname.match(/^\/q\/([A-Za-z0-9]{12,40})(\/accept|\/paid|\/ask|\/biz|\/again)?\/?$/);
   if (!kv || !m) return new Response("견적서를 찾을 수 없습니다.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
   const id = m[1], q = await kv.get("qdoc:" + id, "json"), paid = url.pathname.endsWith("/paid");
   if (!q) return new Response("견적서를 찾을 수 없습니다. 주소를 다시 확인해 주세요.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  if (!q.paidAt) { const P = await kv.get("qpaid:" + id, "json"); if (P && P.paidAt) Object.assign(q, P); }
   const bank = (await kv.get("admin:bank")) || "";
   if (paid) { // 토스 결제창에서 돌아옴: 금액 · 주문번호를 맞춰 본 뒤 승인
     const pk = url.searchParams.get("paymentKey") || "", oid = url.searchParams.get("orderId") || "", amt = Math.round(+url.searchParams.get("amount") || 0), sm = qdocSum(q);
     if (q.paidAt) return new Response(null, { status: 303, headers: { location: "/q/" + id } });
     if (!pk || !oid.startsWith("Q" + id.slice(0, 20) + "-") || amt !== sm.total) return qdocPage(q, id, bank, "결제 정보가 견적 금액과 맞지 않아 승인하지 않았습니다. 다시 시도하거나 연락 주세요.", env);
-    const w = /-W[a-z0-9]+$/.test(oid), penv = shopTossEnv(env, { w });
+    const penv = shopTossEnv(env, { w: oidQW(oid) });
     const r = await tgToss(penv, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "qpay-" + oid);
     if (!r.ok) return qdocPage(q, id, bank, r.unknown ? "결제 결과를 확인하지 못했습니다. 잠시 뒤 이 페이지를 새로 고치거나 연락 주세요." : "결제가 승인되지 않았습니다: " + tgWhy(r), env);
     const now = Date.now(), dt = r.data || {};
@@ -2349,20 +2374,7 @@ async function qdocPublic(req, env, url) {
       const va = dt.virtualAccount || {}; await ownerAlert(env, `결제 링크 ${q.no} ${won0(sm.total)}원, 아직 입금 전(${String(dt.method || dt.status).slice(0, 20)}). 토스 상점관리자에서 입금을 확인해 주세요`, "list").catch(() => {});
       return qdocPage(q, id, bank, va.accountNumber ? `아직 입금 전이에요. 안내받은 계좌(${String(va.accountNumber).slice(0, 30)})로 입금해 주시면 확인한 뒤 연락드릴게요.` : "결제가 아직 끝나지 않았어요. 잠시 뒤 확인해서 연락드릴게요.", env);
     }
-    q.paidAt = now; q.acceptedAt = q.acceptedAt || now;
-    q.payment = { key: pk, orderId: oid, ...(w ? { w: 1 } : {}), method: String(dt.method || "카드"), approvedAt: String(dt.approvedAt || ""), receipt: String((dt.receipt && dt.receipt.url) || ""), card: String((dt.card && dt.card.issuerCode) || "") };
-    await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
-    // 장부에 카드 매출 기록 (관리자 장부와 같은 저장 공간)
-    let ledgerId = "";
-    // 장부의 '사업' 칸: 견적에 이어진 문의가 어느 분야인지로 정한다 (3D · 마케팅 · 유통 · 수출 · 그 밖은 공통)
-    const QL = q.lead ? await kv.get("lead:" + q.lead, "json").catch(() => null) : null;
-    const biz = q.pl ? PL_BIZ[q.pl] || "공통" : !QL || is3dLead(QL) ? "3D프린팅" : /\/marketing\/|마케팅/.test((QL.page || "") + (QL.message || "")) ? "마케팅" : /\/distribution\/|유통|수출/.test((QL.page || "") + (QL.message || "")) ? "유통 · 수출" : "공통";
-    try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
-      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz, partner: String(q.customer || ""), item: q.pl ? `${((q.items || [])[0] || {}).name || "결제"} (카드 결제 링크 ${q.no})` : "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
-      await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
-    await ownerAlert(env, q.pl ? `카드 결제 완료 ${won0(sm.total)}원 · ${((q.items || [])[0] || {}).name || ""}${q.customer ? " · " + q.customer : ""}` : `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`, q.pl ? "list" : "inbox/" + (q.lead || "")).catch(() => {});
-    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.paidAt = L.paidAt || now; L.acceptedAt = L.acceptedAt || now; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL });
-      if (L.jlc && L.jlc.length) await p3JlcOrder(env, kv, q.lead, false).catch(() => {}); } } // 제휴 생산 줄: 설정이 켜져 있으면 JLC 에 주문(결제 대기)을 만든다
+    if (!(await qdocFinalize(env, kv, id, dt, pk, oid))) return qdocPage({ ...q, paidAt: now, acceptedAt: q.acceptedAt || now, payment: qdocPay(dt, pk, oid) }, id, bank, "", env); // 웹훅이 먼저 적는 중: 결제 단추를 다시 보이지 않는다
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
   if (q.pl && m[2]) return new Response(null, { status: 303, headers: { location: "/q/" + id } });
@@ -4434,6 +4446,10 @@ async function shopPaid(req, env, url) {
   const r = await tgToss(shopTossEnv(env, o), "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "shop-" + oid);
   if (!r.ok && r.unknown) return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>결제 확인 중</title><body style="font:16px/1.7 system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>결제 결과를 아직 확인하지 못했어요</h1><p>두 번 결제되지 않으니 안심하세요. 아래 단추를 눌러 다시 확인해 주세요.</p><p><a href="${h(url.pathname + url.search)}">다시 확인하기</a></p><p>계속 이 화면이 나오면 ${ORG.phone} 으로 연락 주세요.</p></body>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   if (!r.ok) { await shopFailLog(env, r.code, r.message).catch(() => {}); return go("/cart/?fail=1"); }
+  if (r.data && r.data.status && r.data.status !== "DONE") { // 가상계좌처럼 아직 입금 전: 주문은 '결제 대기' 그대로 두고, 입금되면 토스 웹훅이 확정한다
+    const va = r.data.virtualAccount || {}; await kv.put("shop:o:" + id, JSON.stringify(o), { expirationTtl: 10 * 86400, metadata: { at: o.at } });
+    await ownerAlert(env, `쇼핑몰 주문 ${id} ${won0(o.total)}원, 아직 입금 전이에요. 입금되면 저절로 확정됩니다`, "shop/" + id).catch(() => {});
+    return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>입금을 기다리고 있어요</title><body style="font:16px/1.7 system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>입금을 기다리고 있어요</h1><p>${va.accountNumber ? `안내받은 계좌(${h(String(va.accountNumber).slice(0, 30))})로 ` : ""}입금하시면 주문이 확정돼요.</p><p>주문 번호 ${h(id)}</p><p><a href="${base}/order/?o=${h(id)}&t=${h(t)}">주문 조회</a></p>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); }
   await shopFinalize(env, kv, id, r.data || {}, pk, oid);
   return go(`/order/?o=${id}&t=${t}&paid=1`);
 }
@@ -4471,18 +4487,29 @@ async function shopFinalize(env, kv, id, dt, pk, oid) {
 // 토스 결제위젯 (12-21 사장님 요청: 한 화면에 카드 + 간편결제 목록). 열쇠 2개(SHOP_TOSS_WIDGET_CLIENT_KEY gck · SHOP_TOSS_WIDGET_SECRET_KEY gsk)가 다 있을 때만 켠다.
 // 위젯으로 결제한 주문(o.w)은 승인 · 조회 · 환불을 위젯 시크릿 키로 한다 (결제창 주문은 원래 열쇠 그대로).
 const shopWidget = (env) => { const ck = String(env.SHOP_TOSS_WIDGET_CLIENT_KEY || "").trim(), sk = String(env.SHOP_TOSS_WIDGET_SECRET_KEY || "").trim(); return ck && sk ? ck : ""; };
+const tossW = (env) => { const ck = shopWidget(env); return ck ? { w: { ck, v: String(env.SHOP_TOSS_WIDGET_VARIANT || "").trim().replace(/[^\w.-]/g, "").slice(0, 60) || "widget_Adeuk", a: String(env.SHOP_TOSS_WIDGET_AGREE || "").trim().replace(/[^\w.-]/g, "").slice(0, 60) || "AGREEMENT" } } : {}; }; // 화면(assets/js/toss-pay.js)에 주는 위젯 정보
+const oidW = (s) => { const w = /-W$/.test(s); return { w, oid: w ? s.slice(0, -2) : s }; }; // 위젯으로 낸 한 번짜리 결제는 주문 번호 끝이 -W (토스에는 -W 까지가 주문 번호)
 const shopTossEnv = (env, o) => (o && o.w && String(env.SHOP_TOSS_WIDGET_SECRET_KEY || "").trim() ? { ...env, TOSS_SECRET_KEY: String(env.SHOP_TOSS_WIDGET_SECRET_KEY).trim() } : env);
 async function tossGet(env, path) {
   const sk = String(env.TOSS_SECRET_KEY || "").trim(); if (!sk) return null;
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
   try { const r = await fetch(TG_TOSS + path, { signal: ac.signal, headers: { authorization: "Basic " + btoa(sk + ":") } }); if (r.status === 401) await tossKeyNow(env, sk).catch(() => {}); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); }
 }
+async function qdocHook(env, kv, pk, oid) { // 견적서 · 결제 링크: 손님이 결제 뒤 창을 닫았거나 나중에 입금한 것을 확정한다. 본문은 믿지 않고 토스에 다시 묻는다
+  const ks = (await kv.list({ prefix: "qdoc:" + oid.slice(1, 21), limit: 2 })).keys; if (ks.length !== 1) return;
+  const id = ks[0].name.slice(5), q = await kv.get("qdoc:" + id, "json"); if (!q || q.paidAt || (await kv.get("qpaid:" + id))) return;
+  const penv = shopTossEnv(env, { w: oidQW(oid) }), P = await tossGet(penv, "/v1/payments/" + encodeURIComponent(pk)); if (!P || P.orderId !== oid || Math.round(+P.totalAmount || 0) !== qdocSum(q).total) return;
+  let dt = P; if (P.status === "IN_PROGRESS") { const r = await tgToss(penv, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: +P.totalAmount }, "qpay-" + oid); if (!r.ok) return; dt = r.data || P; }
+  if (dt.status === "DONE") await qdocFinalize(env, kv, id, dt, pk, oid);
+}
 async function shopTossHook(req, env) {
   const ok = () => new Response("ok", { headers: { "content-type": "text/plain" } }), kv = store(env);
   let e; try { e = await req.json(); } catch { return ok(); }
   const d = (e && e.data) || {}, pk = String(d.paymentKey || "").slice(0, 200), oid = String(d.orderId || "");
   if (kv) { try { const L = (await kv.get("shop:hooklog", "json")) || []; L.unshift({ at: Date.now(), ev: String(e.eventType || "").slice(0, 40), st: String(d.status || "").slice(0, 30), oid: oid.slice(0, 40) }); await kv.put("shop:hooklog", JSON.stringify(L.slice(0, 30))); } catch {} } // 받은 기록 (관리자 쇼핑몰 탭, 최근 30건)
-  if (!kv || e.eventType !== "PAYMENT_STATUS_CHANGED" || !pk || !/^SHOP-/.test(oid)) return ok(); // 쇼핑몰 주문만 (견적서 · 구독은 원래대로)
+  if (!kv || e.eventType !== "PAYMENT_STATUS_CHANGED" || !pk) return ok();
+  if (/^Q[\w-]{20}-/.test(oid)) { await qdocHook(env, kv, pk, oid); return ok(); } // 견적서 · 카드 결제 링크
+  if (!/^SHOP-/.test(oid)) return ok(); // 구독은 원래대로
   const id = oid.slice(5, oid.lastIndexOf("-")), o = SHOP_NO.test(id) ? await kv.get("shop:o:" + id, "json") : null;
   if (!o || o.status !== "pending" || o.oid !== oid) return ok();
   const P = await tossGet(shopTossEnv(env, o), "/v1/payments/" + encodeURIComponent(pk)); if (!P || P.orderId !== oid) return ok();
@@ -6633,7 +6660,7 @@ function mkSettle(s, cfg, biz) { const fee = Math.round(s.gross * cfg.fee / 100)
 const mkHas = (s) => s.n || s.ref || s.adj;
 // 환불: 토스 결제 취소 → 주문 막기 → 그 달 판매에서 빼기(이미 지급한 달이면 아직 지급 안 한 다음 정산에서 작가 몫을 뺀다)
 async function mkRefund(env, kv, cfg, o, why) {
-  const r = await tgToss(env, `/v1/payments/${encodeURIComponent(o.pk)}/cancel`, { cancelReason: String(why || "작가 모델 파일 환불").slice(0, 200) }, "mkref-" + o.oid);
+  const r = await tgToss(shopTossEnv(env, o), `/v1/payments/${encodeURIComponent(o.pk)}/cancel`, { cancelReason: String(why || "작가 모델 파일 환불").slice(0, 200) }, "mkref-" + o.oid);
   if (!r.ok && r.code !== "ALREADY_CANCELED_PAYMENT") return { ok: false, message: tgWhy(r) };
   const now = Date.now(); o.refunded = now; o.refWhy = String(why || "").slice(0, 200); await kv.put("mko:" + o.oid, JSON.stringify(o));
   const s = await mkSales(kv, o.month, o.owner), e = s.list.find((x) => x.o === o.oid); if (e) e.r = now;
@@ -6662,19 +6689,20 @@ async function mkGate(req, env, url) {
     if (b.agree !== true) return J({ ok: false, message: "디지털 파일 청약철회 안내에 동의해 주세요." });
     const oid = MK.PREFIX + m.id + "-" + Date.now().toString(36) + tgRand(3);
     await kv.put("mko:" + oid, JSON.stringify({ oid, mid: m.id, owner: m.owner, name, phone, email, amount: m.price, item: m.name, at: now, paid: 0 }), { expirationTtl: 2 * 86400 });
-    return J({ ok: true, clientKey: String(env.TOSS_CLIENT_KEY).trim(), orderId: oid, amount: m.price, orderName: ("3D 모델 파일 " + m.name).slice(0, 90), customerName: name, customerEmail: email,
+    return J({ ok: true, clientKey: String(env.TOSS_CLIENT_KEY).trim(), ...tossW(env), orderId: oid, amount: m.price, orderName: ("3D 모델 파일 " + m.name).slice(0, 90), customerName: name, customerEmail: email,
       successUrl: url.origin + "/api/mk/paid", failUrl: url.origin + "/3d-printing/model/mk-" + m.id + "/?msg=fail" });
   }
   if (p === "/api/mk/paid") {
-    const pk = url.searchParams.get("paymentKey") || "", oid = url.searchParams.get("orderId") || "", amt = Number(url.searchParams.get("amount"));
+    const pk = url.searchParams.get("paymentKey") || "", raw = url.searchParams.get("orderId") || "", { w, oid } = oidW(raw), amt = Number(url.searchParams.get("amount"));
     const o = oid.startsWith(MK.PREFIX) ? await kv.get("mko:" + oid, "json") : null;
     if (!o) return tgGo(MK.PAGE + "?msg=mismatch");
     const back = (q) => tgGo(`/3d-printing/model/mk-${o.mid}/?${q}`);
     if (o.paid) return back("o=" + oid + "." + o.tok);
     if (!pk || o.amount !== amt) return back("msg=mismatch");
-    const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, oid);
+    const r = await tgToss(shopTossEnv(env, { w }), "/v1/payments/confirm", { paymentKey: pk, orderId: raw, amount: amt }, raw);
     if (!r.ok) return back("msg=" + (r.unknown ? "unknown" : "payfail"));
-    o.paid = now; o.pk = pk; o.tok = tgRand(10); o.dl = 0; o.month = mkMonth(now); o.receipt = String((r.data.receipt && r.data.receipt.url) || "");
+    if (r.data.status && r.data.status !== "DONE") { await ownerAlert(env, `작가 모델 파일 ${won0(amt)}원, 아직 입금 전이에요 (${raw}). 토스 상점관리자에서 확인해 주세요`, "mk").catch(() => {}); return back("msg=unknown"); }
+    if (w) o.w = 1; o.paid = now; o.pk = pk; o.tok = tgRand(10); o.dl = 0; o.month = mkMonth(now); o.receipt = String((r.data.receipt && r.data.receipt.url) || "");
     await kv.put("mko:" + oid, JSON.stringify(o)); // 결제된 주문은 지우지 않는다(정산 · 환불 근거)
     const s = await mkSales(kv, o.month, o.owner); s.gross += amt; s.n++; s.list.push({ o: oid, m: o.mid, a: amt, t: now }); await kv.put(`mks:${o.month}:${o.owner}`, JSON.stringify(s));
     const m = await mkGet(kv, o.mid); if (m) { m.sold = (m.sold || 0) + 1; await mkPutModel(kv, m); }
@@ -6874,17 +6902,18 @@ async function ai3dGate(req, env, url) {
       if (!ai3dPaid(a, now)) return J({ error: "sub", message: "구독 중일 때 추가 횟수를 살 수 있습니다." });
       const orderId = `${AI3D_SUB.XPREFIX}${a.uid}-${Date.now().toString(36)}${tgRand(2)}`;
       await tgKV(env).put("aix:" + orderId, JSON.stringify({ id: a.id, amount: cfg.xprice, n: cfg.xn }), { expirationTtl: 86400 });
-      return J({ clientKey: String(env.TOSS_CLIENT_KEY).trim(), customerKey: a.ck, amount: cfg.xprice, orderId, orderName: `${AI3D_SUB.XITEM} ${cfg.xn}번`,
+      return J({ clientKey: String(env.TOSS_CLIENT_KEY).trim(), ...tossW(env), customerKey: a.ck, amount: cfg.xprice, orderId, orderName: `${AI3D_SUB.XITEM} ${cfg.xn}번`,
         successUrl: url.origin + "/api/ai3d/extra/success", failUrl: url.origin + "/api/ai3d/sub/fail", customerEmail: a.email || "", customerName: a.name || "" });
     }
     if (p === "/api/ai3d/extra/success") {
-      const pk = url.searchParams.get("paymentKey") || "", oid = url.searchParams.get("orderId") || "", amt = Number(url.searchParams.get("amount"));
+      const pk = url.searchParams.get("paymentKey") || "", raw = url.searchParams.get("orderId") || "", { w, oid } = oidW(raw), amt = Number(url.searchParams.get("amount"));
       if (!pk || !oid.startsWith(AI3D_SUB.XPREFIX)) return go("mismatch");
       if (((a.ai && a.ai.pays) || []).some((x) => x.o === oid && x.ok)) return go("xok"); // 새로고침
       const pend = await tgKV(env).get("aix:" + oid, "json");
       if (!pend || pend.id !== a.id || pend.amount !== amt) return go("mismatch");
-      const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, oid);
+      const r = await tgToss(shopTossEnv(env, { w }), "/v1/payments/confirm", { paymentKey: pk, orderId: raw, amount: amt }, raw);
       if (!r.ok) { if (r.unknown) return go("unknown"); a.aiError = tgWhy(r); await ai3dSave(env, a); return go("payfail"); }
+      if (r.data.status && r.data.status !== "DONE") { await ownerAlert(env, `AI 3D 추가 횟수 ${won0(amt)}원, 아직 입금 전이에요 (${raw}). 토스 상점관리자에서 확인해 주세요`, "inbox").catch(() => {}); return go("unknown"); }
       a.ai = a.ai || { status: "none", pays: [] };
       a.ai.extra = (a.ai.extra || 0) + pend.n;
       tgLog(a.ai, { o: oid, a: amt, d: tgToday(now), ok: true, r: String((r.data.receipt && r.data.receipt.url) || ""), e: "", x: 1 });
