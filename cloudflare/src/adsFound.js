@@ -1,0 +1,48 @@
+// 우리 열쇠로 보이는데 아직 분석하지 않는 구글 · 메타 광고 계정: '오늘 할 일'에 알리고, 분석할 필요가 없는 곳은 목록에서 뺀다
+// (빼는 길이 없으면 날마다 같은 할 일이 남는다). 뺀 것은 언제든 되돌린다. 광고나 매체 연결은 건드리지 않는다.
+import * as D from "./db.js";
+import * as G from "./googleAds.js";
+import * as M from "./metaAds.js";
+import { esc } from "./util.js";
+
+const SKIP_KEY = "ads_found_skip";
+export async function skipSet(db) {
+  try { const v = JSON.parse((await D.getSetting(db, SKIP_KEY)) || "[]"); return new Set(Array.isArray(v) ? v.map(String) : []); } catch { return new Set(); }
+}
+// kind: "g" | "m". 화면에 보여 줄 것과 뺀 것으로 나눈다
+export async function splitFound(db, kind, list) {
+  const s = await skipSet(db);
+  return { found: list.filter((a) => !s.has(kind + a.id)), skipped: list.filter((a) => s.has(kind + a.id)) };
+}
+// 목록 양식이 '빼기' · '다시 보기'로 온 것이면 처리하고 {msg, err}, 추가 요청이면 null. names 에 있는 번호만
+export async function skipFromForm(db, kind, form, names) {
+  const v = form.get("skip");
+  if (v !== "1" && v !== "0") return null;
+  const ids = [...new Set(form.getAll("id").map(String))].filter((id) => names.has(id)), s = await skipSet(db);
+  if (!ids.length) return { msg: "계정을 먼저 골라 주세요.", err: true };
+  for (const id of ids) if (v === "1") s.add(kind + id); else s.delete(kind + id);
+  await D.setSetting(db, SKIP_KEY, JSON.stringify([...s]));
+  return { msg: v === "1" ? `${ids.length}곳을 목록에서 뺐습니다. 분석하지 않고, 할 일에도 띄우지 않습니다.` : `${ids.length}곳을 목록에 다시 넣었습니다.`, err: false };
+}
+export const skipButton = `<button class="btn btn-ghost btn-sm" name="skip" value="1">고른 계정 목록에서 빼기</button>`;
+export function skippedList(skipped, action, csrf) {
+  if (!skipped.length) return "";
+  return `<details class="ads-help"><summary>목록에서 뺀 계정 ${skipped.length}곳</summary><ul class="ads-todo">${skipped.map((a) => `<li><div><b>${esc(a.name || "이름 없는 계정")}</b><span class="ads-sub2">${esc(a.id)}</span></div>
+      <form method="post" action="${esc(action)}" class="inline-form" style="margin-left:auto"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="skip" value="0" /><input type="hidden" name="id" value="${esc(a.id)}" /><button class="btn btn-ghost btn-xs" aria-label="${esc(`${a.name || a.id} 다시 보기`)}">다시 보기</button></form></li>`).join("")}</ul></details>`;
+}
+// 구글: 매일 아침 점검이 찾아 둔 목록에서 아직 등록하지 않은 것
+export async function googleFound(db, accounts) {
+  let w = null;
+  try { w = JSON.parse((await D.getSetting(db, G.GADS_WATCH_KEY)) || "null"); } catch {}
+  const have = new Set(accounts.map((a) => G.digits(a.customer_id)));
+  return ((w && Array.isArray(w.found) && w.found) || []).filter((c) => c && G.validCid(c.id) && !have.has(String(c.id)));
+}
+// '모든 매체 한눈에' 할 일 한 줄. 메타는 지금 광고 중인 것만 센다 (쉬는 계정까지 재촉하지 않게)
+export async function foundTodo(db) {
+  const [ga, ma] = await Promise.all([G.listAccounts(db), M.listAccounts(db)]);
+  const [g, m] = await Promise.all([googleFound(db, ga).then((l) => splitFound(db, "g", l)), M.foundAccounts(db, new Set(ma.map((a) => a.account_id))).then((l) => splitFound(db, "m", l))]);
+  const run = m.found.filter((a) => a.active === true), part = [];
+  if (g.found.length) part.push(`<a href="/super/gads#gads-found">구글 ${g.found.length}곳</a>`);
+  if (run.length) part.push(`<a href="/super/meta#meta-found">메타 ${run.length}곳 (광고 중)</a>`);
+  return part.length ? `<b>아직 분석하지 않는 광고 계정 ${g.found.length + run.length}곳</b>: 우리 고객이면 추가하고, 아니면 목록에서 빼 주세요. ${part.join(", ")}` : "";
+}
