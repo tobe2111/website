@@ -5,7 +5,7 @@ import { makeEnv } from "./shim.js";
 import * as D from "../src/db.js";
 import { ensureSchema } from "../src/schema.js";
 import { callName } from "../src/util.js";
-import { sentState, sameAsk, markSent, sentMap } from "../src/contactSent.js";
+import { sentState, sameAsk, markSent, sentMap, sentLine } from "../src/contactSent.js";
 import { asksOf, contactText, contactList, contactPanel, introAsk, superAsked } from "../src/contactPlan.js";
 import { superChannels } from "../src/channelsPage.js";
 import { startGuide, balanceAsk, reviewAsk, stoppedAsk } from "../src/adsPages.js";
@@ -226,7 +226,7 @@ test("조회수: 카톡 미리보기 · 로봇은 빼고, 카톡 안에서 사�
 });
 test("보낸 고객은 답을 기다리는 동안 접어 두고, 그대로면 다시 올린다", async () => {
   const D1 = 86400000, now = Date.now(), at = (d) => new Date(now - d * D1).toISOString();
-  const stop = { k: "광고 6일째 멈춤", hot: true, text: "t" }, soft = { k: "마진율", text: "t" }, rec = (d, ...k) => ({ at: at(d), k: k.map(sameAsk) });
+  const stop = { k: "광고 6일째 멈춤", hot: true, text: "t" }, soft = { k: "마진율", text: "t" }, rec = (d, ...k) => Object.fromEntries(k.map((x) => [sameAsk(x), at(d)]));
   assert.equal(sameAsk("구글 광고 5일째 멈춤"), "구글 광고 멈춤");
   assert.equal(sentState(rec(1, "광고 5일째 멈춤"), [stop], now).waiting, true);
   assert.equal(sentState(rec(2.1, "광고 5일째 멈춤"), [stop], now).again, true);
@@ -239,10 +239,25 @@ test("보낸 고객은 답을 기다리는 동안 접어 두고, 그대로면 �
   await markSent(e.DB, "m1", ["옛것"], now - 70 * D1);
   const call = (key, origin = "https://x.test") => superAsked({ db: e.DB, env: e, user: { id: "u" }, url: new URL("https://x.test/"), request: new Request("https://x.test/", { headers: { origin, host: "x.test" } }), form: new Map([["key", key], ["kinds", JSON.stringify(["구글 광고 5일째 멈춤"])]]) });
   assert.equal((await call("g999")).status, 404); assert.equal((await call("g1112223333")).status, 200);
-  const m = await sentMap(e.DB); assert.deepEqual(m.g1112223333.k, ["구글 광고 멈춤"]); assert.equal(m.m1, undefined, "두 달 지난 기록은 지움");
+  const m = await sentMap(e.DB); assert.deepEqual(Object.keys(m.g1112223333), ["구글 광고 멈춤"]); assert.equal(m.m1, undefined, "두 달 지난 기록은 지움");
   const row = (sent, name) => ({ c: { kind: "google", id: "1112223333", name, link: "/super/gads#g-1" }, asks: [stop], cost: 1000, sent });
   const h = contactPanel([row({ days: 1, waiting: true }, "기다림"), row(null, "새 연락")], "", "c"), [a, b] = h.split('id="contact-wait"');
   assert.match(a, /연락할 고객 <span class="badge badge-muted">1곳/); assert.match(a, /새 연락/); assert.doesNotMatch(a, /기다림/);
   assert.match(b, /답을 기다리는 고객 1곳/); assert.match(b, /1일 전 문구 복사/); assert.match(b, /data-asked="g1112223333"/);
   assert.match(contactPanel([row({ days: 1, waiting: true }, "기다림")], "", "c"), /새로 연락할 고객은 없습니다/);
+});
+test("어느 화면에서 복사하든 같은 기록: 묶인 매체에도 적고, 할 말마다 따로 센다", async () => {
+  const e = makeEnv(), D1 = 86400000, now = Date.now(); await ensureSchema(e.DB);
+  await D.setSetting(e.DB, "ads_asked", JSON.stringify({ n7: { at: new Date(now - D1).toISOString(), k: ["마진율"] } }));
+  assert.equal(sentState((await sentMap(e.DB)).n7, [{ k: "마진율" }], now).waiting, true, "처음 모양의 기록도 읽음");
+  await markSent(e.DB, "n7", ["광고 3일째 멈춤"], now);
+  const r = (await sentMap(e.DB)).n7; assert.deepEqual(Object.keys(r).sort(), ["광고 멈춤", "마진율"]);
+  assert.equal(sentState(r, [{ k: "광고 4일째 멈춤", hot: true }, { k: "마진율" }], now + 2.5 * D1).waiting, false, "급한 말이 2일 지나면 다시");
+  assert.match(sentLine(r, "n7", "광고 멈춤"), /오늘 문구 복사/); assert.doesNotMatch(sentLine(null, "n7", "광고 멈춤"), /문구 복사/);
+  await D.run(e.DB, "INSERT INTO ads_clients (customer_id,name,added_at,token,google_customer_id) VALUES ('8','가상 꽃집','2026-12-01','t','111-222-3333')");
+  const res = await superAsked({ db: e.DB, env: e, user: { id: "u" }, url: new URL("https://x.test/"), request: new Request("https://x.test/", { headers: { origin: "https://x.test", host: "x.test" } }), form: new Map([["key", "n8"], ["kinds", '["구글 광고 5일째 멈춤"]']]) });
+  assert.equal(res.status, 200); const m = await sentMap(e.DB); assert.ok(m.n8["구글 광고 멈춤"] && m.g1112223333["구글 광고 멈춤"]);
+  const { alertsBlock } = await import("../src/gadsPages.js");
+  const h = alertsBlock({ generatedAt: new Date(now).toISOString(), alerts: [{ type: "stopped", level: "높음", days: 5, title: "멈춤", detail: "확인" }] }, "google", "가게", { key: "g1112223333", csrf: "tk", rec: m.g1112223333 });
+  assert.match(h, /data-asked="g1112223333"[^>]*data-csrf="tk"/); assert.match(h, /답을 기다리는 중/);
 });
