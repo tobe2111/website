@@ -1,6 +1,6 @@
 // 구글 · 메타만 하는 고객이 로그인 없이 여는 주소 (/ads/v/:token). 네이버 고객과 묶이지 않은 계정은 볼 주소가 없어 PDF 로만 보냈다.
 // 주소는 운영자가 '고객 주소 만들기'를 누를 때만 생기고, '주소 없애기'를 누르면 그 자리에서 열리지 않는다. 읽기 전용이다.
-import { esc, KAKAO_CHAT, callName, clientName, kstStamp } from "./util.js";
+import { esc, KAKAO_CHAT, callName, clientName, kstStamp, leadConv } from "./util.js";
 import { layout, assetUrl } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
@@ -11,7 +11,7 @@ import { restMap, quietReport } from "./adsRest.js";
 import { setPubName } from "./pubName.js";
 import { machineOpen } from "./traffic.js";
 import { sameOrigin } from "./gadsPages.js";
-import { PRODUCT, REPORT_CSS, PRIVATE_HEADERS, PRIVATE_HEAD, offSite, isOperator } from "./adsPages.js";
+import { PRODUCT, REPORT_CSS, PRIVATE_HEADERS, PRIVATE_HEAD, offSite, isOperator, svgDaily } from "./adsPages.js";
 
 const KEY = "ads_share";      // {비밀 주소: "g구글번호" | "m메타번호"}
 async function shareMap(db) {
@@ -56,7 +56,7 @@ export function shareLine(st, a, origin, csrf, to) {
 
 async function accountOf(db, key) {
   const id = String(key).slice(1), g = key[0] === "g", X = g ? G : M, a = await X.getAccount(db, id);
-  return a ? { a, id, X, label: g ? "구글" : "메타", body: async () => (await import(g ? "./gadsMonth.js" : "./metaPages.js")).monthBody } : null;
+  return a ? { a, id, X, label: g ? "구글" : "메타", words: () => import(g ? "./gadsMonth.js" : "./metaPages.js") } : null;
 }
 async function fromToken(ctx) {
   const t = String((ctx.params && ctx.params.token) || "");
@@ -76,7 +76,7 @@ const ko = (ym) => `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월`;
 export async function mediaHome(ctx) {
   const x = await fromToken(ctx);
   if (!x) return wrong();
-  const [raw, months, rest] = await Promise.all([x.X.getReport(ctx.db, x.id), x.X.listMonths(ctx.db, x.id), restMap(ctx.db), recordOpen(ctx, x.key).catch(() => {})]);
+  const [raw, months, rest, acts, words] = await Promise.all([x.X.getReport(ctx.db, x.id), x.X.listMonths(ctx.db, x.id), restMap(ctx.db), x.X.listActions(ctx.db, x.id), x.words(), recordOpen(ctx, x.key).catch(() => {})]);
   const r = quietReport(rest, x.key, raw), t = (r && r.totals) || {}, n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), won = (v) => `${Math.round(Number(v) || 0).toLocaleString("ko-KR")}원`;
   const kpi = (k, v, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${esc(s)}</span></div>`;
   const prof = r && r.mode === "profit", at = Date.parse((r && r.generatedAt) || ""), day = Number.isFinite(at) ? new Date(at + 9 * 3600e3) : null;
@@ -85,6 +85,13 @@ export async function mediaHome(ctx) {
     ...(Number(t.leads) ? [kpi("상담 신청", `${n(t.leads)}건`)] : []),
     // 마진율을 받지 않은 고객에게는 남은 돈을 말하지 않음 (결산 · 메일과 같게)
     ...(prof && Number(x.a.margin_confirmed) === 1 && Number.isFinite(t.profit) ? [kpi("원가 · 광고비 빼고 남은 돈", won(t.profit))] : [])] : [];
+  // 문의를 받는 구글 광고: 구글이 센 문의 (주간 메일과 같은 셈)
+  const lead = r && !prof && x.key[0] === "g" ? leadConv(r.conversionSetup) : null;
+  if (lead && lead.recent > 0) kpis.push(kpi("구글이 센 문의", `${n(lead.recent)}건`, "최근 30일"));
+  const daily = (Array.isArray(r && r.daily) ? r.daily : []).filter((d) => d && d.date).map((d) => ({ date: String(d.date), cost: Number(d.cost) || 0, profit: 0 }));
+  // 우리가 바꿔 드린 것: 최근 28일, 되돌린 것은 뺌
+  const from = Date.now() - 28 * 864e5, did = acts.filter((v) => (v.status == null || v.status === "applied") && !v.undone_at && Date.parse(v.done_at) > from);
+  const sm = (r && r.effectsSummary) || {}, seen = Number(sm.measured) || (Array.isArray(r && r.effects) ? r.effects.length : 0), better = Number(sm.better) || 0;
   const stop = r && (Array.isArray(r.alerts) ? r.alerts : []).some((v) => v && v.type === "stopped");
   const title = `${x.label} 광고 리포트`;
   return page(`${clientName(x.a, "광고")} ${title}`, `<div class="ads"><section class="section"><div class="container narrow">
@@ -92,6 +99,11 @@ export async function mediaHome(ctx) {
     ${stop ? `<p class="flash flash-error">지금 광고가 나가지 않고 있습니다. 담당자가 확인하고 있으며, 궁금하시면 아래 카카오톡으로 물어봐 주세요.</p>` : ""}
     ${r ? `<h2 class="ads-h3">최근 ${Number((r.period || {}).days) || 28}일 성과</h2><div class="ads-kpis">${kpis.join("")}</div>
       ${day ? `<p class="ads-muted ads-small" style="margin-top:10px">${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일에 정리한 숫자입니다. 매일 아침 새로 바뀝니다.</p>` : ""}` : `<p class="ads-muted">아직 정리된 성과가 없습니다. 분석이 끝나면 여기에 보입니다.</p>`}
+    ${daily.some((d) => d.cost > 0) ? `<h2 class="ads-h3" style="margin-top:28px">날짜별 광고비</h2>${svgDaily(daily, true)}` : ""}
+    ${r ? `<h2 class="ads-h3" style="margin-top:28px">최근 28일 동안 바꿔 드린 것${did.length ? ` ${did.length}건` : ""}</h2>
+      ${did.length ? `<div style="overflow-x:auto"><table class="ads-table ads-left" style="min-width:0;white-space:normal"><thead><tr><th>날짜</th><th>대상</th><th class="ads-l">바꾼 내용</th></tr></thead><tbody>${words.changeRows(did.slice(0, 10))}</tbody></table></div>${did.length > 10 ? `<p class="ads-muted ads-small">최근 10건만 보입니다. 나머지는 월간 결산에 있습니다.</p>` : ""}`
+        : `<p class="ads-muted">이 기간에는 바꾼 것이 없습니다. 매일 아침 살펴보고, 바꿀 까닭이 있을 때만 바꿉니다.</p>`}
+      ${seen && better ? `<p class="ads-small" style="margin-top:10px">그동안 바꾼 것 ${n(seen)}건을 앞뒤 같은 날수로 견줬더니 <b>${n(better)}건이 좋아졌습니다</b>. 계절 · 경쟁 영향도 섞여 있습니다.</p>` : ""}` : ""}
     <h2 class="ads-h3" style="margin-top:28px">월간 결산</h2>
     ${months.length ? `<p class="ads-months">${months.map((ym) => `<a class="btn btn-ghost btn-sm" href="/ads/v/${esc(x.token)}/m/${esc(ym)}">${ko(ym)}</a>`).join(" ")}</p>` : `<p class="ads-muted">한 달이 지나면 첫 결산이 여기에 생깁니다.</p>`}
     <p style="margin-top:28px"><a class="btn btn-primary btn-sm" href="${KAKAO_CHAT}" target="_blank" rel="noopener noreferrer">카카오톡으로 물어보기</a></p>
@@ -103,7 +115,7 @@ export async function mediaShareMonth(ctx) {
   if (!m) return wrong();
   await recordOpen(ctx, x.key).catch(() => {});
   const title = `${ko(ym)} ${x.label} 광고 결산`;
-  return page(`${clientName(x.a, "광고")} ${title}`, (await x.body())(x.a, m, await x.X.monthActions(ctx.db, x.id, ym), title, { back: `/ads/v/${x.token}`, others: [] }));
+  return page(`${clientName(x.a, "광고")} ${title}`, (await x.words()).monthBody(x.a, m, await x.X.monthActions(ctx.db, x.id, ym), title, { back: `/ads/v/${x.token}`, others: [] }));
 }
 const CARD = { gads: "/super/gads", meta: "/super/meta" };
 const audit = (ctx, action, detail) => D.logAudit(ctx.db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action, detail }).catch(() => {});

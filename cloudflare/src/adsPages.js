@@ -955,7 +955,7 @@ export function svgDaily(rows, eff) {
   rows.forEach((r, i) => {
     const y0 = y(0), y1 = y(r.cost), bw = Math.max(2, band * 0.6);
     out.push(`<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" fill="#9db8ea"/>`);
-    if ((i % every === 0 && rows.length - 1 - i >= every * 0.8) || i === rows.length - 1) out.push(`<text${i !== rows.length - 1 && (i / every) % 2 ? ' class="ads-svg-extra"' : ""} x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}">${esc(String(r.date).slice(5).split("-").map(Number).join("/"))}</text>`);
+    if ((i % every === 0 && rows.length - 1 - i >= every * 0.8) || i === rows.length - 1) out.push(`<text${i !== rows.length - 1 && ((i / every) % 2 || rows.length - 1 - i < every * 1.7) ? ' class="ads-svg-extra"' : ""} x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}">${esc(String(r.date).slice(5).split("-").map(Number).join("/"))}</text>`);
   });
   if (!eff) out.push(`<polyline fill="none" stroke="#059669" stroke-width="2" points="${rows.map((r, i) => `${x(i).toFixed(1)},${y(r.profit).toFixed(1)}`).join(" ")}"/>`);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="일별 광고비${eff ? "" : " · 실제 이익"}" class="ads-print-svg">${out.join("")}</svg>

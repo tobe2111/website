@@ -33,6 +33,8 @@ function changeText(x) {
   return `${G.OPS[x.op] || x.op}: ${G.show(u, x.before_v)} → ${G.show(u, x.after_v)}`;
 }
 
+// 바꾼 것 표의 줄 (월간 결산 · 고객 화면이 같은 말로)
+export const changeRows = (acts) => acts.map((x) => `<tr><td style="white-space:nowrap">${esc(kstStamp(x.done_at, { year: false }).split(" ")[0])}</td><td class="ads-name">${esc(x.name)}</td><td class="ads-l">${esc(changeText(x))}</td></tr>`).join("");
 // pub: 고객이 자기 링크로 여는 화면 {back, others: [[주소, 매체]]}. 운영사 콘솔로 가는 길과 운영사용 안내를 뺀다
 export function monthBody(a, m, acts, title, pub = null) {
   const t = m.totals || {}, p = m.prevMonth || null, buy = m.basis === "purchase", word = buy ? "구매" : "구매 · 문의";
@@ -53,7 +55,7 @@ export function monthBody(a, m, acts, title, pub = null) {
     `<tr><td class="ads-name">${esc(x.name)}<span class="ads-sub2">${esc(x.adgroup || "")}</span></td><td>${won(x.cost)}</td><td>${n(x.clk)}</td><td>${cnt(x.conv)}건</td><td>${num(x.sales) ? won(x.sales) : "-"}</td></tr>`).join("")}</tbody></table>` : "");
   const words = list(m.words).length ? `<table class="ads-table"><thead><tr><th>검색어</th><th>클릭</th><th>${word}</th></tr></thead><tbody>${list(m.words).map((x) =>
     `<tr><td class="ads-name">${esc(x.term)}</td><td>${n(x.clk)}</td><td>${cnt(x.conv)}건</td></tr>`).join("")}</tbody></table>` : "";
-  const actRows = acts.map((x) => `<tr><td>${esc(kstStamp(x.done_at, { year: false }).split(" ")[0])}</td><td class="ads-name">${esc(x.name)}</td><td class="ads-l">${esc(changeText(x))}</td></tr>`).join("");
+  const actRows = changeRows(acts);
   const next = list(m.next), daily = list(m.daily), text = m.aiComment || list(m.summary).join("\n");
   const cause = m.aiComment && m.cause && m.cause.title ? `<p><b>${esc(m.cause.title)}</b></p><p>${esc(m.cause.why)}</p>` : "";      // 요약이 규칙 문장이면 이미 들어 있음
   return `<div class="ads ads-print"><div class="container">
