@@ -9,7 +9,7 @@ import { esc, callName, KAKAO_CHAT } from "./util.js";
 import { kindById } from "./kinds.js";
 import { ssoTicket } from "./adsPages.js";
 
-const KEY = "admin_bridge_ads2", GROUP = "admin_bridge_group", FRESH = 10 * 60000, DAY = 86400000;
+const KEY = "admin_bridge_ads2", GROUP = "admin_bridge_group", RMAIL = "admin_bridge_month_mail", FRESH = 10 * 60000, DAY = 86400000;
 const MEDIA = [["naver", "네이버"], ["google", "구글"], ["meta", "메타"]];
 const mediaOf = (r) => MEDIA.filter(([k]) => r[k]).map((x) => x[1]);
 const STAGE = { new: "신규", contacted: "연락함", meeting: "미팅", proposal: "제안" };
@@ -126,17 +126,25 @@ async function addClient(ctx, b, origin) {
 async function monthPart(db, origin, now) {
   const [{ monthRows, monthText }, { shareState }] = await Promise.all([import("./monthBox.js"), import("./mediaShare.js")]);
   const clients = (await A.listClients(db)).slice(0, 300);
-  const [m, st] = await Promise.all([monthRows(db, clients, now), shareState(db)]);
+  const [m, st, to] = await Promise.all([monthRows(db, clients, now), shareState(db), monthMail(db)]);
   const rows = await Promise.all(m.rows.map(async (r) => {
     const kinds = MEDIA.filter(([k]) => r[k]).map((x) => x[0]), open = r.token || r.share;
     const urls = r.token ? kinds.map((k) => `${origin}/ads/r/${r.token}/m/${m.ym}${k === "naver" ? "" : `/${k}`}`) : r.share ? [`${origin}/ads/v/${r.share}/m/${m.ym}`] : [];
     const s = st.seen[r.key];
     return { key: r.key, name: r.name, media: mediaOf(r), sent: r.sent, urls, view: open ? "" : r.google ? `/super/gads/${r.google}/month/${m.ym}` : `/super/meta/${r.meta}/month/${m.ym}`,
-      canShare: !r.token && !r.share, text: monthText(r, m.ym, origin), to: await mailTo(db, r.key), ...(r.share ? { seen: s && s.n ? { n: Number(s.n) || 0, at: s.at } : null } : {}) };
+      canShare: !r.token && !r.share, text: monthText(r, m.ym, origin), to: to[r.key] ? A.mailList({ email: to[r.key] }) : await mailTo(db, r.key), ...(r.share ? { seen: s && s.n ? { n: Number(s.n) || 0, at: s.at } : null } : {}) };
   }));
   return { ym: m.ym, rows, rested: m.rested || [], missing: (m.missing || []).map((x) => ({ name: x.name, media: (MEDIA.find(([k]) => k === x.k) || [])[1] || "" })) };
 }
-// 이 고객이 메일을 받는 주소 (콘솔에 등록된 것만)
+// 관리자의 보고서 줄에서 넣은 '월 보고서 받는 메일'. 콘솔의 메일 칸(매주 · 매일 저절로 나가는 메일)과 따로 두어, 여기에 넣어도 다른 메일은 나가지 않는다
+const monthMail = async (db) => { try { const v = JSON.parse((await D.getSetting(db, RMAIL)) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
+async function saveMonthMail(ctx, key, raw) {
+  const L = [...new Set(String(raw || "").toLowerCase().split(/[;,\s]+/).filter(Boolean))];
+  if (L.length > 5 || L.some((x) => x.length > 120 || !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(x))) return { error: "메일 주소를 확인해 주세요." };
+  const v = await monthMail(ctx.db); if (L.length) v[key] = L.join(", "); else delete v[key];
+  await D.setSetting(ctx.db, RMAIL, JSON.stringify(v)); await audit(ctx, "ads.month_mail_to", `${key} ${L.length}곳`); return null;
+}
+// 이 고객이 메일을 받는 주소 (콘솔에 등록된 것)
 async function mailTo(db, key) {
   const id = key.slice(1), a = key[0] === "n" ? await A.getClient(db, id) : await (key[0] === "g" ? G : M).getAccount(db, id);
   return a ? A.mailList({ email: key[0] === "n" ? a.email : a.report_email }) : [];
@@ -158,7 +166,7 @@ async function mailMonth(ctx, key, origin) {
   const m = await monthPart(ctx.db, origin, Date.now()), r = m.rows.find((x) => x.key === key);
   if (!r) return { error: "보낼 보고서를 찾지 못했습니다." };
   if (!r.urls.length) return { error: "고객이 여는 주소가 아직 없습니다. '고객 주소 만들기'를 먼저 눌러 주세요." };
-  if (!r.to.length) return { error: "이 고객의 받는 메일이 콘솔에 등록되어 있지 않습니다." };
+  if (!r.to.length) return { error: "받는 메일을 먼저 넣어 주세요." };
   const { adsSender } = await import("./adsOutbox.js"), { mailShell } = await import("./email.js"), send = await adsSender(ctx.env, ctx.db, key.slice(1), "month");
   if (!send) return { error: "메일을 보낼 수 있는 설정이 없습니다. '문구 복사'로 카카오톡에 보내 주세요." };
   const mo = Number(m.ym.slice(5)), who = r.text.split("] ")[1].split(",")[0];
@@ -201,6 +209,7 @@ export async function handleBridge(ctx) {
     let e = null;
     if (b.op === "sent") e = await form(ctx, (await import("./monthBox.js")).superMonthSent, { ym, key, ...(b.undo ? { undo: "1" } : {}) });
     else if (b.op === "share") e = await form(ctx, (await import("./mediaShare.js")).superShare, { key });
+    else if (b.op === "to") e = await saveMonthMail(ctx, key, b.to);
     else if (b.op === "mail") e = await mailMonth(ctx, key, origin);
     else return J({ error: "op" }, 400);
     if (e && e.error) return J(e, 400);

@@ -71,6 +71,16 @@ test("요약: 보고서 주소 · 신청 · 고객사를 준다, 보냄 표시�
     const box = await D.all(db, "SELECT to_addr, subject, html FROM ads_outbox");
     assert.equal(box.length, 1); assert.equal(box[0].to_addr, "boss@happy.kr");
     assert.match(box[0].html, /\/ads\/r\/tok_a+\/m\//);
+    // 관리자에서 넣은 받는 메일: 월 보고서에만 쓰고, 콘솔의 메일 칸(저절로 나가는 메일)은 건드리지 않는다
+    assert.equal((await call(tok(), { op: "to", key: "m222", to: "not-mail" })).status, 400);
+    assert.equal((await call(tok(), { op: "to", key: "m222", to: 'x"<b>@a.kr' })).status, 400);
+    j = await (await call(tok(), { op: "to", key: "m222", to: "Cafe@daon.kr; two@daon.kr" })).json();
+    assert.deepEqual(j.months.rows.find((x) => x.key === "m222").to, ["cafe@daon.kr", "two@daon.kr"]);
+    assert.equal((await D.first(db, "SELECT report_email FROM meta_accounts WHERE account_id='222'")).report_email || "", "");
+    assert.equal((await (await call(tok(), { op: "mail", key: "m222" })).json()).ok, true);
+    assert.equal((await D.all(db, "SELECT to_addr FROM ads_outbox")).length, 3);
+    j = await (await call(tok(), { op: "to", key: "m222", to: "" })).json();
+    assert.deepEqual(j.months.rows.find((x) => x.key === "m222").to, [], "비우면 지워진다");
     assert.equal((await call(tok(), { op: "delete", key: "n111" })).status, 400, "모르는 일은 하지 않는다");
   } finally { done(); }
 });
