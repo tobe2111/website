@@ -746,3 +746,36 @@ test("자동 운영: 스스로 늘린 예산이 손해면 되돌리고, 줄인 �
   assert.match((await go([], [bud(12000)])).held[0].why, /다시 늘리지 않음/);
   assert.equal((await go([], [bud(8000)])).done.length, 1);
 });
+
+test("운영사 아침 메일: 자동 운영이 바꾼 것 · 거절된 광고를 알리고, 같은 일로 매일 보내지 않음", async () => {
+  const db = env.DB, ID = "8880999", env2 = { ...env, META_ACCESS_TOKEN: "EAAB" + "x".repeat(60) };
+  await D.run(db, "UPDATE meta_accounts SET managed=0");
+  await post("/super/meta/account", { account_id: ID, name: "소식가게 <b>", margin: "40", managed: "1", auto_level: "1" });
+  await D.setSetting(db, M.META_WATCH_KEY, "");
+  const mails = [], send = async (m) => { mails.push(m); return { sent: true }; };
+  const fetchImpl = async (u) => Response.json(String(u).includes("permissions") ? { data: [{ permission: "ads_management", status: "granted" }] } : { id: "1" });
+  const day = async (d, todo, state) => {
+    await M.saveReport(db, ID, { ...REPORT(), generatedAt: `${d}T00:00:00Z`, diagnosis: { todo } });
+    await D.setSetting(db, M.autoKey(ID), JSON.stringify({ at: `${d}T00:00:00Z`, done: [], held: [], stop: "", ...state }));
+    mails.length = 0; await M.watchMeta(env2, Date.parse(`${d}T01:00:00Z`), send, { fetchImpl }); return mails[0];
+  };
+  const act = (d, by, name) => D.run(db, "INSERT INTO meta_actions (account_id, obj_id, level, kind, name, before_v, after_v, by_name, done_at) VALUES (?,?,?,?,?,?,?,?,?)", ID, name, "campaign", "budget", name, "50000", "40000", by, `${d}T00:00:00.000Z`);
+  assert.equal(await day("2027-01-11", [{ type: "goal", title: "다른 할 일", how: "" }]), undefined, "알릴 것이 없으면 조용히");
+  const bad = [{ type: "health", title: "메타가 거절한 광고 1개", why: "", how: "고쳐서 다시 올리세요." }];
+  await act("2027-01-12", M.AUTO_BY, "자동캠페인"); await act("2027-01-12", "운영자", "사람캠페인");
+  const prev = await D.getSetting(db, M.META_WATCH_KEY);
+  await M.saveReport(db, ID, { ...REPORT(), generatedAt: "2027-01-12T00:00:00Z", diagnosis: { todo: bad } });
+  await M.watchMeta(env2, Date.parse("2027-01-12T01:00:00Z"), async () => ({ sent: false }), { fetchImpl });
+  const failed = JSON.parse(await D.getSetting(db, M.META_WATCH_KEY));
+  assert.deepEqual([failed.seen, failed.newsAt], [[], JSON.parse(prev).newsAt], "메일이 실패하면 다음 날 다시 알림");
+  await D.setSetting(db, M.META_WATCH_KEY, JSON.stringify({ ...failed, date: "" }));
+  let m = await day("2027-01-12", bad, { held: [{ name: "하나뿐", why: "이것까지 끄면 광고가 통째로 멈춤, 사람이 확인" }, { name: "보통", why: "바꾼 지 7일이 안 됨" }] });
+  assert.equal(m.subject, "[메타 광고] 자동 운영이 1건 바꿨습니다 · 확인할 일 2건");
+  assert.match(m.html, /캠페인 &#39;자동캠페인&#39; 하루 예산 50,000원 → 40,000원/);
+  assert.match(m.html, /거절한 광고 1개\. 고쳐서/); assert.match(m.html, /통째로 멈춤/); assert.match(m.html, /소식가게 &lt;b&gt;/);
+  assert.doesNotMatch(m.html, /사람캠페인|7일이 안 됨|undefined|—/);
+  assert.equal(await day("2027-01-13", bad), undefined, "이미 알린 일만 남았으면 다시 보내지 않음");
+  m = await day("2027-01-14", bad, { stop: "구매 추적 고장이 의심됨" });
+  assert.equal(m.subject, "[메타 광고] 확인할 일 2건"); assert.match(m.html, /자동 운영이 쉬었습니다/);
+  assert.equal(JSON.parse(await D.getSetting(db, M.META_WATCH_KEY)).problems.length, 0, "콘솔 맨 위 고장 표시와는 따로");
+});
