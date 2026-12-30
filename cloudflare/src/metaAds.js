@@ -6,6 +6,7 @@
 // 반영한 것은 기록에 남고, 그 사이 메타에서 값이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import * as D from "./db.js";
 import { stoppedNote } from "./util.js";
+import { restMap, quietReport } from "./adsRest.js";
 
 export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET", "META_SANDBOX_TOKEN"];
 const VERSION = "v26.0";
@@ -623,7 +624,7 @@ export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
   let sent = 0;
   for (const a of accounts.slice(0, 50)) {
     if ((await D.getSetting(db, weeklyKey(a.account_id))) === week) continue;
-    const report = await getReport(db, a.account_id);
+    const report = quietReport(await restMap(db), `m${digits(a.account_id)}`, await getReport(db, a.account_id));
     const gen = Date.parse((report && report.generatedAt) || "");
     if (!report || (report.account && report.account.demo) || !Number.isFinite(gen) || now - gen > 3 * DAY) continue;
     const m = await weeklyMail(db, a, report, now);

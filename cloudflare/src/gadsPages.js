@@ -3,6 +3,7 @@
 // 매일 아침 자동 실행(revate googleads/run.py sync)이 계정마다 분석한 리포트를 올리면, 여기서 '승인 대기' 제안을 본다.
 // 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
 // 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
+import { restMap, quietReport } from "./adsRest.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, KAKAO_CHAT, kstStamp, callName } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
@@ -233,9 +234,10 @@ export function stopAsk(kind, name, al) {
 export function alertsBlock(report, kind = "", name = "") {
   const fresh = Date.now() - Date.parse((report && report.generatedAt) || "") < 2 * 86400000 && !(report.account && report.account.demo);   // 오래된 리포트로 '지금 멈췄다'고 묻지 않게
   const al = Array.isArray(report && report.alerts) ? report.alerts : [];
-  if (!al.length) return "";
+  const rest = report && report.resting ? `<p class="honest-line"><b>쉬는 중</b>으로 표시해 둔 계정이라 멈춤 알림을 띄우지 않습니다. 광고가 다시 나가면 저절로 풀립니다. <a href="/super/channels#rest">표시 풀기</a></p>` : "";
+  if (!al.length) return rest;
   const held = Number(report.heldGrow) || 0;
-  return `<div class="ads-alerts" role="alert">${al.map((x) => `<div class="ads-alert${x.level === "주의" ? " is-warn" : ""}"><b>${esc(x.title)}</b><p>${esc(x.detail)}</p>${kind && fresh && x.type === "stopped" ? `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(stopAsk(kind, name, x))}">고객에게 물어볼 문구 복사</button>` : ""}</div>`).join("")}
+  return `${rest}<div class="ads-alerts" role="alert">${al.map((x) => `<div class="ads-alert${x.level === "주의" ? " is-warn" : ""}"><b>${esc(x.title)}</b><p>${esc(x.detail)}</p>${kind && fresh && x.type === "stopped" ? `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(stopAsk(kind, name, x))}">고객에게 물어볼 문구 복사</button> <a class="ads-small" href="/super/channels#contact">일부러 쉬는 곳이면 여기서 표시</a>` : ""}</div>`).join("")}
     ${held ? `<p class="ads-small ads-muted">그래서 늘리는 제안 ${held}건은 이번에 내지 않았습니다. 원인을 확인하면 다음 리포트에서 다시 판단합니다.</p>` : ""}</div>`;
 }
 
@@ -317,8 +319,9 @@ export async function superGads(ctx) {
   if (accounts.length && !missing.length) links = await G.clientLinks(env).catch(() => null);
   const blocks = [];
   let anyReport = false;
+  const rests = await restMap(db);
   for (const a of accounts) {
-    const [report, actions, months] = await Promise.all([G.getReport(db, a.customer_id), G.listActions(db, a.customer_id), G.listMonths(db, a.customer_id)]);
+    const [report, actions, months] = await Promise.all([G.getReport(db, a.customer_id).then((r) => quietReport(rests, `g${G.digits(a.customer_id)}`, r)), G.listActions(db, a.customer_id), G.listMonths(db, a.customer_id)]);
     if (report) anyReport = true;
     const applied = await G.appliedProposalIds(db, a.customer_id, report && report.generatedAt
       ? new Date(Date.parse(report.generatedAt) - 86400000).toISOString() : "");

@@ -2,6 +2,7 @@
 //
 // 매일 자동 실행(revate metaads/run.py sync)이 올린 리포트를 보고, '적용하면 바뀔 것'을 한 줄씩
 // [미리보기] → 메타의 지금 값과 바뀔 값 확인 → [적용]. 반영한 것은 기록에 남고 [되돌리기] 한 번으로 원래대로.
+import { restMap, quietReport } from "./adsRest.js";
 import { esc, kstStamp } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
@@ -283,8 +284,9 @@ export async function superMeta(ctx) {
   let anyReport = false;
   const { AUTOPILOT_PAUSE_KEY } = await import("./ads.js");
   const [write, paused] = await Promise.all([M.writeState(db), D.getSetting(db, AUTOPILOT_PAUSE_KEY).then((v) => v === "1")]);
+  const rests = await restMap(db);
   for (const a of accounts) {
-    const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
+    const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">

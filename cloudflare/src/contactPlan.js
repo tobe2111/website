@@ -9,6 +9,7 @@ import { back } from "./http.js";
 import { esc, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
 import { askedLine } from "./adsPages.js";
 import { callSpan, sameOrigin } from "./gadsPages.js";
+import { restMap, setRest, dropRest, restForm } from "./adsRest.js";
 
 const MARGIN_ASK = "1만 원어치 팔면 원가 · 배송비 · 수수료를 빼고 얼마쯤 남으시나요? 알려 주시면 매출이 아니라 '실제로 남는 돈' 기준으로 광고를 봐 드립니다.";
 const MEDIA = { google: "구글", meta: "메타(인스타그램 · 페이스북)" }, SHORT = { naver: "네이버", google: "구글", meta: "메타" };
@@ -24,7 +25,7 @@ export function asksOf(c, { win = null, urgent = null, months = null } = {}) {
       : cause === "charged" ? "충전하신 것은 확인했습니다. 그런데도 나가지 않으니, 꺼 둔 캠페인이 있는지 확인해 주세요."
       : cause === "off" ? "켜져 있는 광고가 하나도 없습니다." : "충전금(비즈머니)이 떨어졌거나 광고가 꺼진 것일 수 있습니다.";
     const lost = haltWords(stop ? A.haltFacts(win, u.stopped, u.cpc) : { dayCost: bal.avgCost, cpc: u.cpc, charge: true });
-    out.push({ k: `광고 ${stop || gone}일째 멈춤`, hot: true, text: `네이버 광고가 ${stop || gone}일째 나가지 않고 있습니다. ${why}${lost ? ` ${lost}` : ""} 일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
+    out.push({ k: `광고 ${stop || gone}일째 멈춤`, hot: true, rest: "naver", text: `네이버 광고가 ${stop || gone}일째 나가지 않고 있습니다. ${why}${lost ? ` ${lost}` : ""} 일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
   } else if (low) {
     const w = chargeWords(bal);
     out.push({ k: w.k, hot: true, text: `광고 충전금(비즈머니)이 ${w.empty ? "거의 남지 않아" : `${won(bal.bizmoney)} 남아`} ${w.when}. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전해 주세요.${w.much ? ` ${w.much}` : ""} 이미 충전하셨다면 넘기셔도 됩니다.` });
@@ -58,7 +59,7 @@ export function mediaAsks(kind, cell) {
   const m = MEDIA[kind], s = SHORT[kind], al = cell.alert, out = [];
   if (al && al.type === "stopped") {
     const n = al.days > 1 ? `${al.days}일째 나가지 않고 있습니다` : "어제 나가지 않았습니다";
-    out.push({ k: al.days > 1 ? `${s} 광고 ${al.days}일째 멈춤` : `${s} 광고 멈춤`, hot: true, text: `${m} 광고가 ${n}. ${al.why ? `${s}에서 확인되는 까닭은 '${al.why}'입니다. ` : "결제 수단에 문제가 있거나 광고가 꺼진 것일 수 있습니다. "}일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
+    out.push({ k: al.days > 1 ? `${s} 광고 ${al.days}일째 멈춤` : `${s} 광고 멈춤`, hot: true, rest: kind, text: `${m} 광고가 ${n}. ${al.why ? `${s}에서 확인되는 까닭은 '${al.why}'입니다. ` : "결제 수단에 문제가 있거나 광고가 꺼진 것일 수 있습니다. "}일부러 멈추신 거라면 그렇다고만 알려 주세요.` });
   }
   if (!(cell.cost > 0)) return out;
   if (cell.why === "마진 확인 전") out.push({ k: "마진율", margin: kind, text: MARGIN_ASK });
@@ -76,12 +77,13 @@ export async function contactList(db, clients, now = Date.now(), chan = []) {
   const [wins, urgent, clicks] = await Promise.all([A.costWindows(db).catch(() => new Map()), A.urgentOf(db, now).catch(() => new Map()),
     D.all(db, "SELECT customer_id AS id, CASE WHEN json_valid(json) THEN json_extract(json,'$.totals.clk') END AS n FROM ads_reports").then((l) => new Map(l.map((x) => [String(x.id), Number(x.n) || 0]))).catch(() => new Map())]);
   A.dropResumed(wins, urgent);
+  const resting = dropRest(await restMap(db), wins, urgent);
   const rows = await Promise.all(clients.map(async (c) => {
     const id = String(c.customer_id), plat = c.last_at && Number(c.last_cost) > 0 && A.trackState(c, now).key === "platform";
-    const asks = asksOf(c, { win: wins.get(c.customer_id), urgent: urgent.get(id), months: plat ? await A.callMonths(db, id, now).catch(() => null) : null });
+    const asks = resting.has(id) ? [] : asksOf(c, { win: wins.get(c.customer_id), urgent: urgent.get(id), months: plat ? await A.callMonths(db, id, now).catch(() => null) : null });
     const r = chan.find((x) => String(x.client || "") === id);
     if (r) for (const k of ["google", "meta"]) for (const a of mediaAsks(k, r[k])) if (!a.margin || !asks.some((x) => x.margin)) asks.push(a);
-    if (!asks.length) { const intro = introAsk(c, clicks.get(id), now); if (intro) asks.push(intro); }      // 다른 할 말이 있으면 그 문구의 링크 줄이 소개를 겸함
+    if (!asks.length && !resting.has(id)) { const intro = introAsk(c, clicks.get(id), now); if (intro) asks.push(intro); }      // 다른 할 말이 있으면 그 문구의 링크 줄이 소개를 겸함
     asks.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0));      // 급한 말이 앞에 (셋까지만 보내므로)
     return asks.length ? { c, asks, cost: r ? r.cost : Number(c.last_cost) || 0 } : null;
   }));
@@ -131,6 +133,25 @@ export async function superContactAnswer(ctx) {
   await log(`${did.join(" · ")} ${c ? c.customer_id : gid || mid} · 마진율 ${v}%`);
   return back(TO, `${name}: 마진율 ${v}%로 저장했습니다 (${did.join(" · ")}). 남은 돈은 다음 아침 분석부터 이 값으로 계산합니다.`);
 }
+const restKey = (c, kind) => (c.kind ? `${kind[0]}${c.id}` : kind === "naver" ? `n${c.customer_id}` : kind === "google" ? `g${G.digits(c.google_customer_id || "")}` : `m${M.digits(c.meta_account_id || "")}`);
+export async function superRest(ctx) {
+  const { db, form: f } = ctx, to = f.get("to") === "ads" ? "/super/ads" : "/super/channels", undo = f.get("undo") === "1";
+  if (!sameOrigin(ctx)) return back(to, "다른 사이트에서 보낸 요청은 받지 않습니다.", true);
+  const m = /^([ngm])(\d{1,20})$/.exec(String(f.get("key") || "")), id = m && m[2];
+  const own = !m ? null : m[1] === "n" ? await A.getClient(db, id) : m[1] === "g" ? (await G.listAccounts(db)).find((a) => G.digits(a.customer_id) === id) : await M.getAccount(db, id);
+  if (!own) return back(to, "고객을 찾지 못했습니다. 새로고침한 뒤 다시 해 주세요.", true);
+  await setRest(db, m[0], !undo);
+  await D.logAudit(db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.rest", detail: `${m[0]} ${undo ? "표시 풂" : "쉬는 중"}` }).catch(() => {});
+  const who = `${own.name || own.naver_name || id} (${SHORT[{ n: "naver", g: "google", m: "meta" }[m[1]]]})`;
+  return back(to, undo ? `${who}: 쉬는 중 표시를 풀었습니다. 광고가 멈춰 있으면 다시 알려 드립니다.` : `${who}: 쉬는 중으로 표시했습니다. 멈춤 알림을 띄우지 않고, 광고가 다시 나가면 저절로 풀립니다.`);
+}
+export function restPanel(rows, csrf) {
+  const list = rows.flatMap((r) => ["naver", "google", "meta"].filter((k) => r[k] && r[k].resting).map((k) => ({ name: r.name, k, key: r[k].resting })));
+  if (!list.length) return "";
+  return `<section class="panel" id="rest"><h2 class="panel-title">쉬는 중으로 표시한 광고 <span class="badge badge-muted">${list.length}곳</span></h2>
+    <p class="panel-hint">멈춤 · 충전 알림을 띄우지 않습니다. 광고가 다시 나가면 저절로 풀립니다.</p>
+    <ul class="ads-todo">${list.map((x) => `<li><div><b>${esc(x.name)}</b> <span class="badge badge-muted">${SHORT[x.k]}</span></div><span style="margin-left:auto">${restForm(x.key, x.name, "표시 풀기", csrf, { undo: true })}</span></li>`).join("")}</ul></section>`;
+}
 export function contactPanel(rows, origin, csrf) {
   if (!rows.length) return "";
   const unseen = rows.filter((x) => neverSeen(x.c)).length;
@@ -139,7 +160,8 @@ export function contactPanel(rows, origin, csrf) {
     return `<li><div><b><a href="${esc(c.kind ? c.link : `/super/ads#c-${id}`)}">${esc(name)}</a></b>
       <span class="ads-sub2">${asks.slice(0, MAX_ASKS).map((a) => (a.hot ? `<b class="ch-loss">${esc(a.k)}</b>` : esc(a.k))).join(" · ")}${rest > 0 ? ` · 외 ${rest}가지는 다음에` : ""} · ${c.kind ? `${SHORT[c.kind]} · ` : ""}최근 28일 광고비 ${won(cost)}</span>
       ${c.kind ? "" : `<span class="ads-sub2" data-asked-line="${esc(id)}">${esc(askedLine(c).text)}</span>${neverSeen(c) ? `<span class="ads-sub2">리포트 본 적 없음</span>` : ""}`}
-      ${asks.slice(0, MAX_ASKS).map((a) => answerForm(a, a.margin && a.margin !== "naver" ? a.margin : "naver", c, name, csrf)).join("")}</div>
+      ${asks.slice(0, MAX_ASKS).map((a) => answerForm(a, a.margin && a.margin !== "naver" ? a.margin : "naver", c, name, csrf)).join("")}
+      ${asks.filter((a) => a.rest).map((a) => restForm(restKey(c, a.rest), name, `${SHORT[a.rest]} 일부러 쉬는 중`, csrf)).join(" ")}</div>
       <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${c.kind ? "" : `data-asked="${esc(id)}" data-csrf="${esc(csrf)}" `}data-copy="${esc(contactText(c, asks, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">카톡 문구 복사</button></li>`;
   };
   return `<section class="panel" id="contact"><h2 class="panel-title">연락할 고객 <span class="badge badge-muted">${rows.length}곳</span></h2>
