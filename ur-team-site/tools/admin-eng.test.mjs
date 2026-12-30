@@ -21,7 +21,7 @@ test("사장님만 자료를 받고, 들고 간 입장권은 우리 확인 주�
   assert.equal((await call("/api/admin/eng", mech)).status, 403, "추가 관리자는 못 본다");
   assert.equal(asked.length, 0, "권한이 없으면 광고 서버에 묻지도 않는다");
   assert.equal((await call("/api/admin/eng?fresh=1", boss)).status, 200);
-  const [u, o] = asked[0]; assert.match(u, /\/super\/bridge\?fresh=1$/); assert.equal(o.headers["x-ur-origin"], "https://ads.ur-team.com"); assert.equal(o.headers.cookie, undefined, "관리자 로그인 쿠키는 넘기지 않는다");
+  const [u, o] = asked[0]; assert.equal(u, "https://app.ur-team.com/super/bridge?fresh=1"); assert.equal(o.headers["x-ur-origin"], "https://ads.ur-team.com"); assert.equal(o.headers.cookie, undefined, "관리자 로그인 쿠키는 넘기지 않는다");
   assert.equal((await (await call("/api/sso-check?t=" + encodeURIComponent(o.headers["x-ur-ticket"]))).json()).id, "tobe2111");
   await call("/api/admin/eng", boss, { op: "sent", key: "n1", ym: "2026-11" }); assert.equal(asked[1][1].method, "POST"); assert.match(asked[1][1].body, /"sent"/);
 });
@@ -34,4 +34,9 @@ test("바로 열기: 정해진 모양의 주소만 넘긴다", async () => {
   assert.equal(await go("", mech), 403);
   let u = await go("?to=" + encodeURIComponent("/super/gads#g-1")); assert.equal(u.host, "ads.ur-team.com"); assert.equal(u.searchParams.get("to"), "/super/gads#g-1");
   for (const x of ["https://evil.com", "//evil.com", "/account"]) assert.equal((await go("?to=" + encodeURIComponent(x))).searchParams.get("to"), null);
+});
+test("상담창과 광고 주소는 새 엔진으로 바로 간다 (옛 주소로 돌려보내지 않음)", async () => {
+  asked = []; answer = () => new Response("{}");
+  await call("/chat/config?site=urteam"); await call("/chat/ask", "", { q: "a" });
+  assert.deepEqual(asked.map((x) => x[0]), ["https://app.ur-team.com/chat/config?site=urteam", "https://app.ur-team.com/chat/ask"]); assert.equal(asked[1][1].method, "POST");
 });

@@ -15,7 +15,7 @@ const J = (o, cache) => new Response(JSON.stringify(o), { headers: { "content-ty
 // 이 Pages 프로젝트에 homepage.ur-team.com 을 연결하고 그 주소로 온 요청만 엔진으로 넘긴다.
 // ur-team.com 본 사이트는 이 분기를 타지 않는다(주소가 다르면 아래 원래 흐름 그대로).
 const BRIDGE_HOST = "homepage.ur-team.com";
-const UPSTREAM = "https://website.tobe211167.workers.dev";
+const UPSTREAM = "https://app.ur-team.com"; // 2026-12-14 계정 이전 뒤 엔진 주소. 옛 workers.dev 는 301 로 넘기기만 해서 상담창 · 저장 요청(POST)이 끊긴다
 const BRIDGE_MAP = { "/": "/service", "/terms": "/service/terms", "/refund": "/service/refund", "/privacy": "/service/privacy", "/order": "/service/order" };
 // ads.ur-team.com → 같은 엔진의 광고 실마진 리포트(/ads · /super/ads). 첫 화면(/)은 /ads 로 보낸다.
 // homepage.ur-team.com 은 토스 결제 심사에 등록한 주소라 광고 화면을 보이지 않는다 — /ads · /super/ads 는 ads 주소로 옮긴다.
@@ -1997,7 +1997,7 @@ async function leadIn(req, env) {
   }
   // 상담 챗봇 엔진에도 넘긴다 — 손님에게 '카톡으로 상담하기' 알림톡을 보내고(답은 카카오톡 채널에서 한다),
   // 엔진 상담함에서 '카톡 안내 다시 보내기' 를 누를 수 있게. 엔진이 멈춰 있어도 여기 문의함 저장은 이미 끝났다.
-  if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify") { // 출시 알림 신청자에게 '카톡 상담' 안내가 가지 않게
+  if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify" && !(lead.kakao && !lead.kakao.err)) { // 접수 알림톡이 이미 갔으면 또 보내지 않는다. 출시 알림 신청자에게 '카톡 상담' 안내가 가지 않게
     await fetch(UPSTREAM + "/chat/lead", { method: "POST", signal: AbortSignal.timeout(5000),
       headers: { "content-type": "application/json", origin: UPSTREAM, "x-chat-visitor": ip },
       body: JSON.stringify({ name: lead.name || "", phone: lead.phone, email: lead.email || "", message: lead.message || "", page: "https://ur-team.com" + (lead.page || "/contact/"), source: "contact" }) }).catch(() => {});
