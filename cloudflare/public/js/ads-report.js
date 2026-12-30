@@ -420,11 +420,13 @@
         W.forEach(function (w, i) { (wk[i] == null ? un : n(wk[i]) > 0 ? on : off).push(w); });
         var hs = hourKeys(r.hours, function (v) { return arr(v)[0]; }), tot = 0, late = 0, lateCost = 0;
         hs.forEach(function (h) { var v = arr(r.hours[h]); tot += n(v[0]); if (h >= 17) { late += n(v[0]); lateCost += n(v[2]); } });
+        var bg = R.budgetLog && r.id ? R.budgetLog[r.id] : null, offH = arr(r.off).map(Number);
         var last = r.last && r.last.hours ? hourKeys(r.last.hours, function (v) { return v; }) : [];
-        return '<tr><td class="ads-name">' + esc(r.name) + "</td><td>" + (n(r.budget) > 0 ? won(r.budget) : "한도 없음") + "</td><td>" + won(r.dayCost) + '</td><td class="ads-l">' + (on.join(" · ") || "없음") +
+        return '<tr><td class="ads-name">' + esc(r.name) + "</td><td>" + (n(r.budget) > 0 ? won(r.budget) : "한도 없음") + (bg && n(bg.from) > 0 && n(bg.to) === n(r.budget) ? '<span class="ads-sub2">' + esc(String(bg.at || "").slice(5)) + " 확인: " + won(bg.from) + "에서 바뀜</span>" : "") + "</td><td>" + won(r.dayCost) + '</td><td class="ads-l">' + (on.join(" · ") || "없음") +
           (off.length ? '<span class="ads-sub2">노출 0번: ' + off.join(" · ") + "</span>" : "") + (un.length ? '<span class="ads-sub2">자료 못 받음: ' + un.join(" · ") + "</span>" : "") +
           '</td><td class="ads-l">' + hourSpan(hs) + '<span class="ads-sub2">오후 5시 이후: ' + (late ? "노출 " + cnt(late) + "번 (전체의 " + Math.max(1, Math.round(late / tot * 100)) + "%) · " + won(lateCost) : "노출 0번") + "</span>" +
-          (last.length ? '<span class="ads-sub2">가장 최근 (' + esc(String(r.last.date || "").slice(5)) + "): " + hourSpan(last) + "</span>" : "") + "</td></tr>";
+          (last.length ? '<span class="ads-sub2">가장 최근 (' + esc(String(r.last.date || "").slice(5)) + "): " + hourSpan(last) + "</span>" : "") +
+          (offH.length ? '<span class="ads-sub2">최근 3일은 안 나감: ' + hourSpan(offH) + "</span>" : "") + "</td></tr>";
       }).join("") + "</tbody></table></div>") : "";
     var memo = R.weeklyMemo ? panel('<h2 class="ads-h3">📌 이번 주 우선순위 <span class="ads-tag">AI 마케터</span></h2><div class="ads-summary">' + esc(plain(R.weeklyMemo)) + "</div>") : "";
     var ei = arr(R.extensionIdeas).filter(function (x) { return x && x.adgroup; });

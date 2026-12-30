@@ -559,3 +559,16 @@ test("광고그룹 입찰가를 따르던 키워드: 응답이 끊긴 채 안 �
   assert.deepEqual(r, { yes: 1, no: 1 });
   assert.deepEqual((await D.all(env.DB, "SELECT id FROM ads_actions")).map((x) => x.id), [2]);
 });
+
+test("하루 예산이 바뀐 날 기억: 바뀐 날 · 전 값 → 4주 뒤 지움 · 같은 날 다시 만들면 처음 값부터 · 원래대로 돌아오면 지움", () => {
+  const rep = (day, b, extra = {}) => ({ generatedAt: `2026-12-${day}T00:10:00.000Z`, campBudgets: { "cmp-a": b, "cmp-b": 5000 }, ...extra });
+  const next = (prev, r) => { A.carryBudget(prev && JSON.stringify(prev), r); return r; };
+  assert.equal(next(null, rep("01", 25000)).budgetLog, undefined);                       // 첫 리포트는 견줄 것이 없음
+  const r1 = next(rep("01", 25000), rep("02", 20000));
+  assert.deepEqual(r1.budgetLog, { "cmp-a": { from: 25000, to: 20000, at: "2026-12-02" } });
+  assert.deepEqual(next(r1, rep("03", 20000)).budgetLog, r1.budgetLog);                  // 다음 날에도 이어짐
+  assert.deepEqual(next(r1, rep("02", 18000)).budgetLog["cmp-a"], { from: 25000, to: 18000, at: "2026-12-02" });
+  assert.equal(next(r1, rep("02", 25000)).budgetLog, undefined);                         // 같은 날 원래대로
+  assert.equal(next(r1, rep("31", 20000)).budgetLog, undefined);                         // 4주 지남
+  assert.equal(A.carryBudget("깨진 글", rep("02", 20000)), false);
+});
