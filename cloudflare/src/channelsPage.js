@@ -229,10 +229,11 @@ const HOME_MAX = 8;
 function rowState(r) {
   const cells = [r.naver, r.google, r.meta].filter(Boolean);
   const asked = r.waits && r.waits.alert;
-  if (r.stopped && !asked) return ["bad", "광고가 멈췄어요"];
+  const off = r.stopped ? cells.filter((c) => c.alert && c.alert.type === "stopped").map((c) => Number(c.alert.days) || 0) : [], days = off.length ? Math.max(...off) : 0;
+  if (r.stopped && !asked) return ["bad", days > 1 ? `광고가 ${days}일째 멈춰 있어요` : "광고가 멈췄어요", "멈춤"];
   if (r.worse) return ["bad", `바꾼 뒤 나빠진 것이 ${r.worse}건 있어요`];
   if (r.profit != null && r.profit < 0) return ["bad", "쓴 돈이 번 돈보다 많아요"];
-  if (r.stopped) return ["warn", "광고가 멈춰 물어보고 답을 기다려요"];
+  if (r.stopped) return ["warn", `광고가 ${days > 1 ? `${days}일째 ` : ""}멈춰 물어보고 답을 기다려요`];
   if (r.low) return ["warn", asked ? "충전을 부탁하고 기다려요" : "충전금이 곧 떨어져요"];
   if (r.pending) return ["warn", `승인할 제안이 ${r.pending}건 있어요`];
   if (r.stale) return ["warn", "분석이 사흘 넘게 멈췄어요"];
@@ -245,7 +246,7 @@ export function homeSummary(rows) {
     const x = by.get(d) || { d, n: 0, g: 0, m: 0 };
     x[k] += cost; by.set(d, x);
   }
-  const list = rows.map((r) => { const [tone, why] = rowState(r); return { name: r.name, link: firstLink(r), cost: r.cost, profit: r.profit, tone, why }; })
+  const list = rows.map((r) => { const [tone, why, word] = rowState(r); return { name: r.name, link: firstLink(r), cost: r.cost, profit: r.profit, tone, why, word: word || "" }; })
     .sort((a, b) => order[a.tone] - order[b.tone] || b.cost - a.cost);
   const known = rows.filter((r) => r.profit != null);
   return { n: rows.length, cost: rows.reduce((s, r) => s + r.cost, 0), profit: known.reduce((s, r) => s + r.profit, 0), profitN: known.length,

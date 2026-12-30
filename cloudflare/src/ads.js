@@ -1670,12 +1670,13 @@ async function darkState(db, client, report, today) {
   return { ...d, hold: d.now ? "평소라면 팔렸을 동안 전환이 0건이라 전환 추적 · 결제부터 확인이 필요함, 안 팔렸다는 이유로 줄이거나 끄지 않음 (운영 콘솔에서 실제 주문이 있었는지 답하면 이어서 판단)"
     : n > 7 ? `최근 4주에 전환이 끊겼던 날이 ${n}일 섞여 있음, 안 팔렸다는 판단은 그 날들이 지나간 뒤 다시` : "" };
 }
-// 리포트에 실린 날짜 앞을 쌓아 둔 기록으로 이어 붙일 날들 (고객 보고서의 '성과 흐름'). 하루라도 빠진 날을 만나면 거기서 멈춘다
+// 리포트에 실린 날짜 앞을 쌓아 둔 기록으로 이어 붙일 날들 (고객 보고서의 '성과 흐름'). 하루라도 빠진 날을 만나면 거기서 멈춘다.
+// 클릭과 매출은 2026-12-07 부터 쌓았다: 돈은 나갔는데 클릭이 0인 날은 '안 적은 날'이라, 거기서도 멈춘다(합계가 실제보다 적게 보이지 않게)
 export async function earlierDays(db, cid, daily, total = 56) {
   const first = (Array.isArray(daily) ? daily : []).map((d) => String((d && d.date) || "")).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0];
   if (!first) return [];
   const by = new Map((await historyOf(db, cid)).map((r) => [String(r.date), r])), out = [];
-  for (let k = dayNum(first) - 1; out.length + daily.length < total; k--) { const r = by.get(ymdOf(k)); if (!r) break; out.unshift({ date: r.date, cost: numOr0(r.cost), clk: numOr0(r.clk), conv: numOr0(r.conv), sales: numOr0(r.sales), profit: numOr0(r.profit) }); }
+  for (let k = dayNum(first) - 1; out.length + daily.length < total; k--) { const r = by.get(ymdOf(k)); if (!r || (numOr0(r.cost) > 0 && !(numOr0(r.clk) > 0))) break; out.unshift({ date: r.date, cost: numOr0(r.cost), clk: numOr0(r.clk), conv: numOr0(r.conv), sales: numOr0(r.sales), profit: numOr0(r.profit) }); }
   return out;
 }
 const historyOf = (db, cid) => D.all(db, "SELECT date, cost, profit, conv, sales, clk FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 120", String(cid)).catch(() => []);

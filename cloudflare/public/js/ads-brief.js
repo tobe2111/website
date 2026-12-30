@@ -40,7 +40,7 @@
   if (CONV) MET.push(["conv", "구매 · 문의", function (v) { return (Math.round(n(v) * 10) / 10).toLocaleString("ko-KR") + "건"; }]);
   if (PROFIT) MET.push(["profit", "남은 돈", pm]);
   MET = MET.filter(function (m) { return DAYS.some(function (d) { return d[m[0]] != null && n(d[m[0]]) !== 0; }); });
-  var SPANS = [7, 14, 28].filter(function (k) { return FULL.length >= k; });
+  var SPANS = [7, 14, FULL.length < 28 ? 21 : 28].filter(function (k) { return FULL.length >= k; });
   var state = { m: MET.length ? (PROFIT && MET.some(function (m) { return m[0] === "profit"; }) ? "profit" : MET[0][0]) : "", span: SPANS.length ? SPANS[SPANS.length - 1] : FULL.length };
   // 실제로 바꾼 것(적용한 조치)이 있는 날: 그래프에 번호로 표시
   var ACTS = arr(data.actions).filter(function (a) { return a && a.applied && !a.undoneAt && a.doneAt; });

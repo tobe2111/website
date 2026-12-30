@@ -194,7 +194,7 @@ export const SUB_STATUS = {
 export const getSubscription = (db, aid) => first(db, "SELECT * FROM subscriptions WHERE association_id=?", aid);
 export const getSubscriptionByCustomer = (db, ck) => first(db, "SELECT * FROM subscriptions WHERE customer_key=?", ck);
 export const listSubscriptions = (db) => all(db,
-  "SELECT s.*, a.name AS assoc_name, a.slug AS assoc_slug FROM subscriptions s JOIN associations a ON a.id=s.association_id ORDER BY CASE s.status WHEN 'past_due' THEN 0 WHEN 'offered' THEN 1 WHEN 'active' THEN 2 ELSE 3 END, s.next_charge_on");
+  "SELECT s.*, a.name AS assoc_name, a.slug AS assoc_slug, a.active AS assoc_active FROM subscriptions s JOIN associations a ON a.id=s.association_id ORDER BY CASE s.status WHEN 'past_due' THEN 0 WHEN 'offered' THEN 1 WHEN 'active' THEN 2 ELSE 3 END, s.next_charge_on");
 export const listPayments = (db, aid, limit = 24) => all(db,
   "SELECT * FROM billing_payments WHERE association_id=? ORDER BY id DESC LIMIT ?", aid, limit);
 export const revenueSince = async (db, since) => (await first(db,

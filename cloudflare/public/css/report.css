@@ -192,3 +192,16 @@
   .rp-gh .rp-seg,.rp-tip{display:none}
   .ads-print>.container{padding:0;border:0}
 }
+@media (max-width:640px){
+  .ads-app .ads-kpi-v{font-size:19px;letter-spacing:-.03em;white-space:nowrap}
+  /* 월간 결산의 캠페인 표: 이름이 세로로 쪼개지지 않게 이름을 윗줄에, 숫자는 아랫줄에 */
+  .ads-print .ads-cams,.ads-print .ads-cams thead,.ads-print .ads-cams tbody{display:block}
+  .ads-print .ads-cams tr{display:grid;grid-template-columns:var(--c);padding:9px 0;border-bottom:1px solid #edf0f5}
+  .ads-print .ads-cams thead tr{padding:7px 0;background:#f7f9fc}
+  .ads-print .ads-cams tbody tr:last-child{border-bottom:0}
+  .ads-print .ads-cams th,.ads-print .ads-cams td{min-width:0;padding:0 2px;border:0;background:none;font-size:12.5px;letter-spacing:-.03em;text-align:left;white-space:nowrap}
+  .ads-print .ads-cams .badge{padding:2px 6px;font-size:11.5px}
+  .ads-print .ads-cams thead th:first-child{display:none}
+  .ads-print .ads-cams td.ads-name{grid-row:1;grid-column:1/-1;margin-bottom:3px;font-weight:600;white-space:normal}
+  .ads-print .ads-cams td:not(.ads-name){grid-row:2}
+}
