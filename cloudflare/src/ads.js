@@ -1214,11 +1214,17 @@ export async function superAdsAdd(ctx) {
     await requestRun(db, { mode: "test", only: id, by: (ctx.user && ctx.user.name) || "" }).catch(() => {});
     try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
   }
-  if (name) await D.run(db, "UPDATE ads_clients SET name=? WHERE customer_id=?", name, id);
+  // 이미 있던 고객: 사람이 붙인 이름은 바꾸지 않음. 예전엔 번호를 잘못 넣으면 다른 고객의 이름이 조용히 바뀌고, 누구로 등록돼 있는지도 안 알려 줌 (12-31)
+  const plain = !existed || [id, existed.login_id, ""].includes(String(existed.name || "")) || (existed.name === existed.naver_name && /^[\w.@-]+$/.test(existed.name));
+  const rename = !!name && plain && name !== (existed && existed.name);
+  if (rename) await D.run(db, "UPDATE ads_clients SET name=? WHERE customer_id=?", name, id);
   if (sealed) await D.run(db, "UPDATE ads_clients SET naver_creds=? WHERE customer_id=?", sealed, id);
   await audit(ctx, existed ? "광고고객수정" : "광고고객추가", `고객번호 ${id}${sealed ? " · 키 저장" : ""}`);
   const msg = existed
-    ? `이미 있는 고객입니다.${sealed ? " 새 키로 바꿨습니다." : nk && agencyOk ? " 넣으신 키는 맞지 않아 저장하지 않았고, 유어팀(대행사) 연결로 열리는 계정이라 그대로 두셔도 됩니다." : ""}${name ? " 이름을 바꿨습니다." : ""}`
+    ? `이 광고 계정 번호(${id})는 이미 '${existed.name || id}' 이름으로 목록에 있습니다.${sealed ? " 새 키로 바꿨습니다." : nk && agencyOk ? " 넣으신 키는 맞지 않아 저장하지 않았고, 유어팀(대행사) 연결로 열리는 계정이라 그대로 두셔도 됩니다."
+      : agencyOk ? " 유어팀(대행사) 연결로 열리는 계정이라 고객 키는 필요 없습니다." : existed.naver_creds ? " 고객 키가 저장돼 있습니다." : " 아직 열 수 있는 키가 없습니다, 고객 링크(⚙ 설정)로 키를 받아 주세요."}`
+      + (rename ? ` 이름을 '${name}'(으)로 바꿨습니다.` : name && name !== existed.name ? ` 이름은 그대로 두었습니다. '${name}' 과 다른 곳이면 광고 계정 번호를 다시 확인하고, 같은 곳이면 고객 카드 설정의 '표시 이름'에서 바꿔 주세요.` : "")
+      + (isManaged(existed) ? " AI 관리가 켜져 있습니다." : " AI 관리는 꺼져 있습니다, 고객 카드에서 켜면 매일 아침 분석합니다.")
     : `추가했습니다.${sealed ? " 키도 확인하고 잠가 두었습니다." : agencyOk ? " 유어팀(대행사) 연결로 이미 열리는 계정이라 고객 키는 필요 없습니다." : " 키는 아래 고객 설정이나 고객 링크(⚙ 설정)에서 넣으면 됩니다."}`
       + " 받을 메일 · 마진율을 넣고 '발송'을 켜면 다음 날 아침부터 리포트가 나갑니다.";
   return back(`${HERE}#c-${id}`, msg, false);
