@@ -234,10 +234,24 @@ export async function getReport(db, id) {
   const [r, hist] = await Promise.all([D.first(db, "SELECT json, updated_at FROM ads_reports WHERE customer_id=?", String(id)), historyOf(db, id)]);
   if (!r) return null;
   // halted = 광고가 통째로 멈춘 날들. 조치 효과를 '하루 평균'으로 견줄 때 이 날들은 나누는 날 수에서 뺌
+  const rep = parseReport(r.json);
+  return rep && typeof rep === "object" ? { ...rep, halted: [...haltedDays(hist)] } : rep;
+}
+function parseReport(json) {
   try {
-    let rep = JSON.parse(r.json);
-    if (rep && rep.period && Array.isArray(rep.period.days)) rep = JSON.parse(plainDays(r.json, fixDays(rep).period.days));
-    return rep && typeof rep === "object" ? { ...rep, ...fixDays(rep), halted: [...haltedDays(hist)] } : rep; } catch { return null; }
+    let rep = JSON.parse(json);
+    if (rep && rep.period && Array.isArray(rep.period.days)) rep = JSON.parse(plainDays(json, fixDays(rep).period.days));
+    return rep && typeof rep === "object" ? { ...rep, ...fixDays(rep) } : rep; } catch { return null; }
+}
+// 여러 고객의 리포트를 몇 번만 물어 읽는다 (고객마다 따로 물으면 화면 한 번에 고객 수의 두 배만큼 묻는다). {번호: 리포트}
+// halted 는 없다: 조치 효과를 재는 화면은 getReport 를 쓴다. 리포트가 커서 한 번에 다 읽지 않고 나눈다
+const REPORTS_AT_ONCE = 6;
+export async function getReports(db, ids) {
+  const list = [...new Set(ids.map(String))], parts = [], out = new Map();
+  for (let i = 0; i < list.length; i += REPORTS_AT_ONCE) parts.push(list.slice(i, i + REPORTS_AT_ONCE));
+  for (const rows of await Promise.all(parts.map((p) => D.all(db, `SELECT customer_id, json FROM ads_reports WHERE customer_id IN (${p.map(() => "?").join(",")})`, ...p))))
+    for (const r of rows) { const rep = parseReport(r.json); if (rep) out.set(String(r.customer_id), rep); }
+  return out;
 }
 
 // 화면 · 자동 실행에 내보내는 모양 (옛 KV 대시보드와 같은 키 이름)
@@ -4676,7 +4690,10 @@ export async function updateExperiment(db, id, report) {
   await D.run(db, "UPDATE ads_experiments SET snapshot_json=?, status=? WHERE customer_id=?", JSON.stringify(snap), snap.result.measuring ? "running" : "measured", id);
 }
 export async function getExperiment(db, id) {
-  const row = await D.first(db, "SELECT * FROM ads_experiments WHERE customer_id=?", String(id));
+  return experimentOut(await D.first(db, "SELECT * FROM ads_experiments WHERE customer_id=?", String(id)));
+}
+export const listExperiments = async (db) => new Map((await D.all(db, "SELECT * FROM ads_experiments")).map((r) => [String(r.customer_id), experimentOut(r)]));
+function experimentOut(row) {
   if (!row) return null;
   try {
     const s = JSON.parse(row.snapshot_json);

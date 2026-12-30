@@ -1317,7 +1317,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const trackP = early(D.all(db, "SELECT customer_id, type, src, COUNT(*) AS n FROM ads_track WHERE day>=? GROUP BY customer_id, type, src", since14).catch(() => []));
   const orgIds = [...new Set(clients.map((c) => c.track_org).filter(Boolean))];
   const orgP = early(Promise.all(orgIds.map((id) => D.getAssociationById(db, id).catch(() => null))));
-  const expP = early(Promise.all(clients.map((c) => A.getExperiment(db, c.customer_id).catch(() => null))));
+  const expP = early(A.listExperiments(db).catch(() => new Map()));
   const undosP = early(A.undoSuggestions(db).catch(() => new Map()));
   const pulseP = early(A.featurePulse(db, undefined, true).catch(() => null));
   const shadowP = early(A.shadowSummary(db).catch(() => ({ by: new Map(), all: null })));
@@ -1326,7 +1326,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const autoOn = clients.filter((c) => A.isManaged(c) && c.autopilot);
   const verifiedP = early(autoOn.length ? A.verifiedOf(db).catch(() => ({})) : Promise.resolve({}));
   const pool = clients.filter((c) => c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 10);
-  const poolP = early(Promise.all(pool.map((c) => A.getReport(db, c.customer_id).catch(() => null))));
+  const poolP = early(A.getReports(db, pool.map((c) => c.customer_id)).catch(() => new Map()));
   let agency = null;
   try { agency = agencyRaw ? JSON.parse(agencyRaw) : null; } catch {}
   let conn = null;
@@ -1385,7 +1385,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const orgSlugs = new Map();
   (await orgP).forEach((a, i) => { if (a) orgSlugs.set(String(orgIds[i]), a.slug); });
   const exps = new Map();
-  (await expP).forEach((e, i) => { if (e) exps.set(clients[i].customer_id, e); });
+  for (const [id, e] of await expP) if (e) exps.set(id, e);
   const undos = await undosP;
   const shadow = await shadowP;
   const scores = new Map();
@@ -1493,7 +1493,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <ul class="ads-todo">${x.items.map((it) => readyRow(x.c, it)).join("")}</ul></details>`).join("")}</section>` : "";
   // 오늘 손볼 곳, 고객마다 가장 급한 한 가지(높은 경고 · 끌 키워드 · 예산 옮기기 · 올릴 키워드). 광고비 큰 순서로 10곳
   const todoRows = [];
-  const poolReps = await poolP;
+  const poolMap = await poolP, poolReps = pool.map((c) => poolMap.get(String(c.customer_id)) || null);
   const contact = new Set([...halted, ...low.map((x) => x.c)].map((c) => c.customer_id));      // 위 두 칸에 이미 나온 고객
   for (const [pi, c] of pool.entries()) {
     if (halted.includes(c)) continue;                       // 멈춘 광고는 다시 켜는 것이 먼저
