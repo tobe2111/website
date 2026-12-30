@@ -3,7 +3,18 @@
   "use strict";
   // 유어팀 관리자 화면 안에 끼워 보일 때는 위 머리줄을 숨긴다(관리자 화면에 이미 머리줄이 있다)
   // 관리자가 이름을 붙여 연 틀(ut-bare)에서는 메뉴도 숨긴다. 메뉴는 바깥 관리자 화면에 하나만 있다
-  if (window.name === "ut-bare") document.documentElement.classList.add("bare");
+  if (window.name === "ut-bare") {
+    document.documentElement.classList.add("bare");
+    // 주소 끝이 고객 하나(#c-번호, #g-번호, #m-번호)면 그 고객 칸만 남긴다. 긴 화면 가운데까지 내려가 찾지 않게
+    var only = function () {
+      document.querySelectorAll(".bare-off").forEach(function (x) { x.classList.remove("bare-off"); });
+      var m = /^#[cgm]-\d+$/.test(location.hash) && document.getElementById(location.hash.slice(1)), top = m && m.closest(".container");
+      if (!top) return;
+      for (var el = m; el !== top; el = el.parentElement) Array.prototype.forEach.call(el.parentElement.children, function (x) { if (x !== el && !x.matches(".flash,script,style,dialog,template")) x.classList.add("bare-off"); });
+      m.classList.add("is-open"); window.scrollTo(0, 0);
+    };
+    only(); window.addEventListener("hashchange", only); window.addEventListener("load", function () { if (document.querySelector(".bare-off")) setTimeout(function () { window.scrollTo(0, 0); }, 60); });
+  }
   try { if (window.self !== window.top) document.documentElement.classList.add("in-frame"); } catch (e) { document.documentElement.classList.add("in-frame"); }
   var header = document.getElementById("siteHeader");
   var toggle = document.getElementById("navToggle");
