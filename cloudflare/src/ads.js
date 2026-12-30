@@ -15,6 +15,7 @@ import { json, back } from "./http.js";
 import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { getLive, liveAlerts, saveLive } from "./adsLive.js";
+import { restMap, dropRest } from "./adsRest.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
@@ -242,8 +243,10 @@ export async function getReport(db, id) {
 // 화면 · 자동 실행에 내보내는 모양 (옛 KV 대시보드와 같은 키 이름)
 // 아침 실행 · 리허설이 받아 가는 고객 설정 전부. 지켜보기를 일찍 끝낸 고객도 알려 줌 (메일이 '손해 줄이기만 하는 중'이라고 잘못 말하지 않게)
 async function clientsOut(db) {
-  const early = await warmEarlyIds(db), out = {};
-  for (const r of await listClients(db)) out[r.customer_id] = { ...clientOut(r), autopilotWarmEarly: early.includes(String(r.customer_id)),
+  const early = await warmEarlyIds(db), out = {}, rests = await restMap(db);
+  // 운영사가 '쉬는 중'으로 표시한 고객: 1시간 점검이 '클릭 0 · 잔액 바닥' 메일을 보내지 않게
+  const resting = Object.keys(rests).some((k) => k[0] === "n") ? dropRest(rests, await costWindows(db).catch(() => new Map()), new Map()) : new Set();
+  for (const r of await listClients(db)) out[r.customer_id] = { ...clientOut(r), autopilotWarmEarly: early.includes(String(r.customer_id)), ...(resting.has(String(r.customer_id)) ? { resting: true } : {}),
     ...(r.autopilot && r.autopilot_plus ? { restGroups: await restGroups(db, r.customer_id).catch(() => null) } : {}) };
   return out;
 }

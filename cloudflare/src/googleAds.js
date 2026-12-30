@@ -1106,6 +1106,7 @@ export function alertMail(account, report) {
 }
 export async function sendAlertMail(env, db, account, report, send = null) {
   if (!account || !account.managed || !emailOk(account.report_email) || !report || (report.account && report.account.demo)) return false;
+  report = quietReport(await restMap(db), `g${digits(account.customer_id)}`, report);      // 일부러 쉬는 광고
   const al = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && a.level === "높음");
   if (!al.length) return false;
   const sig = al.map((a) => `${str(a.date)}:${str(a.type)}`).sort().join(",");
