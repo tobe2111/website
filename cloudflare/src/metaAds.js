@@ -215,6 +215,35 @@ export async function discoverAccounts(env, opts = {}) {
 // 연결 확인: 열쇠를 넣은 뒤 어디서 막혔는지 한 줄씩 (읽기만, 바꾸는 요청 없음)
 export const ACCT_STATUS = { 1: "운영 중", 2: "비활성", 3: "결제 문제", 7: "검토 중", 8: "정산 대기", 9: "유예", 100: "닫는 중", 101: "닫힘" };
 const CHECK_MAX = 20;
+// 토큰에 광고를 '바꿀' 권한이 있는지. 화면을 열 때마다 메타에 묻지 않게 마지막으로 본 결과를 적어 둠 (매일 아침 · 연결 확인 때)
+export const WRITE_KEY = "meta_write";
+const saveWrite = (db, ok, now) => D.setSetting(db, WRITE_KEY, JSON.stringify({ ok, at: new Date(now).toISOString() }));
+export async function writeState(db) {
+  try { const v = JSON.parse((await D.getSetting(db, WRITE_KEY)) || "null"); return v && typeof v.ok === "boolean" ? v : null; } catch { return null; }
+}
+async function grantedPerms(env, opts) {
+  const j = await graph(env, "GET", "me/permissions", {}, opts);
+  return new Set((Array.isArray(j.data) ? j.data : []).filter((x) => x && x.status === "granted").map((x) => str(x.permission)));
+}
+// 자동 관리 준비 상태: 스스로 바꾸려면 무엇이 더 필요한지. ok 가 null 이면 아직 알 수 없음
+export function autoReady(account, { idle = "", report = null, write = null, paused = false } = {}) {
+  const real = report && !(report.account && report.account.demo) ? report : null, live = !!real && !idle;
+  const out = [
+    { ok: live, title: live ? "광고가 돌고 있고 매일 분석합니다" : idle ? "광고를 쉬고 있습니다" : "아직 분석이 없습니다",
+      how: live ? "" : idle ? "나가는 광고가 없어 관리할 것이 없습니다. 메타 광고 관리자에서 광고를 켜면 다음 아침부터 분석합니다." : "다음 아침 분석을 기다리거나 '지금 분석'을 눌러 주세요." },
+    { ok: write ? write.ok : null, title: !write ? "광고를 바꿀 권한은 아직 확인하지 못했습니다" : write.ok ? "광고를 바꿀 권한이 있습니다" : "광고를 바꿀 권한이 없습니다",
+      how: !write ? "위의 '연결 확인'을 누르면 바로 알 수 있습니다." : write.ok ? "" : "메타 앱 심사에서 광고 관리 권한(ads_management)을 받은 뒤, 그 권한을 넣은 토큰으로 바꿔 주세요. 그 전까지는 분석과 제안만 합니다. 이미 바꿨다면 '연결 확인'을 눌러 주세요." },
+    { ok: Number(account.margin_confirmed) === 1, title: Number(account.margin_confirmed) === 1 ? "마진율을 넣었습니다" : "마진율이 없습니다",
+      how: Number(account.margin_confirmed) === 1 ? "" : "얼마가 남는지 알아야 손해인지 판단합니다. 아래 계정 설정에 넣어 주세요." },
+    { ok: live ? real.mode === "profit" : null, title: !live ? "구매 · 상담이 잡히는지는 광고가 돌아야 알 수 있습니다" : real.mode === "profit" ? "구매 · 상담이 잡히고 있습니다" : "구매 · 상담이 잡히지 않습니다",
+      how: live && real.mode !== "profit" ? "홈페이지의 픽셀을 확인해 주세요. 결과를 모르면 무엇을 줄일지 정할 수 없습니다." : "" },
+  ];
+  if (live && real.leads) out.push(real.leads.valueSource === "manual" ? { ok: true, title: "상담 1건 가치를 넣었습니다", how: "" } : { ok: false, title: "상담 1건 가치가 없습니다", how: "계약률 × 계약 금액으로 어림한 값을 아래 계정 설정에 넣어 주세요." });
+  const lv = Number(account.auto_level) || 0;
+  out.push({ ok: lv > 0, title: lv ? `자동 운영을 켰습니다 (${AUTO_LEVELS[lv] || ""})` : "자동 운영이 꺼져 있습니다", how: lv ? "" : "꺼져 있으면 제안만 하고, 사람이 적용을 눌러야 바뀝니다. 광고주 동의를 받은 뒤 아래 계정 설정에서 켜 주세요." });
+  if (paused) out.push({ ok: false, title: "자동 운영을 전체 멈춤으로 해 두었습니다", how: "네이버 광고 자동 운영 화면에서 다시 켜 주세요." });
+  return out;
+}
 export async function checkConnection(env, db, opts = {}, now = Date.now()) {
   const steps = [];
   const fail = (text) => { steps.push({ ok: false, text }); return { ok: false, steps }; };
@@ -232,8 +261,8 @@ export async function checkConnection(env, db, opts = {}, now = Date.now()) {
   else if (exp) steps.push({ ok: true, text: exp.never ? "토큰 만료일 없음: 다시 넣지 않아도 됩니다." : `토큰은 ${new Date(exp.at + 9 * 3600e3).toISOString().slice(0, 10)}까지 쓸 수 있습니다. 끝나기 ${TOKEN_WARN_DAYS}일 전부터 메일로 알려 드립니다.` });
   if (!str(env.META_APP_SECRET)) steps.push({ ok: true, warn: true, text: "앱 시크릿(META_APP_SECRET)이 없습니다. 없어도 되지만 넣으면 토큰이 새도 남이 쓰기 어려워집니다." });
   try {
-    const j = await graph(env, "GET", "me/permissions", {}, opts);
-    const granted = new Set((Array.isArray(j.data) ? j.data : []).filter((x) => x && x.status === "granted").map((x) => str(x.permission)));
+    const granted = await grantedPerms(env, opts);
+    await saveWrite(db, granted.has("ads_management"), now);
     if (granted.has("ads_management")) steps.push({ ok: true, text: "광고 관리 권한(ads_management) 있음: 미리보기 · 적용 · 되돌리기를 쓸 수 있습니다." });
     else if (granted.has("ads_read")) steps.push({ ok: false, text: "광고 읽기 권한만 있습니다. 분석은 되지만 적용은 안 됩니다. 토큰을 만들 때 ads_management 를 체크해 주세요." });
     else steps.push({ ok: false, text: "광고 권한이 없습니다. 토큰을 만들 때 ads_management · ads_read 를 체크해 주세요." });
@@ -509,6 +538,12 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
         await graph(env2, "GET", "me", { fields: "id" }, opts);
         const soon = expiryWarning(await tokenExpiry(env2, opts), now);
         if (soon) out.problems.push(soon);
+        const perms = await grantedPerms(env2, opts).catch(() => null);       // 못 읽으면 지난 결과를 그대로 둠
+        if (perms) {
+          const ok = perms.has("ads_management"), on = accounts.filter((a) => Number(a.auto_level) > 0).length;
+          await saveWrite(db, ok, now);
+          if (!ok && on) out.problems.push(`자동 운영을 켠 계정 ${on}곳이 있지만 메타 토큰에 광고를 바꿀 권한(ads_management)이 없습니다. 지금은 분석과 제안만 합니다.`);
+        }
       }
       catch (e) { out.problems.push(`메타 연결이 끊겼습니다: ${hintOf(e)}`); }
     }
