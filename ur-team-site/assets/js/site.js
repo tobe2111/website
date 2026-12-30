@@ -8,8 +8,11 @@
     const qs = new URLSearchParams(location.search), utm = ["utm_source", "utm_medium", "utm_campaign"].map((k) => qs.get(k) || "");
     const ext = d.referrer && !/^https?:\/\/([\w-]+\.)*ur-team\.com(\/|$)/.test(d.referrer) ? d.referrer : "";
     if (!sessionStorage.getItem("ut_src") || ext || utm[0]) {
+      // 제미나이(gemini.google.com)가 '구글'로 세지 않게 AI 를 먼저 본다
+      const AI = /chatgpt|openai|perplexity|claude\.|gemini\.|bard\.|copilot|grok|(^|\.)x\.ai$|meta\.ai|mistral\.ai|deepseek|you\.com$|wrtn|phind|poe\.com/i;
       let from = "직접 방문";
-      if (ext) { const h = new URL(ext).hostname.replace(/^www\./, ""); from = /google\./.test(h) ? "구글" : /naver\./.test(h) ? "네이버" : /daum\.|kakao\./.test(h) ? "다음 · 카카오" : /instagram\.|facebook\.|fb\./.test(h) ? "인스타그램 · 페이스북" : /bing\./.test(h) ? "빙" : /chatgpt|openai|perplexity|claude\./.test(h) ? "AI 검색 (" + h + ")" : h; }
+      if (ext) { const h = new URL(ext).hostname.replace(/^www\./, ""); from = AI.test(h) ? "AI 검색 (" + h + ")" : /google\./.test(h) ? "구글" : /naver\./.test(h) ? "네이버" : /daum\.|kakao\./.test(h) ? "다음 · 카카오" : /instagram\.|facebook\.|fb\./.test(h) ? "인스타그램 · 페이스북" : /bing\./.test(h) ? "빙" : h; }
+      else if (AI.test(utm[0])) from = "AI 검색 (" + utm[0].slice(0, 40) + ")"; // 챗GPT 앱처럼 온 곳은 숨기고 utm_source 만 붙이는 경우
       sessionStorage.setItem("ut_src", JSON.stringify({ from, ref: ext.slice(0, 160), land: location.pathname.slice(0, 120), utm }));
       utm.forEach((v, i) => { if (v) sessionStorage.setItem("ut_" + ["utm_source", "utm_medium", "utm_campaign"][i], v); });
     }
