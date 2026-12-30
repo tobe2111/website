@@ -240,10 +240,10 @@ async function admin(req, env, url) {
     const to = url.searchParams.get("to") || "";
     return new Response(null, { status: 303, headers: { location: "https://" + ADS_HOST + "/super/sso?t=" + (await adsTicket(env)) + (/^\/super[\w/?#=&.-]*$/.test(to) ? "&to=" + encodeURIComponent(to) : ""), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
   }
-  if (p === "/api/admin/eng") { // 광고 대행 · 홈페이지 제작 자료 (광고 서버의 관리자 창구 /super/bridge). GET = 요약, POST = 보고서 보냄 표시 · 메일 · 고객 주소
+  if (p === "/api/admin/eng") { // 광고 대행 · 홈페이지 제작 자료 (광고 서버의 관리자 창구 /super/bridge). GET = 요약(part=pick: 추가 창에서 고를 광고 계정), POST = 보고서 보냄 표시 · 메일 · 고객 주소 · 고객사 추가
     const post = req.method === "POST"; if (!post && req.method !== "GET") return new Response('{"error":"method"}', { status: 405 });
     try {
-      const r = await engFetch("/super/bridge" + (!post && url.searchParams.get("fresh") === "1" ? "?fresh=1" : ""), { method: req.method, signal: AbortSignal.timeout(20000), redirect: "manual",
+      const r = await engFetch("/super/bridge" + (post ? "" : url.searchParams.get("part") === "pick" ? "?part=pick" : url.searchParams.get("fresh") === "1" ? "?fresh=1" : ""), { method: req.method, signal: AbortSignal.timeout(20000), redirect: "manual",
         headers: { "x-ur-ticket": await adsTicket(env), "x-ur-origin": "https://" + ADS_HOST, ...(post ? { "content-type": "application/json" } : {}) }, ...(post ? { body: (await req.text()).slice(0, 2000) } : {}) });
       const j = await r.json(); if (r.ok ? j.ok !== true : r.status !== 400) throw new Error("engine " + r.status);
       return new Response(JSON.stringify(j), { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });

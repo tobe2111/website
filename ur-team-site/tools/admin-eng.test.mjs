@@ -60,3 +60,10 @@ test("2시간마다 점검: 안 열리면 한 번만 알리고, 다시 되면 �
   assert.equal(await run(), "안 열림: 홈페이지 상담창"); await run(); assert.equal(mine().length, 1); assert.match(mine()[0], /홈페이지 상담창/);
   down = false; assert.equal(await run(), "정상"); await run(); assert.equal(mine().length, 2); assert.match(mine()[1], /다시 잘 열려요/);
 });
+
+test("관리자 화면: 같은 이름의 함수나 같은 id 가 둘이면 뒤엣것이 앞엣것을 조용히 덮는다", async () => {
+  const { readFileSync } = await import("node:fs"), h = readFileSync(new URL("../static/admin/index.html", import.meta.url), "utf8");
+  const dup = (re) => { const L = [...h.matchAll(re)].map((m) => m[1]); return [...new Set(L.filter((x, i) => L.indexOf(x) !== i))]; };
+  assert.deepEqual(dup(/^(?:async )?function (\w+)\(/gm), []);
+  assert.deepEqual(dup(/<[^>`$]* id="([\w-]+)"/g), []);
+});
