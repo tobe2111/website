@@ -25,7 +25,7 @@
   const SIMPLE = root.hasAttribute("data-simple"); // 화면을 줄인 도구: 결과 창은 짧게(무게 · 금액 단추 · 문의 단추) 늘 띄우고, 견적 권유 상자를 겹쳐 띄우지 않는다
   // 손님에게 보일 오류 글: 우리가 쓴 안내는 그대로, 브라우저가 낸 영어 오류(깨진 파일)는 쉬운 말로 바꾼다
   const why = window.p3Why = (e) => { const m = String((e && e.message) || e || ""), own = !(e instanceof Error) || e.constructor === Error;
-    return m && own && (EN ? !/is not (?:a function|iterable|defined)|cannot read|undefined|^\d+$|out of (?:range|bounds)|call stack|array (?:length|buffer)/i.test(m) : /[가-힣]/.test(m)) ? m
+    return m && own && (EN ? !/is not (?:a function|iterable|defined)|cannot read|undefined|^\d+$|^[A-Z0-9]{2,5}$|out of (?:range|bounds)|call stack|array (?:length|buffer)/i.test(m) : /[가-힣]/.test(m)) ? m
       : EN ? "The file seems to be damaged or only partly saved. Export it again, or send it to us and we will check it for free." : "파일이 깨졌거나 끝까지 저장되지 않은 것 같습니다. 다시 내보내 보시거나, 문의로 보내 주시면 무료로 확인해 드립니다."; };
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
@@ -320,7 +320,7 @@
         row1(e, row);
       }
     }
-    if (!idx.length) throw new Error(EN ? "PLY has no faces (point cloud)" : "면이 없는 PLY(점 데이터)");
+    if (!idx.length) throw new Error(EN ? `this PLY holds ${(pos.length / 3).toLocaleString("en-US")} scan points and no surfaces (a point cloud). Printing needs surfaces between the points. Send it to us and we will tell you whether it can become a printable model.` : `점만 ${(pos.length / 3).toLocaleString("ko-KR")}개 들어 있고 면이 없는 스캔 파일(점 데이터)입니다. 뽑으려면 점 사이를 면으로 이어야 해요. 보내 주시면 뽑을 수 있는 모델로 만들 수 있는지 봐 드립니다.`);
     const nt = idx.length / 3;
     let cc = null; // 꼭짓점 색(스캔 · 풀컬러): 면 색이 있는 면은 면 색, 나머지는 꼭짓점마다 그 색
     if (anyV) { cc = new Uint8Array(nt * 9); for (let k = 0; k < idx.length; k++) cc.set(fb[(k / 3) | 0] || vb[idx[k]] || GREY, k * 3); }
@@ -2064,7 +2064,7 @@
   const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }; // 무게 계산 페이지: 무게를 먼저 보여 주고, 금액은 그 창의 단추를 누를 때 (그때 파일을 보낸다)
   function popNow() { if (!popLater) return; popLater = false; setTimeout(popResult, 350); }
   async function load(files, opt) {
-    files = [...files].filter(Boolean); if (!files.length) return;
+    files = [...files].filter(Boolean); if (!files.length) return; const was = demo; demo = !!(opt && opt.demo);
     cadFiles = files.some((f) => /\.(step|stp|iges|igs|brep)$/i.test(f.name)) ? files : null; if (cadFiles) cadPick(); if (cadBox) cadBox.style.display = cadFiles || /\/3d-converter\/(step|iges)-/.test(location.pathname) ? "" : "none";
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
     const mb = files.reduce((n, f) => n + f.size, 0) / 1048576;
@@ -2108,7 +2108,7 @@
         }
       }
       busy(false);
-      if (!(await gate({ files }))) return say(""); paid = true; // [tools-sub] 막히면 고른 파일로 출력 견적을 권한다
+      if (!demo && !(await gate({ files }))) return say(""); paid = true; // [tools-sub] 막히면 고른 파일로 출력 견적을 권한다
       busy(true, EN ? "Drawing the model…" : "모델을 화면에 그리는 중…", EN ? "almost done" : "거의 다 됐습니다"); await paint();
       use(list, files[0].name.replace(/\.[^.]+$/, "") + (files.length > 1 ? "_merged" : ""));
       unitHint();
@@ -2123,7 +2123,9 @@
       busy(false); showView();
       root.dispatchEvent(new CustomEvent("p3:ready"));
       if (!root.hasAttribute("data-compare")) { if (QCHECK || QBAD) popLater = false; else if (root.querySelector(".tl__unit")) { popLater = true; if (SIMPLE) setTimeout(popNow, 8000); } else { popLater = false; setTimeout(popResult, 350); } }
-    } catch (e) { busy(false); say(L.fail + why(e), true); }
+    } catch (e) { busy(false); say("", true);
+      const f = files[0], big = f.size > AMAX; demo = was && !!parts.length; // 못 연 파일도 그대로 받아 사람이 봐 준다
+      noteBox(L.fail + why(e), [[EN ? "Send this file to us" : "이 파일 보내고 물어보기", () => { window.gtag && gtag("event", "p3_fail_ask", { lead_page: location.pathname }); demo = false; if (!formHere(EN ? `This file does not open: ${f.name}` : `열리지 않는 파일: ${f.name}`, { name: f.name, blob: f, big, raw: 1 })) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; }], [EN ? "Open another file" : "다른 파일 열기", () => pick.click()]], true); }
   }
   function showView() { // 파일을 열면 3D 화면이 보이게 올린다 (휴대폰에서 모델이 화면 아래에 걸리고 안내 카드에 가리던 것)
     const v = root.querySelector(".tl__view"), m = root.querySelector(".tl__dm"); if (!v || !m || !/\/3d-(viewer|converter|tools)\//.test(location.pathname)) return;
@@ -2131,11 +2133,38 @@
     if (z <= innerHeight - (small ? 330 : 0) && a >= bar) return;
     scrollTo({ top: scrollY + a - Math.max(64, Math.min(90, bar)) - 10, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
+  // ── 예시로 해 보기 · 못 연 파일 보내기 (2026-12-30) ──────────────
+  // 예시를 보는 동안에는 견적 · 문의에 예시를 붙이지 않는다. 금액 · 문의 단추를 누르면 '내 파일 열기'로 안내한다
+  let demo = false, noteEl = null;
+  function noteBox(text, btns, bad) {
+    if (noteEl) noteEl.remove(); noteEl = d.createElement("div"); noteEl.className = "tl__note" + (bad ? " is-bad" : ""); noteEl.setAttribute("role", "status");
+    const p = d.createElement("p"); p.textContent = text; noteEl.append(p);
+    btns.forEach(([t, fn], i) => { const b = d.createElement("button"); b.type = "button"; b.className = "btn " + (i ? "btn--ghost" : "btn--blue"); b.textContent = t; b.addEventListener("click", fn); noteEl.append(b); });
+    root.querySelector(".tl__view")[bad ? "before" : "after"](noteEl);
+  }
+  const askEmpty = () => { const w = demo; demo = false; const ok = formHere("", { none: 1 }); demo = w; if (!ok) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; };
+  function demoNote(pull) {
+    const file = root.querySelector("[data-gen] input[type=file], [data-more-form] input[type=file]") || pick, pic = file !== pick;
+    if (!noteEl || !noteEl.isConnected || noteEl.classList.contains("is-bad")) noteBox(pic ? (EN ? "This is a sample. Choose your own image to get a price." : "지금은 예시입니다. 내 그림을 고르면 금액을 볼 수 있어요.") : EN ? "This is a sample model. Open your own file to see a price." : "지금은 예시 모델입니다. 내 파일을 열면 금액을 볼 수 있어요.",
+      [[pic ? (EN ? "Choose my image" : "내 그림 고르기") : EN ? "Open my file" : "내 파일 열기", () => file.click()], [EN ? "Ask without a file" : "파일 없이 문의하기", askEmpty]]);
+    if (pull) { d.querySelectorAll("dialog[open]").forEach((x) => { try { x.close(); } catch (e) {} }); if (xt.full) xt.full(false, true); noteEl.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); noteEl.querySelector("button").focus({ preventScroll: true }); }
+    return true;
+  }
+  function tryIt(text, fn) { // 빈 3D 화면 가운데의 '예시로 해 보기'
+    const v = root.querySelector(".tl__view"); if (!v || root.hasAttribute("data-compare") || QCHECK) return;
+    const b = d.createElement("button"); b.type = "button"; b.className = "tl__try"; b.innerHTML = "<b></b><span></span>"; b.firstChild.textContent = text; b.lastChild.textContent = EN ? "No file needed" : "파일이 없어도 볼 수 있어요";
+    b.addEventListener("click", async () => { b.disabled = true; window.gtag && gtag("event", "p3_demo", { lead_page: location.pathname }); try { await fn(); } catch (e) { say(L.fail + why(e), true); } b.disabled = false; }); v.append(b);
+  }
+  const DEMO = (() => { const P = location.pathname, f = (n) => "/assets/samples/ur-team-sample-" + n; // 도구마다 할 일이 보이는 예시
+    if (/stl-(check|repair)/.test(P)) return f("broken.stl"); if (/stl-split/.test(P)) return f("large.stl"); if (/wall-/.test(P)) return f("thin.stl"); if (/stl-reduce|split-zip/.test(P)) return f("dense.3mf");
+    const x = (P.match(/3d-(?:viewer|converter)\/([a-z0-9]+)/) || [])[1]; return f("bracket." + ({ iges: "igs" }[x] || (/^(step|obj|3mf|glb|gltf|ply|off|amf)$/.test(x) ? x : "stl"))); })();
+  async function openDemo(u) { const r = await fetch(u || DEMO); if (!r.ok) throw new Error(EN ? "Could not load the sample. Please try again." : "예시를 받지 못했습니다. 다시 눌러 주세요."); await load([new File([await r.blob()], (u || DEMO).split("/").pop())], { demo: true }); }
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
     parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; unitNow = +$("[data-scale]")?.value || 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
     baseName = name; if (xt.clear) xt.clear(true); upload(); refresh(); root.classList.add("is-ready"); offer(false);
     if (QS.jlc && root.hasAttribute("data-compare")) setTimeout(() => partnerOpts().catch(() => {}), 50); // 견적 화면에서만 미리 보낸다. 도구(뷰어 · 변환 · 계산)는 '파일이 서버로 올라가지 않는다'고 약속하므로, 손님이 견적을 누르기 전에는 절대 보내지 않는다 (2026-12-24)
-    if (!quiet) { beacon("open"); nudge(0); }
+    if (demo) demoNote(); else if (noteEl) { noteEl.remove(); noteEl = null; }
+    if (!quiet && !demo) { beacon("open"); nudge(0); }
     if (root.hasAttribute("data-compare")) setTimeout(() => { priceReady.then(() => { if (PICK) return pickRun(); if (QS.from && CMP) return runCompare(false); openQuote(); runCompare(true); }); }, 250); // 견적 비교 페이지: 파일을 열면 팝업으로 바로 소재별 견적, 아래에는 비교 카드
   }
   // ── 모델을 열면 잠시 뒤 "3D 프린팅 예상 견적 받아보시겠어요?" 안내 (페이지마다 한 번, 다른 창이 열려 있으면 기다림) ──
@@ -2184,7 +2213,7 @@
     parts: () => parts, chosen: () => chosen(), info: () => info, skin, name: () => baseName, merge, analyze, say,
     mk: (name, pos, idx) => part(name, mesh(pos, idx)),
     put(list, name, msg) { paid = false; use(list, name, true); if (msg) say(msg); },
-    quote: () => openQuote(),
+    quote: () => openQuote(), tryIt, demo: (v) => { demo = v; }, // 리토판 · 로고 도구의 예시 그림
     open: (files, opt) => load(files, opt), // AI 3D 만들기(p3-ai3d.js)가 받은 GLB 를 연다 (opt.fit = 가장 긴 변 mm)
   };
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
@@ -2283,6 +2312,8 @@
   }
   const pick = $("input[type=file]"), zone = $("[data-drop]");
   pick.addEventListener("change", () => load(pick.files));
+  if (!zone.hidden) { tryIt(EN ? "Try it with a sample model" : "예시 모델로 해 보기", () => openDemo()); // ?sample=step 처럼 형식을 주면 그 예시를 바로 연다 (예시 파일 페이지에서 옴)
+    const q = new URLSearchParams(location.search).get("sample"); if (q && /^[a-z0-9]{2,5}$/.test(q)) setTimeout(() => openDemo("/assets/samples/ur-team-sample-bracket." + q).catch(() => {}), 50); }
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("is-over"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("is-over"));
   zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("is-over"); load(e.dataTransfer.files); });
@@ -2625,7 +2656,7 @@
   // 견적에 붙이는 3MF: 풀컬러 · 그림을 담되, 붙일 수 있는 크기를 넘으면(그림이 큰 경우) 부품 색만 담아 꼭 붙게 한다
   async function pack3mf(on, lim = AMAX) { let b = await W["3mf"](on, baseName); if (b.size > lim && on.some(fancy)) b = await W["3mf"](on, baseName, { plain: true }); return b; }
   async function handoff(shot) { // shot = 표시한 곳을 담은 그림 (있을 때만)
-    const on = chosen(); if (!on.length) return;
+    const on = chosen(); if (!on.length || demo) return;
     const blob = await pack3mf(on), name = safe(baseName) + ".3mf", big = blob.size > AMAX;
     const db = await idb();
     await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put({ name, size: blob.size, big, blob: big ? null : blob, at: Date.now(), shot: shot || null }, "handoff"); t.oncomplete = ok; t.onerror = ok; });
@@ -2635,18 +2666,19 @@
   // 문의서가 이 페이지에 있으면(3D 메인) 다른 페이지로 가지 않고, 창을 닫고 그 자리에서 채워 보여 준다
   // (같은 주소로 이동하면 창이 그대로 열린 채 뒤 페이지만 움직여 손님이 무슨 일이 일어났는지 모른다)
   function formHere(item, h) {
+    if (demo) return demoNote(true);
     const home = EN ? "/en/3d-printing/" : "/3d-printing/", f = location.pathname === home ? d.querySelector("#quote form[data-lead], form#form[data-lead]") : d.querySelector("#inq form[data-lead]"); // 도구 페이지는 끝의 짧은 문의 칸
     if (!f) return false;
     if (xt.full) xt.full(false, true); if (window.utShot) window.utShot(f, h && h.shot);
     d.querySelectorAll("dialog[open]").forEach((x) => { try { x.close(); } catch (e) {} });
     const it = f.querySelector(`[data-msg-part="${EN ? "Item" : "만들 물건"}"]`); if (it && item) it.value = item;
-    const sz = f.querySelector(`[data-msg-part="${EN ? "Size" : "크기"}"]`); if (sz && info && !sz.value) sz.value = info.size.map((v) => Math.round(v)).join(" × ") + " mm";
+    const sz = f.querySelector(`[data-msg-part="${EN ? "Size" : "크기"}"]`); if (sz && info && !(h && (h.raw || h.none)) && !sz.value) sz.value = info.size.map((v) => Math.round(v)).join(" × ") + " mm";
     const more = f.querySelector(".fmore"); if (more && sz && sz.value) more.open = true;
     const fi = f.querySelector('input[type="file"][name="attachment"]');
     if (fi && h && h.blob && !h.big && window.DataTransfer) try {
-      const dt = new DataTransfer(); dt.items.add(new File([h.blob], h.name, { type: "model/3mf" })); fi.files = dt.files;
+      const dt = new DataTransfer(); dt.items.add(new File([h.blob], h.name, { type: h.raw ? h.blob.type : "model/3mf" })); fi.files = dt.files;
       fi.closest("label")?.parentNode.querySelector(".p3-attached")?.remove();
-      const note = d.createElement("p"); note.className = "p3-attached"; note.textContent = EN ? `Attached the model you were viewing: ${h.name}` : `보시던 모델을 첨부했습니다: ${h.name}`; (fi.closest("label") || fi).after(note);
+      const note = d.createElement("p"); note.className = "p3-attached"; note.textContent = h.raw ? (EN ? `Attached your file: ${h.name}` : `이 파일을 첨부했습니다: ${h.name}`) : EN ? `Attached the model you were viewing: ${h.name}` : `보시던 모델을 첨부했습니다: ${h.name}`; (fi.closest("label") || fi).after(note);
     } catch (e) {}
     if (h && h.big) { const old = f.querySelector(".p3-attached"); if (old) old.remove(); const n = d.createElement("p"); n.className = "p3-attached"; n.textContent = EN ? `${h.name} is over 24 MB, so it is not attached. Send this form first, then send the file by KakaoTalk or email.` : `${h.name} 은 24MB가 넘어 붙지 않았습니다. 문의를 먼저 보내고, 파일은 카카오톡이나 이메일로 보내 주세요.`; const u = fi && fi.closest("label"); if (u) u.after(n); }
     const tgt = location.pathname === home ? d.getElementById("quote") || f : d.getElementById("inq"); tgt.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2660,7 +2692,7 @@
     fi.addEventListener("change", () => { off = true; }); // 손님이 직접 고른 파일이 먼저
     f.addEventListener("focusin", async (e) => {
       d.querySelector(".p3-nudge")?.classList.remove("is-on"); // 떠 있던 견적 안내 카드가 문의 칸을 가리지 않게
-      if (busy || off || !used || e.target === fi || !parts.length || fi.files.length) return; busy = true;
+      if (busy || off || demo || !used || e.target === fi || !parts.length || fi.files.length) return; busy = true;
       try { const on = chosen(); if (!on.length) return; const blob = await pack3mf(on), name = safe(baseName) + ".3mf"; if (off || fi.files.length || blob.size > AMAX) return;
         const dt = new DataTransfer(); dt.items.add(new File([blob], name, { type: "model/3mf" })); fi.files = dt.files;
         f.querySelector(".p3-attached")?.remove();
@@ -2671,6 +2703,7 @@
   d.addEventListener("click", (e) => {
     const a = e.target.closest?.('a[href^="/3d-printing/#quote"], a[href^="/en/3d-printing/#quote"]');
     if (!a || !parts.length || e.ctrlKey || e.metaKey) return;
+    if (demo && root.contains(a)) { e.preventDefault(); return void demoNote(true); } if (demo) return;
     e.preventDefault(); const go = () => { location.href = a.href; };
     Promise.race([handoff(), new Promise((r) => setTimeout(r, 12000))]).catch(() => {}).finally(go);
   });
@@ -3279,7 +3312,7 @@
     }
     dl.textContent = ""; for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
   }
-  function openQuote() { if (!parts.length) return; if (PICK) { if (!pk.on) pickRun(); PK.scrollIntoView({ behavior: pkStill ? "auto" : "smooth", block: "start" }); return; } if (QS.from && CMP) return void runCompare(false); const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); if (vm.note) vm.note(); fillQuote(); beacon("quote"); }
+  function openQuote() { if (!parts.length) return; if (demo) return void demoNote(true); if (PICK) { if (!pk.on) pickRun(); PK.scrollIntoView({ behavior: pkStill ? "auto" : "smooth", block: "start" }); return; } if (QS.from && CMP) return void runCompare(false); const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); if (vm.note) vm.note(); fillQuote(); beacon("quote"); }
   // ── 금액을 보고 창을 닫은 손님에게 한 줄: 파일 · 수량 · 본 금액이 적힌 문의서로 (2026-12-24)
   // 이미 문의했거나 닫기를 누르면 다시 띄우지 않는다. A/B 두 화면에 똑같이 나온다.
   let seenQ = "", afterBar = null, asked = false;
@@ -3323,8 +3356,34 @@
         let r = null; try { r = parts.length && vm.scan ? await vm.scan(() => true) : null; } catch (e) {} parent.postMessage({ p3check: r ? { ...r, unit: root.querySelector(".tl__unit") ? 1 : 0 } : { fail: 1 } }, location.origin); }) // 관리자 문의함의 '접수 파일 자동 검사'에 결과를 돌려준다
       .catch(() => QCHECK ? parent.postMessage({ p3check: { fail: 1 } }, location.origin) : say(EN ? "Could not open the attachment (log in to admin first)." : "첨부 파일을 열지 못했습니다(관리자 로그인이 필요합니다).", true)); }
 
+  // 이웃한 삼각형끼리 면 방향을 맞춘다. 한 덩어리 안에서 적은 쪽을 뒤집고, 뒤집은 삼각형 번호를 돌려준다 (안팎 전체가 뒤집혔는지는 부피로 따로 본다)
+  function unifyFaces(I) {
+    const nT = I.length / 3; if (nT > 1e6) return []; const E = new Map(), K = (a, b) => (a < b ? a * 4294967296 + b : b * 4294967296 + a), done = new Uint8Array(nT), flip = new Uint8Array(nT), out = [];
+    for (let t = 0; t < nT; t++) for (let j = 0; j < 3; j++) { const k = K(I[t * 3 + j], I[t * 3 + (j + 1) % 3]), l = E.get(k); if (l) l.push(t); else E.set(k, [t]); }
+    const dir = (t, a, b) => { for (let j = 0; j < 3; j++) if (I[t * 3 + j] === a && I[t * 3 + (j + 1) % 3] === b) return 1; return 0; };
+    for (let s = 0; s < nT; s++) { if (done[s]) continue; const q = [s]; done[s] = 1; let n = 0;
+      for (let h = 0; h < q.length; h++) { const t = q[h]; if (flip[t]) n++;
+        for (let j = 0; j < 3; j++) { const a = I[t * 3 + j], b = I[t * 3 + (j + 1) % 3], l = E.get(K(a, b)); if (l.length !== 2) continue; const u = l[0] === t ? l[1] : l[0]; if (done[u]) continue; done[u] = 1; flip[u] = flip[t] ^ dir(u, a, b); q.push(u); } }
+      const less = n * 2 <= q.length ? 1 : 0; for (const t of q) if (flip[t] === less) { const x = I[t * 3 + 1]; I[t * 3 + 1] = I[t * 3 + 2]; I[t * 3 + 2] = x; out.push(t); } }
+    return out;
+  }
+  // 구멍 고리를 새 점 없이 삼각형으로 채운다(귀 자르기). 오목한 구멍도 밖으로 넘치지 않는다. 안 되면 null
+  function fillEars(loop, P, cnt, K) {
+    if (loop.length > 600) return null; let nx = 0, ny = 0, nz = 0; const L = loop.length, g = (i, k) => P[loop[i] * 3 + k];
+    for (let i = 0; i < L; i++) { const j = (i + 1) % L; nx += (g(i, 1) - g(j, 1)) * (g(i, 2) + g(j, 2)); ny += (g(i, 2) - g(j, 2)) * (g(i, 0) + g(j, 0)); nz += (g(i, 0) - g(j, 0)) * (g(i, 1) + g(j, 1)); }
+    const m = Math.hypot(nx, ny, nz); if (!(m > 1e-12)) return null; nx /= m; ny /= m; nz /= m;
+    const ax = Math.abs(nx) < .9 ? [1, 0, 0] : [0, 1, 0], u = [ny * ax[2] - nz * ax[1], nz * ax[0] - nx * ax[2], nx * ax[1] - ny * ax[0]], ul = Math.hypot(...u); u.forEach((_, i) => { u[i] /= ul; });
+    const v = [ny * u[2] - nz * u[1], nz * u[0] - nx * u[2], nx * u[1] - ny * u[0]], Q = loop.map((q) => [P[q * 3] * u[0] + P[q * 3 + 1] * u[1] + P[q * 3 + 2] * u[2], P[q * 3] * v[0] + P[q * 3 + 1] * v[1] + P[q * 3 + 2] * v[2]]);
+    const X = (a, b, c) => (Q[b][0] - Q[a][0]) * (Q[c][1] - Q[a][1]) - (Q[b][1] - Q[a][1]) * (Q[c][0] - Q[a][0]), r = loop.map((_, i) => i), out = [], eps = m * 1e-7;
+    while (r.length > 3) { let best = -1, bq = -1;
+      for (let i = 0; i < r.length; i++) { const a = r[(i + r.length - 1) % r.length], b = r[i], c = r[(i + 1) % r.length], s = X(a, b, c); if (s <= eps || cnt.has(K(loop[a], loop[c]))) continue;
+        if (r.some((q) => q !== a && q !== b && q !== c && X(a, b, q) >= -eps && X(b, c, q) >= -eps && X(c, a, q) >= -eps)) continue;
+        const d2 = (p, q) => (Q[p][0] - Q[q][0]) ** 2 + (Q[p][1] - Q[q][1]) ** 2, w = s / (d2(a, b) + d2(b, c) + d2(c, a)); if (w > bq) { bq = w; best = i; } }
+      if (best < 0) return null; const a = r[(best + r.length - 1) % r.length], c = r[(best + 1) % r.length]; out.push(loop[a], loop[r[best]], loop[c]); r.splice(best, 1); }
+    if (X(r[0], r[1], r[2]) <= 0) return null; out.push(loop[r[0]], loop[r[1]], loop[r[2]]); return out;
+  }
   // ── 자동 수리: 망가진 삼각형 · 겹친 면 지우기, 뒤집힌 면 바로잡기, 구멍 메우기 ─────────────
-  // 구멍은 가장자리 고리를 따라 가운데 점 하나로 부채꼴로 막는다(평평하거나 완만한 구멍에 맞다). 아주 큰 구멍 · 얽힌 오류는 사람이 고쳐야 한다.
+  // 구멍은 가장자리 고리를 삼각형으로 채우고, 안 되면 가운데 점 하나로 부채꼴로 막는다. 아주 큰 구멍 · 얽힌 오류는 사람이 고쳐야 한다.
   function repairMesh(m) {
     const P = m.pos, I0 = m.idx, seen = new Set(), keep = [], from = []; // from: 남긴 삼각형이 원래 몇 번째였는지 (꼭짓점 색 · 그림 좌표를 옮기려고)
     let removed = 0;
@@ -3336,7 +3395,7 @@
       const k = [a, b, c].sort((x, y) => x - y).join(","); if (seen.has(k)) { removed++; continue; } seen.add(k);
       keep.push(a, b, c); from.push(t / 3);
     }
-    let idx = keep, flipped = false;
+    let idx = keep, flipped = false; const turned = unifyFaces(idx); // 일부만 뒤집힌 면을 이웃과 같은 방향으로
     let vol = 0; for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; vol += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); }
     if (vol < 0) { flipped = true; for (let t = 0; t < idx.length; t += 3) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; } }
     // 가장자리(한 삼각형만 쓰는 모서리) 찾기 → 반대 방향으로 이어 고리 만들기
@@ -3345,38 +3404,41 @@
     const next = new Map();
     for (let t = 0; t < idx.length; t += 3) for (let j = 0; j < 3; j++) { const a = idx[t + j], b = idx[t + (j + 1) % 3]; if (cnt.get(K(a, b)) === 1) { let l = next.get(b); if (!l) next.set(b, (l = [])); l.push(a); } }
     const patch = idx.length, pos = Array.from(P); let filled = 0, skipped = 0;
+    const fan = (loop) => { let cx = 0, cy = 0, cz = 0; for (const q of loop) { cx += P[q * 3]; cy += P[q * 3 + 1]; cz += P[q * 3 + 2]; }
+      const ci = pos.length / 3, out = []; pos.push(cx / loop.length, cy / loop.length, cz / loop.length); for (let i = 0; i < loop.length; i++) out.push(ci, loop[i], loop[(i + 1) % loop.length]); return out; };
     for (const start of [...next.keys()]) {
       while ((next.get(start) || []).length) {
-        const loop = [start]; let v = start, ok = false;
-        for (let n = 0; n < 5000; n++) { const l = next.get(v); if (!l || !l.length) break; const w = l.pop(); if (w === start) { ok = true; break; } loop.push(w); v = w; }
-        if (!ok || loop.length < 3) { skipped++; continue; }
-        let cx = 0, cy = 0, cz = 0; for (const q of loop) { cx += P[q * 3]; cy += P[q * 3 + 1]; cz += P[q * 3 + 2]; }
-        const ci = pos.length / 3; pos.push(cx / loop.length, cy / loop.length, cz / loop.length);
-        for (let i = 0; i < loop.length; i++) idx.push(ci, loop[i], loop[(i + 1) % loop.length]);
-        filled++;
+        const loop = [start], at = new Map([[start, 0]]), small = []; let v = start, ok = false; // 한 점을 두 번 지나는 고리(구멍 둘이 한 점에서 맞닿음)는 그 점에서 나눠 따로 막는다
+        for (let n = 0; n < 2e5; n++) { const l = next.get(v); if (!l || !l.length) break; const w = l.pop(); if (w === start) { ok = true; break; }
+          if (at.has(w)) { const i = at.get(w), cut = loop.splice(i + 1); cut.forEach((q) => at.delete(q)); small.push([w, ...cut]); } else { at.set(w, loop.length); loop.push(w); } v = w; }
+        for (const L of small) if (L.length > 2) { idx.push(...(fillEars(L, P, cnt, K) || fan(L))); filled++; }
+        if (!ok || loop.length < 3) { if (!ok) skipped++; continue; }
+        const ears = fillEars(loop, P, cnt, K); if (ears) { idx.push(...ears); filled++; continue; }
+        for (const q of fan(loop)) idx.push(q); filled++;
       }
     }
     const out = mesh(pos, idx), C0 = m.cc, T0 = m.tex && m.cuv ? m.cuv : null;
     if (C0 || T0) { // 꼭짓점 색 · 그림 좌표: 남긴 면은 원래 값(뒤집었으면 순서도), 메운 면은 같은 점의 원래 값을 빌린다
-      const nT = idx.length / 3, C = C0 && new Uint8Array(nT * 9), T = T0 && new Float32Array(nT * 6), first = new Map();
+      const nT = idx.length / 3, C = C0 && new Uint8Array(nT * 9), T = T0 && new Float32Array(nT * 6), first = new Map(), tset = new Set(turned);
       for (let k = 0; k < I0.length; k++) if (!first.has(I0[k])) first.set(I0[k], k);
       const cp = (dst, src) => { if (C) for (let j = 0; j < 3; j++) C[dst * 3 + j] = C0[src * 3 + j]; if (T) for (let j = 0; j < 2; j++) T[dst * 2 + j] = T0[src * 2 + j]; };
-      for (let t = 0; t < from.length; t++) for (let v = 0; v < 3; v++) cp(t * 3 + v, from[t] * 3 + (flipped && v ? 3 - v : v));
+      for (let t = 0; t < from.length; t++) for (let v = 0; v < 3; v++) cp(t * 3 + v, from[t] * 3 + (flipped !== tset.has(t) && v ? 3 - v : v));
       for (let t = from.length; t < nT; t++) for (let v = 0; v < 3; v++) { const k = first.get(idx[t * 3 + v]) ?? first.get(idx[t * 3 + 1]); if (k !== undefined) cp(t * 3 + v, k); }
       if (C) out.cc = C; if (T) out.cuv = T;
     }
-    return { mesh: out, removed, flipped, filled, skipped, patch: [patch, idx.length] }; // patch = 새로 메운 삼각형이 있는 자리
+    return { mesh: out, removed, flipped, turned: turned.length, filled, skipped, patch: [patch, idx.length] }; // patch = 새로 메운 삼각형이 있는 자리
   }
   function runRepair() {
     const on = chosen(); if (!on.length) return;
-    const old = gl && xt.keep ? on.map((p) => ({ ...p, vao: null })) : null, cuts = new Map(on.map((p) => [p, 0])), before = info ? info.open : 0; let filled = 0, removed = 0, flipped = 0, skipped = 0;
-    for (const p of on) { const r = repairMesh(p); cuts.set(p, r.patch); const nm = p.name; Object.assign(p, r.mesh); p.name = nm; p.st = null; filled += r.filled; removed += r.removed; flipped += r.flipped ? 1 : 0; skipped += r.skipped; }
+    const old = gl && xt.keep ? on.map((p) => ({ ...p, vao: null })) : null, cuts = new Map(on.map((p) => [p, 0])), before = info ? info.open : 0; let filled = 0, removed = 0, flipped = 0, skipped = 0, turned = 0;
+    for (const p of on) { const r = repairMesh(p); cuts.set(p, r.patch); const nm = p.name; Object.assign(p, r.mesh); p.name = nm; p.st = null; filled += r.filled; removed += r.removed; flipped += r.flipped ? 1 : 0; turned += r.turned; skipped += r.skipped; }
     upload(); refresh(); if (old && filled) xt.keep(old, on.map((p) => [p, cuts.get(p)]));
     const after = info ? info.open : 0, ul = d.createElement("ul"); ul.className = "tl__ck";
     const li = (k, t, m) => { const x = d.createElement("li"), em = d.createElement("em"), b = d.createElement("b"), sp = d.createElement("span"); x.className = "is-" + k; em.textContent = k === "ok" ? (EN ? "Done" : "완료") : (EN ? "Check" : "확인"); b.textContent = t; sp.textContent = m; x.append(em, b, sp); ul.appendChild(x); };
     li("ok", EN ? "Holes filled" : "메운 구멍", EN ? `${filled} hole(s) closed` : `${filled}개`);
     li("ok", EN ? "Bad triangles removed" : "지운 망가진 · 겹친 삼각형", EN ? `${removed}` : `${removed}개`);
     if (flipped) li("ok", EN ? "Inverted faces" : "뒤집힌 면", EN ? `${flipped} part(s) turned the right way` : `부품 ${flipped}개를 바로잡음`);
+    if (turned) li("ok", EN ? "Faces turned to match" : "방향이 어긋난 면", EN ? `${turned} face(s) turned to match their neighbours` : `${turned}개를 이웃과 같은 방향으로`);
     li(after ? "warn" : "ok", EN ? "Open edges" : "열린 모서리", `${before} → ${after}`);
     const h = after ? (EN ? `Partly repaired: ${after} open edges left` : `일부만 고쳤습니다. 열린 모서리 ${after}개가 남았습니다`) : (EN ? "Repaired. The model is now closed" : "고쳤습니다. 이제 닫힌 형상입니다");
     if ($("[data-result]")) showResult(EN ? "Repair result" : "수리 결과", h, ul,

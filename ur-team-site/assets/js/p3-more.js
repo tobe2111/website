@@ -503,8 +503,9 @@
     if (kind === "time") form.addEventListener("input", () => { if (P.info()) ptime(); });
     if (kind === "split") { const bed = form.elements.bed, cus = form.querySelectorAll("[data-custom]"); const sync = () => cus.forEach((x) => { x.hidden = bed.value !== "custom"; }); bed.addEventListener("change", sync); sync(); }
     if (kind === "logo") { const sync = () => form.querySelectorAll("[data-for]").forEach((x) => { x.hidden = !x.dataset.for.split(" ").includes(val("shape")); }); form.elements.shape.addEventListener("change", sync); sync(); } // 고른 것에 필요한 칸만
+    if (kind === "logo") P.tryIt?.(t2("예시 로고로 해 보기", "Try it with a sample logo"), async () => { const im = new Image(600, 600); im.src = "/assets/samples/sample-logo.svg"; await im.decode(); logo = im; logoName = "sample_logo"; P.demo(true); run(); });
     if (kind === "logo") form.elements.img.addEventListener("change", () => {
-      const f = form.elements.img.files[0]; if (!f) return; logoName = f.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|\s]+/g, "_") || "logo";
+      const f = form.elements.img.files[0]; if (!f) return; P.demo?.(false); logoName = f.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|\s]+/g, "_") || "logo";
       const im = new Image(); im.onload = () => { logo = im; if (!im.naturalWidth) { im.width = 512; im.height = 512; } run(); }; im.onerror = () => say(t2("이 그림을 읽지 못했습니다. PNG · JPG · SVG 를 골라 주세요.", "Could not read this image. Please choose a PNG, JPG or SVG."), true); im.src = URL.createObjectURL(f);
     });
   }
