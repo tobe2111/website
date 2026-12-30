@@ -9,6 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { restMap, dropRest, restForm, quietNaver } from "./adsRest.js";
+import { failList, failPanel } from "./adsFail.js";
 import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { machineOpen } from "./traffic.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
@@ -354,7 +355,7 @@ export async function adsDashboard(ctx) {
   const note = flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok")
     + (now1.resumed ? flash(`오늘 광고가 다시 나가기 시작했습니다 (${stamp(now1.at)} 확인).`, "ok") : now1.charged ? flash(`충전하신 것을 확인했습니다 (${stamp(now1.at)} 확인).`, "ok") : "")
     + (resting && report ? flash("지금은 광고를 쉬는 중으로 알고 있어 멈춤 · 충전 알림을 띄우지 않습니다. 광고가 다시 나가면 저절로 바뀝니다.", "ok") : "");
-  const stale = staleNote(report, A.isManaged(c) ? "" : "off"), staleBar = stale ? `<p class="flash flash-warn">${esc(stale)}</p>` : "";
+  const late = staleNote(report), stale = late && staleNote(report, !A.isManaged(c) ? "off" : (await failList(ctx.db, [c]).catch(() => [])).some((x) => x.why === "key") ? "cut" : ""), staleBar = stale ? `<p class="flash flash-warn">${esc(stale)}</p>` : "";
   if (!report && !coupang) {
     // 처음 링크를 연 사장님이 '무엇을 하면 언제 무엇이 오는지'를 한눈에 보게: 3단계와 지금 어디인지
     const keyed = !!c.naver_creds;
@@ -1897,6 +1898,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
+      ${failPanel(await failList(db, clients).catch(() => []), sent, csrf)}
       ${missingPanel}${noPlanPanel}${backLine}${soldPanel}${haltPanel}${restLine}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}

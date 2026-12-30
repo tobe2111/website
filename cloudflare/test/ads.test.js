@@ -1931,6 +1931,24 @@ test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄
   assert.deepEqual(Object.keys(JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY)).parts), ["0"]);
 });
 
+test("분석하지 못한 고객: 까닭 · 며칠째를 콘솔에 보이고, 새 리포트가 오면 사라진다", async () => {
+  const F = await import("../src/adsFail.js"), db = makeEnv().DB, now = Date.parse("2026-12-20T00:00:00Z"), day = 864e5; await (await import("../src/schema.js")).ensureSchema(db);
+  const add = (id, name, last, managed = 1) => D.run(db, "INSERT INTO ads_clients (customer_id, name, added_at, token, last_at, managed) VALUES (?,?,'2026-11-01',?,?,?)", id, name, `t${id}`, last, managed);
+  await add("1", "끊긴<b>", "2026-12-17T08:10+09:00"); await add("2", "바쁨", "2026-12-19T08:10+09:00"); await add("3", "안맡음", "", 0); await add("4", "메일만실패", "2026-12-20T08:50+09:00");
+  const list = async (t = now) => F.failList(db, await A.listClients(db), t), all = (t) => F.saveFails(db, [{ id: "1", why: "key" }, { id: "2", why: "busy" }, { id: "3", why: "key" }, { id: "4", why: "other" }, { id: "9", why: "key" }, { id: "x" }, null], t);
+  await F.saveFails(db, [{ id: "1", why: "key" }], now - day); await all(now);
+  const l = (await list()).sort((a, b) => a.c.customer_id - b.c.customer_id); assert.deepEqual(l.map((x) => [x.c.customer_id, x.why, x.days]), [["1", "key", 1], ["2", "busy", 0]]);
+  const p = F.failPanel(l, {}, "c"); assert.match(p, /끊긴&lt;b&gt;<\/b> \(1일째\)/); assert.equal(p.split("data-copy").length, 2); assert.match(p, /관리 권한을 끊은/);
+  const t = F.failTodo(l); assert.match(t, /1곳/); assert.doesNotMatch(t, /바쁨/); assert.equal(F.failTodo([]), ""); assert.equal(F.failPanel([], {}, "c"), "");
+  assert.match(F.failAsk({ name: "꽃집" }), /관리 권한[^]*pf\.kakao\.com\/_AITdn\/chat/); assert.match(F.failAsk({ name: "꽃집", naver_creds: "x" }), /API 열쇠/); assert.doesNotMatch(F.failAsk({ name: "꽃집" }), /\u2014/);
+  assert.deepEqual(await list(now + 2 * day), [], "그 뒤 소식이 없으면 내림");
+  await D.run(db, "UPDATE ads_clients SET last_at='2026-12-20T09:30+09:00' WHERE customer_id='1'"); assert.deepEqual((await list()).map((x) => x.c.customer_id), ["2"]);
+  // 실행 결과와 함께 들어온다
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), one = (await A.listClients(env.DB))[0].customer_id;
+  await D.run(env.DB, "UPDATE ads_clients SET last_at='' WHERE customer_id=?", one); assert.equal((await api("PUT", "/ads/api/run-summary", { date: today, shard: 0, shards: 9, targets: 1, fails: [{ id: one, why: "key" }] })).status, 200);
+  assert.equal(JSON.parse(await D.getSetting(env.DB, `ads_fail:${one}`)).why, "key");
+});
+
 test("지켜보기 일찍 끝내기: 목록에 넣은 고객만 새 문구 · 새 키워드가 2주를 기다리지 않음", async () => {
   const db = makeEnv().DB;
   await A.syncClients(db, [{ id: "79001", name: "다른업체" }, { id: "79002", name: "스타라이트" }]);
