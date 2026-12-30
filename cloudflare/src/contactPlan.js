@@ -70,7 +70,7 @@ export function mediaAsks(kind, cell) {
   return out;
 }
 export function contactText(c, asks, link = "") {
-  const list = asks.slice(0, MAX_ASKS), head = `[유어팀 광고 리포트] ${callName(c.name, c.kind ? "담당자님" : "사장님")}, `;
+  const list = asks.slice(0, MAX_ASKS), head = `[유어팀 광고 리포트] ${callName(c.pub || c.name, c.kind ? "담당자님" : "사장님")}, `;
   return `${head}${list.length > 1 ? `${list.length}가지만 확인 부탁드립니다.\n\n${list.map((a, i) => `${i + 1}) ${a.text}`).join("\n\n")}` : list[0].text}
 
 ${list.every((a) => a.k === INTRO) ? "궁금한 점은 이 메시지에 답장 주세요." : "이 메시지에 답장 주시면 됩니다."}${link ? `\n\n${neverSeen(c) ? "우리 가게 광고 리포트입니다. 로그인 없이 누르면 바로 열리고, 매일 아침 새로 바뀝니다" : "리포트 보기"}: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
@@ -95,7 +95,7 @@ export async function contactList(db, clients, now = Date.now(), chan = []) {
   // 네이버 고객에 묶이지 않은 구글 · 메타 계정
   for (const r of chan) if (r.unlinked) {
     const kind = r.unlinked.kind, asks = mediaAsks(kind, r[kind]);
-    if (asks.length) rows.push({ c: { kind, id: r.unlinked.id, name: r.name, link: r[kind].link, share: share.get(`${kind[0]}${r.unlinked.id}`) || "" }, asks, cost: r.cost });
+    if (asks.length) rows.push({ c: { kind, id: r.unlinked.id, name: r.name, pub: r.unlinked.pub || "", link: r[kind].link, share: share.get(`${kind[0]}${r.unlinked.id}`) || "" }, asks, cost: r.cost });
   }
   const hot = (x) => (x.asks.some((a) => a.hot) ? 1 : 0);
   const sent = await sentMap(db);

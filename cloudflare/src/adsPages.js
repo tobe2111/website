@@ -1040,7 +1040,7 @@ export async function adsMonthlyMedia(ctx) {
   const title = `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월 ${r.label} 광고 결산`;
   const x = (await reportMonths(ctx.db, c, await A.listMonths(ctx.db, c.customer_id))).find((v) => v.ym === ym) || { k: [] };
   // 제목의 이름은 운영사가 붙인 광고 계정 이름이 아니라 고객 이름으로
-  const body = r.body({ ...r.a, name: c.name || c.naver_name || r.a.name }, r.m, await r.X.monthActions(ctx.db, r.id, ym), title, { back: `/ads/r/${c.token}`,
+  const body = r.body({ ...r.a, name: c.name || c.naver_name || r.a.name, pub_name: "" }, r.m, await r.X.monthActions(ctx.db, r.id, ym), title, { back: `/ads/r/${c.token}`,
     others: x.k.filter((k) => k !== ctx.params.ch).map((k) => [monthUrl(c, ym, k), CH_LABEL[k]]) });
   return html(layout({ title: `${c.name || "광고"} ${title}`, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: REPORT_CSS() + PRIVATE_HEAD,
     scripts: `<script src="${assetUrl("/js/ads-print.js")}" defer></script>` }), 200, PRIVATE_HEADERS);

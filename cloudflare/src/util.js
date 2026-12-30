@@ -379,8 +379,12 @@ export function leadConv(conv) {
 export const KAKAO_CHAT = "https://pf.kakao.com/_AITdn/chat";
 
 // 고객에게 보내는 문구의 부르는 말. 로그인 아이디(abc0512)나 우리끼리 붙인 '계정 B'로 부르지 않는다
+// 콘솔에서 우리끼리 붙인 꼬리("○○ 계정 B")는 고객에게 보이지 않게
+const plainName = (name) => String(name || "").replace(/\s*계정\s*[A-Z0-9]+$/i, "").trim();
+// 구글 · 메타 계정을 고객에게 부를 이름: 운영자가 정한 이름(pub_name) → 콘솔 이름에서 꼬리를 뗀 것
+export const clientName = (a, fallback = "") => String((a && a.pub_name) || "").trim() || plainName(a && a.name) || fallback;
 export function callName(name, title = "사장님") {
-  const n = String(name || "").replace(/\s*계정\s*[A-Z0-9]+$/i, "").trim();
+  const n = plainName(name);
   return !n || /^[a-z0-9_.@-]+$/.test(n) ? title : `${n} ${title}`;
 }
 

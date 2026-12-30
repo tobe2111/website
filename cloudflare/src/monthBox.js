@@ -1,6 +1,6 @@
 // 지난달 보고서 모아 보기 (모든 매체 화면): 고객 한 줄에 네이버 · 구글 · 메타의 지난달 결산과 보낼 글, '보냄' 표시.
 // 네이버 고객(과 거기에 묶인 구글 · 메타)은 고객이 여는 주소로, 묶이지 않은 구글 · 메타 계정은 PDF 로 저장해 붙여 보낸다.
-import { esc, KAKAO_CHAT, callName } from "./util.js";
+import { esc, KAKAO_CHAT, callName, clientName } from "./util.js";
 import { back } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
@@ -31,20 +31,20 @@ export async function monthRows(db, clients, now = Date.now()) {
     if (r.naver || r.google || r.meta) rows.push(r);
     else if (rest.has(String(c.customer_id))) rested.push(r.name);      // 그 달에 광고를 쉬어 보낼 것이 없는 고객
   }
-  for (const a of gAcc) { const id = G.digits(a.customer_id); if (g.has(id) && !gUsed.has(id)) rows.push({ key: `g${id}`, name: a.name || G.dashed(id), google: id, email: !!a.report_email }); }
-  for (const a of mAcc) if (m.has(a.account_id) && !mUsed.has(a.account_id)) rows.push({ key: `m${a.account_id}`, name: a.name || `act_${a.account_id}`, meta: a.account_id, email: !!a.report_email });
+  for (const a of gAcc) { const id = G.digits(a.customer_id); if (g.has(id) && !gUsed.has(id)) rows.push({ key: `g${id}`, name: a.name || G.dashed(id), pub: clientName(a), google: id, email: !!a.report_email }); }
+  for (const a of mAcc) if (m.has(a.account_id) && !mUsed.has(a.account_id)) rows.push({ key: `m${a.account_id}`, name: a.name || `act_${a.account_id}`, pub: clientName(a), meta: a.account_id, email: !!a.report_email });
   for (const r of rows) { r.sent = String(sent[r.key] || ""); if (!r.token) r.share = share.get(r.key) || ""; }
   return { ym, rested, rows: rows.sort((a, b) => Number(!!a.sent) - Number(!!b.sent)) };
 }
 
 export function monthText(r, ym, origin) {
-  if (r.share && origin) return [`[유어팀 광고 리포트] ${callName(r.name)}, ${Number(ym.slice(5))}월 광고 결산이 나왔습니다.`,
+  if (r.share && origin) return [`[유어팀 광고 리포트] ${callName(r.pub || r.name)}, ${Number(ym.slice(5))}월 광고 결산이 나왔습니다.`,
     `아래 주소를 누르시면 바로 보입니다. 로그인은 필요 없습니다.\n${origin}/ads/v/${r.share}/m/${ym}`,
     `요즘 성과는 여기에서 매일 아침 새로 보실 수 있습니다.\n${origin}/ads/v/${r.share}`,
     `궁금한 점은 여기로 편하게 물어봐 주세요.\n${KAKAO_CHAT}`].join("\n\n");
   const kinds = ["naver", "google", "meta"].filter((k) => r[k]), open = r.token && origin;      // 네이버 고객에 묶인 매체는 고객이 자기 주소로 열고, 아니면 PDF 로
   const links = open ? kinds.map((k) => [k, `${origin}/ads/r/${r.token}/m/${ym}${k === "naver" ? "" : `/${k}`}`]) : [];
-  const parts = [`[유어팀 광고 리포트] ${callName(r.name)}, ${Number(ym.slice(5))}월 광고 결산이 나왔습니다.`];
+  const parts = [`[유어팀 광고 리포트] ${callName(r.pub || r.name)}, ${Number(ym.slice(5))}월 광고 결산이 나왔습니다.`];
   if (links.length) parts.push(`아래 주소를 누르시면 바로 보입니다. 로그인은 필요 없습니다.\n${links.map(([k, u]) => (links.length > 1 || k !== "naver" ? `${NAME[k]}: ` : "") + u).join("\n")}`);
   else parts.push(`${kinds.map((k) => NAME[k]).join(" · ")} 광고 결산은 함께 보내 드리는 PDF 파일에 있습니다.`);
   parts.push(`한 달 동안의 광고비와 성과, 다음 달에 먼저 할 일을 정리했습니다. 궁금한 점은 여기로 편하게 물어봐 주세요.\n${KAKAO_CHAT}`);

@@ -20,7 +20,8 @@
 // 열쇠: GOOGLE_ADS_DEVELOPER_TOKEN · GOOGLE_ADS_CLIENT_ID · GOOGLE_ADS_CLIENT_SECRET · GOOGLE_ADS_REFRESH_TOKEN ·
 //       GOOGLE_ADS_LOGIN_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
 import * as D from "./db.js";
-import { cap, leadConv, stoppedNote } from "./util.js";
+import { cap, leadConv, stoppedNote, clientName } from "./util.js";
+import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
 import { mailShell } from "./email.js";
 
@@ -393,8 +394,8 @@ export function moveValue(from, to, suggested) {
 }
 
 // ---------- 저장소 ----------
-export const listAccounts = (db) => D.all(db, "SELECT * FROM gads_accounts ORDER BY managed DESC, name, customer_id");
-export const getAccount = (db, cid) => D.first(db, "SELECT * FROM gads_accounts WHERE customer_id=?", digits(cid));
+export const listAccounts = (db) => withPubs(db, "g", "customer_id", D.all(db, "SELECT * FROM gads_accounts ORDER BY managed DESC, name, customer_id"));
+export const getAccount = (db, cid) => withPub(db, "g", "customer_id", D.first(db, "SELECT * FROM gads_accounts WHERE customer_id=?", digits(cid)));
 export async function getReport(db, cid) {
   const r = await D.first(db, "SELECT json, updated_at FROM gads_reports WHERE customer_id=?", digits(cid));
   if (!r) return null;
@@ -972,7 +973,7 @@ const mpct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR"
 const mesc = (x) => String(x ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
 
 export async function weeklyMail(db, account, report, now = Date.now()) {
-  const name = account.name || dashed(account.customer_id);
+  const name = clientName(account, dashed(account.customer_id));
   const t = report.totals || {}, prof = report.mode === "profit";
   const known = Number(account.margin_confirmed) === 1;      // 마진율을 모르면 남은 돈을 말하지 않음
   const since = new Date(now - 7 * DAY).toISOString();
@@ -1096,7 +1097,7 @@ export async function enableSetup(env, db, account, actionId, opts = {}) {
 // 같은 날 · 같은 신호는 다시 보내지 않는다(리포트를 다시 올려도). 운영사만 아는 설정은 싣지 않는다.
 const alertKey = (cid) => `gads_alert:${digits(cid)}`;
 export function alertMail(account, report) {
-  const name = account.name || dashed(account.customer_id);
+  const name = clientName(account, dashed(account.customer_id));
   const al = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && a.level === "높음");
   const inner = `<p style="margin:0 0 12px">${mesc(name)} 구글 광고에서 바로 확인하실 일이 생겼습니다.</p>
     ${al.map((a) => `<div style="border-left:3px solid #d70015;padding:8px 12px;margin:10px 0;background:#fff5f5">

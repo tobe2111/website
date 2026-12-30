@@ -110,7 +110,7 @@ test("구글 · 메타만 하는 고객: 주소를 만들면 결산과 지금 �
   const v = await rowsNow(), row = v.rows.find((r) => r.key === `g${id}`), text = monthText(row, v.ym, O), box = monthBox(v, O, "c", now);
   assert.match(text, new RegExp(`${O}/ads/v/${t}/m/2026-12`)); assert.match(text, /pf\.kakao\.com\/_AITdn\/chat/); assert.doesNotMatch(text, /PDF|\u2014/); assert.match(box, /주소 없애기/);
   // 계정 화면: 문구 복사 · 열어 본 횟수(미리보기는 안 셈) · 묶인 계정은 네이버 고객 주소
-  const line = async (k) => S.shareLine(await S.shareState(db), k, "가게<b>", O, "c", "gads");
+  const line = async (k) => S.shareLine(await S.shareState(db), { customer_id: k.slice(1), name: "가게<b>" }, O, "c", "gads");
   const before = Number(((await S.shareState(db)).seen[`g${id}`] || {}).n) || 0;
   await worker.fetch(new Request(`http://localhost/ads/v/${t}`, { headers: { "user-agent": "facebookexternalhit/1.1" } }), env, { waitUntil() {}, passThroughOnException() {} });
   assert.equal((await S.shareState(db)).seen[`g${id}`].n, before);
@@ -122,6 +122,25 @@ test("구글 · 메타만 하는 고객: 주소를 만들면 결산과 지금 �
   assert.match((await set({ key: `g${id}`, off: "1" }, new Request("http://localhost/x", { method: "POST", headers: { origin: "https://evil.test" } }))).headers.get("location"), /err=1/);
   assert.equal((await f(`/ads/v/${t}`)).status, 200, "다른 사이트에서 온 요청은 못 없앰");
   await set({ key: `g${id}`, off: "1" }); assert.equal((await S.shareState(db)).seen[`g${id}`], undefined); assert.equal((await f(`/ads/v/${t}`)).status, 404); assert.match(monthBox(await rowsNow(), O, "c", now), /고객 주소 만들기/);
+});
+
+test("고객에게 보일 이름: 콘솔 이름의 '계정 B' 꼬리는 안 보이고, 정한 이름이 화면 · 메일 · 문구에 쓰인다", async () => {
+  const S = await import("../src/mediaShare.js"), id = "2223334444", key = `g${id}`, url = new URL("http://localhost/x");
+  const request = new Request(url, { method: "POST", headers: { origin: "http://localhost" } }), post = (h, o, r = request) => S[h]({ db, request: r, url, form: new URLSearchParams(o) });
+  await D.run(db, "UPDATE gads_accounts SET name='콘솔이름 계정 B' WHERE customer_id=?", id);
+  await post("superShare", { key }); const t = (await S.shareTokens(db)).get(key);
+  const home = async () => (await S.mediaHome({ db, env: {}, url, request, params: { token: t } })).text(), mail = async () => (await G.weeklyMail(db, await G.getAccount(db, id), { totals: {} })).html;
+  assert.match(await home(), /콘솔이름 님/); assert.doesNotMatch(await home(), /계정 B/); assert.doesNotMatch(await mail(), /계정 B/);
+  assert.match((await post("superPubName", { key, name: "x" }, new Request(url, { method: "POST", headers: { origin: "https://evil.test" } }))).headers.get("location"), /err=1/);
+  assert.match((await post("superPubName", { key: "g999", name: "x" })).headers.get("location"), /err=1/);
+  await post("superPubName", { key, name: "  우리  꽃집<b> ", to: "gads" });
+  const row = (await rowsNow()).rows.find((r) => r.key === key);
+  assert.match(await home(), /우리 꽃집&lt;b&gt; 님/); assert.match(await mail(), /우리 꽃집&lt;b&gt; 구글/); assert.match(monthText(row, "2026-12", O), /우리 꽃집<b> 사장님/); assert.equal(row.name, "콘솔이름 계정 B", "콘솔에서는 그대로");
+  await D.run(db, "INSERT INTO ads_clients (customer_id, name, added_at, token, google_customer_id) VALUES ('444','묶은가게','2026-12-01',?,?)", "D".repeat(24), id);
+  const P = await import("../src/adsPages.js"), linked = await (await P.adsMonthlyMedia({ db, env: {}, url, request, params: { token: "D".repeat(24), ym: "2026-12", ch: "google" } })).text();
+  assert.match(linked, /묶은가게 님/); assert.doesNotMatch(linked, /우리 꽃집/, "묶인 고객은 네이버 고객 이름으로");
+  await D.run(db, "DELETE FROM ads_clients WHERE customer_id='444'");
+  await post("superPubName", { key, name: "" }); assert.match(await home(), /콘솔이름 님/);
 });
 
 test("남은 돈의 변화: 손해인데 좋아진 것처럼 % 로 말하지 않는다", async () => {

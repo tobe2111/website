@@ -8,7 +8,7 @@ import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList, googleFound } from "./adsFound.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
-import { esc, KAKAO_CHAT, kstStamp, callName, periodKo } from "./util.js";
+import { esc, KAKAO_CHAT, kstStamp, callName, periodKo, clientName } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, json, back } from "./http.js";
 import * as D from "./db.js";
@@ -292,7 +292,7 @@ function reportBlock(a, report, applied, undo = null) {
   // 리포트 요약 줄: 앞의 '- ' 를 떼고 목록으로. 위 숫자 칸과 같은 말(광고비 · 남은 돈)은 두 번 쓰지 않는다
   const comment = (report.comment || []).map((l) => String(l || "").replace(/^\s*[-·•]\s*/, "").trim())
     .filter((l) => l && !/^최근 \d+일 .*광고비.*인정 매출|^실제로 남은 돈/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
-  const alerts = alertsBlock(report, "google", a.name, undo && { key: `g${undo.cid}`, csrf: undo.csrf, rec: undo.sent });
+  const alerts = alertsBlock(report, "google", clientName(a), undo && { key: `g${undo.cid}`, csrf: undo.csrf, rec: undo.sent });
   const covered = new Set(planOf(report).flatMap((x) => x.covers || []));      // 할 일에 이미 나온 진단은 아래에서 한 번 더 말하지 않는다
   return `${alerts}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
     <div class="kpi-grid">
@@ -336,7 +336,7 @@ export async function superGads(ctx) {
         ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
       ${linkHelp(links, a, csrf)}
       ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions, sent: sent[`g${G.digits(a.customer_id)}`] })}
-      ${shareLine(share, `g${G.digits(a.customer_id)}`, a.name || G.dashed(a.customer_id), origin, csrf, "gads")}
+      ${shareLine(share, a, origin, csrf, "gads")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(G.digits(a.customer_id))}/month/${esc(m)}" target="_blank" rel="noopener">${esc(m.replace("-", "년 "))}월 ↗</a>`).join(" ") : `<span class="ads-muted">매달 1일 아침에 지난달 것이 만들어집니다 (그달에 광고비를 쓴 계정만).</span>`}</p>
       <p class="ads-small"><a href="/super/track?gads=${esc(G.digits(a.customer_id))}">구매 추적 점검표 열기</a>, 홈페이지 태그와 구매 전환이 제대로 붙었는지 봅니다.</p>
       ${historyRows(a, actions, csrf)}
