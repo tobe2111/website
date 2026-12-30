@@ -1620,6 +1620,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     try { diag = c.last_diag ? JSON.parse(c.last_diag) : []; } catch {}
     const rk = risk.get(c.customer_id);
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
+      <button type="button" class="ads-client-fold" data-client-fold aria-expanded="false"><b>${esc(c.name)}</b><span class="ads-client-cost">${c.last_at ? won(c.last_cost) : "리포트 없음"}</span>${rk.length ? `<span class="ads-client-risk">${riskBadges(c)}</span>` : ""}</button>
       <div class="ads-client-head">
         <div class="ads-client-id"><b class="ads-client-name">${esc(c.name)}</b>
           <span class="ads-client-tags"><span class="badge ${A.isManaged(c) ? "badge-ok" : "badge-muted"}">${A.isManaged(c) ? "AI 관리 켜짐" : "AI 관리 꺼짐"}</span>
