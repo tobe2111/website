@@ -8,6 +8,8 @@ export const WORDS = [
   ["피규어 도색|도색을 맡기|도색 의뢰", "2026-12-23-figure-painting-guide"],
   ["STL STEP 변환|STL(?: 파일)?을 STEP(?:으로)?", "2026-12-29-stl-to-step-conversion"],
   ["(?:건물|한옥|교회|우리 집|가게) (?:미니어처|축소 모형)|한옥 모형|집 모형", "2026-12-29-building-miniature-making"],
+  ["캘리퍼스", "2026-12-30-how-to-read-vernier-caliper"],
+  ["DWG", "2026-12-30-how-to-open-dwg-file"],
   ["스탬프", "2026-12-30-custom-stamp-making"],
   ["캠핑용품|유모차|스키 용품", "2026-12-30-leisure-goods-replacement-parts"],
   ["코스터|컵받침", "2026-12-30-custom-coaster-making"],
@@ -85,13 +87,13 @@ export const WORDS = [
 ];
 // 글 본문 → 제작 페이지 · 도구 (2026-12-28). 들어오는 링크가 적은 곳만. 글마다 2곳까지, 한 페이지가 받는 자동 링크는 최대 12개.
 export const PAGES = {
-  ko: [["흉상", "/3d-printing/bust/"], ["키캡", "/3d-printing/keycap/"], ["PCB(?! ?(?:검사|지그))|인쇄 회로 ?기판|회로 기판", "/3d-printing/pcb/"], ["입체 로고|로고 조형물|입체 간판", "/3d-printing/logo/"],
+  ko: [["DXF", "/3d-tools/dxf-to-3d/"], ["부러진 기어|기어 모듈", "/3d-tools/gear-maker/"], ["흉상", "/3d-printing/bust/"], ["키캡", "/3d-printing/keycap/"], ["PCB(?! ?(?:검사|지그))|인쇄 회로 ?기판|회로 기판", "/3d-printing/pcb/"], ["입체 로고|로고 조형물|입체 간판", "/3d-printing/logo/"],
     ["반려동물 피규어|강아지 피규어", "/3d-printing/pet-figure/"], ["축소 모형|미니어처", "/3d-printing/scale-model/"], ["건축 ?모형", "/3d-printing/architecture/"],
     ["전자 ?(?:기기|제품) (?:케이스|하우징)|하우징", "/3d-printing/enclosure/"], ["나눠(?:서)? (?:출력|뽑)|분할 출력", "/3d-tools/stl-split/"], ["폴리곤 수|파일 용량", "/3d-tools/stl-reduce/"], ["출력 시간", "/3d-tools/print-time/"],
     ["소량 (?:출력|제작|생산)|소량으로 (?:출력|제작|만들)", "/3d-printing/small-batch/"], ["(?:디자인|제품|외형) ?목업", "/3d-printing/mockup/"], ["시제품 (?:제작 )?비용|목업 (?:제작 )?비용", "/3d-printing/prototype/"],
     ["키링(?! ?(?:고리|줄))", "/3d-printing/keyring/"], ["트로피", "/3d-printing/trophy/"], ["케이크 ?토퍼", "/3d-printing/cake-topper/"], ["풀컬러(?: 레진| 출력)?", "/3d-printing/full-color/"], ["투명 ?레진", "/3d-printing/clear-resin/"], ["레진 (?:3D ?프린팅|3D ?프린터|출력물?)|SLA (?:레진|출력|방식)", "/3d-printing/resin/"],
     ["(?:PLA|ABS|PETG|TPU|FDM)(?:로| 소재로| 방식으로)? 출력", "/3d-printing/fdm/"], ["3D ?프린팅 외주", "/3d-printing/business/"], ["(?:3D )?모델링(?:을|부터)? ?(?:의뢰|외주|제작|맡[기겨길][가-힣]*)", "/3d-printing/modeling/"], ["금속 (?:3D ?프린팅|출력)|스테인리스 (?:출력|부품)|티타늄", "/3d-printing/metal/"], ["단종(?:된)? 부품|부품 (?:제작|복원)", "/3d-printing/parts/"], ["(?:대형|큰) 조형물|대형 출력물", "/3d-printing/large/"], ["졸업 ?작품", "/3d-printing/student/"]],
-  en: [["[Ww]all thickness|thin walls?", "/en/3d-tools/wall-thickness/"], ["[Ff]ull[- ]colou?r", "/en/3d-printing/full-color/"], ["figurines?", "/en/3d-printing/figure-goods/"],
+  en: [["DXF", "/en/3d-tools/dxf-to-3d/"], ["spur gears?", "/en/3d-tools/gear-maker/"], ["[Ww]all thickness|thin walls?", "/en/3d-tools/wall-thickness/"], ["[Ff]ull[- ]colou?r", "/en/3d-printing/full-color/"], ["figurines?", "/en/3d-printing/figure-goods/"],
     ["enclosures?", "/en/3d-printing/enclosure/"], ["prototypes?", "/en/3d-printing/prototype/"], ["print times?", "/en/3d-tools/print-time/"], ["large (?:parts?|models?)", "/en/3d-printing/large/"]],
 };
 const inbound = (posts) => { const n = new Map(); for (const p of posts) for (const m of new Set([...p.body.matchAll(/href="\/blog\/([^"\/#?]+)\//g)].map((x) => x[1]))) if (m !== p.slug) n.set(m, (n.get(m) || 0) + 1); return n; };

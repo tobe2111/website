@@ -1,0 +1,56 @@
+<!-- {"title": "How to measure the module of a gear (with a broken gear)", "seoTitle": "How to Measure Gear Module: Formula, Chart, Broken Gears", "date": "2026-12-30", "category": "3D printing", "summary": "Find a gear's module from its outside diameter and tooth count. Formula, chart of standard modules, DP conversion and tips for broken gears.", "cover": "/assets/img/p3/tools/gear-maker.webp", "keywords": ["gear module", "how to measure gear module", "gear module chart", "module to DP", "broken gear"]} -->
+<p>To measure the module of a gear, count the teeth, measure the outside diameter from tooth tip to tooth tip in millimetres, and divide: module = outside diameter ÷ (teeth + 2). A gear with 20 teeth and a 22 mm outside diameter has module 22 ÷ 22 = 1. Round the result to the nearest standard module.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>Module = outside diameter ÷ (number of teeth + 2), in millimetres.</li>
+  <li>Two gears mesh only if the module and the pressure angle are the same.</li>
+  <li>Inch gears use DP. Module = 25.4 ÷ DP.</li>
+  <li>With a broken gear, count the missing teeth too and measure across the good ones.</li>
+</ul>
+
+<h2>How do you measure gear module step by step?</h2>
+<figure><img src="/assets/img/blog/gear-module-en.webp" alt="Drawing of a 20-tooth gear with a 22 mm outside diameter. Count the teeth, measure tip to tip, divide 22 by 20 plus 2 to get module 1, then round to a standard module" width="1200" height="720" loading="lazy"><figcaption>Outside diameter is measured over the tooth tips, not at the root.</figcaption></figure>
+<ol>
+  <li><strong>Count the teeth.</strong> Mark one tooth with a pen so you do not count it twice.</li>
+  <li><strong>Measure the outside diameter.</strong> Use calipers and take two or three readings, because worn tips read small.</li>
+  <li><strong>Divide by teeth + 2.</strong></li>
+  <li><strong>Round to a standard module.</strong> A result of 0.98 means module 1 with a little wear.</li>
+</ol>
+<p>If you would rather skip the maths, the free <a href="/en/3d-tools/gear-maker/">gear generator</a> takes the diameter and tooth count, finds the module and gives you the gear as an STL file.</p>
+
+<h2>Gear module chart</h2>
+<table>
+<thead><tr><th>Module</th><th>Outside diameter, 20 teeth</th><th>Closest DP</th></tr></thead>
+<tbody>
+<tr><td>0.5</td><td>11 mm</td><td>48 (0.529)</td></tr>
+<tr><td>0.8</td><td>17.6 mm</td><td>32 (0.794)</td></tr>
+<tr><td>1</td><td>22 mm</td><td>24 (1.058)</td></tr>
+<tr><td>1.25</td><td>27.5 mm</td><td>20 (1.270)</td></tr>
+<tr><td>1.5</td><td>33 mm</td><td>16 (1.588)</td></tr>
+<tr><td>2</td><td>44 mm</td><td>12 (2.117)</td></tr>
+<tr><td>2.5</td><td>55 mm</td><td>10 (2.540)</td></tr>
+<tr><td>3</td><td>66 mm</td><td>8 (3.175)</td></tr>
+</tbody></table>
+<p>The numbers in brackets are the exact module of that DP. Close is not equal: a 24 DP gear (module 1.058) does not run properly with a module 1 gear.</p>
+
+<h2>What if the gear is broken or has an odd number of teeth?</h2>
+<ul>
+  <li><strong>Missing teeth:</strong> count the gaps. If a whole section is gone, count the teeth in a quarter turn and multiply by four, then check against the rest.</li>
+  <li><strong>Odd tooth count:</strong> no tip sits exactly opposite another, so calipers read slightly small. With 15 teeth the error is about 0.5 %.</li>
+  <li><strong>Only one gear of a pair is left:</strong> measure the distance between the two shafts. Module = 2 × distance ÷ (teeth of both gears).</li>
+</ul>
+
+<h2>Why does my result not match a standard module?</h2>
+<p>First count and measure again. If the value is still between two modules, the gear is probably an inch gear, a helical gear or one with shifted teeth. A helical gear is a little larger than a straight one with the same module: 20 teeth, normal module 1 and a 20° helix give an outside diameter of about 23.3 mm, which looks like module 1.06.</p>
+
+<h2>How do you get a replacement gear made?</h2>
+<p>Write down the tooth count, outside diameter, face width, shaft diameter and shaft shape, and note where the gear is used. Gears that run often suit nylon; very small teeth suit resin. <a href="/en/3d-printing/parts/">Replacement parts</a> can be 3D printed from one piece, and a photo with dimensions is enough to start.</p>
+
+<h2>Gear module: frequently asked questions</h2>
+<p><strong>Is gear module the same as pitch?</strong><br>No. Circular pitch is the distance between teeth along the pitch circle and equals module × 3.1416.</p>
+<p><strong>What pressure angle should I use?</strong><br>Most metric gears use 20°. Some older inch gears use 14.5°, which has straighter-looking teeth. The two do not mesh well together.</p>
+<p><strong>Can a 3D printed gear replace a metal one?</strong><br>Only where the load is light. Plastic teeth carry far less than steel, so safety parts and high loads need metal.</p>
+<p><strong>Can UrTeam make one gear from a photo?</strong><br>Yes. UrTeam (ur-team.com) in Korea models the gear from your photo and measurements and prints from one piece. The quote is free.</p>
+
+<h2>Send us the gear</h2>
+<p>Build the gear in the <a href="/en/3d-tools/gear-maker/">free gear generator</a> and send it from there, or attach a photo with the outside diameter and tooth count to our <a href="/en/3d-printing/#quote">quote form</a>. We check the fit before printing.</p>
