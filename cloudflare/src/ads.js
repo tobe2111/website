@@ -363,6 +363,27 @@ export function carryPlan(prevJson, report) {
 // 주 1회(월요일)만 계산하는 결과. 리포트는 날마다 통째로 바뀌어, 월요일에 낸 결과가 화요일 아침이면 지워지고 있었음
 // (12-24 작동 점검: 과거 검증 · 수요 예측 0곳) → 새 리포트에 없으면 지난번 것을 최대 8일 이어 붙임. 만든 날은 weeklyAt 에.
 export const WEEKLY_KEYS = ["backtest", "demand"], WEEKLY_KEEP_DAYS = 8;
+// 캠페인 하루 예산이 바뀐 것을 4주 동안 기억 {캠페인: {from, to, at}}. '예산을 낮춰 주세요' 같은 부탁이 정말 반영됐는지 리포트에서 바로 보이게 (12-30).
+// 같은 날 다시 만든 리포트에서 또 바뀌면 처음 값부터 이어서, 원래대로 돌아오면 지움
+const BUDGET_LOG_DAYS = 28;
+export function carryBudget(prevJson, report) {
+  if (!report || typeof report !== "object" || Array.isArray(report)) return false;
+  let prev = null;
+  try { prev = JSON.parse(prevJson || "null"); } catch {}
+  if (!report.campBudgets && prev && prev.budgetLog) { report.budgetLog = prev.budgetLog; report.campBudgets = prev.campBudgets; return true; }      // 하루 못 읽어도 잊지 않게
+  const now = report.campBudgets || {}, was = (prev && prev.campBudgets) || {}, old = (prev && prev.budgetLog) || {}, log = {};
+  const t = Date.parse(report.generatedAt || ""), today = kstToday(t > 0 ? t : Date.now());
+  for (const id of Object.keys(now)) {
+    const to = Number(now[id]), b = Number(was[id]), o = old[id] && dayNum(today) - dayNum(old[id].at) <= BUDGET_LOG_DAYS ? old[id] : null;
+    if (b > 0 && to > 0 && b !== to) {
+      const from = o && o.at === today ? Number(o.from) : b;
+      if (from !== to) log[id] = { from, to, at: today };
+    } else if (o && Number(o.to) === to) log[id] = o;
+  }
+  if (!Object.keys(log).length) return false;
+  report.budgetLog = log;
+  return true;
+}
 export function carryWeekly(prevJson, report) {
   if (!report || typeof report !== "object" || Array.isArray(report)) return false;
   let prev = null;
@@ -509,7 +530,7 @@ export async function saveReport(db, id, report, text) {
   const prevRow = report ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
   const carried = carryPlan(prevRow && prevRow.json, report);
   const lost = trackLost(prevRow && prevRow.json, report);
-  const kept = keepPlanSeen(prevRow && prevRow.json, report);
+  const kept = keepPlanSeen(prevRow && prevRow.json, report) | carryBudget(prevRow && prevRow.json, report);
   if (carryWeekly(prevRow && prevRow.json, report) || carried || lost || kept) text = JSON.stringify(report);
   if (prevRow && report) await spotHands(db, id, prevRow.json, report).catch((e) => console.error("ads hands:", e && e.message));
   const t = (report && report.totals) || {};
