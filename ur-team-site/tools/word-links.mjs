@@ -10,6 +10,7 @@ export const WORDS = [
   ["(?:건물|한옥|교회|우리 집|가게) (?:미니어처|축소 모형)|한옥 모형|집 모형", "2026-12-29-building-miniature-making"],
   ["캘리퍼스", "2026-12-30-how-to-read-vernier-caliper"],
   ["DWG", "2026-12-30-how-to-open-dwg-file"],
+  ["1/24", "2026-12-30-model-scale-size-chart"],
   ["스탬프", "2026-12-30-custom-stamp-making"],
   ["캠핑용품|유모차|스키 용품", "2026-12-30-leisure-goods-replacement-parts"],
   ["코스터|컵받침", "2026-12-30-custom-coaster-making"],
