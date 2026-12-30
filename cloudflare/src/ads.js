@@ -332,13 +332,17 @@ export function clientOut(r) {
 // (운영사가 정한 이름 · 마진율 · 발송 여부는 절대 덮지 않는다).
 //
 // D1 은 요청 하나에 쿼리 수 상한이 있다. 광고주가 수백 곳이어도 몇 번에 끝나게 여러 줄을 한 번에 넣는다.
-export async function syncClients(db, list) {
+// 콘솔에서 삭제한 고객: 대행사 목록에 남아 있으면 한 시간 뒤 저절로 다시 들어오므로 번호를 적어 두고 건너뜀. '고객 추가'로 직접 넣으면 풀림
+const REMOVED_KEY = "ads_removed_clients";
+const removedIds = async (db) => { try { const v = JSON.parse((await D.getSetting(db, REMOVED_KEY)) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
+export async function syncClients(db, list, { byHand = false } = {}) {
   const now = new Date().toISOString();
-  const seen = new Map();
+  const seen = new Map(), gone = await removedIds(db);
   for (const c of Array.isArray(list) ? list : []) {
     if (!c || typeof c !== "object") continue;
     const id = String(c.id ?? "").replace(/\D/g, "").slice(0, 20);
     if (!id) continue;
+    if (gone[id]) { if (!byHand) continue; delete gone[id]; await D.setSetting(db, REMOVED_KEY, JSON.stringify(gone)); }
     const loginId = cap(String(c.loginId ?? "").trim(), 100);
     const naverName = cap(String(c.name || c.loginId || id).trim(), 100) || id;
     seen.set(id, { id, naverName, loginId });
@@ -1212,7 +1216,7 @@ export async function superAdsAdd(ctx) {
   } else agencyOk = await viaAgency();
   const existed = await getClient(db, id);
   if (!existed) {
-    await syncClients(db, [{ id, name: name || id }]);
+    await syncClients(db, [{ id, name: name || id }], { byHand: true });
     // 새로 넣은 고객은 다음 날 아침까지 기다리지 않게, 그 고객만 시험 분석을 바로 요청 (메일은 운영사에게만 · 광고는 안 바꿈)
     await requestRun(db, { mode: "test", only: id, by: (ctx.user && ctx.user.name) || "" }).catch(() => {});
     try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
@@ -4583,6 +4587,24 @@ export async function superAdsRename(ctx) {
   await D.run(ctx.db, "UPDATE ads_clients SET name=? WHERE customer_id=?", name, c.customer_id);
   await audit(ctx, "광고고객이름", `고객번호 ${c.customer_id}`);
   return back(`${HERE}#c-${c.customer_id}`, `표시 이름을 '${name}'(으)로 바꿨습니다. 고객 리포트와 메일, 보낼 문구에 이 이름이 쓰입니다.`);
+}
+// 고객 삭제: 이 콘솔의 설정 · 키 · 링크 · 기록만 지움. 네이버 광고는 건드리지 않음 (잘못 넣은 번호를 고치려면 지우고 다시 추가)
+const CLIENT_TABLES = ["ads_outbox", "ads_reports", "ads_coupang_reports", "ads_actions", "ads_shadow", "ads_history", "ads_experiments", "ads_track", "ads_calls", "ads_monthly"];
+export async function superAdsDelete(ctx) {
+  const db = ctx.db, c = await getClient(db, ctx.params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const id = String(c.customer_id), to = `${HERE}#c-${id}`;
+  // 자동 운영 중에 지우면 AI 가 바꿔 둔 것을 되돌릴 기록이 사라짐
+  if (c.autopilot) return back(to, "자동 운영이 켜진 고객은 삭제할 수 없습니다. 먼저 자동 운영을 끄고 저장해 주세요.", true);
+  // 분석 기록이 있는 고객은 잘못 누르지 않게 이름을 그대로 적어야 지움
+  if (c.last_at && String((ctx.form && ctx.form.get("confirm_name")) || "").trim() !== String(c.name).trim())
+    return back(to, `분석 기록이 있는 고객입니다. 삭제하려면 칸에 표시 이름 '${c.name}'을(를) 그대로 적어 주세요. (아직 삭제하지 않았습니다)`, true);
+  await D.setSetting(db, REMOVED_KEY, JSON.stringify({ ...(await removedIds(db)), [id]: new Date().toISOString() }));
+  for (const t of CLIENT_TABLES) await D.run(db, `DELETE FROM ${t} WHERE customer_id=?`, id);
+  for (const k of [SOLD_KEY + id, EFF_AT + id]) await D.setSetting(db, k, "");
+  await D.run(db, "DELETE FROM ads_clients WHERE customer_id=?", id);
+  await audit(ctx, "광고고객삭제", `고객번호 ${id}`);
+  return back(`${HERE}#add`, `'${c.name}' 고객을 삭제했습니다. 네이버 광고는 그대로입니다. 다시 넣으려면 '고객 추가'에 광고 계정 번호를 넣으면 됩니다.`);
 }
 export async function superAdsManaged(ctx) {
   const c = await getClient(ctx.db, ctx.params.id);
