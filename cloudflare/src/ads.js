@@ -1670,6 +1670,14 @@ async function darkState(db, client, report, today) {
   return { ...d, hold: d.now ? "평소라면 팔렸을 동안 전환이 0건이라 전환 추적 · 결제부터 확인이 필요함, 안 팔렸다는 이유로 줄이거나 끄지 않음 (운영 콘솔에서 실제 주문이 있었는지 답하면 이어서 판단)"
     : n > 7 ? `최근 4주에 전환이 끊겼던 날이 ${n}일 섞여 있음, 안 팔렸다는 판단은 그 날들이 지나간 뒤 다시` : "" };
 }
+// 리포트에 실린 날짜 앞을 쌓아 둔 기록으로 이어 붙일 날들 (고객 보고서의 '성과 흐름'). 하루라도 빠진 날을 만나면 거기서 멈춘다
+export async function earlierDays(db, cid, daily, total = 56) {
+  const first = (Array.isArray(daily) ? daily : []).map((d) => String((d && d.date) || "")).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0];
+  if (!first) return [];
+  const by = new Map((await historyOf(db, cid)).map((r) => [String(r.date), r])), out = [];
+  for (let k = dayNum(first) - 1; out.length + daily.length < total; k--) { const r = by.get(ymdOf(k)); if (!r) break; out.unshift({ date: r.date, cost: numOr0(r.cost), clk: numOr0(r.clk), conv: numOr0(r.conv), sales: numOr0(r.sales), profit: numOr0(r.profit) }); }
+  return out;
+}
 const historyOf = (db, cid) => D.all(db, "SELECT date, cost, profit, conv, sales, clk FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 120", String(cid)).catch(() => []);
 // 최근 날부터, 멈춘 날은 빼고 n일치 (두 달보다 오래된 날과는 견주지 않음)
 async function runningDays(db, cid, n) {
@@ -4663,6 +4671,13 @@ export function backtestOf(report) {
   const cnt = (o) => ({ n: Math.max(0, Math.round(Number(o && o.n) || 0)), correct: Math.max(0, Math.round(Number(o && o.correct) || 0)) });
   return JSON.stringify({ stopPrecision: pct01(b.stopPrecision), upPrecision: pct01(b.upPrecision), summary: cap(String(b.summary || ""), 300),
     windows: (Array.isArray(b.windows) ? b.windows : []).slice(0, 8).map((w) => ({ verdict: cap(String((w && w.verdict) || ""), 40), outcome: cap(String((w && w.outcome) || ""), 80), stop: cnt(w && w.stop), up: cnt(w && w.up) })) });
+}
+// 적중률을 고객에게 보여 줘도 될 만큼 맞춰 본 추천이 쌓였는지 (한두 건으로 나온 0% · 100% 는 사실을 말해 주지 않음)
+export const BACKTEST_MIN = 5;
+export function backtestCount(b) {
+  if (!b) return 0;
+  const w = (Array.isArray(b.windows) ? b.windows : []).reduce((s, x) => s + (Number(x && x.stop && x.stop.n) || 0) + (Number(x && x.up && x.up.n) || 0), 0);
+  return w || [...String(b.summary || "").matchAll(/(\d+)건 중/g)].reduce((s, m) => s + Number(m[1]), 0);
 }
 export function backtestLine(b) {
   if (!b) return "";

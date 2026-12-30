@@ -39,6 +39,8 @@
 .rp-seg.is-big{padding:3px;border-radius:10px}
 .rp-seg.is-big button{min-height:36px;padding:0 18px;border-radius:8px;font-size:14px}
 
+.rp-rest{margin:10px 0 0;color:#5b6579;font-size:13.5px}
+
 /* 종이 */
 .rp-paper{padding:36px 44px 40px;border:1px solid var(--ads-line);border-radius:8px;background:#fff}
 .rp-dh{padding-bottom:18px;border-bottom:1px solid #c9d1de}
@@ -158,7 +160,11 @@
   .rp-dh dl{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rp-concl{font-size:16.5px}
   .ads-app .rp-paper .rp-k .ads-kpi:nth-child(odd){padding-left:4px;border-left:0}
-  .ads-app .rp-paper .rp-k .ads-kpi-v{font-size:19px}
+  .ads-app .rp-paper .rp-k .ads-kpi{padding-right:0}
+  .ads-app .rp-paper .rp-k .ads-kpi:nth-child(even){padding-left:12px}
+  .ads-app .rp-paper .rp-k .ads-kpi-v{font-size:18px;white-space:nowrap}
+  .rp-sw{gap:6px}
+  .rp-sw .btn{padding-right:12px;padding-left:12px}
   .rp-ms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .rp-m:last-child:nth-child(odd){grid-column:span 2}
   .rp-m{min-height:44px;border-left:0}

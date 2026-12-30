@@ -82,7 +82,8 @@ export async function superChat(ctx) {
 </div>
     <div class="console-grid">${adsSide("chat")}<div class="console-main">
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
-    ${warn.length ? `<div class="flash flash-err">${warn.map((w) => `<p>${w}</p>`).join("")}</div>` : ""}
+    ${warn.length ? `<details class="panel panel-fold" id="chat-off"><summary class="panel-title">아직 켜지 않은 기능 <span class="badge badge-wait">${warn.length}가지</span></summary>
+      <ul class="nx-offs">${warn.map((w) => `<li>${w}</li>`).join("")}</ul></details>` : ""}
     <div class="kpi-sec"><div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">답변할 문의</span><b class="kpi-v">${n.open}</b><span class="kpi-u">건</span></div>
       <div class="kpi"><span class="kpi-k">최근 7일 대화</span><b class="kpi-v">${n.week}</b><span class="kpi-u">건</span></div>

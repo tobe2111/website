@@ -83,7 +83,7 @@ export async function channelRows(db, now = Date.now()) {
     return cell;
   };
   // 네이버 리포트의 날짜별 광고비는 14일뿐이라, 매일 쌓아 둔 기록(ads_history)으로 그 앞날을 채운다 (같은 날은 리포트 값이 먼저)
-  const past = new Map();
+  const past = new Map(), wins = await A.costWindows(db, new Date(now + 9 * 3600000).toISOString().slice(0, 10)).catch(() => new Map());
   for (const h of await D.all(db, "SELECT customer_id, date, cost FROM ads_history WHERE date>=? ORDER BY date", new Date(now + 9 * 3600000 - 30 * DAY).toISOString().slice(0, 10)).catch(() => [])) {
     const id = String(h.customer_id);
     if (!past.has(id)) past.set(id, []);
@@ -109,6 +109,8 @@ export async function channelRows(db, now = Date.now()) {
     let meta = mCell;
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     if (!naver && !google && !meta) return null;
+    // 며칠째 멈췄는지도 14일에서 끊기지 않게, 네이버 광고 화면과 같은 기록으로 센다
+    if (naver && naver.alert && naver.alert.type === "stopped") naver.alert.days = Math.max(naver.alert.days, Number((wins.get(String(c.customer_id)) || {}).stopped) || 0);
     quiet(naver, `n${c.customer_id}`, live[String(c.customer_id)]);
     if (gCell) quiet(gCell, `g${gid}`);
     if (mCell) quiet(mCell, `m${mid}`);
