@@ -255,6 +255,7 @@
     setTimeout(async () => {
       try {
         const from = src, t0 = performance.now(), out = await simplify(src, target); if (from !== src) return; // 줄이는 동안 다른 파일을 열었으면 버린다
+        if (out.idx.length < 12) throw new Error(t2("모양이 남지 않을 만큼 줄었습니다. 퍼센트를 올려 다시 눌러 주세요.", "Nothing was left of the shape. Choose a higher percentage and try again."));
         const n2 = out.idx.length / 3, mb = (x) => (84 + x * 50) / 1048576;
         P.put([P.mk(srcName, out.pos, out.idx)], `${srcName}_${Math.round(pct * 100)}pct`, t2(`삼각형 ${fmt(nT, 0)}개 → ${fmt(n2, 0)}개로 줄였습니다 (${fmt((performance.now() - t0) / 1000, 1)}초).`, `Reduced from ${fmt(nT, 0)} to ${fmt(n2, 0)} triangles (${fmt((performance.now() - t0) / 1000, 1)} s).`));
         const i = P.info();
@@ -262,7 +263,7 @@
           [t2("삼각형", "Triangles"), t2(`${fmt(nT, 0)}개 → ${fmt(n2, 0)}개`, `${fmt(nT, 0)} → ${fmt(n2, 0)}`)],
           [t2("STL 파일 크기", "STL file size"), `${fmt(mb(nT), 1)} MB → ${fmt(mb(n2), 1)} MB`],
           [t2("3MF로 받으면", "As 3MF"), t2(`보통 그 절반 이하`, `usually half that or less`)],
-          [t2("모양 확인", "Shape check"), i && i.open ? t2(`열린 모서리 ${fmt(i.open, 0)}곳 (원본에도 있었는지 확인)`, `${fmt(i.open, 0)} open edges (check whether the original had them too)`) : t2("닫힌 형상 (출력 가능)", "Closed shape (printable)")],
+          [t2("모양 확인", "Shape check"), i && i.open ? t2(`열린 모서리 ${fmt(i.open, 0)}곳 (원본에도 있었는지 확인)`, `${fmt(i.open, 0)} open edges (check whether the original had them too)`) : t2("열린 모서리 없음", "No open edges")],
         ], t2("줄인 뒤 화면에서 돌려 보며 글자 · 얇은 곳이 뭉개지지 않았는지 보세요. 지나치게 줄였다면 퍼센트를 올려 다시 누르면 됩니다(원본은 그대로 남아 있습니다).", "Rotate the reduced model and check that text and thin areas are still sharp. If it went too far, choose a higher percentage and press again (the original is kept)."));
         track("p3_slim");
       } catch (e) { say(t2("줄이지 못했습니다: ", "Could not reduce the model: ") + (e.message || e), true); } finally { slimming = false; }

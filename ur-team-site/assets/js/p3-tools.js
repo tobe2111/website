@@ -794,6 +794,18 @@
       default: throw new Error(L.unsupported);
     }
   }
+  // 좌표가 깨진 면(NaN · 무한 · 말이 안 되게 먼 점)과 점 하나로 뭉친 면을 뺀다. 남는 면이 없으면 '-∞ mm' 를 그리지 않고 까닭을 알린다
+  function tidyMesh(list) {
+    const out = list.filter((p) => {
+      const P = p.pos, I = p.idx, bad = (i) => { for (let k = i * 3; k < i * 3 + 3; k++) if (!(Math.abs(P[k]) < 1e9)) return true; return false; }; let n = 0;
+      for (let t = 0; t + 2 < I.length; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2]; if (a === b || b === c || a === c || bad(a) || bad(b) || bad(c)) continue; I[n++] = a; I[n++] = b; I[n++] = c; }
+      if (!n) return false; if (n < I.length) p.idx = I.slice(0, n);
+      const g = p.idx[0] * 3; for (let i = 0; i < P.length; i += 3) if (bad(i / 3)) for (let k = 0; k < 3; k++) P[i + k] = P[g + k]; // 아무 면도 쓰지 않는 깨진 점이 크기를 흐리지 않게
+      return true;
+    });
+    if (!out.length) throw new Error(EN ? "This file has no usable 3D surface in it. Please export it again from your 3D program, or send it to us and we will take a look." : "이 파일에는 쓸 수 있는 3D 면이 없습니다. 쓰던 프로그램에서 다시 내보내 주세요. 파일을 문의로 보내 주시면 무료로 확인해 드립니다.");
+    return out;
+  }
   const merge = (list) => {
     const n = list.reduce((s, m) => s + m.pos.length, 0), t = list.reduce((s, m) => s + m.idx.length, 0), pos = new Float32Array(n), idx = new Uint32Array(t);
     let p = 0, q = 0; for (const m of list) { pos.set(m.pos, p); for (let i = 0; i < m.idx.length; i++) idx[q + i] = m.idx[i] + p / 3; p += m.pos.length; q += m.idx.length; }
@@ -1228,8 +1240,9 @@
   const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
   // 손가락 하나 = 돌리기, 둘 = 벌리고 오므려 확대 · 축소
   // 확대는 60배까지, 가리키는 자리를 기준으로. 오른쪽 단추(또는 Shift)로 끌거나 두 손가락으로 밀면 옆으로 옮긴다
-  const zoomTo = (z, x, y) => { const k = Math.max(.3, Math.min(60, z)) / zoom, b = cv.getBoundingClientRect(), X = x === undefined ? 0 : (x - b.left) / b.width * 2 - 1, Y = y === undefined ? 0 : 1 - (y - b.top) / b.height * 2; ox = X - (X - ox) * k; oy = Y - (Y - oy) * k; zoom *= k; if (zoom <= 1) { ox *= .7; oy *= .7; } moved = performance.now(); kick(); };
-  const slide = (dx, dy) => { const m = Math.max(1, zoom) * 1.3; ox = Math.max(-m, Math.min(m, ox + dx / cv.clientWidth * 2)); oy = Math.max(-m, Math.min(m, oy - dy / cv.clientHeight * 2)); moved = performance.now(); kick(); };
+  const seen = () => cv.clientWidth > 0 && cv.clientHeight > 0; // 화면이 접혀 크기가 0 일 때 밀면 보는 자리가 NaN 이 되어 되돌아오지 않는다
+  const zoomTo = (z, x, y) => { if (!seen() || !(z > 0)) return; const k = Math.max(.3, Math.min(60, z)) / zoom, b = cv.getBoundingClientRect(), X = x === undefined ? 0 : (x - b.left) / b.width * 2 - 1, Y = y === undefined ? 0 : 1 - (y - b.top) / b.height * 2; ox = X - (X - ox) * k; oy = Y - (Y - oy) * k; zoom *= k; if (zoom <= 1) { ox *= .7; oy *= .7; } moved = performance.now(); kick(); };
+  const slide = (dx, dy) => { if (!seen()) return; const m = Math.max(1, zoom) * 1.3; ox = Math.max(-m, Math.min(m, ox + dx / cv.clientWidth * 2)); oy = Math.max(-m, Math.min(m, oy - dy / cv.clientHeight * 2)); moved = performance.now(); kick(); };
   const midOf = () => { const [a, b] = [...pts.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2]; }; let mid2 = null;
   cv.addEventListener("contextmenu", (e) => { if (info) e.preventDefault(); });
   const pts = new Map(); let gap = 0;
@@ -1754,7 +1767,7 @@
     // 화면 위 그림: 바닥 눈금은 모델 뒤(canvas 아래), 치수선은 모델 앞에
     dm.stop = () => { glide++; }; dm.floor = floor; dm.ov = ov;
     dm.over = () => {
-      floor.textContent = ov.textContent = ""; if (!info || cv.parentNode !== view) return;
+      floor.textContent = ov.textContent = ""; if (!info || cv.parentNode !== view || !seen() || !info.size.every(Number.isFinite)) return;
       const K = camK(), S = (p) => toScreen(K, ...p), sc = scene(), put = (g, n, a, t) => { const e = d.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t) e.textContent = t; g.appendChild(e); return e; };
       floor.setAttribute("viewBox", `0 0 ${K.w} ${K.h}`); ov.setAttribute("viewBox", `0 0 ${K.w} ${K.h}`);
       if (bad.on && bad.cur) bad.cur.at.slice(0, 60).forEach((a, i) => { const q = S(a.c); if (q[2] < .3) return; put(ov, "circle", { cx: q[0], cy: q[1], r: i === bad.cur.i ? Math.max(14, Math.min(K.h * .3, a.r * K.s * K.f / q[2] * K.h / 2 * Math.min(K.asp, 1) + 8)) : 6, class: i === bad.cur.i ? "is-bad is-now" : "is-bad" }); });
@@ -1762,7 +1775,7 @@
       if (!dm.on) return;
       const z = info.mn[2];
       if (pitch > .06) { // 바닥 아래에서 올려다볼 때는 눈금을 숨긴다
-        const big = Math.max(sc.size[0], sc.size[1], sc.size[2] * .5, 1e-3); let g = 1; for (const k of [1, 5, 10, 50, 100, 500, 1e3, 5e3, 1e4, 5e4, 1e5]) { g = k; if (big / k <= 16) break; }
+        const big = Math.max(sc.size[0], sc.size[1], sc.size[2] * .5, 1e-3); let g = 1; for (const k of [1, 5, 10, 50, 100, 500, 1e3, 5e3, 1e4, 5e4, 1e5]) { g = k; if (big / k <= 16) break; } if (big / g > 16) g = 10 ** Math.ceil(Math.log10(big / 16)); // 아주 큰 모델에서 눈금 줄이 끝없이 늘지 않게
         const pad = Math.max(3, Math.ceil(big * .35 / g)), x0 = info.mn[0] - pad * g, y0 = info.mn[1] - pad * g, nx = Math.ceil((sc.mn[0] + sc.size[0] - info.mn[0]) / g) + pad * 2, ny = Math.ceil((sc.mn[1] + sc.size[1] - info.mn[1]) / g) + pad * 2, path = ["", ""];
         const line = (a, b, m) => { // 카메라 뒤로 넘어가는 부분은 잘라 낸다
           let A = S(a), B = S(b); const lim = .5; if (A[2] < lim && B[2] < lim) return; const cut = (p, q, P, Q) => { const t = (lim - P[2]) / (Q[2] - P[2]); return S(p.map((v, k) => v + (q[k] - v) * t)); };
@@ -1785,7 +1798,7 @@
       const eye = [-Math.sin(yaw) * Math.cos(pitch), -Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)], fx0 = eye[0] > .02 ? b[0] : eye[0] < -.02 ? a[0] : a[0], fy0 = eye[1] > .02 ? b[1] : a[1], bz = pitch < -.06 ? b[2] : a[2]; // 카메라에 가까운 쪽 모서리
       if (Math.abs(eye[0]) < .96) dim([a[0], fy0, bz], [b[0], fy0, bz], info.size[0]);
       if (Math.abs(eye[1]) < .96) dim([fx0, a[1], bz], [fx0, b[1], bz], info.size[1]);
-      if (Math.abs(eye[2]) < .96) { let best = null, far = -1; for (const x of [a[0], b[0]]) for (const y of [a[1], b[1]]) { const s = S([x, y, (a[2] + b[2]) / 2]), g = s[0] - mid[0], v = Math.abs(g) + (refBox ? (g < 0 ? K.w : 0) : g > 0 ? 1 : 0); if (v > far) { far = v; best = [x, y]; } } dim([...best, a[2]], [...best, b[2]], info.size[2]); }
+      if (Math.abs(eye[2]) < .96) { let best = null, far = -1; for (const x of [a[0], b[0]]) for (const y of [a[1], b[1]]) { const s = S([x, y, (a[2] + b[2]) / 2]), g = s[0] - mid[0], v = Math.abs(g) + (refBox ? (g < 0 ? K.w : 0) : g > 0 ? 1 : 0); if (v > far) { far = v; best = [x, y]; } } if (best) dim([...best, a[2]], [...best, b[2]], info.size[2]); }
     };
   }
 
@@ -2057,7 +2070,7 @@
       (EN ? `${fmt(mb, 1)} MB · ` : `${fmt(mb, 1)} MB · `) + (mb > 20 ? (EN ? "large files can take 10–30 seconds" : "큰 파일은 10~30초 걸릴 수 있습니다") : (EN ? "just a moment" : "잠시만 기다려 주세요")));
     await paint();
     try {
-      const list = [], all = [], skip = []; // skip = ZIP 안의 모델이 아닌 파일(설명서 .txt · .pdf 등). 이것 때문에 ZIP 전체를 거부하지 않고 건너뛴다
+      let list = []; const all = [], skip = []; // skip = ZIP 안의 모델이 아닌 파일(설명서 .txt · .pdf 등). 이것 때문에 ZIP 전체를 거부하지 않고 건너뛴다
       for (const f of files) { // ZIP 은 풀어서 안의 모델 · 그림 · 재질 파일을 함께 쓴다 (풀컬러 OBJ · glTF 를 묶어 올리는 경우)
         if (!/\.zip$/i.test(f.name)) { all.push(f); continue; }
         const z = await unzip(await f.arrayBuffer());
@@ -2078,6 +2091,7 @@
       }
       const s = +$("[data-scale]").value;
       if (s !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= s;
+      list = tidyMesh(list);
       if (opt && opt.fit > 0) { // AI 가 만든 모델은 실제 크기가 없다(대개 가장 긴 변 1 m) → 정한 크기(mm)로 맞춘다
         const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
         for (const p of list) for (let i = 0; i < p.pos.length; i++) { const k = i % 3, v = p.pos[i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
@@ -2171,7 +2185,7 @@
   };
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
-    info = on.length ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
+    info = on.some((p) => p.idx.length) ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
     if (xt.clear) xt.clear(); if (dm.reset) dm.reset(); if (vm.sync) vm.sync(); list(); show(); calc(); check(); kick(); qbtn(); if (PICK) pickStale();
   }
   function list() {
