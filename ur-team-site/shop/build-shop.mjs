@@ -271,6 +271,16 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
     return L.length ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
 <div class="axa-bento">${L.map((x) => `<a href="/shop${aUrl(tr)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : "";
   }
+  // 아득 전체 상품의 자주 묻는 질문: 부품 수와 크기는 상품 자료에서 저절로 채운다
+  const listQ = (() => {
+    const by = (f) => [...aSorted].filter((p) => p.dims && p.dims[0] && p.parts).sort((a, b) => f(a) - f(b)), P = by((p) => p.parts), L = by((p) => p.dims[0]), c = (p) => Math.round(p.dims[0] / 10) + " cm", e = P.length - 1, l = L.length - 1;
+    return [
+      ["처음 조립하는데 어떤 키트가 좋을까요?", `부품이 적은 키트부터 시작해 보세요. 뼈 부품이 가장 적은 키트는 ${P[0].name}(${P[0].parts}개), 그다음은 ${P[1].name}(${P[1].parts}개)예요. 가장 많은 키트는 ${P[e].name}(${P[e].parts}개)예요.`],
+      ["책상 위에 두려면 어떤 크기가 좋을까요?", `자리가 좁다면 ${L[0].name}(길이 약 ${c(L[0])}), ${L[1].name}(약 ${c(L[1])})처럼 작은 키트가 알맞아요. 가장 긴 키트는 ${L[l].name}(약 ${c(L[l])})예요. 장식장이나 긴 선반이 어울려요. 모두 받침판까지 넣은 길이예요.`],
+      ["접착제가 필요한가요?", "필요 없어요. 번호가 새겨진 뼈를 핀과 끼움으로 맞춰 세워요."],
+      ["아이가 조립해도 되나요?", "어린이용 제품이 아니에요. 만 14세 이상을 위한 수집용 모형이에요. 작은 부품과 금속 부품이 있으니 어린아이 손이 닿지 않는 곳에 두세요."],
+      ["주문하면 언제 받을 수 있나요?", "주문을 받은 뒤 하나씩 만들어서, 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고). 우체국 택배로 보내 드려요."]];
+  })();
   function cmpA() { // 키트 비교표 (긴 순서). 숫자는 상품 페이지와 같은 자료
     const L = aSorted.filter((p) => p.dims && p.dims[0]).sort((a, b) => b.dims[0] - a.dims[0]), c = (mm) => Math.round(mm / 10);
     return `<section class="axw axcmp" id="compare"><div class="axhead"><h2 class="axr">크기와 부품 비교</h2></div><p class="axsec__sub">긴 것부터예요. 길이와 높이는 받침판까지 세운 완성 크기예요.</p>
@@ -278,7 +288,7 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
   }
   page({ path: "/shop/adeuk/", brand: "adeuk", ax: true, title: "공룡 화석 피규어, 공룡 뼈 조립 키트 | 아득 (Adeuk)", desc: "공룡 화석 피규어를 직접 조립하는 공룡 뼈 모형 키트, 아득 (Adeuk). 번호 새긴 뼈를 핀으로 이어 세워요. 티라노사우루스, 트리케라톱스, 스테고사우루스부터 털매머드까지 실제 골격 비율 그대로, 접착제 없이 조립해요.",
     img: tx.photos[0].f + "-1600.webp", crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"]],
-    ld: [{ "@type": "ItemList", name: "아득 화석 골격 조립 키트", itemListElement: aSorted.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/adeuk/${p.slug}/`, name: p.title })) }],
+    ld: [{ "@type": "ItemList", name: "아득 화석 골격 조립 키트", itemListElement: aSorted.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/adeuk/${p.slug}/`, name: p.title })) }, { "@type": "FAQPage", mainEntity: listQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }],
     body: `<nav class="axs" aria-label="아득 메뉴"><div class="axs__in"><b class="axs__t">화석 골격 키트</b><div class="axs__l"><a href="#collection">전체 상품</a><a href="/shop/guide/">배송 안내</a><a class="axs__buy" href="#collection">구매하기</a></div></div></nav>
 ${heroA()}
 <section class="axw" id="collection"><div class="axhead"><h2 class="axr">전체 상품 <span class="cnt">${aSorted.length}</span></h2>
@@ -292,6 +302,7 @@ ${lifeA()}
 <div class="axtile axr"><p class="axtile__k">번호 새긴 뼈</p><p class="axtile__num">${txParts}<small>개</small></p><p>티라노사우루스 기준. 부품마다 번호가 새겨져 있어 그림 순서대로 끼우면 돼요.</p></div>
 <div class="axtile axr"><p class="axtile__k">실제 골격 비율</p><p class="axtile__num">1:${Math.round((tx.real.lenM * 1000) / tx.dims[0])}</p><p>표본의 비율을 따라 줄이고, 작은 뼈까지 나눠 만들었어요. 받침판에는 학명과 시대를 새겼어요.</p></div></div></section>
 ${cmpA()}
+<section class="wrap faq" id="faq"><h2>자주 묻는 질문</h2><div class="faq__l">${listQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div></section>
 `,
   });
   for (const p of A) adeukPage(p);
