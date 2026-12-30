@@ -90,7 +90,8 @@ test("고객이 자기 주소로 구글 · 메타 결산을 연다: 묶인 계�
 test("구글 · 메타만 하는 고객: 주소를 만들면 결산과 지금 성과가 열리고, 없애면 닫힌다", async () => {
   const worker = (await import("../src/index.js")).default, S = await import("../src/mediaShare.js"), env = { ...makeEnv(), DB: db };
   const f = (p) => worker.fetch(new Request("http://localhost" + p, { redirect: "manual" }), env, { waitUntil() {}, passThroughOnException() {} });
-  const set = (o) => S.superShare({ db, form: new URLSearchParams(o) }), id = "2223334444", tok = async () => (await S.shareTokens(db)).get(`g${id}`);
+  const post = new Request("http://localhost/super/channels/share", { method: "POST", headers: { origin: "http://localhost" } });
+  const set = (o, request = post) => S.superShare({ db, request, url: new URL("http://localhost/super/channels/share"), form: new URLSearchParams(o) }), id = "2223334444", tok = async () => (await S.shareTokens(db)).get(`g${id}`);
   for (const key of ["g999", "n111", "__proto__", ""]) assert.match((await set({ key })).headers.get("location"), /err=1/);
   assert.equal(await tok(), undefined);
   await set({ key: `g${id}` }); const t = await tok(); await set({ key: `g${id}` }); assert.equal(await tok(), t, "두 번 눌러도 주소는 그대로"); assert.match(t, A.TOKEN_RE);
@@ -108,7 +109,19 @@ test("구글 · 메타만 하는 고객: 주소를 만들면 결산과 지금 �
   assert.equal((await f(`/ads/r/${t}`)).status, 404, "네이버 고객 화면으로는 못 엶");
   const v = await rowsNow(), row = v.rows.find((r) => r.key === `g${id}`), text = monthText(row, v.ym, O), box = monthBox(v, O, "c", now);
   assert.match(text, new RegExp(`${O}/ads/v/${t}/m/2026-12`)); assert.match(text, /pf\.kakao\.com\/_AITdn\/chat/); assert.doesNotMatch(text, /PDF|\u2014/); assert.match(box, /주소 없애기/);
-  await set({ key: `g${id}`, off: "1" }); assert.equal((await f(`/ads/v/${t}`)).status, 404); assert.match(monthBox(await rowsNow(), O, "c", now), /고객 주소 만들기/);
+  // 계정 화면: 문구 복사 · 열어 본 횟수(미리보기는 안 셈) · 묶인 계정은 네이버 고객 주소
+  const line = async (k) => S.shareLine(await S.shareState(db), k, "가게<b>", O, "c", "gads");
+  const before = Number(((await S.shareState(db)).seen[`g${id}`] || {}).n) || 0;
+  await worker.fetch(new Request(`http://localhost/ads/v/${t}`, { headers: { "user-agent": "facebookexternalhit/1.1" } }), env, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal((await S.shareState(db)).seen[`g${id}`].n, before);
+  await worker.fetch(new Request(`http://localhost/ads/v/${t}`, { headers: { "user-agent": "Mozilla/5.0 KAKAOTALK 10.1" } }), env, { waitUntil() {}, passThroughOnException() {} });
+  const l = await line(`g${id}`);
+  assert.match(l, new RegExp(`고객이 ${before + 1}번 열어 봄`)); assert.match(l, new RegExp(`${O}/ads/v/${t}`)); assert.match(l, /pf\.kakao\.com/); assert.doesNotMatch(l, /<b>"|\u2014/);
+  assert.match(await line("g1234567890"), /묶인 네이버 고객/); assert.match(await line("g555"), /고객 주소 만들기/); assert.match(await line("g555"), /name="to" value="gads"/);
+  assert.match((await set({ key: `g${id}`, to: "gads" })).headers.get("location"), new RegExp(`^/super/gads.*#g-${id}$`));
+  assert.match((await set({ key: `g${id}`, off: "1" }, new Request("http://localhost/x", { method: "POST", headers: { origin: "https://evil.test" } }))).headers.get("location"), /err=1/);
+  assert.equal((await f(`/ads/v/${t}`)).status, 200, "다른 사이트에서 온 요청은 못 없앰");
+  await set({ key: `g${id}`, off: "1" }); assert.equal((await S.shareState(db)).seen[`g${id}`], undefined); assert.equal((await f(`/ads/v/${t}`)).status, 404); assert.match(monthBox(await rowsNow(), O, "c", now), /고객 주소 만들기/);
 });
 
 test("남은 돈의 변화: 손해인데 좋아진 것처럼 % 로 말하지 않는다", async () => {

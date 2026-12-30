@@ -1,6 +1,6 @@
 // 구글 · 메타만 하는 고객이 로그인 없이 여는 주소 (/ads/v/:token). 네이버 고객과 묶이지 않은 계정은 볼 주소가 없어 PDF 로만 보냈다.
 // 주소는 운영자가 '고객 주소 만들기'를 누를 때만 생기고, '주소 없애기'를 누르면 그 자리에서 열리지 않는다. 읽기 전용이다.
-import { esc, KAKAO_CHAT } from "./util.js";
+import { esc, KAKAO_CHAT, callName, kstStamp } from "./util.js";
 import { layout, assetUrl } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
@@ -8,13 +8,45 @@ import * as A from "./ads.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { restMap, quietReport } from "./adsRest.js";
-import { PRODUCT, REPORT_CSS, PRIVATE_HEADERS, PRIVATE_HEAD, offSite } from "./adsPages.js";
+import { machineOpen } from "./traffic.js";
+import { sameOrigin } from "./gadsPages.js";
+import { PRODUCT, REPORT_CSS, PRIVATE_HEADERS, PRIVATE_HEAD, offSite, isOperator } from "./adsPages.js";
 
 const KEY = "ads_share";      // {비밀 주소: "g구글번호" | "m메타번호"}
 async function shareMap(db) {
   try { const v = JSON.parse((await D.getSetting(db, KEY)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
 }
 export const shareTokens = async (db) => new Map(Object.entries(await shareMap(db)).map(([t, k]) => [k, t]));      // {"g123": 비밀 주소}
+
+// 고객이 열어 본 때 {"g123": {n: 번, at: 마지막}}. 운영자가 연 것과 카톡 미리보기는 세지 않는다
+const SEEN = "ads_share_seen";
+async function seenMap(db) {
+  try { const v = JSON.parse((await D.getSetting(db, SEEN)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+async function recordOpen(ctx, key) {
+  if (isOperator(ctx) || machineOpen(ctx.request)) return;
+  const v = await seenMap(ctx.db);
+  v[key] = { n: (Number((v[key] || {}).n) || 0) + 1, at: new Date().toISOString() };
+  await D.setSetting(ctx.db, SEEN, JSON.stringify(v));
+}
+// 콘솔이 한 번에 읽는 것: {tokens, seen, linked}. linked = 네이버 고객에 묶인 계정 → 그 고객의 주소 (이미 볼 곳이 있어 따로 만들지 않음)
+export async function shareState(db) {
+  const [tokens, seen, clients] = await Promise.all([shareTokens(db), seenMap(db), D.all(db, "SELECT token, google_customer_id AS g, meta_account_id AS m FROM ads_clients WHERE google_customer_id<>'' OR meta_account_id<>''").catch(() => [])]);
+  const linked = new Map();
+  for (const c of clients) { if (G.digits(c.g || "")) linked.set(`g${G.digits(c.g)}`, c.token); if (M.digits(c.m || "")) linked.set(`m${M.digits(c.m)}`, c.token); }
+  return { tokens, seen, linked };
+}
+const helloText = (name, label, url) => `[유어팀 광고 리포트] ${callName(name, "담당자님")}, ${label} 광고 성과를 언제든 보실 수 있는 주소입니다.\n\n${url}\n\n로그인 없이 누르면 바로 열리고, 매일 아침 새로 바뀝니다. 한 달이 끝나면 월간 결산도 같은 곳에 생깁니다.\n궁금한 점은 여기로 편하게 물어봐 주세요.\n${KAKAO_CHAT}`;
+// 계정 카드의 한 줄 (구글 · 메타 화면). to = 누른 뒤 돌아올 곳
+export function shareLine(st, key, name, origin, csrf, to) {
+  const t = st.tokens.get(key), own = st.linked.get(key), s = st.seen[key], label = key[0] === "g" ? "구글" : "메타";
+  if (own) return `<p class="ads-small"><b>고객이 보는 주소</b> <a class="btn btn-ghost btn-sm" href="/ads/r/${esc(own)}" target="_blank" rel="noopener noreferrer">고객 화면 ↗</a> <span class="ads-muted">묶인 네이버 고객의 리포트에서 함께 보입니다.</span></p>`;
+  const form = (off, l) => `<form method="post" action="/super/channels/share" class="inline-form"${off ? ` data-confirm="고객에게 이미 보낸 주소가 더는 열리지 않습니다. 없앨까요?"` : ""}><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="key" value="${esc(key)}" /><input type="hidden" name="to" value="${esc(to)}" />${off ? `<input type="hidden" name="off" value="1" />` : ""}<button class="btn btn-ghost btn-sm" aria-label="${esc(`${name} ${l}`)}">${l}</button></form>`;
+  if (!t) return `<div class="ads-small"><b>고객이 보는 주소</b> ${form(false, "고객 주소 만들기")} <span class="ads-muted">로그인 없이 최근 성과와 월간 결산을 볼 수 있는 주소입니다. 보기만 됩니다.</span></div>`;
+  return `<div class="ads-small"><b>고객이 보는 주소</b> <button type="button" class="btn btn-primary btn-sm" data-copy="${esc(helloText(name, label, `${origin}/ads/v/${t}`))}">카톡 문구 복사</button>
+    <a class="btn btn-ghost btn-sm" href="/ads/v/${esc(t)}" target="_blank" rel="noopener noreferrer">고객 화면 ↗</a> ${form(true, "주소 없애기")}
+    <span class="ads-muted">${s && s.n ? `고객이 ${Number(s.n)}번 열어 봄 · 마지막 ${esc(kstStamp(s.at, { year: false }))}` : "고객이 아직 열어 보지 않았습니다"}</span></div>`;
+}
 
 async function accountOf(db, key) {
   const id = String(key).slice(1), g = key[0] === "g", X = g ? G : M, a = await X.getAccount(db, id);
@@ -38,7 +70,7 @@ const ko = (ym) => `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5))}월`;
 export async function mediaHome(ctx) {
   const x = await fromToken(ctx);
   if (!x) return wrong();
-  const [raw, months, rest] = await Promise.all([x.X.getReport(ctx.db, x.id), x.X.listMonths(ctx.db, x.id), restMap(ctx.db)]);
+  const [raw, months, rest] = await Promise.all([x.X.getReport(ctx.db, x.id), x.X.listMonths(ctx.db, x.id), restMap(ctx.db), recordOpen(ctx, x.key).catch(() => {})]);
   const r = quietReport(rest, x.key, raw), t = (r && r.totals) || {}, n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), won = (v) => `${Math.round(Number(v) || 0).toLocaleString("ko-KR")}원`;
   const kpi = (k, v, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${esc(s)}</span></div>`;
   const prof = r && r.mode === "profit", at = Date.parse((r && r.generatedAt) || ""), day = Number.isFinite(at) ? new Date(at + 9 * 3600e3) : null;
@@ -63,16 +95,20 @@ export async function mediaShareMonth(ctx) {
   const x = await fromToken(ctx), ym = String((ctx.params && ctx.params.ym) || "");
   const m = x && A.validMonth(ym) ? await x.X.getMonth(ctx.db, x.id, ym) : null;
   if (!m) return wrong();
+  await recordOpen(ctx, x.key).catch(() => {});
   const title = `${ko(ym)} ${x.label} 광고 결산`;
   return page(`${x.a.name || "광고"} ${title}`, (await x.body())(x.a, m, await x.X.monthActions(ctx.db, x.id, ym), title, { back: `/ads/v/${x.token}`, others: [] }));
 }
 // 주소 만들기 · 없애기 (모든 매체 화면)
 export async function superShare(ctx) {
-  const f = ctx.form || new URLSearchParams(), key = String(f.get("key") || ""), off = f.get("off") === "1", to = "/super/channels";
+  const f = ctx.form || new URLSearchParams(), key = String(f.get("key") || ""), off = f.get("off") === "1", card = { gads: "/super/gads", meta: "/super/meta" }[f.get("to")], to = card || "/super/channels";
+  if (!sameOrigin(ctx)) return back(to, "다른 사이트에서 보낸 요청은 받지 않습니다.", true);
   if (!/^[gm]\d{1,20}$/.test(key) || !(await accountOf(ctx.db, key))) return back(to, "어느 계정인지 알 수 없습니다.", true);
-  const map = await shareMap(ctx.db), had = Object.keys(map).filter((t) => map[t] === key);
+  const [map, seen] = await Promise.all([shareMap(ctx.db), seenMap(ctx.db)]), had = Object.keys(map).filter((t) => map[t] === key);
   if (off) for (const t of had) delete map[t];
   else if (!had.length) map[A.newToken()] = key;
+  if (seen[key] && (off || !had.length)) { delete seen[key]; await D.setSetting(ctx.db, SEEN, JSON.stringify(seen)); }      // 새 주소는 처음부터 다시 셈
   await D.setSetting(ctx.db, KEY, JSON.stringify(map));
-  return back(`${to}#month`, off ? "고객 주소를 없앴습니다. 전에 보낸 주소는 이제 열리지 않습니다." : "고객이 여는 주소를 만들었습니다. '카톡 문구 복사'에 주소가 들어갑니다.");
+  await D.logAudit(ctx.db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.share", detail: `${key} ${off ? "주소 없앰" : "주소 만듦"}` }).catch(() => {});
+  return back(card ? `${to}#${key[0]}-${key.slice(1)}` : `${to}#month`, off ? "고객 주소를 없앴습니다. 전에 보낸 주소는 이제 열리지 않습니다." : "고객이 여는 주소를 만들었습니다. '카톡 문구 복사'에 주소가 들어갑니다.");
 }

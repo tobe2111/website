@@ -4,6 +4,7 @@
 // 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
 // 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import { restMap, quietReport } from "./adsRest.js";
+import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList, googleFound } from "./adsFound.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
@@ -323,7 +324,8 @@ export async function superGads(ctx) {
   if (accounts.length && !missing.length) links = await G.clientLinks(env).catch(() => null);
   const blocks = [];
   let anyReport = false;
-  const rests = await restMap(db), sent = await sentMap(db);
+  const [rests, sent, share] = await Promise.all([restMap(db), sentMap(db), shareState(db)]);
+  const origin = accounts.length && ctx.url ? await import("./adsPages.js").then((P) => P.publicOrigin(ctx)).catch(() => "") : "";
   for (const a of accounts) {
     const [report, actions, months] = await Promise.all([G.getReport(db, a.customer_id).then((r) => quietReport(rests, `g${G.digits(a.customer_id)}`, r)), G.listActions(db, a.customer_id), G.listMonths(db, a.customer_id)]);
     if (report) anyReport = true;
@@ -334,6 +336,7 @@ export async function superGads(ctx) {
         ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
       ${linkHelp(links, a, csrf)}
       ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions, sent: sent[`g${G.digits(a.customer_id)}`] })}
+      ${shareLine(share, `g${G.digits(a.customer_id)}`, a.name || G.dashed(a.customer_id), origin, csrf, "gads")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(G.digits(a.customer_id))}/month/${esc(m)}" target="_blank" rel="noopener">${esc(m.replace("-", "년 "))}월 ↗</a>`).join(" ") : `<span class="ads-muted">매달 1일 아침에 지난달 것이 만들어집니다 (그달에 광고비를 쓴 계정만).</span>`}</p>
       <p class="ads-small"><a href="/super/track?gads=${esc(G.digits(a.customer_id))}">구매 추적 점검표 열기</a>, 홈페이지 태그와 구매 전환이 제대로 붙었는지 봅니다.</p>
       ${historyRows(a, actions, csrf)}
