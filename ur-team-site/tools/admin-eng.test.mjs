@@ -80,3 +80,11 @@ test("관리자 메뉴 나무: 적힌 카드가 실제로 있고, 카드마다 �
   const w = readFileSync(new URL("../static/_worker.js", import.meta.url), "utf8");
   for (const m of w.matchAll(/"(shop|set|quote|subs|tax|adsai|site)\/([a-z0-9]+)"/g)) assert.ok(go[m[1]] && go[m[1]][m[2]], `알림이 가리키는 #${m[1]}/${m[2]} 화면이 없다`);
 });
+
+test("단추 모양 이름을 다른 줄과 같이 쓰지 않는다 (12-30: '결제 링크' 단추 모양이 답장 단추 줄을 파란 막대로 덮어, 눌러도 메일이 나가지 않는 것처럼 보였다)", async () => {
+  const { readFileSync } = await import("node:fs"), h = readFileSync(new URL("../static/admin/index.html", import.meta.url), "utf8"), css = h.match(/<style[^>]*>[\s\S]*?<\/style>/g).join("\n");
+  const btn = new Set([...css.matchAll(/(?:^|[}\s])\.([\w-]+)\{([^}]*)\}/g)].filter((m) => /cursor:pointer/.test(m[2]) && /background:var\(--accent\)/.test(m[2])).map((m) => m[1]));
+  assert.ok(btn.has("payb"));
+  for (const c of btn) assert.ok(!new RegExp(`<div class="${c}["\\s]`).test(h), `.${c} 는 단추 모양인데 <div> 에도 쓰였다`);
+  assert.equal((h.match(/window\.askUp = /g) || []).length, 1);
+});
