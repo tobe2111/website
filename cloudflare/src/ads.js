@@ -1180,7 +1180,7 @@ const audit = (ctx, action, detail) =>
 export function keyRejectMsg(t) {
   if (t.status === 401 || t.status === 403)
     return "네이버가 이 키와 광고 계정 번호의 짝을 거절했습니다. 키는 반드시 그 광고 계정의 주인(계정 책임자)이 자기 계정의 "
-      + "'도구 → API 사용 관리'에서 만든 것이어야 합니다, 유어팀(대행사) 계정의 키로는 고객 계정을 열 수 없습니다. "
+      + "'도구 → API 사용 관리'에서 만든 것이어야 합니다 (대행사 계정에서 만든 키는 이 칸에 맞지 않습니다). "
       + "광고 계정 번호는 그 화면의 CUSTOMER_ID 와 같아야 합니다.";
   return `네이버가 이 키를 받지 않았습니다 (${t.error || t.status}).`;
 }
@@ -1192,13 +1192,21 @@ export async function superAdsAdd(ctx) {
   const name = cap(String(form.get("name") || "").trim(), 100);
   const nk = String(form.get("naver_api_key") || "").trim(), ns = String(form.get("naver_secret") || "").trim();
   let sealed = "";
+  // 유어팀(대행사) 키로 이미 열리는 고객이면 고객 키가 필요 없음. 예전 안내는 '대행사 키로는 열 수 없다'고 단정해, 열리는 고객에게도 키를 받아 오게 했음 (12-31)
+  const viaAgency = async () => naverAdsReady(ctx.env) && (await naverCall(ctx.env, id, "GET", "/ncc/campaigns")).ok;
+  let agencyOk = false;
   if (nk || ns) {
     if (!/^[\w+/=-]{8,300}$/.test(nk) || !/^[\w+/=-]{8,300}$/.test(ns))
       return back(`${HERE}#add`, "네이버 키는 액세스라이선스와 비밀키 두 칸을 모두, 공백 없이 넣어 주세요. (아직 추가하지 않았습니다)", true);
     const t = await naverCall(ctx.env, id, "GET", "/ncc/campaigns", { creds: { apiKey: nk, secret: ns } });
-    if (!t.ok) return back(`${HERE}#add`, keyRejectMsg(t) + " (아직 추가하지 않았습니다)", true);
-    sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, id);
-  }
+    if (t.ok) sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, id);
+    else {
+      agencyOk = (t.status === 401 || t.status === 403) && await viaAgency();
+      if (!agencyOk) return back(`${HERE}#add`, keyRejectMsg(t)
+        + (naverAdsReady(ctx.env) && (t.status === 401 || t.status === 403) ? " 유어팀(대행사) 키로도 열어 봤지만 이 계정은 아직 연결돼 있지 않습니다. 네이버에서 유어팀 계정의 '관리 중인 광고주'로 연결되면 고객 키 없이도 됩니다." : "")
+        + " (아직 추가하지 않았습니다)", true);
+    }
+  } else agencyOk = await viaAgency();
   const existed = await getClient(db, id);
   if (!existed) {
     await syncClients(db, [{ id, name: name || id }]);
@@ -1210,8 +1218,8 @@ export async function superAdsAdd(ctx) {
   if (sealed) await D.run(db, "UPDATE ads_clients SET naver_creds=? WHERE customer_id=?", sealed, id);
   await audit(ctx, existed ? "광고고객수정" : "광고고객추가", `고객번호 ${id}${sealed ? " · 키 저장" : ""}`);
   const msg = existed
-    ? `이미 있는 고객입니다.${sealed ? " 새 키로 바꿨습니다." : ""}${name ? " 이름을 바꿨습니다." : ""}`
-    : `추가했습니다.${sealed ? " 키도 확인하고 잠가 두었습니다." : " 키는 아래 고객 설정이나 고객 링크(⚙ 설정)에서 넣으면 됩니다."}`
+    ? `이미 있는 고객입니다.${sealed ? " 새 키로 바꿨습니다." : nk && agencyOk ? " 넣으신 키는 맞지 않아 저장하지 않았고, 유어팀(대행사) 연결로 열리는 계정이라 그대로 두셔도 됩니다." : ""}${name ? " 이름을 바꿨습니다." : ""}`
+    : `추가했습니다.${sealed ? " 키도 확인하고 잠가 두었습니다." : agencyOk ? " 유어팀(대행사) 연결로 이미 열리는 계정이라 고객 키는 필요 없습니다." : " 키는 아래 고객 설정이나 고객 링크(⚙ 설정)에서 넣으면 됩니다."}`
       + " 받을 메일 · 마진율을 넣고 '발송'을 켜면 다음 날 아침부터 리포트가 나갑니다.";
   return back(`${HERE}#c-${id}`, msg, false);
 }

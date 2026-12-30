@@ -314,7 +314,7 @@
       var clickGain = gain >= 5 ? '<p class="ads-saving">같은 광고비로 클릭을 서비스 전보다 약 ' + gain + "% 더 받고 있습니다.</p>" : "";
       proof = panel('<h2 class="ads-h3">서비스 전 vs 지금 (하루 평균)</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>항목</th><th>서비스 전' +
         (bl.since ? " (" + esc(bl.since) + " ~ " + esc(bl.until) + ")" : "") + '</th><th>최근</th><th class="ads-l">변화</th></tr></thead><tbody>' +
-        prow("cost", "광고비", won) + prow("clk", "클릭", c1) + cpcRow + (EFF ? "" : prow("sales", "전환매출", won) + prow("profit", "실제 이익", won)) + "</tbody></table></div>" + clickGain +
+        prow("cost", "광고비", won) + prow("clk", "클릭", c1) + cpcRow + (EFF ? "" : prow("sales", "전환매출", won) + prow("profit", "실제 이익", won)) + "</tbody></table></div>" + (n(R.recentHalted) > 0 ? '<p class="ads-muted ads-small">최근 기간 중 ' + cnt(R.recentHalted) + "일은 광고가 멈춰 있어 '최근' 하루 평균이 실제보다 적게 나옵니다.</p>" : "") + clickGain +
         (n(data.appliedSaved) > 0 ? '<p class="ads-saving">네이버에 바로 적용한 조치로 지금까지 아낀 광고비 약 ' + won(data.appliedSaved) + "</p>" : ""));
     }
     // 문의 추적(우리 홈페이지 코드), 몇 건 · 어떤 방법으로 · 어떤 검색어로 왔나
@@ -533,9 +533,9 @@
       }).join("")) : "";
     var shopping = sp.length ? filterTable("쇼핑검색 상품별 추천 조치", [{ label: "상품", rows: sp, platform: "naver" }], cols) : "";
     var ac = arr(R.adCopy).filter(function (a) { return a && (a.headline || arr(a.suggestions).length); });
-    var adCopy = ac.length ? panel('<h2 class="ads-h3">광고 문구 제안</h2><p class="ads-muted ads-small">클릭률이 광고그룹 평균보다 낮거나, 순위를 감안해도 덜 눌리는 광고입니다. 제안 문구는 그대로 써도 되고, 고쳐 써도 됩니다.</p>' +
+    var adCopy = ac.length ? panel('<h2 class="ads-h3">광고 문구 제안</h2><p class="ads-muted ads-small">클릭률이 광고그룹 평균보다 낮거나, 순위를 감안해도 덜 눌리는 광고입니다. \'우연일 수 있음\'은 아직 노출이 적다는 뜻이니, 지금 문구는 그대로 두고 새 문구를 함께 띄워 비교하세요. 제안 문구는 그대로 써도 되고, 고쳐 써도 됩니다.</p>' +
       ac.map(function (a) {
-        return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(a.campaign) + " · " + esc(a.adgroup) + " · 클릭률 " + (n(a.ctr) * 100).toFixed(2) + "%" + (a.why ? "" : " (그룹 평균 " + (n(a.groupCtr) * 100).toFixed(2) + "%)") + "</p>" +
+        return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(a.campaign) + " · " + esc(a.adgroup) + " · 클릭률 " + (n(a.ctr) * 100).toFixed(2) + "%" + (a.why ? "" : " (그룹 평균 " + (n(a.groupCtr) * 100).toFixed(2) + "%)") + (a.sure === false ? " · 우연일 수 있음" : "") + "</p>" +
           (a.why ? '<p class="ads-small">' + esc(a.why) + "</p>" : "") +
           '<div class="ads-copy-now"><span class="ads-tag">지금</span><b>' + esc(a.headline) + "</b><span>" + esc(a.description) + "</span></div>" +
           arr(a.suggestions).map(function (g, gi) {

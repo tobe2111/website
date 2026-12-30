@@ -1329,6 +1329,20 @@ test("운영사가 고객을 직접 추가: 번호만 · 키 확인 후 저장 �
     const no = await postForm("/super/ads/client-add", superJar, { customer_id: "990011", naver_api_key: "k".repeat(20), naver_secret: "s".repeat(20) });
     assert.match(decodeURIComponent(no.headers.get("location") || ""), /주인.*대행사.*아직 추가하지 않았습니다/);
     assert.equal(await A.getClient(env.DB, "990011"), null);
+    // 넣은 키는 거절돼도 대행사 키로 열리는 계정이면: 키 없이 추가하고 그렇게 알려 줌
+    const keep = [env.NAVER_ADS_API_KEY, env.NAVER_ADS_SECRET];
+    env.NAVER_ADS_API_KEY = "agency-key"; env.NAVER_ADS_SECRET = "agency-secret";
+    try {
+      globalThis.fetch = async (u, init) => { const good = String(init && init.headers && init.headers["X-API-KEY"]) === "agency-key";
+        return { ok: good, status: good ? 200 : 403, json: async () => (good ? [] : {}), text: async () => "" }; };
+      const via = await postForm("/super/ads/client-add", superJar, { customer_id: "990022", naver_api_key: "k".repeat(20), naver_secret: "s".repeat(20) });
+      assert.match(decodeURIComponent(via.headers.get("location") || ""), /연결로 이미 열리는/);
+      assert.equal((await A.getClient(env.DB, "990022")).naver_creds || "", "");
+      globalThis.fetch = async () => ({ ok: false, status: 403, json: async () => ({}), text: async () => "" });
+      const none = await postForm("/super/ads/client-add", superJar, { customer_id: "990033", naver_api_key: "k".repeat(20), naver_secret: "s".repeat(20) });
+      assert.match(decodeURIComponent(none.headers.get("location") || ""), /아직 연결돼 있지 않습니다/);
+      assert.equal(await A.getClient(env.DB, "990033"), null);
+    } finally { [env.NAVER_ADS_API_KEY, env.NAVER_ADS_SECRET] = keep; for (const k of ["NAVER_ADS_API_KEY", "NAVER_ADS_SECRET"]) if (env[k] === undefined) delete env[k]; }
 
     const seen = [];
     globalThis.fetch = async (u, init) => { seen.push({ u: String(u), h: init && init.headers }); return { ok: true, status: 200, json: async () => [], text: async () => "[]" }; };
