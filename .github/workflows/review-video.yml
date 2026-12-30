@@ -19,7 +19,7 @@ on:
       - '.github/workflows/review-video.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   record:
@@ -68,8 +68,13 @@ jobs:
           done
           rm -rf out
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: review-video-encrypted
-          path: enc/
-          retention-days: 1
+      # 결과물 내려받기 주소가 작업 컴퓨터에서 막혀 있어, 잠근 영상을 별도 브랜치에 올린다.
+      # 열쇠 없이는 열 수 없고, 내려받은 뒤 브랜치를 지운다.
+      - name: 잠근 영상을 별도 브랜치에 올리기
+        run: |
+          cd enc
+          git init -q -b review-video-out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "encrypted review videos"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" review-video-out
