@@ -80,7 +80,7 @@ test("알림: 웹훅 연결 → 페이지 켜기 → 끄기. 페이지 토큰과
   assert.deepEqual(on.fields, ["feed", "leadgen"], "이미 받던 다른 알림은 그대로");
   assert.equal(calls.filter((c) => c.path.endsWith("subscribed_apps")).every((c) => c.tok === PAGE_TOKEN), true);
   page = await get("/super/meta/alerts");
-  assert.match(page, /Turn off/); assert.match(page, /준비 끝/);
+  assert.match(page, /Turn off/); assert.match(page, /badge-ok">Ready/);
   assert.ok(!page.includes(PAGE_TOKEN) && !page.includes(SECRET) && !page.includes(on.hook.verify_token));
   await post("/super/meta/alerts/page", { page: "555000111", on: "0" });
   assert.deepEqual(on.fields, ["feed"]);

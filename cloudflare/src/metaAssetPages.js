@@ -7,7 +7,6 @@ import * as D from "./db.js";
 import * as M from "./metaAds.js";
 import * as A from "./metaAssets.js";
 import { side } from "./gadsPages.js";
-import { prepList, prepBadge } from "./adsNav.js";
 import { withStoredKeys } from "./keys.js";
 
 const HERE = "/super/meta";
@@ -34,14 +33,23 @@ function page(ctx, on, title, sub, body) {
     </div></div></div></section>` }), 200, { "cache-control": "no-store" });
 }
 
+// 준비 순서. adsNav.js 의 prepList 와 같은 모양이지만, 검수 영상에 나오는 화면이라 영어가 먼저다
+function setup(steps) {
+  const next = steps.findIndex((x) => !x[0]);
+  return `<ol class="ads-prep">${steps.map(([ok, t, how], i) => `<li class="${ok ? "is-done" : i === next ? "is-next" : ""}"><span class="ads-prep-n" aria-hidden="true">${ok ? "✓" : i + 1}</span>
+      <div><b>${t}</b>${ok ? ` <span class="ads-muted ads-small">Done</span>` : `<span class="ads-small ads-muted">${how}</span>`}</div></li>`).join("")}</ol>`;
+}
+const STATUS = { 1: "Active", 2: "Disabled", 3: "Unsettled", 7: "In review", 8: "Pending settlement", 9: "Grace period", 100: "Closing", 101: "Closed" };
+
 // ---------- 새 상담 신청 알림 ----------
 export async function superMetaAlerts(ctx) {
   const r = await A.alertsView(await envOf(ctx), ctx.db, ctx.url.origin, opts(ctx));
   const steps = [
-    [r.secret, "App secret", `<a href="/super#s-keys">키와 연결</a>에 메타 앱 시크릿을 넣습니다. 메타가 보낸 소식이 진짜인지 확인하는 데 씁니다.`],
-    [r.connected, "Webhook connected", `아래 <b>Connect webhook</b>을 한 번 누릅니다.${r.otherUrl ? ` 지금은 다른 주소(${esc(r.otherUrl)})로 연결돼 있습니다.` : ""}`],
-    [r.pages.some((p) => p.on), "Alerts on for a Page", "아래 페이지 목록에서 <b>Turn on alerts</b>를 누릅니다."],
+    [r.secret, "App secret", `Add the app secret so we can verify messages from Meta. <a href="/super#s-keys">키와 연결</a>에 메타 앱 시크릿을 넣습니다.`],
+    [r.connected, "Webhook connected", `Press <b>Connect webhook</b> once. 아래 단추를 한 번 누릅니다.${r.otherUrl ? ` 지금은 다른 주소(${esc(r.otherUrl)})로 연결돼 있습니다.` : ""}`],
+    [r.pages.some((p) => p.on), "Alerts on for a Page", "Press <b>Turn on alerts</b> next to a Page. 페이지 옆의 단추를 누릅니다."],
   ];
+  const done = steps.filter((x) => x[0]).length;
   const rows = r.pages.map((p) => `<tr><td class="ads-l"><b>${esc(p.name)}</b><span class="ads-sub2">Page ID ${esc(p.id)}</span></td>
       <td data-l="Alerts">${p.error ? `<span class="badge badge-no">Error</span><span class="ads-sub2">${esc(p.error)}</span>` : p.on ? `<span class="badge badge-ok">On</span>` : `<span class="badge badge-muted">Off</span>`}</td>
       <td>${p.error ? "" : `<form method="post" action="${HERE}/alerts/page" class="inline-form">${hidden(ctx)}<input type="hidden" name="page" value="${esc(p.id)}" /><input type="hidden" name="on" value="${p.on ? "0" : "1"}" />
@@ -50,7 +58,8 @@ export async function superMetaAlerts(ctx) {
       <td data-l="Page">${esc(e.page || e.page_id)}</td><td data-l="Email alert">${e.alerted ? `<span class="badge badge-ok">Sent</span>` : `<span class="badge badge-wait">Not sent</span>`}</td>
       <td><a class="btn btn-ghost btn-xs" href="${HERE}/leads?page=${esc(e.page_id)}${e.form_id ? `&form=${esc(e.form_id)}` : ""}">Open lead</a></td></tr>`).join("");
   return page(ctx, "alerts", "Lead alerts", "Get notified the moment someone submits a client's lead form · 새 상담 신청 바로 알림", `
-      <section class="panel"><h2 class="panel-title">Setup ${prepBadge(steps)}</h2>${prepList(steps) || `<p class="panel-hint">Ready. New leads are emailed to our staff right away. 새 신청이 오면 바로 메일로 알려 드립니다.</p>`}
+      <section class="panel"><h2 class="panel-title">Setup ${done === steps.length ? `<span class="badge badge-ok">Ready</span>` : `<span class="badge badge-wait">${done}/${steps.length} done</span>`}</h2>
+        ${done === steps.length ? `<p class="panel-hint">New leads are emailed to our staff right away. 새 신청이 오면 바로 메일로 알려 드립니다.</p>` : setup(steps)}
         ${r.hookError ? `<p class="ads-small">${esc(r.hookError)}</p>` : ""}
         ${r.secret && !r.connected ? `<form method="post" action="${HERE}/alerts/connect" data-confirm="메타 앱에 알림 받을 주소를 등록합니다. 메타 앱 검수가 진행 중이면 결과가 나온 뒤에 눌러 주세요. 지금 연결할까요?">${hidden(ctx)}<button class="btn btn-primary btn-sm">Connect webhook</button></form>
           <p class="ads-small ads-muted">메타 앱 검수가 진행 중일 때는 누르지 마세요. 앱 설정이 바뀌면 검수가 길어질 수 있습니다.</p>` : ""}</section>
@@ -83,7 +92,7 @@ export async function superMetaClients(ctx) {
   const panels = r.businesses.map((b) => {
     const rows = b.accounts.map((a) => `<tr><td class="ads-l"><b>${esc(a.name || "(no name)")}</b><span class="ads-sub2">act_${esc(a.id)}${a.currency ? ` · ${esc(a.currency)}` : ""}</span></td>
         <td data-l="Access">${a.access === "client" ? `<span class="badge badge-ok">Shared by client</span>` : `<span class="badge badge-muted">Owned</span>`}</td>
-        <td data-l="Status">${esc(M.ACCT_STATUS[a.status] || String(a.status || "-"))}</td>
+        <td data-l="Status">${esc(STATUS[a.status] || String(a.status || "-"))}</td>
         <td>${have.has(a.id) ? `<span class="badge badge-ok">In console</span>` : `<form method="post" action="${HERE}/account" class="inline-form">${hidden(ctx)}<input type="hidden" name="account_id" value="${esc(a.id)}" /><input type="hidden" name="name" value="${esc(a.name.slice(0, 60))}" />
           <input type="hidden" name="margin" value="" /><input type="hidden" name="vat" value="1" /><input type="hidden" name="managed" value="1" /><button class="btn btn-ghost btn-xs">Add to console</button></form>`}</td></tr>`).join("");
     return `<section class="panel"><h2 class="panel-title">${esc(b.name || b.id)} <span class="badge badge-muted">${b.accounts.length}</span></h2>
