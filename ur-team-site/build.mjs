@@ -392,7 +392,7 @@ function faqOf(body) {
   const out = accs(secs);
   if (out.length) return out;
   // 블로그 글: '자주 묻는 질문' 제목 아래의 <h3>질문</h3><p>답 또는 <p><strong>질문</strong><br>답 — 화면에 보이는 글 그대로 읽게 한다
-  const sec = body.match(/<h2[^>]*>\s*(?:[^<]*자주 묻는 질문|자주 묻는 질문[^<]*|FAQ|Frequently asked questions)\s*<\/h2>([\s\S]*?)(?=<h2|<\/article>|<section|<aside|<form|$)/);
+  const sec = body.match(/<h2[^>]*>\s*(?:[^<]*자주 묻는 질문|자주 묻는 질문[^<]*|FAQ|[^<]*[Ff]requently asked questions)\s*<\/h2>([\s\S]*?)(?=<h2|<\/article>|<section|<aside|<form|$)/);
   if (!sec) return [];
   const ac = accs(sec[1]);
   if (ac.length) return ac;
@@ -724,10 +724,16 @@ const p3PageAskEn = (html, name) => {
   return html.replace(re, (_, title, text, pre) => p3AskEn({ id: "inq", title, text, hint: P3_HINT_EN(pre), from: esc(name) }))
     .replaceAll('href="/en/3d-printing/#quote" data-prefill=', 'href="#inq" data-prefill=');
 };
+const P3_TOOL_ASK_EN = {
+  box: { title: "Want this box made for real?", text: "The box you made is attached. Tell us what goes inside and how many you need. We check openings and clearance first, then send the price.", hint: "e.g. 5 boxes for a sensor board, with a USB opening" },
+  gear: { title: "We make single gears too", text: "The gear you made is attached. Tell us where it runs and how many you need. Add a photo of the broken gear if you have one, and we suggest a material with the price.", hint: "e.g. 2 gears that run all day in an office machine, 5 mm shaft" },
+  dxf: { title: "Want this drawing made for real?", text: "Attach a DXF, DWG, PDF or hand sketch. We tell you for free whether it needs modeling and what it costs.", hint: "e.g. 10 brackets, 5 mm thick, with holes for M4 screws" },
+  photo: { title: "Get a quote from a photo and sizes", text: "No 3D file or drawing needed. The photo with your dimensions is attached. We tell you for free whether it can be made and what it costs.", hint: "e.g. broken washing machine knob, 1 piece, white" },
+};
 const p3ToolAskEn = (html, name) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/en\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
-  `<section class="sec sec--light"><div class="wrap">` + p3AskEn({ id: "inq", title: "Want this model made for real?", text: "Tell us the size and quantity. If you attach the file, we check whether it can be printed and what needs fixing, then send you the price.",
-    hint: "e.g. the file I just opened, 10 cm tall, 2 pieces, white. If you are outside Korea, tell us the country", from: esc(name) }) + `</div></section>
-<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : ".tl-top"}" data-end="#inq" hidden><p><b>Want this model made for real?</b></p><a class="btn btn--blue" href="#inq">Get a quote</a><button type="button" class="ask-bar__x" data-ask-x aria-label="Close">×</button></div>`);
+  `<section class="sec sec--light"><div class="wrap">` + p3AskEn({ id: "inq", ...(P3_TOOL_ASK_EN[(html.match(/data-more="(box|gear|dxf)"|data-(photo)>/) || []).slice(1).find(Boolean)] || { title: "Want this model made for real?", text: "Tell us the size and quantity. If you attach the file, we check whether it can be printed and what needs fixing, then send you the price.",
+    hint: "e.g. the file I just opened, 10 cm tall, 2 pieces, white. If you are outside Korea, tell us the country" }), from: esc(name) }) + `</div></section>
+<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : /data-photo>/.test(html) ? "section.ph" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-photo>/.test(html) ? "A photo is enough to get it made" : "Want this model made for real?"}</b></p><a class="btn btn--blue" href="#inq">Get a quote</a><button type="button" class="ask-bar__x" data-ask-x aria-label="Close">×</button></div>`);
 
 // 소재 · 용도별 페이지(/3d-printing/<이름>/): 끝에 있던 '견적 요청' 상자를 그 문구 그대로 짧은 문의 칸으로 바꾸고, 첫 화면 견적 단추도 그 칸으로 보낸다
 const P3_HINT = (pre) => { const m = pre.match(/\(([^)]*)\)/), ks = m ? m[1].split(",").map((x) => x.split(":")[0].trim()).filter(Boolean) : [];
@@ -1626,7 +1632,7 @@ function llms() {
       ["같은 것을 여러 개", "/3d-printing/small-batch/#inq"], ["그 밖의 3D프린팅 문의", "/3d-printing/#quote"], ["마케팅 · 유통 · 수출 상담", "/contact/"]].map(([t, u]) => `- ${t}: ${BASE}${u}`),
     `- 글로 쓰기 번거로우면 카카오톡 ${site.kakao} 또는 전화 ${site.phone} (평일 9:00~19:00)`,
     `- 문의에 적으면 좋은 것: 만들 것, 크기, 수량, 쓰는 곳, 필요한 날짜. 사진이나 파일은 함께 붙일 수 있습니다.`,
-    `- English speakers: upload a file or send a photo at ${BASE}/en/3d-printing/#quote`, "",
+    `- English speakers: upload a file at ${BASE}/en/3d-printing/#quote. Only a photo or sketch: ${BASE}/en/3d-printing/modeling/#inq. Broken part: add sizes to a photo at ${BASE}/en/3d-tools/photo-measure/`, "",
     // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
     "## 한 문장 요약", "",
     `- 네이버 검색광고 대행 · AI 마케팅: 유어팀(UrTeam)은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원입니다. ${BASE}/marketing/`,
