@@ -17,10 +17,10 @@ async function sentMap(db, ym) {
 // [{key, name, naver, google, meta, email}] : 지난달 보고서가 하나라도 있는 고객. 묶어 둔 구글 · 메타는 네이버 고객 줄에 합침
 export async function monthRows(db, clients, now = Date.now()) {
   const ym = lastMonthKst(now);
-  const has = async (table, col) => new Set((await D.all(db, `SELECT ${col} AS id FROM ${table} WHERE month=?`, ym)).map((r) => String(r.id)));
-  const [n, g, m, gAcc, mAcc, sent] = await Promise.all([has("ads_monthly", "customer_id"), has("gads_monthly", "customer_id"), has("meta_monthly", "account_id"),
+  const has = async (table, col, more = "") => new Set((await D.all(db, `SELECT ${col} AS id FROM ${table} WHERE month=?${more}`, ym)).map((r) => String(r.id)));
+  const [n, rest, g, m, gAcc, mAcc, sent] = await Promise.all([has("ads_monthly", "customer_id", ` AND ${A.MONTH_RAN}`), has("ads_monthly", "customer_id", ` AND NOT ${A.MONTH_RAN}`), has("gads_monthly", "customer_id"), has("meta_monthly", "account_id"),
     G.listAccounts(db), M.listAccounts(db), sentMap(db, ym)]);
-  const rows = [], gUsed = new Set(), mUsed = new Set();
+  const rows = [], rested = [], gUsed = new Set(), mUsed = new Set();
   for (const c of clients) {
     const gid = G.digits(c.google_customer_id || ""), mid = M.digits(c.meta_account_id || "");
     const r = { key: `n${c.customer_id}`, name: c.name || c.naver_name || c.customer_id, token: c.token, email: !!c.email,
@@ -28,11 +28,12 @@ export async function monthRows(db, clients, now = Date.now()) {
     if (r.google) gUsed.add(gid);
     if (r.meta) mUsed.add(mid);
     if (r.naver || r.google || r.meta) rows.push(r);
+    else if (rest.has(String(c.customer_id))) rested.push(r.name);      // 그 달에 광고를 쉬어 보낼 것이 없는 고객
   }
   for (const a of gAcc) { const id = G.digits(a.customer_id); if (g.has(id) && !gUsed.has(id)) rows.push({ key: `g${id}`, name: a.name || G.dashed(id), google: id, email: !!a.report_email }); }
   for (const a of mAcc) if (m.has(a.account_id) && !mUsed.has(a.account_id)) rows.push({ key: `m${a.account_id}`, name: a.name || `act_${a.account_id}`, meta: a.account_id, email: !!a.report_email });
   for (const r of rows) r.sent = String(sent[r.key] || "");
-  return { ym, rows: rows.sort((a, b) => Number(!!a.sent) - Number(!!b.sent)) };
+  return { ym, rested, rows: rows.sort((a, b) => Number(!!a.sent) - Number(!!b.sent)) };
 }
 
 export function monthText(r, ym, origin) {
@@ -45,7 +46,7 @@ export function monthText(r, ym, origin) {
   return parts.join("\n\n");
 }
 
-export function monthBox({ ym, rows }, origin, csrf, now = Date.now()) {
+export function monthBox({ ym, rows, rested = [] }, origin, csrf, now = Date.now()) {
   if (!rows.length) return "";
   const left = rows.filter((r) => !r.sent).length, day = new Date(now + 9 * 3600e3).getUTCDate(), mo = Number(ym.slice(5));
   const btn = (href, k) => `<a class="btn btn-ghost btn-xs" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${SHORT[k]} ↗</a>`;
@@ -59,7 +60,7 @@ export function monthBox({ ym, rows }, origin, csrf, now = Date.now()) {
   return `<section class="panel" id="month"><details class="ads-diag"${left && day <= 15 ? " open" : ""}><summary><b>${mo}월 보고서 보내기</b> <span class="badge badge-muted">${left ? `${left}곳 남음` : "모두 보냄"}</span></summary>
     <p class="panel-hint">지난달 결산이 만들어진 고객 ${rows.length}곳입니다. 문구를 복사해 카톡으로 보내고 '보냄 표시'를 누르면 아래로 내려갑니다.${
       day < 8 ? ` 늦게 잡히는 구매가 있어 8일 아침에 숫자를 한 번 더 맞춥니다. 급하지 않으면 그 뒤에 보내는 편이 정확합니다.` : ""}</p>
-    <ul class="ads-todo">${rows.map(li).join("")}</ul></details></section>`;
+    <ul class="ads-todo">${rows.map(li).join("")}</ul>${rested.length ? `<p class="ads-small ads-muted">${mo}월에 광고비가 없어 뺀 고객 ${rested.length}곳: ${esc(rested.join(", "))}</p>` : ""}</details></section>`;
 }
 
 export async function superMonthSent(ctx) {
