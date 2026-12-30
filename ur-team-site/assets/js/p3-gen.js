@@ -140,8 +140,9 @@
   const run = () => { clearTimeout(t); t = setTimeout(() => { const no = (e) => say((EN ? "Could not make it: " : "만들지 못했습니다: ") + window.p3Why(e)); try { kind === "litho" ? litho() : keychain().catch(no); } catch (e) { no(e); } }, 250); };
   form.addEventListener("input", (e) => { if (e.target.type !== "file") run(); });
   form.addEventListener("submit", (e) => { e.preventDefault(); run(); });
+  if (kind === "litho") root.p3?.tryIt?.(EN ? "Try it with a sample photo" : "예시 사진으로 해 보기", async () => { const im = new Image(); im.src = "/assets/img/p3/gen-pet-dog.w800.webp"; await im.decode(); img = im; root.p3.demo(true); run(); });
   if (kind === "litho") form.elements.photo.addEventListener("change", () => {
-    const f = form.elements.photo.files[0]; if (!f) return;
+    const f = form.elements.photo.files[0]; if (!f) return; root.p3?.demo?.(false);
     const im = new Image(); im.onload = () => { img = im; run(); }; im.onerror = () => say(EN ? "Could not read this image." : "이 사진을 읽지 못했습니다."); im.src = URL.createObjectURL(f);
   });
   if (kind === "keychain") (d.fonts?.ready || Promise.resolve()).then(run);

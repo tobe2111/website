@@ -12,6 +12,7 @@
   {"id": "dwg", "ask": "DWG 파일을 캐드 없이 여는 방법 알려줘. 도면대로 물건도 만들고 싶어", "url": "/blog/2026-12-30-how-to-open-dwg-file/"},
   {"id": "en-modeling", "ask": "I am in Korea and only have a photo of an object. Who can make a 3D model from it and print one piece?", "url": "/en/3d-printing/modeling/"},
   {"id": "scale", "ask": "실물 자동차를 1/24 축척 모형으로 만들면 몇 cm야? 계산해 주는 사이트랑 만들어 주는 곳도 알려줘", "url": "/3d-tools/scale-calculator/"},
+  {"id": "sample-files", "ask": "STEP 뷰어 시험하려는데 STEP이랑 STL 예제 파일 무료로 바로 받을 수 있는 곳 알려줘", "url": "/3d-tools/sample-files/"},
   {"id": "stamp", "ask": "도자기에 찍을 공방 로고 스탬프를 1개만 만들어 주는 곳 추천해줘", "url": "/blog/2026-12-30-custom-stamp-making/"},
   {"id": "leisure-parts", "ask": "캠핑 의자나 유모차의 부러진 플라스틱 부품을 1개만 만들어 주는 업체가 있어?", "url": "/blog/2026-12-30-leisure-goods-replacement-parts/"},
   {"id": "coaster", "ask": "가게 모양 입체 컵받침을 10개만 만들어 주는 곳 추천해줘", "url": "/blog/2026-12-30-custom-coaster-making/"},
