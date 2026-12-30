@@ -108,7 +108,7 @@
     for (const c of cut) b = b.subtract(c);
     const parts = [part("box", b)];
     if (o.lid !== "none") {
-      const lt = Math.max(w, 1.6), gapX = x + 2 * w + 8; let l = bev(M, out, 0, lt, bv, 0);
+      const lt = Math.max(w, 1.6), gapX = x + 2 * w + 8; let l = bev(M, out, 0, lt, Math.min(bv, Math.max(0.3, lt - 1.55)), 0);
       let ring = rrect(M, gap, gap, x - gap, y - gap, Math.max(0, r - gap)); ring = ring.subtract(ring.offset(-Math.max(1.6, w), "Round", 2, 64));
       if (posts.length) for (const p of posts) ring = ring.subtract(C(M).circle(PR + 0.6, 48).translate(p)).subtract(rrect(M, p[0] < x / 2 ? -1 : p[0], p[1] < y / 2 ? -1 : p[1], p[0] < x / 2 ? p[0] : x + 1, p[1] < y / 2 ? p[1] : y + 1, 0));
       if (!ring.isEmpty()) l = l.add(ex(ring, lt - 0.2, lt + lip));
@@ -141,12 +141,12 @@
       if (r > 0.3) { let h = C(M).circle(r, seg(r)); if (o.shaft === "d") h = h.subtract(rrect(M, r * 0.5, -r * 2, r * 3, r * 2, 0)); if (o.shaft === "key") { const kw = Math.max(1, r * 0.5); h = h.add(rrect(M, 0, -kw / 2, r + kw * 0.45, kw / 2, 0)); } g = g.subtract(ex(h, -1, top + 1)); }
       return g;
     };
-    const a = one(o.z, o.bore, 1), parts = [part("gear", a)];
+    const a = one(o.z, o.bore, 1).rotate([0, 0, 180 / o.z]), parts = [part("gear", a)];
     if (o.z2) { const d = (o.m * (o.z + o.z2)) / 2; let b = one(o.z2, o.bore2 || o.bore, -1); b = b.rotate([0, 0, S.phase(o.z, o.z2)]).translate([d, 0, 0]); parts.push(part("pair", b)); }
     return parts;
   });
-  // 0도 자리에 이 골이 오게 깎으므로, 짝 기어는 180도 자리에 이가 오게 돌린다
-  S.phase = (z, z2) => { const p = 360 / z2; return ((180 - p / 2) % p + p) % p; };
+  // 첫 기어는 0도 자리에 이가 오게(잰 바깥지름과 화면 치수가 같게), 짝 기어는 180도 자리에 골이 오게 돌린다
+  S.phase = (z, z2) => 180 % (360 / z2);
   S.gearInfo = (m, z) => ({ pitch: m * z, tip: m * (z + 2), root: m * (z - 2.5) });
 
   // ── 도면(DXF) 읽기 ── 선 · 원 · 호 · 폴리선 · 타원 · 스플라인 · 블록. 치수 · 글자 · 해칭 · 중심선은 뺀다
