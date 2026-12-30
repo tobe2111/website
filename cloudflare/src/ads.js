@@ -607,7 +607,7 @@ export function shadowPlan(report, client) {
     for (const i of Array.isArray(report.items) ? report.items : []) {
       if (!i || !/^nkw-/.test(String(i.id ?? ""))) continue;
       const op = i.verdict === "감액" ? "eff_down" : i.verdict === "증액" ? "eff_up" : "";
-      if (op) out.push({ itemId: String(i.id), op, name: String(i.name || "") });
+      if (op && !i.bidOnly) out.push({ itemId: String(i.id), op, name: String(i.name || "") });      // 입찰가만 한 칸 조정하는 것은 아래 채점(비싼가 · 싼가)으로 맞고 틀림을 가릴 수 없음
     }
     return out.slice(0, SHADOW_MAX_PER_DAY);
   }
@@ -632,12 +632,16 @@ export function shadowScore(op, now) {
 }
 // 효율 판단 채점: 다음 28일에도 그 키워드가 (자기를 뺀) 나머지 키워드보다 비쌌나 / 싸고 잘 눌렸나. 클릭이 3번도 안 되면 채점 안 함
 // 지난 28주 실제 기록(12-24, 읽기만): '감액' 27건이 모두 다음 4주에도 20% 넘게 비쌌고, 판정하지 않은 키워드는 8~43% 만 그랬음
-export function shadowScoreEff(op, now, all) {
+// 기록할 때부터 그 말(비싸다 · 싸다)이 맞지 않던 것은 다른 이유(1위 자리값 · 입찰가 한 칸 · 검색 의도)로 나온 판단: 채점하지 않음.
+// 예전엔 이런 판단의 절반 넘게가 '틀림'으로 적혀, AI가 멀쩡한 판단까지 줄이게 배울 수 있었음 (12-30, 첫 채점 전에 발견)
+export function shadowScoreEff(op, now, all, before = null) {
   if (!now || !(Number(now.clk) >= SHADOW_EFF_MIN_CLK)) return { result: "gone", value: 0 };
   const t = { cost: 0, clk: 0, imp: 0 };
   for (const i of all) if (i && /^nkw-/.test(String(i.id ?? "")) && String(i.id) !== String(now.id)) { t.cost += numOr0(i.cost); t.clk += numOr0(i.clk); t.imp += numOr0(i.imp); }
   if (!(t.clk > 0) || !(t.cost > 0)) return { result: "gone", value: 0 };
   const cpc = numOr0(now.cost) / Number(now.clk), avg = t.cost / t.clk;
+  const was = before && Number(before.clk) > 0 ? numOr0(before.cost) / Number(before.clk) : 0;
+  if (was > 0 && (op === "eff_down" ? was <= avg * SHADOW_EFF_DEAR : was > avg)) return { result: "gone", value: 0 };
   if (op === "eff_down") return { result: cpc > avg * SHADOW_EFF_DEAR ? "right" : "wrong", value: 0 };
   const ctr = numOr0(now.imp) > 0 ? Number(now.clk) / numOr0(now.imp) : 0;
   return { result: cpc <= avg && t.imp > 0 && ctr >= t.clk / t.imp ? "right" : "wrong", value: 0 };
@@ -650,9 +654,11 @@ export async function shadowRun(db, id, report, today = kstToday()) {
   // 1) 채점: 기록한 지 28일 넘은 것
   const due = new Date(Date.parse(today + "T00:00:00Z") - SHADOW_SCORE_DAYS * DAY).toISOString().slice(0, 10);
   let scored = 0;
-  for (const r of await D.all(db, "SELECT id, item_id, op FROM ads_shadow WHERE customer_id=? AND scored_at='' AND day<=? LIMIT 300", id, due)) {
+  for (const r of await D.all(db, "SELECT id, item_id, op, before_json FROM ads_shadow WHERE customer_id=? AND scored_at='' AND day<=? LIMIT 300", id, due)) {
     if (/^eff_/.test(r.op) !== eff) continue;       // 그사이 판단 기준이 바뀐 계정은 그 기준의 숫자가 없으므로 채점하지 않음
-    const sc = eff ? shadowScoreEff(r.op, items.get(r.item_id), [...items.values()]) : shadowScore(r.op, items.get(r.item_id));
+    let bf = null;
+    try { bf = JSON.parse(r.before_json || "{}"); } catch {}
+    const sc = eff ? shadowScoreEff(r.op, items.get(r.item_id), [...items.values()], bf) : shadowScore(r.op, items.get(r.item_id));
     await D.run(db, "UPDATE ads_shadow SET result=?, value=?, scored_at=? WHERE id=?", sc.result, sc.value, today, r.id);
     scored++;
   }

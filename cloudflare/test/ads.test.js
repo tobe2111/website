@@ -2494,6 +2494,13 @@ test("업체 간 학습: 매출을 모르는 계정의 판단도 기록 → 4주
   const { all } = await A.shadowSummary(db);
   assert.deepEqual([all.ops.eff_down.judged, all.ops.eff_down.ok], [2, 1]);          // 1번은 계속 비쌈, 2번은 싸짐
   assert.match(A.learningLine(all), /비싼 클릭 줄이기 채점 2\/20개/);
+  // 1위 자리값 · 입찰가 한 칸(bidOnly)은 기록하지 않고, 표시가 없던 때의 기록도 비싸다던 것이 아니면 채점하지 않음 (12-30)
+  assert.deepEqual(A.shadowPlan({ mode: "efficiency", items: [{ ...it("nkw-1", "감액", 1, 20), bidOnly: true }, { ...it("nkw-2", "증액", 1, 20), bidOnly: true }, it("nkw-3", "감액", 1, 20)] }, { customer_id: "82301" }).map((x) => x.itemId), ["nkw-3"]);
+  const now = it("nkw-1", "유지", 11000, 20), others = [now, it("nkw-3", "유지", 50000, 100, 5000)], was = (cost) => ({ cost, clk: 20 });
+  assert.equal(A.shadowScoreEff("eff_down", now, others, was(11000)).result, "gone");      // 처음부터 평균보다 10%만 비쌌음
+  assert.equal(A.shadowScoreEff("eff_down", now, others, was(20000)).result, "wrong");     // 두 배 비싸다더니 4주 뒤엔 보통
+  assert.equal(A.shadowScoreEff("eff_up", now, others, was(20000)).result, "gone");
+  assert.equal(A.shadowScoreEff("eff_down", now, others).result, "wrong");                 // 기록에 값이 없으면 전처럼
   assert.equal((await A.shadowLearning(db)).effDownStrict, false);                    // 20개 전에는 반영 안 함
   for (let i = 0; i < 20; i++) await D.run(db, "INSERT INTO ads_shadow (customer_id, day, item_id, name, op, before_json, result, scored_at) VALUES ('82301','2026-11-02',?,'x','eff_down','{}','wrong','2026-12-05')", "nkw-9" + i);
   assert.equal((await A.shadowLearning(db)).effDownStrict, true);
