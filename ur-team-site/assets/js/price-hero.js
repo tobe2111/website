@@ -1,5 +1,5 @@
 // 3D프린팅 첫 화면: '파일 올리기'는 아래 견적 도구(p3-tools.js)로, '사진 보내기'는 문의서로 이어 준다.
-// 파일 고르기는 label[for=pq-file] 이 도구의 input 을 바로 연다. 여기서는 끌어 놓기 · 사진 붙이기 · 스크롤만 맡는다(비교 그림은 compare-ba.js).
+// 파일 고르기는 label[for=pq-file] 이 도구의 input 을 바로 연다. 여기서는 끌어 놓기 · 사진 붙이기 · 스크롤만 맡는다.
 (() => {
   const d = document, drop = d.querySelector("[data-pqh-drop]"), pick = d.getElementById("pq-file");
   if (!drop || !pick) return;
@@ -22,6 +22,9 @@
   drop.addEventListener("drop", (e) => { e.preventDefault(); n = 0; drop.classList.remove("is-over"); const fs = e.dataTransfer && e.dataTransfer.files; if (!fs || !fs.length) return;
     // 사진을 끌어다 놓으면 문의서로, 3D 파일이면 견적 도구로
     if (photo && /^image\/(png|jpeg|webp)$/.test(fs[0].type)) photo(fs[0]); else give(fs); });
+
+  // 상자의 빈 곳을 눌러도 파일 고르기가 열리게
+  drop.addEventListener("click", (e) => { if (!e.target.closest("label, input, a, button")) pick.click(); });
 
   // 사진 보내기: 사진을 고르면 문의서에 붙이고 그 자리로 데려간다. 사진 고르기를 닫으면 그대로 둔다
   const ph = d.querySelector("[data-pqh-photo]"), form = d.getElementById("form"), att = form && form.elements.attachment;

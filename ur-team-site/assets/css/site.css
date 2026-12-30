@@ -5053,41 +5053,38 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 @media (prefers-reduced-motion: reduce) { :is(.tl__pop, .cmp-res) .tl__qt tr.is-calc td.n { animation: none; } }
 
 
-/* ── 3D프린팅 첫 화면 (pqh) — 2026-12-27 새 시안: 왼쪽 두 갈래(파일 · 사진) | 오른쪽 스케치 ↔ 실물 사진 ── */
+/* ── 3D프린팅 첫 화면 (pqh) — 2026-12-30: 큰 파일 상자 + 사진 보내기 줄. 비교 그림(.pqh__ba)은 3D 모델링 페이지에서 쓴다 ── */
 @property --cut { syntax: "<percentage>"; inherits: true; initial-value: 46%; }
-.pqh { padding: var(--hd) 0 clamp(40px, 5vw, 64px); background: #fff; overflow-x: clip; }
-.pqh__g { position: relative; display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: clamp(28px, 4.6vw, 60px); margin-right: calc(50% - 50vw); }
-.pqh__t { padding: clamp(36px, 5vw, 68px) 0 clamp(32px, 4.4vw, 60px); }
-.pqh__h { margin: 0; font-size: clamp(38px, 4.4vw, 56px); line-height: 1.16; font-weight: 800; letter-spacing: -.04em; color: var(--ink); }
+.pqh { padding: calc(var(--hd) + clamp(20px, 3.4vw, 48px)) 0 clamp(40px, 5vw, 64px); background: #fff; overflow-x: clip; }
+.pqh__top { display: grid; grid-template-columns: auto 184px minmax(0, 1fr); gap: 32px; align-items: end; }
+.pqh__h { margin: 0; font-size: clamp(36px, 4.4vw, 56px); line-height: 1.14; font-weight: 800; letter-spacing: -.04em; color: var(--ink); }
+.pqh__ln--b { color: var(--accent); }
+.pqh__mg { display: block; width: 184px; height: auto; margin-bottom: 6px; color: var(--accent); }
+.pqh__lead { margin: 0 0 6px; font-size: 16px; line-height: 1.65; color: var(--muted); text-align: end; word-break: keep-all; }
+.pqh__lead-k { display: block; margin-bottom: 10px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; color: var(--ink); }
+.pqh__lead em { font-style: normal; font-weight: 700; color: var(--accent-ink); }
+.pqh__ops { margin-top: clamp(28px, 3.4vw, 42px); }
+.pqh__drop { display: flex; align-items: center; gap: 32px; padding: 24px 48px; }
+.pqh__drop { min-height: 190px; box-sizing: border-box; background: var(--bg-2); border: 1.5px dashed var(--accent); cursor: pointer; transition: background .2s; }
+.pqh__drop:hover, .pqh__drop.is-over { background: color-mix(in srgb, var(--accent) 6%, var(--bg-2)); }
+.pqh__drop.is-over { border-style: solid; }
+.pqh__ic { flex: none; display: flex; align-items: center; justify-content: center; width: 80px; height: 80px; border: 1.5px solid var(--ink); border-radius: 50%; color: var(--ink); transition: transform .3s var(--ease); }
+.pqh__drop:is(:hover, .is-over) .pqh__ic { transform: translateY(-5px); }
+.pqh__tx { flex: 1 1 auto; min-width: 0; word-break: keep-all; }
+.pqh__dt { margin: 0; font-size: clamp(20px, 2vw, 25px); line-height: 1.35; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.pqh__dd { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.pqh__act { flex: none; display: flex; gap: 10px; }
+.pqh__act .pqh__b { width: 172px; box-sizing: border-box; }
+.pqh__note { margin: 14px 0 0; font-size: 14.5px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
+.pqh__note a { color: var(--accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .pqh__ln { display: block; }
 .pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 500; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
-.pqh__lead { margin: 20px 0 clamp(26px, 3vw, 38px); font-size: 18px; line-height: 1.6; color: var(--ink-2); word-break: keep-all; }
-.pqh__op { display: grid; grid-template-columns: minmax(0, 1fr) 184px; gap: 16px; align-items: center; padding: 20px 0; border-top: 1px solid var(--line-2); }
-.pqh__op:last-child { padding-bottom: 0; }
-.pqh__op h2 { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
-.pqh__op p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
 .pqh__b { display: flex; align-items: center; justify-content: center; gap: 9px; height: 56px; padding: 0 12px; font-size: 16.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .pqh__b svg { flex: none; }
 .pqh__b--k { background-color: var(--ink); color: #fff; }
 .pqh__b--k:hover { color: #fff; background-color: #2a3038; }
 .pqh:has(#pq-file:focus-visible) .btn--blue { outline: 2px solid var(--accent); outline-offset: 3px; }
 /* 스케치 ↔ 실물: 손잡이를 밀면 나뉘는 자리가 움직인다. 두 갈래에 손을 올리면 그쪽 그림이 넓어진다 */
-.pqh__v { display: flex; flex-direction: column; min-width: 0; }
-.pqh__fr { position: relative; flex: 1 1 auto; display: grid; min-height: 420px; }
-.pqh__fr > [hidden], .pqh__tabs [hidden] { display: none; }
-.pqh__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--line); }
-.pqh__pair > div { position: relative; overflow: hidden; background: #f4f5f7; }
-.pqh__pair img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.pqh__pair .is-md { background: #fff; }
-.pqh__pair .is-md img { object-fit: contain; padding: 6%; box-sizing: border-box; }
-.pqh__tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px var(--gut) 0 0; }
-.pqh__tb { display: flex; flex-wrap: wrap; gap: 6px; }
-.pqh__tab { min-height: 40px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; background: #fff; font: inherit; font-size: 14px; color: var(--ink-2); cursor: pointer; transition: border-color .2s, color .2s, transform .16s var(--ease); }
-.pqh__tab:hover { border-color: var(--ink-2); }
-.pqh__tab:active { transform: scale(.97); }
-.pqh__tab.is-on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.pqh__tabs p { margin: 0; font-size: 14px; color: var(--muted); }
-.pqh__tabs a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .pqh__ba { position: relative; overflow: hidden; background: #f7f6f3; --cut: 46%; transition: --cut .6s var(--ease); }
 .pqh__ba.is-drag { transition: none; }
 .pqh__ba img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -5101,10 +5098,6 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 .pqh__ba:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
 .pqh__cap { position: absolute; left: 16px; bottom: 16px; padding: 5px 10px; border-radius: 3px; background: rgba(255, 255, 255, .94); font-size: 14px; font-weight: 600; color: var(--ink); }
 .pqh__cap--r { left: auto; right: 16px; }
-/* 3D 파일을 화면 위로 끌고 왔을 때만 */
-.pqh__over { position: absolute; inset: 12px 12px 12px -20px; z-index: 3; display: none; align-items: center; justify-content: center; margin: 0; background: rgba(255, 255, 255, .97); border: 2px solid var(--accent); font-size: clamp(20px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.03em; color: var(--ink); pointer-events: none; }
-.pqh.is-over .pqh__over { display: flex; }
-.pqh__note { margin: 20px 0 0; font-size: 14.5px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
 
 /* 01 · 02 · 03 */
 .pqh__pts { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: clamp(36px, 4.4vw, 56px) 0 0; padding: 0; border-top: 1.5px solid var(--ink); }
@@ -5119,29 +5112,26 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 .pq-tool .tl__drop { display: none; }
 .pq-tool .tl__view { margin-top: 0; }
 
-/* 휴대폰: 제목 → 사진 → 두 갈래 (단추 둘이 첫 화면에 다 보이게) */
+/* 휴대폰: 제목 → 파일 상자 → 사진 보내기 (단추 둘이 첫 화면에 다 보이게) */
 @media (max-width: 860px) {
-  .pqh__g { display: flex; flex-direction: column; gap: 0; margin: 0; }
-  .pqh__t { display: contents; }
-  .pqh__h { order: 1; padding: 16px 0 18px; font-size: clamp(33px, 9.8vw, 46px); }
+.pqh { padding-top: calc(var(--hd) + 18px); }
+  .pqh__top { display: block; text-align: center; }
+  .pqh__mg { display: none; }
+  .pqh__h { font-size: clamp(33px, 10vw, 46px); }
+  .pqh__lead { margin: 12px 0 0; font-size: 15px; line-height: 1.55; text-align: center; }
+  .pqh__lead-k { margin-bottom: 4px; font-size: 17px; }
+  .pqh__ops { margin-top: 18px; }
+  .pqh__drop { flex-direction: column; align-items: stretch; gap: 12px; min-height: 0; padding: 18px; text-align: center; }
+  .pqh__ic { width: 52px; height: 52px; margin: 0 auto; }
+  .pqh__ic svg { width: 24px; height: 24px; }
+  .pqh__dt { font-size: 19px; }
+  .pqh__dd { margin-top: 3px; font-size: 14px; }
+  .pqh__act { flex-direction: column; }
+  .pqh__act .pqh__b { width: 100%; }
   .pqh__ln--k { margin-bottom: 8px; font-size: 13.5px; }
-  .pqh__lead { display: none; }
-  .pqh__v { order: 2; }
-  .pqh__fr { min-height: 0; height: clamp(196px, 54vw, 420px); margin: 0 calc(var(--gut) * -1); }
-  .pqh__tabs { gap: 6px 14px; padding: 10px 0 0; }
-  .pqh__tb { gap: 5px; }
-  .pqh__tab { padding: 0 11px; font-size: 13.5px; }
-  .pqh__tabs p { font-size: 13px; }
   .pqh__cap { left: 10px; bottom: 10px; padding: 4px 8px; font-size: 13px; }
   .pqh__cap--r { left: auto; right: 10px; }
-  .pqh__ops { order: 3; }
-  .pqh__op, .pqh__op:last-child { grid-template-columns: minmax(0, 1fr); gap: 11px; padding: 18px 0; }
-  .pqh__op:first-child { border-top: 0; }
-  .pqh__op:last-child { padding-bottom: 0; }
-  .pqh__op h2 { font-size: 20px; }
-  .pqh__op p { margin-top: 2px; font-size: 14.5px; }
   .pqh__b { height: 52px; }
-  .pqh__note { font-size: 13.5px; }
   .pqh__pts { grid-template-columns: minmax(0, 1fr); }
   .pqh__pts li, .pqh__pts li:first-child, .pqh__pts li:last-child { padding: 18px 0; border-left: 0; border-bottom: 1px solid var(--line); gap: 6px; }
   .pqh__pts b { font-size: 18px; }
@@ -5149,7 +5139,8 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
   /* 첫 화면의 두 단추가 보이는 동안에는 아래 고정 띠를 내려 둔다 */
   .rf-mbar.is-top:not(:focus-within) { transform: translateY(110%); }
 }
-@media (prefers-reduced-motion: reduce) { .pqh__ba, .pqh__bar::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pqh__ba, .pqh__bar::before, .pqh__ic { transition: none; } .pqh__drop:is(:hover, .is-over) .pqh__ic { transform: none; } }
+@media (min-width: 861px) and (max-width: 1180px) { .pqh__top { grid-template-columns: auto minmax(0, 1fr); } .pqh__mg { display: none; } }
 
 /* 3D 메인 통합 (2026-12-08 사장님 확정 시안): 가격 비교 첫 화면 아래로 지금 메인의 특징 4칸 · 소재 띠 · 슬라이스 미리보기 */
 .p3-top--rest { padding-top: clamp(8px, 1.5vw, 16px); }
@@ -5714,5 +5705,3 @@ body.is-tlnear .float { display: none; }
   .est fieldset.est__f { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .est__s label, .est .est__b { transition: none; } }
-.pqh__sz { margin: 14px 0 0; font-size: 15px; color: var(--ink-2); }
-.pqh__sz a { color: var(--accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
