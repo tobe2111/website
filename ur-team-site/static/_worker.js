@@ -15,7 +15,7 @@ const J = (o, cache) => new Response(JSON.stringify(o), { headers: { "content-ty
 // 이 Pages 프로젝트에 homepage.ur-team.com 을 연결하고 그 주소로 온 요청만 엔진으로 넘긴다.
 // ur-team.com 본 사이트는 이 분기를 타지 않는다(주소가 다르면 아래 원래 흐름 그대로).
 const BRIDGE_HOST = "homepage.ur-team.com";
-const UPSTREAM = "https://website.tobe211167.workers.dev";
+const UPSTREAM = "https://app.ur-team.com"; // 2026-12-14 계정 이전 뒤 엔진 주소. 옛 workers.dev 는 301 로 넘기기만 해서 상담창 · 저장 요청(POST)이 끊긴다
 const BRIDGE_MAP = { "/": "/service", "/terms": "/service/terms", "/refund": "/service/refund", "/privacy": "/service/privacy", "/order": "/service/order" };
 // ads.ur-team.com → 같은 엔진의 광고 실마진 리포트(/ads · /super/ads). 첫 화면(/)은 /ads 로 보낸다.
 // homepage.ur-team.com 은 토스 결제 심사에 등록한 주소라 광고 화면을 보이지 않는다 — /ads · /super/ads 는 ads 주소로 옮긴다.
@@ -119,6 +119,8 @@ async function ownerPass(req, env) {
   try { if (!same(sig, await hmac(await sessKey(env), "owner|" + exp + (uid ? "|" + uid : "")))) return false; } catch { return false; }
   return !uid || (await adminUsers(env)).some((u) => u.id === uid);
 }
+// 광고 서버로 들고 가는 1분짜리 일회용 입장권 (사장님 확인을 마친 뒤에만 만든다)
+async function adsTicket(env) { const exp = String(Date.now() + 60e3), nonce = hex(crypto.getRandomValues(new Uint8Array(16))); return exp + "." + nonce + "." + (await hmac(await sessKey(env), "adsgo|" + exp + "|" + nonce)); }
 // 광고 콘솔(엔진)이 되묻는 곳: '이 입장권, 유어팀 관리자(사장님)가 1분 안에 만든 게 맞나?' — 맞으면 사장님 아이디만 돌려준다
 async function ssoCheck(env, url) {
   const t = String(url.searchParams.get("t") || ""), m = /^(\d{13})\.([0-9a-f]{32})\.([A-Za-z0-9_-]{40,50})$/.exec(t);
@@ -179,7 +181,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/p3board": ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/leadmailfile": ["inbox", "p3"], "/api/admin/leadmailatt": ["inbox", "p3"], "/api/admin/leadquote": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/tosskey": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/eng": "owner", "/api/admin/tosskey": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -204,11 +206,19 @@ async function admin(req, env, url) {
     const f = await env.ASSETS.fetch(new Request(new URL(p, url.origin)));
     return new Response(f.body, { status: f.status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", "x-content-type-options": "nosniff" } });
   }
-  if (p === "/admin/ads-go") { // 광고 AI 콘솔로 한 번에 들어가기 — 사장님 계정만. 1분짜리 일회용 입장권을 서명해 엔진으로 보낸다(엔진이 /api/sso-check 로 되묻는다)
+  if (p === "/admin/ads-go") { // 광고 서버 화면으로 한 번에 들어가기 — 사장님 계정만. 1분짜리 일회용 입장권을 서명해 엔진으로 보낸다(엔진이 /api/sso-check 로 되묻는다). to = 바로 열 화면(엔진이 다시 거른다)
     if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
-    const exp = String(Date.now() + 60e3), nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
-    const sig = await hmac(await sessKey(env), "adsgo|" + exp + "|" + nonce);
-    return new Response(null, { status: 303, headers: { location: "https://" + ADS_HOST + "/super/sso?t=" + exp + "." + nonce + "." + sig, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+    const to = url.searchParams.get("to") || "";
+    return new Response(null, { status: 303, headers: { location: "https://" + ADS_HOST + "/super/sso?t=" + (await adsTicket(env)) + (/^\/super[\w/?#=&.-]*$/.test(to) ? "&to=" + encodeURIComponent(to) : ""), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+  }
+  if (p === "/api/admin/eng") { // 광고 대행 · 홈페이지 제작 자료 (광고 서버의 관리자 창구 /super/bridge). GET = 요약, POST = 보고서 보냄 표시 · 메일 · 고객 주소
+    const post = req.method === "POST"; if (!post && req.method !== "GET") return new Response('{"error":"method"}', { status: 405 });
+    try {
+      const r = await fetch(UPSTREAM + "/super/bridge" + (!post && url.searchParams.get("fresh") === "1" ? "?fresh=1" : ""), { method: req.method, signal: AbortSignal.timeout(20000), redirect: "manual",
+        headers: { "x-ur-ticket": await adsTicket(env), "x-ur-origin": "https://" + ADS_HOST, ...(post ? { "content-type": "application/json" } : {}) }, ...(post ? { body: (await req.text()).slice(0, 2000) } : {}) });
+      const j = await r.json(); if (r.ok ? j.ok !== true : r.status !== 400) throw new Error("engine " + r.status);
+      return new Response(JSON.stringify(j), { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    } catch (e) { console.error("eng", e && e.message); return new Response('{"error":"engine"}', { status: 502, headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
   }
   if (p === "/api/admin/data") {
     if (req.method === "GET") {
@@ -1988,7 +1998,7 @@ async function leadIn(req, env) {
   }
   // 상담 챗봇 엔진에도 넘긴다 — 손님에게 '카톡으로 상담하기' 알림톡을 보내고(답은 카카오톡 채널에서 한다),
   // 엔진 상담함에서 '카톡 안내 다시 보내기' 를 누를 수 있게. 엔진이 멈춰 있어도 여기 문의함 저장은 이미 끝났다.
-  if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify") { // 출시 알림 신청자에게 '카톡 상담' 안내가 가지 않게
+  if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify" && !(lead.kakao && !lead.kakao.err)) { // 접수 알림톡이 이미 갔으면 또 보내지 않는다. 출시 알림 신청자에게 '카톡 상담' 안내가 가지 않게
     await fetch(UPSTREAM + "/chat/lead", { method: "POST", signal: AbortSignal.timeout(5000),
       headers: { "content-type": "application/json", origin: UPSTREAM, "x-chat-visitor": ip },
       body: JSON.stringify({ name: lead.name || "", phone: lead.phone, email: lead.email || "", message: lead.message || "", page: "https://ur-team.com" + (lead.page || "/contact/"), source: "contact" }) }).catch(() => {});
