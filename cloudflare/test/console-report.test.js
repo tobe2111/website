@@ -202,3 +202,21 @@ test("오늘 화면: 멈춘 광고는 며칠째인지 말하고, 닫아 둔 고�
   const t = await superBillingList(db, env2), rows = t.split("<tbody>")[1].split("</tbody>")[0];
   assert.match(rows, /열린상회/); assert.doesNotMatch(rows, /닫은상회/); assert.match(t, /닫아 둔 곳 1곳은 뺐어요/);
 });
+
+test("고객 카드: 문제가 먼저, 준비 단계는 하나만, 같은 말을 두 번 하지 않는다", async () => {
+  const { cardTodos, todoBox } = await import("../src/adsCard.js");
+  const steps = [{ key: "key", ok: true }, { key: "margin", ok: false, label: "마진" }, { key: "track", ok: false, label: "추적" }];
+  const t = cardTodos([{ key: "churn", label: "이탈 위험", w: 3, why: ["최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음"] }, { key: "stopped", label: "광고 멈춤 8일", w: 5 }], steps);
+  assert.deepEqual(t.map((x) => x.key), ["stopped", "margin"]);
+  assert.match(t[0].title, /8일째/);
+  assert.equal(cardTodos([{ key: "notrack", label: "전환 추적 없음", w: 2 }], [steps[2]]).length, 1);
+  assert.match(todoBox([]), /할 일이 없습니다/);
+  assert.match(todoBox([{ key: "x", tone: "bad", title: "<b>", how: "" }]), /&lt;b&gt;/);
+});
+
+test("고객 카드의 설정 칸은 모두 한 양식 안에 그대로 있다 (빠지면 저장할 때 값이 지워진다)", async () => {
+  const h = await page("/super/ads"), at = h.indexOf('class="ads-client-form cc-set"'), form = h.slice(at, h.indexOf("</form>", at));
+  for (const n of ["name", "email", "margin", "margin_confirmed", "margin_unknown", "brand_terms", "frequency", "goal", "conv_basis", "enabled", "autopilot", "autopilot_plus", "organic", "min_clicks", "refund_rate", "started_at",
+    "max_bid", "spend_guard", "max_daily_cost", "target_roas", "phone", "manager", "meta_account_id", "google_customer_id", "memo", "vat", "alimtalk", "experiment", "naver_api_key", "naver_secret"])
+    assert.equal(form.split(`name="${n}"`).length, 2, n);
+});
