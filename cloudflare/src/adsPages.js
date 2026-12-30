@@ -461,7 +461,7 @@ export async function adsDemo(ctx) {
 const leadData = (c, leads, weekly) => ({
   leadList: leads.map((l) => ({ id: l.id, at: l.at, type: LEAD_TYPES[l.type] || l.type, ad: l.src === "ad", kw: l.kw, q: l.q, outcome: l.outcome, won: l.won })),
   leadTracking: !!c.track_key, weekly });
-const isOperator = (ctx) => !!(ctx.user && ctx.user.role === "SUPERADMIN");
+export const isOperator = (ctx) => !!(ctx.user && ctx.user.role === "SUPERADMIN");
 function dashData(ctx, c, report, coupang, actions, months) {
   const operator = isOperator(ctx);
   const undoIds = operator ? new Set() : A.clientUndoIds(actions);   // 고객이 직접 되돌릴 수 있는 것 (자동 운영이 바꾼 것 중 일부)

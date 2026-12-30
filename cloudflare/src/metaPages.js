@@ -3,6 +3,7 @@
 // 매일 자동 실행(revate metaads/run.py sync)이 올린 리포트를 보고, '적용하면 바뀔 것'을 한 줄씩
 // [미리보기] → 메타의 지금 값과 바뀔 값 확인 → [적용]. 반영한 것은 기록에 남고 [되돌리기] 한 번으로 원래대로.
 import { restMap, quietReport } from "./adsRest.js";
+import { shareState, shareLine } from "./mediaShare.js";
 import { sentMap } from "./contactSent.js";
 import { splitFound, skipFromForm, skipButton, skippedList } from "./adsFound.js";
 import { esc, kstStamp, periodKo } from "./util.js";
@@ -10,7 +11,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
-import { svgDaily, delta, profitDelta, settleLine, REPORT_CSS, PRODUCT } from "./adsPages.js";
+import { publicOrigin, svgDaily, delta, profitDelta, settleLine, REPORT_CSS, PRODUCT } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
 import { prepList, prepBadge, classicSide } from "./adsNav.js";
 
@@ -286,7 +287,7 @@ export async function superMeta(ctx) {
   let anyReport = false;
   const { AUTOPILOT_PAUSE_KEY } = await import("./ads.js");
   const [write, paused] = await Promise.all([M.writeState(db), D.getSetting(db, AUTOPILOT_PAUSE_KEY).then((v) => v === "1")]);
-  const rests = await restMap(db), sent = await sentMap(db);
+  const [rests, sent, share, origin] = await Promise.all([restMap(db), sentMap(db), shareState(db), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
   for (const a of accounts) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
@@ -298,6 +299,7 @@ export async function superMeta(ctx) {
       ${autoBlock(a, auto)}
       ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`])}
       ${historyRows(a, actions, csrf)}
+      ${shareLine(share, `m${M.digits(a.account_id)}`, a.name || `act_${a.account_id}`, origin, csrf, "meta")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/month/${esc(m)}" target="_blank" rel="noopener">${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월</a>`).join(" ")
         : `<span class="ads-muted">다음 아침 분석 때 지난달 것을 만듭니다 (지난달에 광고를 한 계정만).</span>`}</p>
       <p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/${esc(a.account_id)}/campaigns">캠페인 목록 · 꺼진 캠페인 만들기</a></p>

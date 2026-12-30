@@ -9,6 +9,7 @@ import { back, json } from "./http.js";
 import { esc, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
 import { askedLine } from "./adsPages.js";
 import { callSpan, sameOrigin } from "./gadsPages.js";
+import { shareTokens } from "./mediaShare.js";
 import { restMap, setRest, dropRest, restForm } from "./adsRest.js";
 import { sentMap, markSent, sentState, sentWords, sentAttrs, WAIT, WAIT_HOT } from "./contactSent.js";
 
@@ -81,7 +82,7 @@ export async function contactList(db, clients, now = Date.now(), chan = []) {
   const [wins, urgent, clicks] = await Promise.all([A.costWindows(db).catch(() => new Map()), A.urgentOf(db, now).catch(() => new Map()),
     D.all(db, "SELECT customer_id AS id, CASE WHEN json_valid(json) THEN json_extract(json,'$.totals.clk') END AS n FROM ads_reports").then((l) => new Map(l.map((x) => [String(x.id), Number(x.n) || 0]))).catch(() => new Map())]);
   A.dropResumed(wins, urgent);
-  const resting = dropRest(await restMap(db), wins, urgent);
+  const resting = dropRest(await restMap(db), wins, urgent), share = await shareTokens(db);
   const rows = await Promise.all(clients.map(async (c) => {
     const id = String(c.customer_id), plat = c.last_at && Number(c.last_cost) > 0 && A.trackState(c, now).key === "platform";
     const asks = resting.has(id) ? [] : asksOf(c, { win: wins.get(c.customer_id), urgent: urgent.get(id), months: plat ? await A.callMonths(db, id, now).catch(() => null) : null });
@@ -94,7 +95,7 @@ export async function contactList(db, clients, now = Date.now(), chan = []) {
   // 네이버 고객에 묶이지 않은 구글 · 메타 계정
   for (const r of chan) if (r.unlinked) {
     const kind = r.unlinked.kind, asks = mediaAsks(kind, r[kind]);
-    if (asks.length) rows.push({ c: { kind, id: r.unlinked.id, name: r.name, link: r[kind].link }, asks, cost: r.cost });
+    if (asks.length) rows.push({ c: { kind, id: r.unlinked.id, name: r.name, link: r[kind].link, share: share.get(`${kind[0]}${r.unlinked.id}`) || "" }, asks, cost: r.cost });
   }
   const hot = (x) => (x.asks.some((a) => a.hot) ? 1 : 0);
   const sent = await sentMap(db);
@@ -185,7 +186,7 @@ export function contactPanel(rows, origin, csrf) {
       ${c.kind ? "" : `${neverSeen(c) ? `<span class="ads-sub2">리포트 본 적 없음</span>` : ""}`}
       ${asks.slice(0, MAX_ASKS).map((a) => answerForm(a, a.margin && a.margin !== "naver" ? a.margin : "naver", c, name, csrf)).join("")}
       ${asks.filter((a) => a.rest).map((a) => restForm(restKey(c, a.rest), name, `${SHORT[a.rest]} 일부러 쉬는 중`, csrf)).join(" ")}</div>
-      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${sentAttrs(key, asks.slice(0, MAX_ASKS).map((a) => a.k), csrf)} data-copy="${esc(contactText(c, asks, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">카톡 문구 복사</button></li>`;
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" ${sentAttrs(key, asks.slice(0, MAX_ASKS).map((a) => a.k), csrf)} data-copy="${esc(contactText(c, asks, origin && c.token ? `${origin}/ads/r/${c.token}` : origin && c.share ? `${origin}/ads/v/${c.share}` : ""))}">카톡 문구 복사</button></li>`;
   };
   return `<section class="panel" id="contact"><h2 class="panel-title">연락할 고객 <span class="badge badge-muted">${todo.length}곳</span></h2>
     ${unseen ? `<p class="ads-small" id="contact-unseen"><b>${unseen}곳은 리포트를 한 번도 열지 않았습니다.</b> 이 고객들의 문구에는 무슨 링크인지 소개하는 말이 함께 들어갑니다.</p>` : ""}
