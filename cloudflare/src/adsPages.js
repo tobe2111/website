@@ -1771,6 +1771,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
               ? `분석 시작됨 ${esc(stamp(runReq.startedAt))}, 5~15분 뒤 '대시보드 열기'에서 확인`
               : `요청됨 ${esc(stamp(runReq.at))}, 곧 시작`}</span>` : ""}</form>
       </div>
+      <details class="ads-help ads-small"><summary>고객 삭제 · 광고 계정 번호가 틀렸을 때</summary>
+        ${c.autopilot ? "<p>자동 운영이 켜져 있어 삭제할 수 없습니다. 먼저 위에서 자동 운영을 끄고 저장해 주세요.</p>"
+      : `<p>이름 · 메일 · 마진율은 위 칸에서 고칩니다. <b>광고 계정 번호(${esc(c.customer_id)})가 틀렸으면</b> 여기서 삭제하고 '고객 추가'에 맞는 번호로 다시 넣어 주세요.
+        이 콘솔의 설정 · 키 · 고객 링크 · 분석 기록이 지워지고 <b>되살릴 수 없습니다</b>. 네이버 광고는 바뀌지 않습니다.</p>
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/delete" class="inline-form" data-confirm="${esc(c.name)} 고객을 삭제할까요? 설정 · 키 · 분석 기록이 지워지고 되살릴 수 없습니다. 네이버 광고는 바뀌지 않습니다.">
+          ${c.last_at ? `<label>확인을 위해 표시 이름을 그대로 적어 주세요 <input type="text" name="confirm_name" maxlength="100" placeholder="${esc(c.name)}" autocomplete="off" required /></label>` : ""}
+          <button class="btn btn-danger btn-xs">고객 삭제</button></form>`}</details>
       </details>
     </article>`;
   };

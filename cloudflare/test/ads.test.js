@@ -2544,3 +2544,26 @@ test("업체 간 학습: 매출을 모르는 계정의 판단도 기록 → 4주
   for (let i = 0; i < 20; i++) await D.run(db, "INSERT INTO ads_shadow (customer_id, day, item_id, name, op, before_json, result, scored_at) VALUES ('82301','2026-11-02',?,'x','eff_down','{}','wrong','2026-12-05')", "nkw-9" + i);
   assert.equal((await A.shadowLearning(db)).effDownStrict, true);
 });
+
+test("고객 삭제: 기록까지 지우고, 대행사 목록에 있어도 저절로 안 돌아오고, 직접 추가하면 돌아옴 · 자동 운영 중이거나 이름이 틀리면 안 지움", async () => {
+  const env = makeEnv(), db = env.DB;
+  await A.syncClients(db, [{ id: "661001", name: "가나상점" }, { id: "661002", name: "다라상점" }]);
+  const del = async (id, f = {}) => decodeURIComponent((await A.superAdsDelete({ db, env, params: { id }, form: new URLSearchParams(f), user: { id: null, name: "운영자" } })).headers.get("location")).replace(/\+/g, " ");
+  await db.prepare("UPDATE ads_clients SET autopilot=1, last_at='2026-12-01T00:00:00Z' WHERE customer_id='661001'").run();
+  assert.match(await del("661001", { confirm_name: "가나상점" }), /먼저 자동 운영을 끄고/);
+  await db.prepare("UPDATE ads_clients SET autopilot=0 WHERE customer_id='661001'").run();
+  await db.prepare("INSERT INTO ads_history (customer_id, date) VALUES ('661001','2026-12-01'),('661002','2026-12-01')").run();
+  assert.match(await del("661001", { confirm_name: "다라상점" }), /아직 삭제하지 않았습니다/);
+  assert.ok(await A.getClient(db, "661001"));
+  assert.match(await del("661001", { confirm_name: "가나상점" }), /삭제했습니다/);
+  assert.equal(await A.getClient(db, "661001"), null);
+  const left = (await db.prepare("SELECT customer_id FROM ads_history").all()).results;
+  assert.deepEqual(left.map((r) => r.customer_id), ["661002"], "다른 고객 기록은 그대로");
+  const out = await A.syncClients(db, [{ id: "661001", name: "가나상점" }, { id: "661002", name: "다라상점" }]);
+  assert.equal(out.added, 0);
+  assert.equal(await A.getClient(db, "661001"), null, "저절로 돌아오지 않음");
+  await A.syncClients(db, [{ id: "661001", name: "가나상점" }], { byHand: true });
+  assert.ok(await A.getClient(db, "661001"));
+  await A.syncClients(db, [{ id: "661001", name: "가나상점" }]);
+  assert.match(await del("661002"), /삭제했습니다/, "분석 전 고객은 이름 없이");
+});
