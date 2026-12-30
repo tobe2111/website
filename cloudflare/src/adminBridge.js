@@ -9,7 +9,7 @@ import { esc, callName, KAKAO_CHAT } from "./util.js";
 import { kindById } from "./kinds.js";
 import { ssoTicket } from "./adsPages.js";
 
-const KEY = "admin_bridge_ads", FRESH = 10 * 60000, DAY = 86400000;
+const KEY = "admin_bridge_ads2", GROUP = "admin_bridge_group", FRESH = 10 * 60000, DAY = 86400000;
 const MEDIA = [["naver", "네이버"], ["google", "구글"], ["meta", "메타"]];
 const mediaOf = (r) => MEDIA.filter(([k]) => r[k]).map((x) => x[1]);
 const STAGE = { new: "신규", contacted: "연락함", meeting: "미팅", proposal: "제안" };
@@ -30,12 +30,97 @@ async function adsPart(db, fresh, now) {
   try { c = JSON.parse((await D.getSetting(db, KEY)) || "null"); } catch {}
   if (!fresh && c && now - Number(c.at) < FRESH && Array.isArray(c.rows)) return c;
   const C = await import("./channelsPage.js"), rows = await C.channelRows(db, now), counts = C.todoCounts(rows), home = C.homeSummary(rows);
-  const order = { bad: 0, warn: 1, ok: 2 };
-  const out = { at: now, n: rows.length, cost: home.cost, profit: home.profit, profitN: home.profitN, look: home.look, stop: counts[0], worse: counts[1], pend: counts[2], loss: counts[3],
-    rows: rows.map((r) => { const [tone, why] = C.rowState(r); return { key: r.client ? `n${r.client}` : r.unlinked ? r.unlinked.kind[0] + r.unlinked.id : "", name: r.name, media: mediaOf(r), cost: Math.round(r.cost), profit: r.profit == null ? null : Math.round(r.profit), tone, why, link: C.firstLink(r) }; })
-      .sort((a, b) => order[a.tone] - order[b.tone] || b.cost - a.cost) };
+  // 고객사 한 줄 = 그 고객이 쓰는 매체 모두. 아직 첫 분석 전이라 숫자가 없는 곳도 목록에 보인다 (추가했는데 안 보이면 두 번 추가하게 된다)
+  const [clients, gA, mA, grp] = await Promise.all([A.listClients(db), G.listAccounts(db), M.listAccounts(db), groups(db)]);
+  const list = rows.map((r) => ({ name: r.name, cost: r.cost, profit: r.profit, st: C.rowState(r), link: C.firstLink(r), ids: r.client ? { naver: String(r.client), google: r.linked.google, meta: r.linked.meta } : { [r.unlinked.kind]: r.unlinked.id }, cell: { naver: r.naver, google: r.google, meta: r.meta } }));
+  const seen = { naver: new Set(), google: new Set(), meta: new Set() }, mark = (x) => { for (const k in x.ids) if (x.ids[k]) seen[k].add(x.ids[k]); return x; };
+  list.forEach(mark);
+  const wait = (name, ids, on) => list.push(mark({ name, cost: 0, profit: null, idle: true, st: ["ok", on ? "첫 분석을 기다려요" : "분석이 꺼져 있어요"], link: "", ids, cell: {}, off: !on }));
+  const gHave = new Set(gA.map((a) => G.digits(a.customer_id))), mHave = new Set(mA.map((a) => String(a.account_id)));
+  for (const c of clients) { const id = String(c.customer_id), g = G.digits(c.google_customer_id || ""), m = M.digits(c.meta_account_id || "");
+    if (!seen.naver.has(id)) wait(c.name || c.naver_name || id, { naver: id, google: gHave.has(g) ? g : "", meta: mHave.has(m) ? m : "" }, A.isManaged(c)); }
+  for (const a of gA) if (!seen.google.has(G.digits(a.customer_id))) wait(a.name || G.dashed(a.customer_id), { google: G.digits(a.customer_id) }, !!a.managed);
+  for (const a of mA) if (!seen.meta.has(String(a.account_id))) wait(a.name || `act_${a.account_id}`, { meta: String(a.account_id) }, !!a.managed);
+  const order = { bad: 0, warn: 1, ok: 2 }, worst = (a, b) => (a.idle ? b.st : b.idle ? a.st : order[b.st[0]] < order[a.st[0]] ? b.st : a.st);
+  // 네이버 없이 구글과 메타만 하는 고객: 관리자에서 한 고객으로 묶어 둔 두 계정을 한 줄로
+  for (const x of [...list]) { const g = x.ids.meta && !x.ids.naver && !x.ids.google && grp[x.ids.meta], y = g && list.find((z) => z.ids.google === g && !z.ids.naver && !z.ids.meta);
+    if (!y) continue; y.ids.meta = x.ids.meta; y.cell.meta = x.cell.meta; y.st = worst(y, x); y.cost += x.cost; y.profit = y.profit == null || x.profit == null ? null : y.profit + x.profit; y.link = y.link || x.link; y.idle = y.idle && x.idle; list.splice(list.indexOf(x), 1); }
+  const HREF = { naver: (id) => `/super/ads#c-${id}`, google: (id) => `/super/gads#g-${id}`, meta: (id) => `/super/meta#m-${id}` };
+  const med = (x, k) => { const c = x.cell[k], id = x.ids[k]; if (!id && !c) return null; const [tone, why] = c ? cellState(c) : ["", x.off ? "분석이 꺼져 있어요" : "첫 분석을 기다려요"];
+    return { id: id || "", cost: c ? Math.round(c.cost) : 0, tone, why, link: id ? HREF[k](id) : c.link }; };
+  const out = { at: now, n: list.length, cost: home.cost, profit: home.profit, profitN: home.profitN, look: home.look, stop: counts[0], worse: counts[1], pend: counts[2], loss: counts[3],
+    rows: list.map((x) => { const m = Object.fromEntries(MEDIA.map(([k]) => [k, med(x, k)])), q = new URLSearchParams(Object.entries({ naver: x.ids.naver, gads: x.ids.google, meta: x.ids.meta }).filter(([, v]) => v)), id = x.ids.naver ? `n${x.ids.naver}` : x.ids.google ? `g${x.ids.google}` : `m${x.ids.meta}`;
+      return { key: id, name: x.name, media: mediaOf(m), m, track: `/super/track?${q}`, cost: Math.round(x.cost), profit: x.profit == null ? null : Math.round(x.profit), tone: x.st[0], why: x.st[1], idle: !!x.idle, link: x.link || (MEDIA.map(([k]) => m[k]).find(Boolean) || {}).link || "" }; })
+      .sort((a, b) => order[a.tone] - order[b.tone] || a.idle - b.idle || b.cost - a.cost) };
   await D.setSetting(db, KEY, JSON.stringify(out)).catch(() => {});
   return out;
+}
+
+const groups = async (db) => { try { const v = JSON.parse((await D.getSetting(db, GROUP)) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
+// 매체 한 칸의 지금 상태 한마디 (channelsPage rowState 와 같은 순서)
+function cellState(c) {
+  if (c.alert && c.alert.type === "stopped") return ["bad", c.alert.days > 1 ? `${c.alert.days}일째 멈춤` : "광고 멈춤"];
+  if (c.worse) return ["bad", `바꾼 뒤 나빠진 것 ${c.worse}건`];
+  if (c.alert) return ["warn", "충전금이 곧 떨어져요"];
+  if (c.pending) return ["warn", `승인할 제안 ${c.pending}건`];
+  if (c.resting) return ["", "쉬는 중"];
+  if (c.why === "마진 확인 전" && c.cost > 0) return ["warn", "마진율을 넣어 주세요"];
+  return c.cost ? ["ok", "광고하는 중"] : ["", "최근 쓴 광고비 없음"];
+}
+// 추가 창에서 고를 계정: 유어팀 구글 관리자 계정 · 메타 비즈니스로 이미 보이는데 아직 등록하지 않은 곳
+async function pickPart(db) {
+  const [ga, ma] = await Promise.all([G.listAccounts(db), M.listAccounts(db)]), F = await import("./adsFound.js");
+  const [g, m] = await Promise.all([F.googleFound(db, ga).then((l) => F.splitFound(db, "g", l)), M.foundAccounts(db, new Set(ma.map((a) => a.account_id))).then((l) => F.splitFound(db, "m", l))]);
+  const cut = (l) => l.slice(0, 200).map((a) => ({ id: String(a.id), name: String(a.name || ""), on: a.active === true }));
+  return { google: cut(g.found), meta: cut(m.found) };
+}
+// 고객사 추가 · 매체 더하기를 한 번에. 매체마다 콘솔의 추가 함수를 그대로 부르고, 같은 고객으로 묶는다. to = 이미 있는 고객(n번호 · g번호 · m번호)
+async function addClient(ctx, b, origin) {
+  const db = ctx.db, S = (v) => String(v ?? "").trim(), num = (v) => S(v).replace(/^act_/i, "").replace(/[\s-]/g, ""), to = S(b.to);
+  const name = S(b.name).slice(0, 60), email = S(b.email).toLowerCase(), nv = b.naver || {}, add = { naver: num(nv.id), google: num(b.google), meta: num(b.meta) };
+  // 넣기 전에 모두 살펴본다. 하나라도 틀리면 아무것도 추가하지 않는다
+  if (!add.naver && !add.google && !add.meta) return { error: "광고 매체를 하나 이상 골라 주세요." };
+  if (!to && !name) return { error: "고객사 이름을 적어 주세요." };
+  if (add.naver && !/^\d{3,20}$/.test(add.naver)) return { error: "네이버 광고 계정 번호는 숫자로 적어 주세요." };
+  if (add.google && !/^\d{10}$/.test(add.google)) return { error: "구글 광고 고객 번호는 숫자 10자리예요." };
+  if (add.meta && !/^\d{5,20}$/.test(add.meta)) return { error: "메타 광고 계정 번호를 숫자로 적어 주세요." };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "메일 주소를 확인해 주세요." };
+  const [clients, ga, ma, pick, grp] = await Promise.all([A.listClients(db), G.listAccounts(db), M.listAccounts(db), pickPart(db), groups(db)]);
+  const me = { naver: "", google: "", meta: "" };
+  if (to) { const id = to.slice(1), k = { n: "naver", g: "google", m: "meta" }[to[0]]; me[k] = id;
+    if (k === "naver") { const c = clients.find((x) => String(x.customer_id) === id); if (!c) return { error: "고객사를 찾지 못했습니다." }; me.google = G.digits(c.google_customer_id || ""); me.meta = M.digits(c.meta_account_id || ""); }
+    else if (k === "google") me.meta = Object.keys(grp).find((m) => grp[m] === id) || ""; }
+  const label = Object.fromEntries(MEDIA);
+  for (const [k] of MEDIA) if (add[k] && me[k] && me[k] !== add[k]) return { error: `이 고객사에는 이미 ${label[k]} 계정이 연결되어 있어요.` };
+  const have = { naver: clients.some((c) => String(c.customer_id) === add.naver), google: ga.some((a) => G.digits(a.customer_id) === add.google), meta: ma.some((a) => String(a.account_id) === add.meta) };
+  // 다른 고객사가 쓰는 계정을 조용히 가져오지 않는다
+  for (const c of clients) if (String(c.customer_id) !== (me.naver || add.naver)) for (const [k, v] of [["google", G.digits(c.google_customer_id || "")], ["meta", M.digits(c.meta_account_id || "")]]) if (add[k] && v === add[k]) return { error: `${label[k]} 계정이 이미 '${c.name || c.naver_name}' 고객사에 연결되어 있어요.` };
+  if (add.naver && have.naver && !to) return { error: "이미 등록된 네이버 계정이에요. 고객사 목록에서 찾아 주세요." };
+  if (add.meta && grp[add.meta] && grp[add.meta] !== (me.google || add.google)) return { error: "메타 계정이 이미 다른 고객사에 연결되어 있어요." };
+  const all = [...clients.map((c) => c.name), ...ga.map((a) => a.name), ...ma.map((a) => a.name)], nm = name || S((clients.find((c) => String(c.customer_id) === me.naver) || ga.find((a) => G.digits(a.customer_id) === me.google) || ma.find((a) => String(a.account_id) === me.meta) || {}).name);
+  if (!to && all.some((x) => S(x).replace(/\s/g, "") === nm.replace(/\s/g, ""))) return { error: `'${nm}' 고객사가 이미 있어요. 목록에서 열어 '연결하기'로 매체를 더해 주세요.` };
+  const notes = [], say = (k, ok, text) => notes.push({ media: label[k], ok, text });
+  if (add.naver && have.naver && !S(nv.key)) say("naver", true, "이미 등록된 계정을 이 고객사에 연결했어요.");
+  else if (add.naver) {
+    const key = S(nv.key), e = await form(ctx, (await import("./ads.js")).superAdsAdd, { customer_id: add.naver, name: have.naver ? "" : nm, naver_api_key: key, naver_secret: S(nv.secret) });
+    if (e) return e;
+    if (email) await D.run(db, "UPDATE ads_clients SET email=? WHERE customer_id=? AND email=''", email, add.naver);
+    const c = await A.getClient(db, add.naver);
+    say("naver", true, key ? "추가하고 키도 확인했어요. 잠시 뒤 첫 분석이 시작돼요." : "추가했어요. 네이버는 고객이 만든 키를 넣어야 분석이 시작돼요."); if (!key && c && c.token) notes[notes.length - 1].ask = `[유어팀] ${callName(nm)}, 네이버 광고 분석을 시작하려면 아래 주소의 '설정'에서 네이버 광고 키를 넣어 주세요. 넣는 방법도 적혀 있습니다.\n${origin}/ads/r/${c.token}`;
+  }
+  if (add.google && !have.google) {
+    const r = await run(ctx, (await import("./gadsPages.js")).superGadsAdd, { customer_id: add.google, name: nm, report_email: email });
+    const ok = !!(await G.getAccount(db, add.google)); say("google", ok && !r.err, ok ? r.msg.replace(/^추가했습니다\.\s*/, "추가했어요. ") : r.msg); if (!ok) add.google = "";
+  } else if (add.google) say("google", true, "이미 분석하던 계정을 이 고객사에 연결했어요.");
+  if (add.meta && !have.meta) {
+    const e = await form(ctx, (await import("./metaPages.js")).superMetaSave, { account_id: add.meta, name: nm, vat: "1", managed: "1", report_email: email });
+    say("meta", !e, e ? e.error : pick.meta.some((a) => a.id === add.meta) ? "추가했어요. 다음 아침부터 분석해요." : "추가했어요. 고객이 이 광고 계정을 유어팀 비즈니스에 공유해야 분석이 시작돼요."); if (e) add.meta = "";
+  } else if (add.meta) say("meta", true, "이미 분석하던 계정을 이 고객사에 연결했어요.");
+  for (const k of ["naver", "google", "meta"]) me[k] = me[k] || add[k];
+  if (me.naver) { const link = (await import("./channelsPage.js")).superChannelsLink; for (const k of ["google", "meta"]) if (me[k]) await form(ctx, link, { kind: k, id: me[k], client: me.naver }); }
+  else if (me.google && me.meta) { grp[me.meta] = me.google; await D.setSetting(db, GROUP, JSON.stringify(grp)); }
+  await audit(ctx, "ads.client_add", `${nm}: ${notes.map((x) => x.media).join(", ")}`);
+  return { ok: true, key: me.naver ? `n${me.naver}` : me.google ? `g${me.google}` : `m${me.meta}`, notes };
 }
 
 async function monthPart(db, origin, now) {
@@ -89,12 +174,21 @@ async function mailMonth(ctx, key, origin) {
 }
 const audit = (ctx, action, detail) => D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "유어팀 관리자", action, detail }).catch(() => {});
 // 콘솔의 폼 처리 함수를 그대로 부른다. 잘못되면 {error}, 잘되면 null
-async function form(ctx, fn, vals) {
+async function form(ctx, fn, vals) { const r = await run(ctx, fn, vals); return r.err ? { error: r.msg || "처리하지 못했습니다." } : null; }
+async function run(ctx, fn, vals) {
   const r = await fn({ ...ctx, form: new URLSearchParams(vals), request: new Request(ctx.url, { headers: { origin: ctx.url.origin } }) });
   const q = new URL(r.headers.get("location") || "/", ctx.url).searchParams;
-  return q.get("err") ? { error: q.get("msg") || "처리하지 못했습니다." } : null;
+  return { err: !!q.get("err"), msg: q.get("msg") || "" };
 }
 
+// 상담창에 답할 글. ur-team.com 상담 신청서로 들어온 문의는 관리자 문의함에 이미 있으니 세지 않는다 (같은 손님이 할 일에 두 번 나오지 않게).
+// 신청서를 낸 뒤 상담창에서 더 물었으면(손님 글이 둘 이상) 센다.
+async function chatOpen(db) {
+  const r = await D.first(db, `SELECT COUNT(*) AS n FROM chat_threads t WHERE status='open' AND NOT (
+    (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id=t.id AND m.role='user') = 1
+    AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.thread_id=t.id AND m.role='user' AND m.extra LIKE '%"source":"contact"%'))`);
+  return { open: Number(r && r.n) || 0 };
+}
 export async function handleBridge(ctx) {
   const { db, request, url } = ctx, why = await ssoTicket(db, request.headers.get("x-ur-ticket") || "");
   if (why) return J({ error: "ticket" }, 403);
@@ -102,6 +196,7 @@ export async function handleBridge(ctx) {
   const said = request.headers.get("x-ur-origin") || "", { publicOrigin } = await import("./adsPages.js"), origin = /^https:\/\/[a-z]+\.ur-team\.com$/.test(said) ? said : await publicOrigin(ctx);
   if (request.method === "POST") {
     const b = await request.json().catch(() => ({})), key = String(b.key || ""), ym = String(b.ym || "");
+    if (b.op === "add") { const r = await addClient({ ...ctx, user: ctx.user || { name: "유어팀 관리자" } }, b, origin); if (r.error) return J({ error: r.error }, 400); return J({ ...r, ads: await adsPart(db, true, Date.now()) }); }
     if (!/^[ngm]\d{1,20}$/.test(key)) return J({ error: "어느 고객인지 알 수 없습니다." }, 400);
     let e = null;
     if (b.op === "sent") e = await form(ctx, (await import("./monthBox.js")).superMonthSent, { ym, key, ...(b.undo ? { undo: "1" } : {}) });
@@ -114,7 +209,8 @@ export async function handleBridge(ctx) {
   if (request.method !== "GET") return J({ error: "method" }, 405);
   // 한 묶음이 실패해도 나머지는 보인다. 실패한 묶음은 null 로 두어 화면이 '불러오지 못했다'고 말하게 한다
   const now = Date.now(), soft = (p) => p.catch((e) => { console.error("bridge", e && e.message); return null; });
-  const [ads, months, site, chat] = await Promise.all([soft(adsPart(db, url.searchParams.get("fresh") === "1", now)), soft(monthPart(db, origin, now)), soft(sitePart(db, now)), soft(import("./chat.js").then((c) => c.counts(db)))]);
-  return J({ ok: true, at: now, ads, months, site, chat: chat && { open: chat.open } });
+  if (url.searchParams.get("part") === "pick") return J({ ok: true, ...(await pickPart(db)) });
+  const [ads, months, site, chat] = await Promise.all([soft(adsPart(db, url.searchParams.get("fresh") === "1", now)), soft(monthPart(db, origin, now)), soft(sitePart(db, now)), soft(chatOpen(db))]);
+  return J({ ok: true, at: now, ads, months, site, chat });
 }
 

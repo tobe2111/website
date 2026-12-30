@@ -371,7 +371,7 @@ html.in-frame .nx[data-console] .nx-logo,html.in-frame .nx[data-console] .nx-foo
   html.in-frame .nx[data-console] .nx-more{flex-direction:row;flex-wrap:wrap;gap:0 2px;margin:0;padding:0;border:0}
   html.in-frame .nx[data-console] .dash-shell .console-side .side-label,html.in-frame .nx[data-console] .dash-shell .console-side .side-sep{display:none}
 }
-html.in-frame.bare .nx[data-console] .console-side,html.in-frame.bare .site-footer{display:none}
+html.in-frame.bare .nx[data-console] .console-side,html.in-frame.bare .site-footer,html.bare .bare-off{display:none!important}
 @media (prefers-reduced-motion:no-preference){.nx-btn,.nx-conn a,.nx-keylist a{transition:background .12s}}
 
 /* 개발자만 볼 자세한 값: 평소에는 한 줄로 접어 둔다 */

@@ -223,7 +223,7 @@ export function startBlock(a, s) {
 const SEG_NOTE = "평균 비용이 비싸다고 그 자리나 나이를 빼는 것은 권하지 않습니다. 메타는 다음 1건이 싸게 나올 곳에 돈을 쓰기 때문에, 평균만 보고 빼면 전체 비용이 오히려 오를 수 있습니다.";
 
 export function reportBlock(a, report, csrf, done = new Set(), actions = [], sentRec = null, deals = null) {
-  if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 바로 보려면 위 <b>지금 분석</b>을 누르세요.</p>`;
+  if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
   const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
     <td>${M.won(s.cost)}</td><td>${prof ? pct(s.realRoas) : "-"}</td><td>${prof && known ? M.won(s.profit) : "-"}</td>

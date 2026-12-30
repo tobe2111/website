@@ -82,3 +82,45 @@ test("넘어온 로그인으로 되는 일과 안 되는 일", () => {
   assert.equal(safeTo("/super#s-sales"), "/super#s-sales");
   for (const x of ["//evil.com", "https://evil.com", "/super/../account", "/super/sso?t=1", "/account", ""]) assert.equal(safeTo(x), "/super/ads", x);
 });
+
+test("고객사 추가: 매체 여러 개를 한 번에 넣고 한 줄로 묶는다, 틀리면 아무것도 넣지 않는다", async () => {
+  const { env, call, done } = await setup(), db = env.DB, n = async (q) => (await D.first(db, q)).n;
+  try {
+    const add = (b) => call(tok(), { op: "add", ...b });
+    let r = await add({ name: "가나다", naver: { id: "1234567" }, google: "12" });
+    assert.equal(r.status, 400); assert.match((await r.json()).error, /10자리/);
+    assert.equal(await n("SELECT COUNT(*) n FROM ads_clients"), 0, "하나라도 틀리면 추가하지 않는다");
+    assert.equal((await add({ name: "가나다" })).status, 400);
+    assert.equal((await add({ google: "1112223333" })).status, 400, "이름 없음");
+    // 세 매체 한 번에: 첫 분석 전이라도 목록에 한 줄로 보인다
+    let j = await (await add({ name: "가나다 의원", email: "Boss@x.kr", naver: { id: "1234567" }, google: "111-222-3333", meta: "act_555666777" })).json();
+    assert.equal(j.key, "n1234567"); assert.equal(j.notes.length, 3);
+    assert.match(j.notes[0].ask, /\/ads\/r\//, "네이버 키를 부탁할 문구");
+    assert.equal(j.ads.rows.length, 1);
+    const x = j.ads.rows[0];
+    assert.deepEqual([x.m.naver.id, x.m.google.id, x.m.meta.id], ["1234567", "1112223333", "555666777"]);
+    assert.equal(x.m.meta.link, "/super/meta#m-555666777"); assert.equal(x.track, "/super/track?naver=1234567&gads=1112223333&meta=555666777");
+    assert.equal((await D.first(db, "SELECT email FROM ads_clients")).email, "boss@x.kr");
+    assert.equal(await n("SELECT enabled n FROM ads_clients"), 0, "고객에게 나가는 발송은 꺼진 채");
+    // 같은 이름, 다른 고객이 쓰는 계정
+    assert.match((await (await add({ name: "가나다의원", google: "9998887777" })).json()).error, /이미 있어요/);
+    assert.match((await (await add({ name: "라마바", google: "1112223333" })).json()).error, /연결되어 있어요/);
+    // 네이버 없이 구글과 메타만: 한 줄. 나중에 네이버를 더해도 한 줄
+    j = await (await add({ name: "라마바", google: "9998887777", meta: "444555666" })).json();
+    assert.equal(j.key, "g9998887777"); assert.equal(j.ads.rows.length, 2);
+    j = await (await add({ to: "g9998887777", naver: { id: "7654321" } })).json();
+    assert.equal(j.key, "n7654321"); assert.equal(j.ads.rows.length, 2);
+    const y = j.ads.rows.find((q) => q.key === "n7654321");
+    assert.equal(y.name, "라마바"); assert.equal(y.m.google.id, "9998887777"); assert.equal(y.m.meta.id, "444555666");
+    assert.equal((await add({ to: "n7654321", google: "1231231234" })).status, 400, "이미 구글이 있는 고객");
+    // 따로 등록해 둔 계정을 고객사에 연결 (이름은 그대로)
+    j = await (await add({ name: "사아자", meta: "888999000" })).json(); assert.equal(j.ads.rows.length, 3);
+    j = await (await add({ name: "차카타", naver: { id: "2223334" } })).json(); assert.equal(j.ads.rows.length, 4);
+    j = await (await add({ to: "m888999000", naver: { id: "2223334" } })).json();
+    assert.equal(j.ads.rows.length, 3); assert.equal(j.ads.rows.find((q) => q.key === "n2223334").name, "차카타");
+    // 고를 계정: 이미 등록한 곳은 빠진다
+    await D.setSetting(db, "gads_watch", JSON.stringify({ found: [{ id: "1112223333", name: "가나다 의원" }, { id: "3334445555", name: "파하" }] }));
+    const p = await (await call(tok(), null, "/super/bridge?part=pick")).json();
+    assert.deepEqual(p.google.map((a) => a.id), ["3334445555"]);
+  } finally { done(); }
+});
