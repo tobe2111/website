@@ -288,3 +288,14 @@ test("묶을 고객 추천: 이름이 하나만 맞을 때만, 이미 묶인 고
   const h = await (await superChannels({ db: env.DB, user: { name: "운영" }, csrf: "c", query: new URLSearchParams() })).text();
   assert.match(h, /value="555" selected/); assert.match(h, /같은 업체가 맞나요/); assert.match(h, /이름이 비슷한 고객/); assert.doesNotMatch(h, /새봄<b>/);
 });
+test("리포트를 묶어 읽어도 하나씩 읽은 것과 같고, 고객이 늘어도 묻는 횟수는 그대로", async () => {
+  const A = await import("../src/ads.js"), { channelRows } = await import("../src/channelsPage.js"), e = makeEnv(); await ensureSchema(e.DB);
+  const now = new Date().toISOString(), rep = (i) => JSON.stringify({ generatedAt: now, mode: "profit", period: { days: 28 }, totals: { cost: 1000 * i, sales: 0 }, daily: [] });
+  const add = async (a, b) => { for (let i = a; i <= b; i++) { await D.run(e.DB, "INSERT INTO ads_clients (customer_id,name,added_at,token,last_at,last_cost) VALUES (?,?,'2026-12-01',?,?,1000)", String(i), `가상${i}`, `t${i}`, now); await D.run(e.DB, "INSERT INTO ads_reports (customer_id,json,updated_at) VALUES (?,?,?)", String(i), i === 3 ? "{깨짐" : rep(i), now); } };
+  const count = async () => { let n = 0; const db = new Proxy(e.DB, { get(t, k) { const v = t[k]; if (k === "prepare") return (s) => { n++; return t.prepare(s); }; return typeof v === "function" ? v.bind(t) : v; } }); const rows = await channelRows(db); return [n, rows.length]; };
+  await add(1, 5); const [n1, r1] = await count(); assert.equal(r1, 4, "깨진 리포트는 빠지고 나머지는 보임");
+  await add(6, 30); const [n2, r2] = await count(); assert.equal(r2, 29); assert.ok(n2 - n1 <= 5, `${n1} → ${n2}`);
+  const all = await A.getReports(e.DB, ["1", "7", "3", "없음"]); assert.deepEqual([...all.keys()].sort(), ["1", "7"]);
+  const { halted, ...one } = await A.getReport(e.DB, "7"); assert.deepEqual(all.get("7"), one); assert.deepEqual(halted, []);
+  assert.equal((await A.getReports(e.DB, [])).size, 0);
+});

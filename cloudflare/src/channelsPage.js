@@ -90,13 +90,13 @@ export async function channelRows(db, now = Date.now()) {
     past.get(id).push([h.date, Number(h.cost) || 0]);
   }
   // 고객마다 리포트를 차례로 읽으면 고객 수만큼 기다림이 쌓인다(12곳이면 12번). 모두 한꺼번에 읽고, 순서는 그대로 둔다.
+  const reps = await A.getReports(db, clients.slice(0, 300).map((c) => c.customer_id));
   const perClient = await Promise.all(clients.slice(0, 300).map(async (c) => {
     const gid = G.digits(c.google_customer_id || ""), mid = M.digits(c.meta_account_id || "");
     const gLinked = !!(gid && gById.has(gid)), mLinked = !!(mid && mById.has(mid));
     if (gLinked) used.add(gid);
     if (mLinked) mUsed.add(mid);
-    const [rep, gCell, mCell] = await Promise.all([A.getReport(db, c.customer_id),
-      gLinked ? gadsCell(gById.get(gid)) : null, mLinked ? metaCell(mById.get(mid)) : null]);
+    const rep = reps.get(String(c.customer_id)) || null, [gCell, mCell] = await Promise.all([gLinked ? gadsCell(gById.get(gid)) : null, mLinked ? metaCell(mById.get(mid)) : null]);
     const ch = (rep && rep.channels) || {}, known = Number(c.margin_confirmed) === 1, link = `/super/ads#c-${c.customer_id}`;
     let google = gCell;
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
