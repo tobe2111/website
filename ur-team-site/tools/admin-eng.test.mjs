@@ -40,3 +40,23 @@ test("상담창과 광고 주소는 새 엔진으로 바로 간다 (옛 주소�
   await call("/chat/config?site=urteam"); await call("/chat/ask", "", { q: "a" });
   assert.deepEqual(asked.map((x) => x[0]), ["https://app.ur-team.com/chat/config?site=urteam", "https://app.ur-team.com/chat/ask"]); assert.equal(asked[1][1].method, "POST");
 });
+
+test("엔진이 또 이사해도: 서버가 내용 그대로 새 주소로 다시 보내고, 남의 주소로는 따라가지 않는다", async () => {
+  const to = (loc) => new Response(null, { status: 301, headers: { location: loc } });
+  asked = []; let n = 0; answer = () => (n++ ? new Response('{"ok":true}') : to("https://evil.com/chat/ask"));
+  assert.equal((await call("/chat/ask", "", { q: "a" })).status, 301); assert.equal(asked.length, 1, "우리 주소가 아니면 내용을 넘기지 않는다");
+  asked = []; n = 0; answer = () => to("https://app.ur-team.com/ads"); assert.equal((await call("/chat/x")).status, 301); assert.equal(asked.length, 1, "엔진 안에서 넘기는 것은 그대로 손님에게");
+  asked = []; n = 0; answer = () => (n++ ? new Response('{"ok":true}') : to("https://app2.ur-team.com/chat/ask"));
+  const r = await call("/chat/ask", "", { q: "가" }); assert.equal(r.status, 200); assert.equal(asked[1][0], "https://app2.ur-team.com/chat/ask"); assert.equal(asked[1][1].method, "POST"); assert.equal(asked[1][1].body, asked[0][1].body);
+  n = 1; await call("/chat/config"); assert.equal(asked[2][0], "https://app2.ur-team.com/chat/config", "다음부터는 새 주소로 바로");
+  n = 0; answer = () => (n++ ? new Response("{}") : to("https://app.ur-team.com/chat/config")); await call("/chat/config");
+});
+test("2시간마다 점검: 안 열리면 한 번만 알리고, 다시 되면 알린다", async () => {
+  const m = new Map(), tg = []; let down = true;
+  const e = { ...env, CRON_KEY: "c", ENG_WAIT: 0, TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "1", ADMIN: { ...kv, async get(k, t) { const v = m.get(k); return v == null ? kv.get(k, t) : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, String(v)); }, async delete(k) { m.delete(k); } } };
+  globalThis.fetch = async (u, o) => { u = String(u); if (u.includes("telegram")) { tg.push(JSON.parse(o.body).text); return new Response("{}"); } if (!u.startsWith("https://app.ur-team.com")) return new Response("{}", { status: 500 });
+    if (u.includes("/chat/config")) return down ? new Response(null, { status: 502 }) : new Response('{"enabled":true}'); if (u.includes("/ads/demo")) return new Response("<html></html>"); return new Response('{"ok":true}'); };
+  const run = async () => (await (await worker.fetch(new Request("https://ur-team.com/api/shop/track", { method: "POST", headers: { "x-cron-key": "c" } }), e, { waitUntil() {}, passThroughOnException() {} })).json()).eng, mine = () => tg.filter((x) => /열려요/.test(x));
+  assert.equal(await run(), "안 열림: 홈페이지 상담창"); await run(); assert.equal(mine().length, 1); assert.match(mine()[0], /홈페이지 상담창/);
+  down = false; assert.equal(await run(), "정상"); await run(); assert.equal(mine().length, 2); assert.match(mine()[1], /다시 잘 열려요/);
+});
