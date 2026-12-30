@@ -2082,3 +2082,40 @@ test("옮기다 만 예산: 올리기가 안 된 짝을 다음 날 한 번만 �
   t = await start(); await t.later(1); await t.settle(); await t.later(4);
   await t.run(); assert.equal(t.store["cmp-win"].dailyBudget, 20000);
 });
+
+test("심사에서 거절된 AI 문구: 끈 지 4주 뒤 · 지금도 꺼져 있고 거절 상태일 때만 지워 자리를 비움, 하나가 막히면 다음 것", async () => {
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const keys = { ...e, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }, ago = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  let cid = 5320;
+  const bad = { userLock: true, inspectStatus: "REJECTED" };
+  const run = async (list, del = () => 200) => {      // list: [번호, 네이버의 지금 상태, 기록에 더할 것, 끈 지 며칠, 그 문구에 한 조치]
+    const id = String(cid++), gone = [];
+    await A.syncClients(e.DB, [{ id, name: "지어낸 가게" + id }]);
+    await D.run(e.DB, "UPDATE ads_clients SET autopilot=1, managed=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id=?", id);
+    const rep = { generatedAt: new Date().toISOString(), mode: "profit", totals: { cost: 280000, profit: 1000 }, settings: {}, alerts: [], items: [], period: { since: "2026-11-02", until: "2026-11-29", days: 28 },
+      adCopy: [{ adId: "nad-a", adgroupId: "grp-a", groupAds: 1, slotsFull: true, suggestions: [] }], extensionIdeas: [] };
+    await A.saveReport(e.DB, id, rep, JSON.stringify(rep));
+    const put = (op, item, ap, days, undone, by = "auto") => D.run(e.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, op, done_at, by_who, applied, undone_at, apply_json) VALUES (?,'naver',?,?,'x',?,?,?,1,?,?)`,
+      id, item, item, op, ago(days), by, undone, JSON.stringify(ap));
+    for (const [n, , ap, days, act] of list) {
+      await put("add_ad", `copy:${n}`, { level: "ad", field: "userLock", created: true, objId: `nad-${n}`, adgroupId: "grp-a", afterValue: "문구" + n, rejected: true, ...ap }, days + 2, ago(days));
+      if (act) await put("off", `nad-${n}`, {}, days, "", act);
+    }
+    const fetchImpl = async (u, init) => {
+      const n = new URL(String(u)).pathname.split("/").pop(), j = (status, data) => ({ ok: status < 300, status, json: async () => data }), hit = list.find((x) => `nad-${x[0]}` === n);
+      if (init.method === "DELETE") { const st = del(n); gone.push(n); return j(st, {}); }
+      return hit ? j(200, { nccAdId: n, nccAdgroupId: "grp-a", ...hit[1] }) : j(200, []);
+    };
+    const r = await A.autopilotRun(keys, e.DB, await A.getClient(e.DB, id), "copy", { fetchImpl }, "2026-12-01");
+    return { r, gone };
+  };
+  const ok = await run([["r1", bad, {}, 40], ["r2", bad, {}, 40]]);
+  assert.deepEqual(ok.gone, ["nad-r1"], JSON.stringify(ok.r));                        // 한 번에 하나
+  assert.deepEqual(ok.r.done.map((x) => x.op), ["del_ad"]);
+  for (const [why, x] of Object.entries({ "아직 4주 안 됨": ["r1", bad, {}, 20], "다시 켬": ["r1", { ...bad, userLock: false }, {}, 40], "다시 심사해 통과": ["r1", { userLock: true, inspectStatus: "APPROVED" }, {}, 40],
+    "사람이 끈 것": ["r1", bad, { byHuman: true }, 40], "거절이 아니라 되돌린 것": ["r1", bad, { rejected: false }, 40], "사람이 손댐": ["r1", bad, {}, 40, "operator"], "다른 광고그룹": ["r1", bad, { adgroupId: "grp-z" }, 40] }))
+    assert.deepEqual((await run([x])).gone, [], why);
+  const next = await run([["r1", bad, {}, 40], ["r2", bad, {}, 40]], (n) => (n === "nad-r1" ? 400 : 200));
+  assert.deepEqual([next.gone, next.r.done.length], [["nad-r1", "nad-r2"], 1]);     // 네이버가 하나를 거절하면 다음 것
+  assert.deepEqual((await run([["r1", bad, {}, 40], ["r2", bad, {}, 40]], () => 500)).gone, ["nad-r1"]);      // 지워졌을 수 있으면 멈춤
+});
