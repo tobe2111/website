@@ -33,7 +33,7 @@
 | 무엇 | Cloudflare 프로젝트 | 계정 | 계정 번호 앞자리 |
 | --- | --- | --- | --- |
 | ur-team.com 홈페이지 (`ur-team-site/`) | Pages `urteam-homepage` | ur-team.com 이 있는 계정 | `1a2c006f` |
-| 엔진 · 결제 (`cloudflare/`, `wrangler.toml`) — homepage.ur-team.com 이 여기로 이어짐 | Workers `website` (`website.tobe211167.workers.dev`) | **tobe211167@gmail.com 로 로그인하는 계정** | `7bdf7a88` |
+| 엔진 · 결제 (`cloudflare/`, `wrangler.toml`) — homepage.ur-team.com 이 여기로 이어짐 | Workers `website`, 주소 **`app.ur-team.com`** (2026-12-14 에 계정을 옮김. 옛 `website.tobe211167.workers.dev` · `7bdf7a88` 은 새 주소로 넘기기만 함) | 새 계정 (배포는 GitHub Actions `deploy`, Secret `CF_NEW_*`) | |
 
 - "Workers Builds: website" 실패 알림은 두 번째 계정의 일입니다. ur-team.com 계정에는 `website` 가 없습니다.
 - 그 계정에 `homepage-bridge` 같은 이름이 보여도 `website` 와는 다른 것이니 건드리지 않습니다.
@@ -125,6 +125,7 @@
   넘어온 로그인(scope=ads)으로 되는 일은 `scopeOk` 한 곳에서 정한다. 열쇠 · 가입과 결제 방식 · 비밀번호 · 고객사 지우기는 콘솔에 직접 로그인해야 한다.
   '오늘' = 숫자 네 칸 + '지금 할 일' 한 목록(`todoDraw`, 사업마다 이름표). 마케팅 고객사는 로그인 없이 보고서 링크만 받는다. 상인회 · 전자계약 · 모집 랜딩 고객사의 로그인 화면은 그대로.
   엔진 주소는 `app.ur-team.com`(2026-12-14 이전). `_worker.js` `UPSTREAM` 이 옛 workers.dev 를 가리켜 홈페이지 상담창이 12-14 ~ 12-30 먹통이었다 — 고침.
+  다시 안 생기게: 엔진에 묻는 길은 모두 `engFetch`(이사 안내가 오면 서버가 내용 그대로 새 주소로 다시 보냄, `*.ur-team.com` 만) · 2시간마다 `engWatch`(상담창 · 리포트 · 관리자 창구를 실제로 열어 봄, 안 되면 사장님 알림) · `shop-track.yml` 바깥 점검 · 엔진 배포 직후 점검(`deploy.yml`).
   엔진은 **지우면 안 된다**(고객 보고서 · 고객사 홈페이지가 거기서 열린다). 옛 콘솔 첫 화면을 관리자로 넘기는 일은 사용자가 새 화면을 써 보고 확인한 뒤.
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.

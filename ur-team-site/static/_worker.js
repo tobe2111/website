@@ -21,6 +21,35 @@ const BRIDGE_MAP = { "/": "/service", "/terms": "/service/terms", "/refund": "/s
 // homepage.ur-team.com 은 토스 결제 심사에 등록한 주소라 광고 화면을 보이지 않는다 — /ads · /super/ads 는 ads 주소로 옮긴다.
 const ADS_HOST = "ads.ur-team.com";
 const ADS_PATH = /^\/(ads|super\/ads)(\/|$)/;
+let ENG = UPSTREAM; // 지금 쓰는 엔진 주소. 엔진이 '다른 주소로 이사했다'고 하면 아래 engFetch 가 따라가서 바꾼다
+// 엔진에 묻는 길은 모두 여기로. 같은 화면을 다른 주소로 넘기는 답(이사 안내)이 오면 손님 브라우저에 돌려보내지 않고 서버가 직접 새 주소로 다시 보낸다
+// (브라우저에 돌려보내면 상담창은 막히고, 저장 요청은 내용이 사라진다 — 2026-12-14 ~ 30 상담창 고장의 원인). 우리 주소(*.ur-team.com)로만 따라간다.
+async function engFetch(path, init) {
+  for (let i = 0; ; i++) {
+    const base = ENG, res = await fetch(base + path, { ...init, redirect: "manual" }), loc = res.status >= 301 && res.status <= 308 && res.headers.get("location");
+    let to = null; try { to = loc ? new URL(loc, base) : null; } catch {}
+    if (!to || i >= 2 || to.origin === base || to.protocol !== "https:" || !/^[a-z0-9-]+\.ur-team\.com$/.test(to.hostname) || [ADS_HOST, BRIDGE_HOST, SHOP_HOST].includes(to.hostname) || to.pathname + to.search !== new URL(base + path).pathname + new URL(base + path).search) return res;
+    ENG = to.origin; const h = new Headers(init && init.headers);
+    for (const k of ["origin", "referer"]) { const v = h.get(k); if (v && (v === base || v.startsWith(base + "/"))) h.set(k, ENG + v.slice(base.length)); }
+    init = { ...init, headers: h };
+  }
+}
+// 2시간마다(shop-track) 엔진과 이어지는 세 길을 실제로 열어 본다: 상담창 · 광고 화면 · 관리자 창구(입장권까지). 안 되면 사장님께 한 번, 다시 되면 한 번 알린다.
+async function engWatch(env, now = Date.now()) {
+  const kv = store(env), bad = [], one = async (name, fn) => { for (let i = 0; i < 2; i++) { try { if (await fn()) return; } catch {} if (!i) await new Promise((ok) => setTimeout(ok, env.ENG_WAIT ?? 4000)); } bad.push(name); };
+  const get = (p, headers = {}) => engFetch(p, { headers, signal: AbortSignal.timeout(15000) });
+  await Promise.all([
+    one("홈페이지 상담창", async () => { const r = await get("/chat/config?site=urteam"); return r.status === 200 && "enabled" in (await r.json()); }),
+    one("고객 광고 리포트", async () => { const r = await get("/ads/demo"); return r.status === 200 && /<\/html>/i.test(await r.text()); }),
+    one("관리자의 광고 대행 · 홈페이지 제작", async () => { const r = await get("/super/bridge", { "x-ur-ticket": await adsTicket(env), "x-ur-origin": "https://" + ADS_HOST }); return r.status === 200 && (await r.json()).ok === true; }),
+  ]);
+  const old = kv ? await kv.get("eng:bad", "json").catch(() => null) : null, moved = ENG !== UPSTREAM ? ENG : "";
+  if (bad.length && (!old || now - old.at > 24 * 36e5)) { if (kv) await kv.put("eng:bad", JSON.stringify({ at: now, bad })); await ownerAlert(env, `🚨 지금 안 열려요: ${bad.join(", ")}. 클로드에게 '광고 서버 연결 고쳐줘'라고 말해 주세요`, "set").catch(() => {}); }
+  if (!bad.length && old) { await kv.delete("eng:bad"); await ownerAlert(env, `🚨 다시 잘 열려요: ${(old.bad || []).join(", ")}`, "set").catch(() => {}); }
+  if (moved && kv && (await kv.get("eng:moved")) !== moved) { await kv.put("eng:moved", moved); await ownerLater(env, "광고 서버 주소가 바뀌어 저절로 따라갔어요. 클로드에게 '엔진 주소 고정해줘'라고 말해 주세요", "set").catch(() => {}); }
+  return bad.length ? "안 열림: " + bad.join(", ") : moved ? "정상(주소 이사 따라감)" : "정상";
+}
+
 async function bridge(req, url, map, sameSite) {
   const here = url.origin;
   const path = (map && map[url.pathname]) || url.pathname;
@@ -30,18 +59,18 @@ async function bridge(req, url, map, sameSite) {
   if (url.pathname.startsWith("/chat/")) headers.set("x-chat-visitor", req.headers.get("cf-connecting-ip") || "");
   // (ads 주소만) 엔진은 폼 · 버튼 요청의 Origin 이 자기 주소와 같은지 본다(다른 사이트 요청 차단). 다리를 거친 같은 사이트 요청은 엔진 주소로 바꿔 넘긴다.
   if (sameSite) {
-    if (headers.get("origin") === here) headers.set("origin", UPSTREAM);
+    if (headers.get("origin") === here) headers.set("origin", ENG);
     const ref = headers.get("referer");
-    if (ref && ref.startsWith(here + "/")) headers.set("referer", UPSTREAM + ref.slice(here.length));
+    if (ref && ref.startsWith(here + "/")) headers.set("referer", ENG + ref.slice(here.length));
   }
-  const init = { method: req.method, headers, redirect: "manual" };
+  const init = { method: req.method, headers };
   if (req.method !== "GET" && req.method !== "HEAD") init.body = await req.arrayBuffer();
-  const res = await fetch(UPSTREAM + path + url.search, init);
+  const res = await engFetch(path + url.search, init);
   const out = new Headers(res.headers);
   const loc = out.get("location");
-  if (loc) out.set("location", loc.split(UPSTREAM).join(here));
+  if (loc) out.set("location", loc.split(ENG).join(here));
   if ((out.get("content-type") || "").includes("text/html")) {
-    const html = (await res.text()).split(UPSTREAM).join(here);
+    const html = (await res.text()).split(ENG).join(here);
     out.delete("content-length");
     return new Response(html, { status: res.status, headers: out });
   }
@@ -214,7 +243,7 @@ async function admin(req, env, url) {
   if (p === "/api/admin/eng") { // 광고 대행 · 홈페이지 제작 자료 (광고 서버의 관리자 창구 /super/bridge). GET = 요약, POST = 보고서 보냄 표시 · 메일 · 고객 주소
     const post = req.method === "POST"; if (!post && req.method !== "GET") return new Response('{"error":"method"}', { status: 405 });
     try {
-      const r = await fetch(UPSTREAM + "/super/bridge" + (!post && url.searchParams.get("fresh") === "1" ? "?fresh=1" : ""), { method: req.method, signal: AbortSignal.timeout(20000), redirect: "manual",
+      const r = await engFetch("/super/bridge" + (!post && url.searchParams.get("fresh") === "1" ? "?fresh=1" : ""), { method: req.method, signal: AbortSignal.timeout(20000), redirect: "manual",
         headers: { "x-ur-ticket": await adsTicket(env), "x-ur-origin": "https://" + ADS_HOST, ...(post ? { "content-type": "application/json" } : {}) }, ...(post ? { body: (await req.text()).slice(0, 2000) } : {}) });
       const j = await r.json(); if (r.ok ? j.ok !== true : r.status !== 400) throw new Error("engine " + r.status);
       return new Response(JSON.stringify(j), { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -1999,8 +2028,8 @@ async function leadIn(req, env) {
   // 상담 챗봇 엔진에도 넘긴다 — 손님에게 '카톡으로 상담하기' 알림톡을 보내고(답은 카카오톡 채널에서 한다),
   // 엔진 상담함에서 '카톡 안내 다시 보내기' 를 누를 수 있게. 엔진이 멈춰 있어도 여기 문의함 저장은 이미 끝났다.
   if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify" && !(lead.kakao && !lead.kakao.err)) { // 접수 알림톡이 이미 갔으면 또 보내지 않는다. 출시 알림 신청자에게 '카톡 상담' 안내가 가지 않게
-    await fetch(UPSTREAM + "/chat/lead", { method: "POST", signal: AbortSignal.timeout(5000),
-      headers: { "content-type": "application/json", origin: UPSTREAM, "x-chat-visitor": ip },
+    await engFetch("/chat/lead", { method: "POST", signal: AbortSignal.timeout(5000),
+      headers: { "content-type": "application/json", origin: ENG, "x-chat-visitor": ip },
       body: JSON.stringify({ name: lead.name || "", phone: lead.phone, email: lead.email || "", message: lead.message || "", page: "https://ur-team.com" + (lead.page || "/contact/"), source: "contact" }) }).catch(() => {});
   }
   const dr = replyDraft(lead, (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg);
@@ -7087,7 +7116,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.gdv = await gdvSync(env).catch((e) => "error: " + String(e.message || "").slice(0, 120)); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.qdigest = await quoteDigest(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.mailWatch = await mailLeadWatch(env, store(env), Date.now()).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); if (new Date(Date.now() + 9 * 3600e3).getUTCHours() >= 10) t.brief = await briefAlert(env).catch(() => "error"); /* 매일 작업이 안 돈 날만 */ await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.gdv = await gdvSync(env).catch((e) => "error: " + String(e.message || "").slice(0, 120)); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.eng = await engWatch(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.qdigest = await quoteDigest(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.mailWatch = await mailLeadWatch(env, store(env), Date.now()).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); if (new Date(Date.now() + 9 * 3600e3).getUTCHours() >= 10) t.brief = await briefAlert(env).catch(() => "error"); /* 매일 작업이 안 돈 날만 */ await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
