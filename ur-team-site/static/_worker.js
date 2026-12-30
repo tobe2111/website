@@ -561,7 +561,7 @@ async function admin(req, env, url) {
   if (p === "/api/admin/alert") { // 휴대폰 알림 설정 상태 · 시험 발송 (사장님 계정만)
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
     const c = alertCfg(env);
-    if (req.method === "POST") { const r = await ownerAlert(env, "알림 시험 발송입니다. 이 메시지가 보이면 설정이 끝났습니다. 아래 주소를 누르면 관리자의 알림 설정이 열립니다.", "set/alert"); return J({ ...c, sent: r.length, ok: r.every(Boolean) }); }
+    if (req.method === "POST") { const r = await ownerAlert(env, "알림 시험 발송입니다. 이 메시지가 보이면 설정이 끝났습니다. 아래를 누르면 관리자의 알림 설정이 열립니다.", "set/alert"); return J({ ...c, sent: r.length, ok: r.every(Boolean) }); }
     return J(c);
   }
   if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS, toolPass: await ownerPass(req, env) });
@@ -1423,14 +1423,19 @@ function cutText(s, n) { // 글만 자른다. 글 속 주소가 중간에서 잘
   if (s.length <= n) return s; let c = s.slice(0, n - 1); if (/\S/.test(s[n - 1])) c = c.replace(/https?:\/\/\S*$/, "");
   return c.replace(/[\ud800-\udbff]$/, "").trimEnd() + "…"; }
 const smsFit = (s, max) => { let b = 0, i = 0; for (const ch of s) { b += ch.charCodeAt(0) > 127 ? 2 : 1; if (b > max) return cutText(s, i); i += ch.length; } return s; }; // 긴 문자(LMS)는 한글 2바이트로 쳐서 2,000바이트까지
-async function ownerAlert(env, text, to = "", max = 300) { // to: 눌렀을 때 열 관리자 화면(위 admUrl) · max: 긴 보고(주간 · 월간)는 더 길게
+// 텔레그램 모양(사장님 2026-12-30 '정신없어'): 굵은 제목 한 줄 + 내용, 긴 주소 대신 아래 단추. 한 줄로 온 글은 첫 구분(' · ' ': ' ' — ')에서 제목과 내용을 나누고, ' — ' 뒤 안내는 다음 줄로 내린다
+const tgLook = (t) => { if (!t.includes("\n")) { const m = t.match(/^(.{2,40}?)(?: · |: | — |\. )(?=\S)/); if (m) t = m[1] + "\n" + t.slice(m[0].length); t = t.replace(/ — /g, "\n"); }
+  return { text: t, entities: [{ type: "bold", offset: 0, length: t.split("\n")[0].length }] }; };
+const tgBtn = (to) => (/^gm\//.test(to) ? "메일 열기" : /^inbox\/\d/.test(to) ? "문의 열기" : /^inbox\//.test(to) ? "목록 보기" : /^shop\/[A-Z0-9-]{6,}$/.test(to) ? "주문 열기" : "관리자에서 보기");
+async function ownerAlert(env, text, to = "", max = 300, btns = []) { // to: 눌렀을 때 열 관리자 화면(위 admUrl) · max: 긴 보고(주간 · 월간)는 더 길게 · btns: 텔레그램에만 붙는 단추 [[글, 주소]] (한 줄에 하나)
   let t = String(text); const m = t.match(ADM_TAIL); if (m) { t = t.slice(0, m.index); to = to || m[1] || ""; }
   const c = alertCfg(env), out = [], url = "\n" + admUrl(to);
-  const body = "[유어팀] " + cutText(t.replace(/[ \t]+/g, " ").replace(max > 300 ? /\n{3,}/g : /\s+/g, max > 300 ? "\n\n" : " ").trim(), max);
-  const go = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(5000) }).then((r) => r.ok).catch(() => false);
+  const main = cutText(t.replace(/[ \t]+/g, " ").replace(max > 300 ? /\n{3,}/g : /\s+/g, max > 300 ? "\n\n" : " ").trim(), max), body = "[유어팀] " + main;
+  const tg = (b) => fetch(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(5000),
+    body: JSON.stringify({ chat_id: String(env.TELEGRAM_CHAT_ID).trim(), link_preview_options: { is_disabled: true }, ...b }) }).then((r) => r.status).catch(() => 0); // 미리 보기를 끈다: 텔레그램이 '한 번 누르기' 주소를 먼저 열지 않게
   if (c.sms) out.push(smsSend(env, String(env.ALERT_PHONE).split(","), smsFit(body, 1880 - url.length) + url, "유어팀 알림"));
-  if (c.tg) out.push(go(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: String(env.TELEGRAM_CHAT_ID).trim(), text: body + url, link_preview_options: { is_disabled: true } }) })); // 미리 보기를 끈다: 텔레그램이 '한 번 누르기' 주소를 먼저 열지 않게
+  if (c.tg) out.push(tg({ ...tgLook(main), reply_markup: { inline_keyboard: [...btns.map(([text, url]) => [{ text, url }]), [{ text: tgBtn(to), url: admUrl(to) }]] } })
+    .then((st) => (st === 400 ? tg({ text: main + url }) : st)).then((st) => st >= 200 && st < 300)); // 모양이나 단추를 텔레그램이 받지 않으면(400) 글과 주소만이라도 보낸다
   return Promise.all(out);
 }
 const leadsTo = (rows, list) => "inbox/" + (rows.length === 1 && rows[0].id ? rows[0].id : list); // 한 건이면 그 문의, 여럿이면 그 목록 (need · stale · quoted)
@@ -1452,19 +1457,20 @@ async function followupAlert(env, now = Date.now()) {
   const rows = (await listJson(kv, "lead:", 500)).filter((l) => staleLead(l, now));
   await kv.put(mark, "1", { expirationTtl: 3 * 86400 });
   if (!rows.length) return 0;
-  const names = rows.slice(0, 5).map((l) => l.name || "이름 없음").join(", ") + (rows.length > 5 ? ` 외 ${rows.length - 5}명` : "");
-  // 손님이 카톡 · 메일로 답한 건 관리자에 안 남으니, 알림에서 한 번 눌러 바로 정리할 수 있게 한다 (로그인 없이, 14일짜리 서명 주소)
-  const lines = [];
-  if (env.SESSION_SECRET) for (const l of rows.slice(0, 5)) {
-    const id = l.id || "";
-    if (!id) continue;
-    const [won, talk, lost] = await Promise.all(["won", "talk", "lost"].map((a) => lqLink(env, id, a, now)));
-    lines.push(`· ${l.name || "이름 없음"}${l.no ? " (" + l.no + ")" : ""}\n  계약됨 ${won}\n  연락 중 ${talk}\n  안 함 ${lost}`);
-  }
-  await ownerAlert(env, `견적이나 답장을 보내고 ${FOLLOW_DAYS}일 넘게 답이 없는 손님 ${rows.length}명: ${names}.` +
-    (lines.length ? `\n\n카톡 · 메일로 이미 답이 왔다면 아래 주소를 한 번 누르면 정리됩니다.\n\n${lines.join("\n\n")}` : ` 관리자 > 문의함 '답 없는 손님'에서 연락해 보세요.`), leadsTo(rows, "stale"), lines.length ? 3500 : 300);
-  return rows.length;
+  // 같은 손님(메일 주소나 전화번호가 같음)의 문의 여러 개는 한 분으로 센다. 이미 알린 분은 다시 알리지 않고, 새로 조용해진 분이 있을 때만 보낸다
+  const who = mates(rows), told = (await kv.get("alert:followed", "json").catch(() => null)) || {}, next = {};
+  const fresh = who.filter((g) => { const f = g.filter((l) => told[l.id] !== leadIO(l).out); for (const l of g) next[l.id] = leadIO(l).out; return f.length; });
+  if (!fresh.length) return 0;
+  const names = fresh.slice(0, 5).map((g) => (g[0].name || "이름 없음") + (g.length > 1 ? `(문의 ${g.length}건)` : "")).join(", ") + (fresh.length > 5 ? ` 외 ${fresh.length - 5}명` : "");
+  const ok = await ownerAlert(env, `답이 없는 손님 ${fresh.length}명\n답장이나 견적을 보낸 지 ${FOLLOW_DAYS}일이 넘었어요.\n\n${names}${who.length > fresh.length ? `\n\n먼저 알린 분까지 모두 ${who.length}명` : ""}`, leadsTo(fresh.flat(), "stale"), 600);
+  if (ok.some(Boolean)) await kv.put("alert:followed", JSON.stringify(next)).catch(() => {});
+  return fresh.length;
 }
+// 같은 손님 묶기: 관리자 화면의 mateKeys · mateMap 과 같은 기준 (메일 주소 · 전화번호, 이름만 같으면 묶지 않음)
+const telKey = (v) => { const d = String(v || "").replace(/\D/g, "").replace(/^82(?=1)/, "0").replace(/^820/, "0"); return d.length < 9 || /^(\d)\1+$|^0100000|^01012345678$/.test(d) ? "" : "t" + d; };
+const mateKeys = (l) => [telKey(l.phone), /@/.test(l.email || "") ? "m" + l.email.trim().toLowerCase() : ""].filter(Boolean);
+function mates(rows) { const out = []; for (const l of rows) { const ks = mateKeys(l), hit = out.filter((g) => ks.some((k) => g.ks.has(k))), g = hit[0] || { ks: new Set(), a: [] }; if (!hit.length) out.push(g);
+  for (const h of hit.slice(1)) { h.ks.forEach((k) => g.ks.add(k)); g.a.push(...h.a); out.splice(out.indexOf(h), 1); } ks.forEach((k) => g.ks.add(k)); g.a.push(l); } return out.map((g) => g.a); }
 // 알림 속 '한 번 누르기' 주소: 계약됨(주문 확정) · 연락 중(3일 뒤 다시 알림) · 안 함(보류 · 취소)
 const LQ_ACT = { won: "계약됨 (주문 확정)", talk: "연락 중 (3일 뒤 다시 알림)", lost: "안 함 (보류 · 취소)", ans: "답장함 (또는 답장 안 해도 됨)" };
 const lqSig = (env, id, a, e) => hmac(enc.encode("lq|" + env.SESSION_SECRET), `${id}|${a}|${e}`);
@@ -1498,12 +1504,13 @@ async function unansAlert(env, now = Date.now()) {
   for (const x of rows) { const step = UNANS_STEPS.filter((d) => now - x.in >= d * 864e5).length, o = told[x.l.id];
     next[x.l.id] = [step, x.in]; if (!o || o[1] !== x.in || o[0] < step) fresh.push(x); }
   if (!fresh.length) return 0;
-  const ago = (ms) => (ms < 2 * 864e5 ? Math.floor(ms / 3600e3) + "시간" : Math.floor(ms / 864e5) + "일"), lines = [];
+  const ago = (ms) => (ms < 2 * 864e5 ? Math.floor(ms / 3600e3) + "시간" : Math.floor(ms / 864e5) + "일"), lines = [], btns = [];
   for (const { l, in: at } of fresh.slice(0, 5)) {
     const what = String(l.message || "").replace(/\[메일 문의\]\s*/, "").replace(/\s+/g, " ").trim().slice(0, 30);
-    lines.push(`· ${l.name || "이름 없음"}${l.no ? " (" + l.no + ")" : ""} ${ago(now - at)}째${what ? " · " + what : ""}${env.SESSION_SECRET ? "\n  이미 답했으면 " + (await lqLink(env, l.id, "ans", now)) : ""}`);
+    lines.push(`· ${l.name || "이름 없음"}${l.no ? " (" + l.no + ")" : ""} ${ago(now - at)}째${what ? " · " + what : ""}`);
+    if (env.SESSION_SECRET) btns.push([`${String(l.name || l.no || "이름 없음").slice(0, 20)} · 이미 답했어요`, await lqLink(env, l.id, "ans", now)]);
   }
-  const ok = await ownerAlert(env, `24시간 넘게 답하지 않은 문의 ${fresh.length}건${rows.length > fresh.length ? ` (먼저 알린 것까지 모두 ${rows.length}건)` : ""}\n\n${lines.join("\n\n")}${fresh.length > 5 ? `\n\n외 ${fresh.length - 5}건` : ""}`, leadsTo(fresh.map((x) => x.l), "need"), 2000);
+  const ok = await ownerAlert(env, `24시간 넘게 답하지 않은 문의 ${fresh.length}건\n\n${lines.join("\n")}${fresh.length > 5 ? `\n외 ${fresh.length - 5}건` : ""}${rows.length > fresh.length ? `\n\n먼저 알린 것까지 모두 ${rows.length}건` : ""}`, leadsTo(fresh.map((x) => x.l), "need"), 1000, btns);
   if (ok.some(Boolean)) await kv.put("alert:unans", JSON.stringify(next)); // 못 보냈으면 다음 번에 다시
   return fresh.length;
 }
@@ -1532,6 +1539,7 @@ MAIL_RULES.back = { // 우리가 먼저 보낸 메일에 온 답장 중 사람�
   robo: "자동\\s*(응답|회신|답장|발송)\\s*(된\\s*)?(메일|메시지|이메일|되)|발신\\s*전용|회신(이|은)?\\s*(되지\\s*않|불가)|정상적으로\\s*접수|automat(ic|ically|ed)\\s*(reply|response|generated)|out\\s*of\\s*(the\\s*)?office",
   bye: "수신\\s*거부|거부\\s*합니다|(보내|발송하|연락하)지\\s*(마|말)|unsubscribe|remove\\s*me|stop\\s*(sending|emailing)",
 };
+const skipHi = (v) => { const a = v.replace(/\s+/g, " ").trim(), b = a.replace(/^[^.!?]{0,30}안녕(?:하세요|하십니까)[.,!?~ ]*(?:[^.!?]{0,40}(?:입니다|라고 합니다)[.!?~ ]+)?/, ""); return b.length < 5 ? a : b; }; // 알림에는 인사말과 자기소개 한 문장을 건너뛰고 용건부터
 const MAIL_TELL_MS = 6 * 3600e3; // 이보다 오래된 메일은 휴대폰으로 알리지 않는다 (지난 메일을 한꺼번에 볼 때 쏟아지지 않게)
 MAIL_RULES.spam = { // 스팸함 메일은 topic · ask 가 모두 있고 bad · files 가 없을 때만 (그 밖의 확인은 스크립트 spamOk_)
   topic: "3D|프린팅|출력물|시제품|피규어|모형|모델링|도면|STL|STEP|키링|목업|흉상|금형|부품|prototype",
@@ -1810,7 +1818,7 @@ async function leadMail(req, env, now = Date.now()) {
   const touch = (L, tid, x, more) => { const m = L.mail || {}; L.mail = { ...m, tid, url: x.url || m.url || "", in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out), ...more }; L.updatedAt = now; };
   // 이미 등록된 문의에 온 답장도 알린다: 새 메일이 있고(prev 뒤), 그 뒤로 우리가 답하지 않았고, 6시간 안에 온 것만. 한 메일은 한 번만(mapPut 의 in 이 앞으로 가므로)
   const hits = [], back = [], again = (id, L, x, prev) => { if (b.backfill || x.in <= prev || now - x.in >= MAIL_TELL_MS || leadIO(L).out >= x.in) return; const o = back.find((y) => y.id === id);
-    const t = hideL(S((x.more && x.more.last) || (x.r && x.r.subject), 300)).replace(/\s+/g, " ").slice(0, 80), row = { id, name: L.name || L.email || "이름 없음", t, at: x.in }; if (!o) back.push(row); else if (o.at < x.in) Object.assign(o, row); };
+    const t = skipHi(hideL(S((x.more && x.more.last) || (x.r && x.r.subject), 300))).slice(0, 80), row = { id, name: L.name || L.email || "이름 없음", t, at: x.in }; if (!o) back.push(row); else if (o.at < x.in) Object.assign(o, row); };
   const ids = [], fresh = [], known = async (tid, x) => { // 이미 아는 대화 → 달라진 때만 고친다. 관리자가 지운 문의는 다시 만들지 않는다
     const m = await kv.get("mailead:t:" + tid, "json"); if (!m) return false; ids.push(tid);
     const t = outsAt(x.r), moved = x.in > (m.in || 0) || x.out > (m.out || 0), said = t > (m.t || 0); if (!moved && !said) return true;
@@ -1841,13 +1849,13 @@ async function leadMail(req, env, now = Date.now()) {
   for (const r of (Array.isArray(b.sent) ? b.sent : []).slice(0, 100)) { // 홈페이지 문의에 메일로 답한 것 찾기 (받는 주소가 같은 진행 중 문의)
     const tid = S(r && r.tid, 60), to = (Array.isArray(r && r.to) ? r.to : []).slice(0, 10).map((a) => S(a, 120).toLowerCase()), x = { in: T(r && r.in), out: T(r && r.out), url: link(r && r.url) };
     if (!tidOk(tid) || !to.length || !x.out || (await known(tid, x))) continue;
-    const l = await find(to, x.out); if (l) await join(l, tid, x, {}); else if (r.re && !b.backfill && x.in > x.out && now - x.in < MAIL_TELL_MS) hits.push({ tid, at: x.in, name: S(r.re.name, 60) || to[0], t: hideL(S(r.re.text, 150)).replace(/\s+/g, " ") });
+    const l = await find(to, x.out); if (l) await join(l, tid, x, {}); else if (r.re && !b.backfill && x.in > x.out && now - x.in < MAIL_TELL_MS) hits.push({ tid, at: x.in, name: S(r.re.name, 60) || to[0], t: skipHi(hideL(S(r.re.text, 150))) });
   }
   if (hits.length) { // 우리가 먼저 보낸 메일(제안 등)에 온 답장: 문의함에 넣지 않고 알리기만 한다. 알린 때만 KV 에 남겨(글 · 주소는 남기지 않음) 같은 메일을 두 번 알리지 않는다
     const told = (await kv.get("mailead:back", "json").catch(() => null)) || {}, now30 = now - 30 * 864e5; let did = 0;
     for (const h of hits.slice(0, 10)) { if ((told[h.tid] || 0) >= h.at) continue; await tellOwner(`보낸 메일에 답장이 왔어요: ${h.name} · ${h.t}`, "gm/" + h.tid); told[h.tid] = h.at; did = 1; }
     if (did) await kv.put("mailead:back", JSON.stringify(Object.fromEntries(Object.entries(told).filter(([, v]) => v > now30))), { expirationTtl: 30 * 86400 }); }
-  if (back.length) await tellOwner(`메일 문의에 답장이 왔어요${back.length > 1 ? ` ${back.length}건` : ""}: ${back.slice(0, 3).map((x) => `${x.name} · ${x.t}`).join(" / ")}${back.length > 3 ? ` 외 ${back.length - 3}건` : ""}`, leadsTo(back, "need"));
+  if (back.length) await tellOwner(`메일 문의에 답장이 왔어요${back.length > 1 ? ` ${back.length}건` : ""} — ${back.slice(0, 3).map((x) => `${x.name} · ${x.t}`).join(" / ")}${back.length > 3 ? ` 외 ${back.length - 3}건` : ""}`, leadsTo(back, "need"));
   const cut = (Array.isArray(b.drop) ? b.drop : []).slice(0, 30); // 거른 메일: 보낸 사람 · 제목만 남겨 관리자에서 되살릴 수 있게 한다 (내용은 받지 않음)
   if (cut.length || ids.length) { const old = (await kv.get("mailead:drop", "json").catch(() => null)) || []; let d = old.filter((x) => !ids.includes(x.tid) && now - x.seen < MAIL_DROP_MS);
     for (const r of cut) { const tid = S(r && r.tid, 60); if (tidOk(tid) && !d.some((x) => x.tid === tid)) d.unshift({ tid, url: link(r.url), from: S(r.from, 80), subject: S(r.subject, 120), why: r.why === "tax" ? "tax" : "sales", at: T(r.at) || now, seen: now }); }
@@ -2915,9 +2923,10 @@ async function track(req, env, url) {
   if (e === "qfail" || e === "jserr") { // 손님 화면에서 일어난 고장: 세고, 사장님께 알린다 (종류마다 3시간에 한 번)
     const why = String(url.searchParams.get("w") || "").replace(/[^\p{L}\p{N} .:_()/-]/gu, " ").slice(0, 120);
     try { const key = `t:${month()}:${e}|${path}`, n = (parseInt(await kv.get(key), 10) || 0) + 1; await kv.put(key, String(n), { metadata: { n } }); } catch {}
-    if (!(await kv.get("alert:" + e).catch(() => "1"))) {
-      await kv.put("alert:" + e, "1", { expirationTtl: 3 * 3600 }).catch(() => {});
-      await ownerAlert(env, (e === "qfail" ? "손님 화면에서 3D 견적 가격이 안 나왔습니다" : "손님 화면에서 사이트 오류가 났습니다") + ` (${path}) ${why}. 같은 알림은 3시간 동안 다시 보내지 않아요.`, e === "qfail" ? "quote" : "stats").catch(() => {});
+    const sig = e === "jserr" ? "alert:js:" + `${path}|${why}`.slice(0, 200) : ""; // 같은 화면의 같은 오류는 7일에 한 번만
+    if (!(await kv.get("alert:" + e).catch(() => "1")) && !(sig && (await kv.get(sig).catch(() => "1")))) {
+      await kv.put("alert:" + e, "1", { expirationTtl: 3 * 3600 }).catch(() => {}); if (sig) await kv.put(sig, "1", { expirationTtl: 7 * 86400 }).catch(() => {});
+      await ownerAlert(env, e === "qfail" ? `손님 화면에 3D 견적 가격이 안 나왔어요\n${path}\n${why}` : `사이트 화면에 오류가 났어요\n이 알림을 Claude 에게 붙여 주시면 고쳐 드려요.\n\n${path}\n${why}`, e === "qfail" ? "quote" : "stats", 400).catch(() => {});
     }
     return new Response(null, { status: 204 });
   }
@@ -4967,7 +4976,7 @@ async function taxAuto(env, now = Date.now()) {
     const d = Math.round((Date.parse(due) - Date.parse(today)) / 864e5); if (![14, 3, 0].includes(d)) continue;
     const k = `tax:rem:${due}:${d}`; if (await kv.get(k)) continue; await kv.put(k, "1", { expirationTtl: 40 * 86400 });
     const est = from && L ? " · " + taxEst(L.rows, from, to, T, kind) : "";
-    await ownerAlert(env, `세금 ${d ? `마감 ${d}일 전` : "오늘 마감"} · ${name} · ${+due.slice(5, 7)}월 ${+due.slice(8)}일까지(주말 · 공휴일이면 다음 평일)${est}. 카드 · 토스 결제 매출은 홈택스에 이미 들어가 있어요. 신고 자료는 아래 주소에 있어요.`, "tax/doc").catch(() => {});
+    await ownerAlert(env, `세금 ${d ? `마감 ${d}일 전` : "오늘 마감"} · ${name} · ${+due.slice(5, 7)}월 ${+due.slice(8)}일까지(주말 · 공휴일이면 다음 평일)${est}. 카드 · 토스 결제 매출은 홈택스에 이미 들어가 있어요. 신고 자료는 아래를 누르면 열려요.`, "tax/doc").catch(() => {});
     out.sent.push(k);
   }
   if (L && T.fee !== false && +today.slice(8) >= 2) { // 지난달 토스 수수료 → 장부 매입 1줄
@@ -5698,7 +5707,7 @@ async function p3Review(req, env) {
   await kv.put(key, JSON.stringify(R));
   if (old && old.pub) await p3Agg(kv); // 공개돼 있던 후기를 고치면 다시 숨김 → 공개 묶음에서 뺀다
   f.L.p3rv = now; await kv.put("lead:" + f.lid, JSON.stringify(f.L), { expirationTtl: LEAD_TTL });
-  await ownerAlert(env, `3D 의뢰 ${old ? "후기 수정" : "새 후기"} ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.no}${R.ok ? "" : " (공개 동의 안 함)"}: ${t.slice(0, 60)} · 공개할지는 아래 주소에서 정해 주세요`, "inbox/review").catch(() => {});
+  await ownerAlert(env, `3D 의뢰 ${old ? "후기 수정" : "새 후기"} ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.no}${R.ok ? "" : " (공개 동의 안 함)"}: ${t.slice(0, 60)} · 공개할지는 아래를 눌러 정해 주세요`, "inbox/review").catch(() => {});
   return J({ ok: true, review: p3Mine(R) });
 }
 async function p3ReviewAsk(env, now = Date.now()) { // 발송 · 완료 5~30일 뒤 후기 부탁 문자 (정기 작업 · 주문마다 한 번)
