@@ -3735,6 +3735,7 @@ async function shopHostServe(req, env, url) {
     const bots = ["Googlebot", "Yeti", "Daumoa", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Google-Extended", "Applebot", "Applebot-Extended"];
     return new Response(`${bots.map((b) => `User-agent: ${b}\n${no}`).join("\n")}\nUser-agent: *\n${no}\nSitemap: https://${SHOP_HOST}/shop/sitemap.xml\n# AI 검색용 요약: https://${SHOP_HOST}/llms.txt\n`, { headers: { "content-type": "text/plain; charset=utf-8" } }); }
   if (p.startsWith("/admin")) return Response.redirect("https://ur-team.com" + p + url.search, 302);
+  if (p === "/22fa6e8084f0e8334006d608e6ce3266.txt") return env.ASSETS.fetch(new Request(url.origin + p)); // IndexNow 소유 확인 (shop-indexnow.yml 이 바뀐 상품 페이지를 네이버 · 빙에 알린다)
   if (p === "/feed.xml") return shopFeed(env, url);
   if (p === "/naver.tsv") return shopNaver(env, url);
   const r = await env.ASSETS.fetch(new Request(url.origin + "/shop" + p + url.search, { method: req.method === "HEAD" ? "HEAD" : "GET", headers: req.headers }));

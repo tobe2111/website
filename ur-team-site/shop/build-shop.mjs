@@ -127,7 +127,7 @@ export function buildShop({ ROOT, DIST, site }) {
   };
   const org = site.org, addr = `${org.address.ko.addressRegion} ${org.address.ko.addressLocality} ${org.address.ko.streetAddress}`;
   const mailOrder = (site.shop && site.shop.mailOrderNo) || "";
-  const urls = [], urlImgs = {}; // urlImgs: 이미지 사이트맵 (페이지 주소 → 사진 주소들)
+  const urls = [], urlImgs = {}, urlVids = {}; // urlImgs: 이미지 사이트맵 (페이지 주소 → 사진 주소들)
   // 아득 140% 큰 판은 기본판 페이지 한 곳에서 크기를 골라 산다 (옛 주소는 남겨 두고 검색엔진에는 기본판을 대표로 알림)
   const aBase = (p) => (p.big && p.pair && A.find((x) => x.slug === p.pair)) || p;
   const aUrl = (p) => `/adeuk/${aBase(p).slug}/${aBase(p) !== p ? "?size=140" : ""}`;
@@ -147,7 +147,7 @@ export function buildShop({ ROOT, DIST, site }) {
   for (const b of PB) for (const p of b.items) feed[p.sku] = { b: b.k, t: `${b.name} ${p.name}`, d: String(p.desc || "").slice(0, 1000), u: `/${b.k}/${p.slug}/`, im: p.photo ? [p.photo] : [], cat: b.kind || "", c: p.colors };
   writeFileSync(join(DIST, "shop", "products.json"), JSON.stringify(feed));
 
-  const orgLd = { "@type": "Organization", "@id": site.url + "/#org", name: org.legalName, url: site.url, logo: site.url + org.logo.url, telephone: site.phone, email: site.email };
+  const orgLd = { "@type": "Organization", "@id": site.url + "/#organization", name: org.legalName, url: site.url + "/", logo: site.url + org.logo.url, telephone: site.phone, email: site.email };
 
   // 사장님 규칙: 쇼핑몰 모든 페이지에 가운뎃점(·)을 쓰지 않는다. 만든 HTML 에서 한 번 더 걸러 빠진 곳이 없게 한다.
   // 아득 취소, 교환, 환불 규정 (2026-12-22 사장님 확정, 글자 그대로). 상품 페이지 고객 안내, 자주 묻는 질문, /guide/, llms.txt 가 모두 여기서 읽는다. 온등과 입점 브랜드는 /guide/ 의 따로 된 구역.
@@ -196,7 +196,8 @@ ${head}`}<script type="application/ld+json">${JSON.stringify({ "@context": "http
     writeFileSync(out, nodot(html));
     if (!noindex) { urls.push(url); // 사진: 구조화 데이터의 image + 대표 사진 (140% 사진은 140% 페이지에만 있으므로 그대로)
       const im = [...new Set([...(img ? [img.startsWith("http") ? img : SHOP + img.replace(/^\/shop(?=\/)/, "")] : []), ...ld.flatMap((n) => (Array.isArray(n.image) ? n.image : []))])].slice(0, 8);
-      if (im.length) urlImgs[url] = im; }
+      if (im.length) urlImgs[url] = im;
+      const vd = ld.filter((n) => n && n["@type"] === "VideoObject"); if (vd.length) urlVids[url] = vd; }
   }
 
   function header(brand) {
@@ -776,7 +777,7 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
   }
 
   // shop 주소의 sitemap — robots.txt(_worker.js 가 shop 주소에서 따로 답함)가 가리킨다
-  writeFileSync(join(DIST, "shop", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.map((u) => `<url><loc>${u}</loc>${(urlImgs[u] || []).map((i) => `<image:image><image:loc>${esc(i)}</image:loc></image:image>`).join("")}</url>`).join("\n")}\n</urlset>\n`);
+  writeFileSync(join(DIST, "shop", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n${urls.map((u) => `<url><loc>${u}</loc>${(urlImgs[u] || []).map((i) => `<image:image><image:loc>${esc(i)}</image:loc></image:image>`).join("")}${(urlVids[u] || []).map((v) => `<video:video><video:thumbnail_loc>${esc(v.thumbnailUrl[0])}</video:thumbnail_loc><video:title>${esc(nodot(v.name))}</video:title><video:description>${esc(nodot(v.description))}</video:description><video:content_loc>${esc(v.contentUrl)}</video:content_loc><video:duration>${v.duration.replace(/\D/g, "")}</video:duration><video:publication_date>${esc(v.uploadDate)}</video:publication_date></video:video>`).join("")}</url>`).join("\n")}\n</urlset>\n`);
   // AI 검색(챗GPT, 퍼플렉시티, 클로드 등)이 읽는 요약 — shop 주소의 /llms.txt (가격 · 재고는 바뀌므로 넣지 않는다)
   const big = (p) => A.find((q) => q.code === p.code && q.big && q !== p);
   writeFileSync(join(DIST, "shop", "llms.txt"), [
