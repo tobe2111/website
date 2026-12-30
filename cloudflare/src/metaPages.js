@@ -59,7 +59,7 @@ function planRows(a, report, csrf, done) {
       : `<form method="post" action="${HERE}/${esc(a.account_id)}/apply" class="inline-form">${hidden(csrf)}<input type="hidden" name="id" value="${esc(id)}" /><input type="hidden" name="preview" value="1" />
           <button class="btn btn-ghost btn-xs">미리보기</button></form>`;
     const pick = did || demo ? "" : `<input type="checkbox" name="ids" value="${esc(id)}" form="mb-${esc(a.account_id)}" aria-label="${esc(`${x.name} 고르기`)}" />`;
-    return `<tr><td class="gads-pickcell">${pick}</td><td class="ads-l"><b>${x.kind === "pause" ? "끄기" : "하루 예산"}</b><span class="ads-sub2">${x.level === "ad" ? "소재" : "광고세트"}</span></td>
+    return `<tr><td class="gads-pickcell">${pick}</td><td class="ads-l"><b>${x.kind === "pause" ? "끄기" : "하루 예산"}</b><span class="ads-sub2">${M.LEVELS[x.level] || "광고세트"}</span></td>
       <td class="ads-l">${esc(x.name)}<span class="ads-sub2">${esc(x.campaign || "")}</span></td><td>${esc(b)} → <b>${esc(af)}</b></td>
       <td class="ads-l ads-small">${esc(x.why || "")}</td><td>${btn}</td></tr>`;
   }).join("");
@@ -76,7 +76,7 @@ function historyRows(a, actions, csrf) {
   if (!actions.length) return "";
   const rows = actions.slice(0, 30).map((x) => {
     const canUndo = !x.undone_at && Date.now() - Date.parse(x.done_at) < M.UNDO_DAYS * 86400000;
-    return `<tr><td>${esc(stamp(x.done_at))}</td><td class="ads-l">${esc(x.name)}<span class="ads-sub2">${x.level === "ad" ? "소재" : "광고세트"} · ${esc(x.by_name)}</span></td>
+    return `<tr><td>${esc(stamp(x.done_at))}</td><td class="ads-l">${esc(x.name)}<span class="ads-sub2">${M.LEVELS[x.level] || "광고세트"} · ${esc(x.by_name)}</span></td>
       <td>${esc(M.showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${esc(M.showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))}</td>
       <td>${x.undone_at ? `<span class="badge badge-muted">되돌림</span>` : canUndo ? `<form method="post" action="${HERE}/${esc(a.account_id)}/undo/${x.id}" class="inline-form" data-confirm="메타에 원래 값으로 되돌릴까요?">${hidden(csrf)}<button class="btn btn-ghost btn-xs">되돌리기</button></form>` : ""}</td></tr>`;
   }).join("");
@@ -338,8 +338,8 @@ export async function superMeta(ctx) {
     <div class="console-grid">${side("meta")}<div class="console-main">
       ${keyPanel}${foundPanel}${addPanel}
       ${blocks.join("") || `<p class="empty">아직 등록한 메타 계정이 없습니다. ${found.length ? "위 목록에서 고르거나 " : "위 "}<b>메타 계정 추가</b>로 넣어 주세요.</p>`}
-      <p class="honest-line">바꾸는 것은 두 가지뿐입니다: 광고세트 하루 예산(한 번에 20% 이내) · 손해 나는 광고세트 / 소재 끄기.
-        타기팅 · 소재를 고치지 않고 (새 캠페인은 사람이 '캠페인' 화면에서 누를 때만 꺼진 상태로 만듦), 캠페인 예산(CBO)을 쓰는 광고세트는 건드리지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다. 계정 설정에서 '자동 운영'을 켠 계정만 안전 기준 안에서 스스로 바꾸고, 네이버 광고의 '자동 운영 전체 멈춤'을 누르면 메타도 함께 멈춥니다.</p>
+      <p class="honest-line">바꾸는 것은 두 가지뿐입니다: 하루 예산(한 번에 20% 이내, 예산이 광고세트에 걸려 있으면 광고세트, 캠페인에 걸려 있으면 캠페인) · 손해 나는 광고세트 / 소재 끄기.
+        타기팅 · 소재를 고치지 않고 (새 캠페인은 사람이 '캠페인' 화면에서 누를 때만 꺼진 상태로 만듦), 캠페인은 끄지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다. 계정 설정에서 '자동 운영'을 켠 계정만 안전 기준 안에서 스스로 바꾸고, 네이버 광고의 '자동 운영 전체 멈춤'을 누르면 메타도 함께 멈춥니다.</p>
     </div></div></div></section>`;
   return html(layout({ title: "메타 광고", console: "super", user, body, csrf, head: CSS(),
     scripts: `<script src="${assetUrl("/js/ads-console.js")}" defer></script>` }), 200, NOSTORE);
