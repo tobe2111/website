@@ -8,6 +8,7 @@ import * as D from "./db.js";
 import { stoppedNote, clientName } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
+import { budgetKey, paceKey, getPace } from "./metaPace.js";
 import { URL_PARAMS, checkLinks, linksState, linkTodos, linksKey } from "./metaLinks.js";
 import { contractStats, contractHold, contractTodos, monthDeals } from "./metaContracts.js";
 
@@ -59,7 +60,7 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?)", autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?)", autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
 }
 // 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
 // (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
@@ -430,6 +431,7 @@ export async function autoApply(env, db, account, report, opts = {}) {
     out.done.push(`${u.label}: 늘린 뒤 ${Number(e.days)}일 동안 이익이 줄어 ${won(r.after_v)} → ${won(r.before_v)}`);
   }
   const deals = await contractStats(db, account, report);          // 상담 DB 의 계약: 메타가 모르는 결과로 한 번 더 거른다
+  const mp = await getPace(db, account.account_id, now), tight = mp && (mp.state === "over" || mp.state === "fast");
   // 줄이기를 먼저 끝내야 옮길 돈이 정해진다
   const items = planItems(report).slice().sort((a, b) => Number(up(a)) - Number(up(b)));
   for (const x of items) {
@@ -443,6 +445,7 @@ export async function autoApply(env, db, account, report, opts = {}) {
     if (mine.some((r) => r.undone_at > iso(AUTO_GAP_DAYS))) { hold(`되돌린 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
     if (mine.some((r) => r.done_at > iso(AUTO_GAP_DAYS))) { hold(`바꾼 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
     if (diff && noUp) { hold(noUp); continue; }
+    if (diff > 0 && tight) { hold("이번 달 예산을 넘길 속도라 늘리지 않음"); continue; }
     const deal = contractHold(deals, x, up(x));
     if (deal) { hold(deal); continue; }
     if (diff > freed) { hold("오늘 줄인 금액보다 많이 올리게 됨"); continue; }
