@@ -233,9 +233,9 @@ export async function noPlanIds(db) {
 export async function getReport(db, id) {
   const [r, hist] = await Promise.all([D.first(db, "SELECT json, updated_at FROM ads_reports WHERE customer_id=?", String(id)), historyOf(db, id)]);
   if (!r) return null;
-  // halted = 광고가 통째로 멈춘 날들. 조치 효과를 '하루 평균'으로 견줄 때 이 날들은 나누는 날 수에서 뺌
+  // halted = 광고가 통째로 멈춘 날들. 조치 효과를 '하루 평균'으로 견줄 때 이 날들은 나누는 날 수에서 뺌. zeroDays = 하루라도 0원인 날 모두
   const rep = parseReport(r.json);
-  return rep && typeof rep === "object" ? { ...rep, halted: [...haltedDays(hist)] } : rep;
+  return rep && typeof rep === "object" ? { ...rep, halted: [...haltedDays(hist)], zeroDays: hist.filter((r) => !(Number(r.cost) > 0)).map((r) => String(r.date)) } : rep;
 }
 function parseReport(json) {
   try {
@@ -244,7 +244,7 @@ function parseReport(json) {
     return rep && typeof rep === "object" ? { ...rep, ...fixDays(rep) } : rep; } catch { return null; }
 }
 // 여러 고객의 리포트를 몇 번만 물어 읽는다 (고객마다 따로 물으면 화면 한 번에 고객 수의 두 배만큼 묻는다). {번호: 리포트}
-// halted 는 없다: 조치 효과를 재는 화면은 getReport 를 쓴다. 리포트가 커서 한 번에 다 읽지 않고 나눈다
+// halted · zeroDays 는 없다: 조치 효과를 재는 화면은 getReport 를 쓴다. 리포트가 커서 한 번에 다 읽지 않고 나눈다
 const REPORTS_AT_ONCE = 6;
 export async function getReports(db, ids) {
   const list = [...new Set(ids.map(String))], parts = [], out = new Map();
@@ -2656,7 +2656,12 @@ export function skipOff(report) {
 }
 export function runawayWatchItems(client, report) {
   if (!client || !client.autopilot || !isManaged(client) || !report) return [];
-  const days = Number((report.period || {}).days) > 0 ? Number(report.period.days) : 28;
+  // 평소 하루치 = 광고가 나간 날로만 나눈 값. 예전엔 멈춘 날까지 28일로 나눠, 2주 멈췄던 고객은 보통 날에도 '3배 넘게 씀'으로 보여
+  // 멀쩡한 키워드가 낮춰졌음 (12-30 모의 시험: 키워드마다 한 달 안에 76~98%)
+  const p = report.period || {}, all = Number(p.days) > 0 ? Number(p.days) : 28;
+  // 주말마다 쉬는 것처럼 하루 이틀 0원인 날(zeroDays)도 뺌
+  const off = p.since && p.until ? (Array.isArray(report.zeroDays) ? report.zeroDays : report.halted || []).filter((d) => d >= p.since && d <= p.until).length : 0;
+  const days = Math.max(1, all - off);
   return (Array.isArray(report.items) ? report.items : [])
     .filter((i) => i && /^nkw-/.test(String(i.id ?? "")) && Number(i.cost) > 0 && !i.kwOff && i.verdict !== "증액" && !isBrandKeyword(i.name, client, i))
     .sort((a, b) => Number(b.cost) - Number(a.cost)).slice(0, 80)
@@ -2668,6 +2673,13 @@ export async function runawayRun(env, db, client, list, today = kstToday(), extr
   const report = await getReport(db, client.customer_id);
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
   const watch = new Map(runawayWatchItems(client, report).map((x) => [x.id, x.avg]));
+  // 갓 등록한 시험 키워드는 28일로 나누면 평소 값이 거의 0원: 등록한 날부터 나눈 값 · 등록할 때 어림한 값으로
+  for (const a of await autoTrials(db, client.customer_id)) {
+    let ap = {};
+    try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+    const id = String(ap.objId || "");
+    if (watch.has(id)) watch.set(id, Math.max(watch.get(id), Math.round(trialDaily(Number(ap.estDaily) || 0, findItem("naver", report, null, id), report, a.done_at, a.paused))));
+  }
   const cands = (Array.isArray(list) ? list : []).filter((x) => x && watch.has(String(x.id)))
     .map((x) => ({ id: String(x.id), today: Number(x.today) || 0, conv: Number(x.conv) || 0, avg: watch.get(String(x.id)) }))
     .filter((x) => x.conv === 0 && x.today >= RUNAWAY_MIN && x.today >= x.avg * RUNAWAY_RATIO)
