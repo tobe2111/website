@@ -650,7 +650,8 @@ const askAlt = (en) => `<p class="qform__alt">${en ? "Rather not type?" : "글�
 const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post__cta post__cta--p3" id="${id}">
       <div class="post__cta-tx"><b>${title}</b>
         <p>${text} 영업일 기준 1일 안에 연락드려요.</p>
-        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a>${from === "3D프린팅 견적 계산기" ? "" : `<br>파일이 없다면 <a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a>`}</p></div>
+        <p class="qform__file">${/^(?:풀컬러|나일론|금속) 3D프린팅$|^FDM 출력 대행$/.test(from) ? "3D 파일이 있다면 함께 붙여 주세요. 확인하고 무료로 견적해 드립니다." // 즉시 견적은 레진 시작 금액만 나온다
+          : `3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a>`}${/^(?:풀컬러|나일론|금속) 3D프린팅$|^FDM 출력 대행$/.test(from) || from === "3D프린팅 견적 계산기" ? "" : `<br>파일이 없다면 <a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a>`}</p></div>
       <form class="qform" method="post" action="${esc(site.form?.endpoint || "#")}" data-lead novalidate>
         <input type="hidden" name="message" value="">
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
@@ -1189,6 +1190,7 @@ function renderPosts(lang) {
     [/support-program/, "slug", "사업계획서에 넣을 견적이 필요하세요?", "만들 시제품을 적어 주시면 모델링, 출력, 후가공을 나눈 견적서를 무료로 보내 드립니다.", "예: 손에 쥐는 측정기 케이스 3개, 스케치 있음, 예비창업패키지 신청용"],
     [/stl-to-step/, "slug", "STL만 남은 부품이 있으세요?", "파일을 붙이고 바꾸고 싶은 치수를 적어 주세요. 다시 모델링이 필요한지와 금액을 무료로 알려 드립니다.", "예: 모터 받침 STL, 가운데 구멍을 22mm로 키우고 2개 출력, STEP 파일도 필요"],
     [/building-miniature/, "slug", "모형으로 남기고 싶은 건물이 있으세요?", "건물 사진 몇 장과 원하는 가로 길이만 알려 주세요. 모델링과 출력 금액을 나눠 무료로 견적해 드립니다.", "예: 부모님 댁 단층 주택, 모형 가로 12cm, 풀컬러 1개, 파란 대문 포함"],
+    [/custom-motorcycle/, "slug", "모형으로 남기고 싶은 바이크가 있으세요?", "바이크 사진 몇 장과 원하는 길이만 알려 주세요. 모델링과 출력 금액을 나눠 무료로 견적해 드립니다.", "예: 검정 네이키드 바이크, 길이 18cm, 풀컬러 1개, 받침판에 이름"],
     [/custom-car-model/, "slug", "모형으로 남기고 싶은 차가 있으세요?", "차 사진 몇 장과 원하는 길이만 알려 주세요. 모델링과 출력 금액을 나눠 무료로 견적해 드립니다.", "예: 2010년식 은색 SUV, 길이 18cm, 풀컬러 1개, 번호판 포함"],
     [/trade-fair/, "slug", "박람회에 쓸 모형이 필요하세요?", "받아야 하는 날짜와 실물 크기만 알려 주세요. 그 날짜에 되는지부터 보고 무료로 견적해 드립니다.", "예: 4월 9일까지, 3cm 센서를 24cm로 키운 단면 모형 1개, STEP 파일 있음"],
     [/urgent-3d-printing/, "slug", "받을 날짜가 정해져 있나요?", "날짜와 완성 크기만 알려 주세요. 그 날짜에 되는지부터 답해 드립니다.", "예: 1월 13일까지 서울, 12×8×5cm 전시용 1개, STL 있음"],
