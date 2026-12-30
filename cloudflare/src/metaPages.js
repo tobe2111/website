@@ -305,7 +305,7 @@ export function paceBlock(budget, p) {
 // 메타에서 바뀐 것 (최근 7일): 콘솔 밖에서 손댄 것까지. 바꾼 사람 이름은 남기지 않음
 export function changesBlock(st, now = Date.now()) {
   if (!st) return "";
-  const rows = st.items.filter((x) => now - Date.parse(x.at) < 7 * 86400000), hand = rows.filter((x) => !x.console).length, busy = restless(rows);
+  const rows = st.items.filter((x) => now - Date.parse(x.at) < 7 * 86400000), hand = rows.filter((x) => !x.console && x.type !== "pay" && x.type !== "review").length, busy = restless(rows);
   return `<details class="ads-diag"><summary>최근 7일 동안 메타에서 바뀐 것 <span class="badge badge-muted">${rows.length}건${rows.length ? ` · 메타에서 직접 ${hand}건` : ""}</span></summary>
     ${busy.length ? `<p class="ads-small"><b>자주 손댄 광고세트:</b> ${busy.slice(0, 3).map((x) => `${esc(x.name)} ${x.n}번`).join(", ")}. 크게 바꿀 때마다 메타가 다시 배우기 시작해 성과가 흔들릴 수 있습니다. 한 번 바꾸면 일주일쯤 지켜봐 주세요.</p>` : ""}
     ${rows.length ? `<ul class="ads-small">${rows.slice(0, 20).map((x) => `<li>${esc(changeLine(x, "Asia/Seoul", now))} <span class="ads-muted">${x.type === "pay" || x.type === "review" ? "" : x.console ? "(콘솔에서)" : "(메타에서 직접)"}</span></li>`).join("")}</ul>${rows.length > 20 ? `<p class="ads-small ads-muted">앞의 20건만 보입니다.</p>` : ""}` : `<p class="ads-small ads-muted">바뀐 것이 없습니다.</p>`}

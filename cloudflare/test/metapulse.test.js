@@ -114,13 +114,13 @@ test("메타 변경 기록: 예산 · 켜고 끔 · 결제 실패를 사람 말�
 });
 
 test("알림에 원인을 붙이고, 사람이 직접 손댄 것과 콘솔에서 바꾼 것을 가름", async () => {
-  const acts = [act("update_ad_set_run_status", 9, run(1, 7)), act("update_ad_set_budget", 8, won(10000, 90000), { object_id: "9002", object_name: "여름" }), act("create_ad_set", 1, {}, { object_id: "9003" })];
+  const acts = [act("update_ad_set_run_status", 9, run(1, 7)), act("update_ad_set_budget", 8, won(10000, 90000), { object_id: "9002", object_name: "여름" }), act("create_ad_set", 1, {}, { object_id: "9003" }), act("ad_account_billing_decline", 0)];
   await pulseMeta(env, at(14), send, api({ acts }, [...past(), ...rowsOf(DATE, (h) => (h < 9 ? 1000 : 0))]));
-  assert.match(sent[0].html, /그 무렵 메타 기록에 있는 것: 오늘 09:10 광고세트 &#39;봄세트&lt;i&gt;&#39; 끔\./); assert.doesNotMatch(sent[0].html, /여름/);
+  assert.match(sent[0].html, /그 무렵 메타 기록에 있는 것: 오늘 09:10 광고세트 &#39;봄세트&lt;i&gt;&#39; 끔, 오늘 00:10 결제 실패\./); assert.doesNotMatch(sent[0].html, /여름/);
   const items = acts.map(changeOf); assert.match(causeText("surge", items, "Asia/Seoul", at(14)), /여름' 예산 10,000원 → 90,000원/); assert.equal(causeText("stopped", [], "", at(14)), "");
   await D.run(db, "INSERT INTO meta_actions (account_id, level, obj_id, name, kind, before_v, after_v, by_name, done_at) VALUES ('7771111','adset','9002','여름','budget','10000','90000','운영자',?)", new Date(at(8, 12)).toISOString());
   const st = await readChanges(env, db, { account_id: "7771111" }, api({ acts }, []), at(15));
   assert.equal(touchedByHand(st.items, "9002"), undefined, "콘솔에서 바꾼 것"); assert.equal(touchedByHand(st.items, "9001").text, "끔");
   assert.deepEqual(restless([1, 2, 3].map((h) => changeOf(act("update_ad_set_budget", h, won(h, h + 1))))).map((x) => x.n), [3]);
-  const { changesBlock } = await import("../src/metaPages.js"), h = changesBlock(st, at(15)); assert.match(h, /3건 · 메타에서 직접 2건/); assert.match(h, /봄세트&lt;i&gt;/); assert.doesNotMatch(h, /undefined|Invalid|—/); assert.equal(changesBlock(null), "");
+  const { changesBlock } = await import("../src/metaPages.js"), h = changesBlock(st, at(15)); assert.match(h, /4건 · 메타에서 직접 2건/); assert.match(h, /봄세트&lt;i&gt;/); assert.doesNotMatch(h, /undefined|Invalid|—/); assert.equal(changesBlock(null), "");
 });
