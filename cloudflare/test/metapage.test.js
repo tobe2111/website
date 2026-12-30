@@ -690,3 +690,26 @@ test("다시 시작 계획: 메타에 그대로 넣는 설정표, 예산은 부�
   assert.match(h, /그것부터 고친 뒤/); assert.match(h, /후기 &lt;b&gt;/); assert.match(h, /data-copy="utm_source=\{\{site_source_name\}\}&amp;/); assert.doesNotMatch(h, /undefined|NaN/);
   assert.doesNotMatch(startBlock({ account_id: "1", vat: 1 }, { ...s, checks: [{ ok: true, title: "정상" }] }), /그것부터/);
 });
+
+test("캠페인 예산: 캠페인에 걸린 예산도 반영 · 되돌리기, 캠페인 끄기는 거절", async () => {
+  const db = env.DB, ID = "8880777", keys = { META_ACCESS_TOKEN: "EAAB" + "x".repeat(60), IGNORE_HOLIDAY_TODAY: "1" };
+  await post("/super/meta/account", { account_id: ID, name: "캠페인가게", margin: "40", managed: "1", vat: "1", auto_level: "1" });
+  const camp = { kind: "budget", level: "campaign", id: "60001", name: "어드밴티지", why: "캠페인 하루 예산 -20%", before: { daily_budget: 50000 }, after: { daily_budget: 40000 }, skip: null };
+  const ok = M.checkReport({ ...REPORT(), plan: [camp] });
+  assert.ok(ok.value);
+  assert.match(M.checkReport({ ...REPORT(), plan: [{ ...camp, kind: "pause", before: { status: "ACTIVE" }, after: { status: "PAUSED" } }] }).error, /캠페인은 끄지/);
+  assert.match(M.checkReport({ ...REPORT(), plan: [{ ...camp, after: { daily_budget: 30000 } }] }).error, /20%/);
+  let budget = 50000; const writes = [];
+  const fetchImpl = async (u, init = {}) => {
+    if (init.method === "GET") return Response.json({ id: "60001", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: String(budget) });
+    const b = Object.fromEntries(new URLSearchParams(init.body)); writes.push(b); budget = Number(b.daily_budget); return Response.json({ success: true });
+  };
+  const report = { ...REPORT(), generatedAt: new Date().toISOString(), plan: [camp] };
+  const r = await M.autoApply(keys, db, await M.getAccount(db, ID), report, { fetchImpl });
+  assert.match(r.done[0], /^캠페인 '어드밴티지' 하루 예산/);
+  assert.equal(writes[0].daily_budget, "40000");
+  const act = (await M.listActions(db, ID))[0];
+  assert.equal(act.level, "campaign");
+  assert.match((await M.undoAction(keys, db, await M.getAccount(db, ID), act.id, "운영", { fetchImpl })).label, /캠페인 '어드밴티지' 되돌림/);
+  assert.equal(budget, 50000);
+});

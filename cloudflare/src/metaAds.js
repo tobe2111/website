@@ -2,7 +2,7 @@
 //
 // 매일 자동 실행(revate metaads/run.py sync)이 계정마다 분석해 리포트와 '적용하면 바뀔 것'(plan)을 올린다.
 // 운영사 콘솔 → 메타 광고(/super/meta)에서 한 줄씩 [미리보기] → 메타의 지금 값과 바뀔 값을 확인 → [적용].
-// 바꾸는 것은 revate metaads/apply.py 와 같은 두 가지뿐: 광고세트 하루 예산 · 손해 나는 광고세트 / 소재 끄기.
+// 바꾸는 것은 revate metaads/apply.py 와 같은 두 가지뿐: 하루 예산(예산이 걸린 광고세트 또는 캠페인) · 손해 나는 광고세트 / 소재 끄기.
 // 반영한 것은 기록에 남고, 그 사이 메타에서 값이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import * as D from "./db.js";
 import { stoppedNote } from "./util.js";
@@ -14,7 +14,7 @@ const REPORT_MAX_BYTES = 1_900_000;
 const DAY = 86400000;
 export const UNDO_DAYS = 30;
 const KINDS = { pause: "끄기", budget: "하루 예산" };
-const LEVELS = { adset: "광고세트", ad: "소재" };
+export const LEVELS = { campaign: "캠페인", adset: "광고세트", ad: "소재" };
 const str = (v) => String(v ?? "").trim();
 const clamp = (v, lo, hi, d) => { if (v == null || v === "") return d; const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const on = (v) => ["1", "on", "true", true].includes(v);
@@ -129,6 +129,7 @@ export function checkReport(v) {
   if (Array.isArray(v.effects)) v.effects = v.effects.filter((e) => e && typeof e === "object").slice(0, 30);
   for (const x of v.plan || []) {
     if (!x || !KINDS[x.kind] || !LEVELS[x.level] || !/^\d{5,25}$/.test(str(x.id))) return { error: "적용 목록 한 줄의 모양이 맞지 않습니다." };
+    if (x.kind === "pause" && x.level === "campaign") return { error: "캠페인은 끄지 않습니다." };
     if (x.skip) continue;
     if (x.kind === "budget" && (!budgetOf(x.before) || !budgetOf(x.after))) return { error: "예산 줄에 전 · 후 금액이 없습니다." };
     if (x.kind === "budget" && Math.abs(budgetOf(x.after) - budgetOf(x.before)) > budgetOf(x.before) * 0.21) return { error: "예산은 한 번에 20% 넘게 바꾸지 않습니다." };
@@ -156,7 +157,7 @@ export function hintOf(e) {
   const c = Number(e && e.code);
   if (c === 190) return `메타 토큰이 만료됐거나 잘못됐습니다. 열쇠 칸의 메타 토큰을 새로 넣어 주세요.${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
   if (c === 200 || c === 10 || c === 294) return `이 토큰에 이 일을 할 권한이 없습니다.${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 200)}${e.subcode ? `, 코드 ${Number(e.subcode)}` : ""})` : ""}`;
-  if (c === 100) return `메타에서 이 광고세트 · 소재를 찾지 못했습니다 (지워졌을 수 있음).${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
+  if (c === 100) return `메타에서 이 캠페인 · 광고세트 · 소재를 찾지 못했습니다 (지워졌을 수 있음).${e && e.message ? ` (메타 설명: ${String(e.message).slice(0, 160)})` : ""}`;
   if (c === 17 || c === 4 || c === 613 || c === 80004) return "메타 요청 한도에 걸렸습니다. 잠시 뒤 다시 눌러 주세요.";
   return `메타가 거절했습니다${e && e.message ? `: ${String(e.message).slice(0, 160)}` : ""}`;
 }
@@ -349,7 +350,7 @@ export async function undoAction(env, db, account, actionId, by, opts = {}) {
 // ---------- 자동 운영 (계정마다 켜야 동작, 기본 꺼짐) ----------
 // 아침 분석이 리포트를 올린 직후, 사람이 누르는 것과 똑같이 미리보기(지금 값 확인) → 적용. 기록에 '자동 운영'으로 남아 되돌릴 수 있다.
 //   1 손해 줄이기만: 손해 나는 광고세트 · 소재 끄기, 하루 예산 내리기
-//   2 예산 옮기기까지: 그날 자동으로 줄인 금액 안에서만 잘 되는 광고세트의 예산을 올림 (하루 예산 총액은 늘지 않음)
+//   2 예산 옮기기까지: 그날 자동으로 줄인 금액 안에서만 잘 되는 광고세트 · 캠페인의 예산을 올림 (하루 예산 총액은 늘지 않음)
 export const AUTO_BY = "자동 운영";
 export const AUTO_LEVELS = ["꺼짐", "손해 줄이기만", "예산 옮기기까지"];
 export const AUTO_MAX_PER_DAY = 5, AUTO_MAX_PAUSE = 2, AUTO_WARM_DAYS = 7, AUTO_GAP_DAYS = 7;
