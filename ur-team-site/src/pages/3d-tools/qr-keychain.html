@@ -21,6 +21,7 @@
           <label>아래 글자 (선택)<input name="label" value="" maxlength="20" placeholder="예: 메뉴 보기"></label>
           <label>판 두께 (mm)<input name="base" type="number" value="2.4" min="1.2" max="6" step="0.2"></label>
           <label>QR 두께 (mm)<input name="raise" type="number" value="1" min="0.4" max="3" step="0.2"></label>
+          <label>색<select name="two"><option value="1">한 색 (한 덩어리)</option><option value="2" selected>두 색 (판과 무늬 따로)</option></select></label>
           <button class="btn btn--blue">만들기</button>
         </form>
 
@@ -58,6 +59,7 @@
 </section>
 <script defer src="/assets/js/tool-gate.js"></script>
 <script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
 <script defer src="/assets/js/p3-gen.js"></script>
 <script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
   <div class="wrap">
@@ -66,7 +68,7 @@
       <li>'QR에 담을 주소 · 글자'에 가게 주소, 인스타그램, 메뉴판 링크 같은 내용을 넣습니다.</li>
       <li>키링이면 '키링', 매장 테이블 · 계산대에 둘 것이면 '명판'을 고르고 가로 크기를 정합니다.</li>
       <li>화면에 나온 QR을 휴대폰 카메라로 비춰 제대로 읽히는지 먼저 확인합니다.</li>
-      <li>STL · 3MF로 내려받거나 '이 결과물 그대로 무료 출력 견적 받기'로 맡깁니다.</li>
+      <li>STL · 3MF로 내려받거나 '이대로 출력 견적 받기'로 맡깁니다.</li>
     </ol>
     <h3 class="tl__h3">잘 읽히는 QR 키링</h3>
     <ul class="tl__notes">

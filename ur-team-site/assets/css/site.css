@@ -5315,10 +5315,18 @@ img, svg, a { -webkit-user-drag: none; }
 .tl .tl__gen { padding: 18px; border: 0; border-radius: 14px; background: #f8f9fb; }
 .tl__gen label { font-weight: 500; }
 .tl .tl__gen :is(select, input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"])) { border: 1px solid var(--line); border-radius: calc(var(--tr) + 1px); font-weight: 500; }
-.tl__res { padding: 22px; border: 0; border-radius: 14px; background: var(--ton); }
+.tl__res { padding: 20px 22px; border: 0; border-radius: 14px; background: #f5f6f8; }
 .tl__res:empty { display: none; }
 .tl__res .tl__info { border-top: 0; }
 .tl :is(.tl__gen, .tl__res) .btn { border-radius: calc(var(--tr) + 1px); }
+.tl .tl__gen input[type=range] { min-height: 40px; padding: 0; border: 0; background: none; accent-color: var(--ink); }
+/* 우리말 파일 고르기 칸 (p3-solid.js 의 pick): 진짜 칸은 위에 투명하게 덮여 있다 */
+.tl__pick { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px 6px 6px; border: 1px dashed var(--line-2); border-radius: calc(var(--tr) + 1px); background: #fff; transition: border-color .16s, background .16s; }
+.tl__pick b { flex: none; padding: 8px 14px; border-radius: 7px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; }
+.tl__pick i { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-weight: 500; color: var(--muted); }
+.tl .tl__pick input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.tl__pick:hover { border-color: var(--ink); background: #fafbfc; }
+.tl__pick:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tl__fit .tl__info { border-top: 0; border-radius: 12px; }
 .tl__ck { border-top: 0; } .tl__ck em { border-radius: 6px; }
 .tl__ck-sum { border-left: 0; border-radius: 10px; }

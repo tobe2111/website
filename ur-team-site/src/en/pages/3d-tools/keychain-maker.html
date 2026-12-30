@@ -16,13 +16,15 @@
         </label>
         <form class="tl__gen" data-gen="keychain">
           <label class="tl__gen-wide">Text<input name="text" value="UrTeam" maxlength="24" autocomplete="off"></label>
-          <label>Shape<select name="shape"><option value="key">Keychain (with hole)</option><option value="plate">Name plate (no hole)</option></select></label>
+          <label>Shape<select name="shape"><option value="key">Keychain (with hole)</option><option value="out">Follow the letters (with ring)</option><option value="plate">Name plate (no hole)</option></select></label>
           <label>Letters<select name="style"><option value="up">Raised</option><option value="down">Engraved</option></select></label>
+          <label>Font<select name="face"><option value="">Clean sans</option><option value="jua">Rounded</option><option value="block">Condensed</option><option value="heavy">Heavy</option><option value="hand">Handwritten</option></select></label>
           <label>Weight<select name="weight"><option value="800">Bold</option><option value="600">Regular</option></select></label>
           <label>Letter height (mm)<input name="th" type="number" value="10" min="3" max="60" step="0.5"></label>
           <label>Plate thickness (mm)<input name="base" type="number" value="3" min="1.2" max="10" step="0.2"></label>
           <label>Letter depth (mm)<input name="raise" type="number" value="1.2" min="0.4" max="5" step="0.2"></label>
           <label>Margin (mm)<input name="pad" type="number" value="3" min="1" max="20" step="0.5"></label>
+          <label>Colors<select name="two"><option value="1" selected>One color (one solid)</option><option value="2">Two colors (separate parts)</option></select></label>
           <button class="btn btn--blue">Make it</button>
         </form>
         <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
@@ -72,6 +74,7 @@
 </section>
 <script defer src="/assets/js/tool-gate.js"></script>
 <script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
 <script defer src="/assets/js/p3-gen.js"></script><section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>

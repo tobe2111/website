@@ -991,7 +991,7 @@
   const cv = $("canvas[data-view]"), gl = cv.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
   const PICK = !EN && !!root.querySelector("[data-pick]"); // 3D프린팅 첫 화면의 견적: 용도 · 소재를 고르면 금액과 문의 단추가 한 줄로 따라온다 (2026-12-28)
   const TIDY = !!gl && (PICK || (/\/3d-(viewer|converter|tools)\//.test(location.pathname) && !root.hasAttribute("data-compare"))) && !!root.querySelector(".tl__view + .tl__msg, .tl__view ~ .tl__msg"); // 3D 뷰어 페이지: 단추를 네 칸(검사 · 재기 · 보기 · 부품)으로 나눠 한 칸만 보인다 (2026-12-27)
-  const LITHO = !!root.querySelector("[data-gen=litho]"), MADE = LITHO || /keychain|logo|qr/.test(root.querySelector("[data-gen]")?.dataset.gen || root.dataset.more || ""); // 만들기 도구: 글자 획은 원래 얇으니 "고칠 곳"이 아니라 "확인할 곳". 사진 조명판은 얇은 것이 정상
+  const LITHO = !!root.querySelector("[data-gen=litho]"), MADE = LITHO || /keychain|logo|qr|box|gear|dxf/.test(root.querySelector("[data-gen]")?.dataset.gen || root.dataset.more || ""); // 만들기 도구: 글자 획은 원래 얇으니 "고칠 곳"이 아니라 "확인할 곳". 사진 조명판은 얇은 것이 정상
   const LITE = TIDY && !/\/3d-viewer\//.test(location.pathname); // 변환기 · 다른 도구: 결과와 할 일(변환 · 내려받기 · 검사표)을 먼저 두고, 네 칸은 "모델 자세히 살펴보기" 한 줄로 접는다
   let prog, vao, parts = [], ranges = [], info = null, hi = -1, yaw = 0.7, pitch = 0.55, zoom = 1, ox = 0, oy = 0, flat = 0, drag = null, raf = 0; // flat: 0 = 원근, 1 = 도면처럼 평평하게 (앞 · 옆 · 위)
   const camL = () => 3 / (1 - .97 * flat); // 카메라까지의 거리. 멀수록 평평하게 보인다
@@ -1860,7 +1860,7 @@
     // 치수 그림: 앞 · 옆 · 위 · 입체를 한 장에
     const pngB = $("[data-png]");
     if (pngB) { const b = mkE("button", "btn btn--ghost", T.sheet); b.dataset.sheet = ""; pngB.after(b); b.addEventListener("click", async () => {
-      if (!info || (!paid && !(await gate()))) return; paid = true; say(T.making); await paint(); ms.stop?.(); xt.mkSet(false); bad.cur = null;
+      if (!info || (!paid && !(await gate()))) return; paid = true; say(T.making); await paint(); if (!info) return; ms.stop?.(); xt.mkSet(false); bad.cur = null;
       const [c, g] = paper(2480, 1754), m = 70, gp = 36, cw = (2480 - m * 2 - gp) / 2, ch = 700, y0 = 190; dm.on = true;
       type(g, baseName, m, 100, 46, { b: 1, w: 1300 }); type(g, facts(), m, 152, 28, { c: "#4b5563" }); type(g, `${T.vol} ${fmt(info.vol / 1000, 1)} cm³   ${T.wt} ${gram(info.est)}`, 2480 - m, 152, 28, { c: "#4b5563", r: 1 });
       const b = scene().size, dg = Math.hypot(...b), as = cv.clientWidth / cv.clientHeight, z = Math.min(1.7, .74 / (.8 * Math.max(Math.max(b[1], b[2]) * Math.min(as, 1), Math.max(b[0], b[1]) / Math.max(as, 1)) / dg)); // 앞 · 옆 · 위는 같은 배율로, 칸에 맞게 크게

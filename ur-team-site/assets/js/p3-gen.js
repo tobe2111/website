@@ -49,7 +49,17 @@
 
   // ── 키링 · 명판 ─────────────────────────────────────────────
   const FONT = (w) => `${w} 100px Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
-  function keychain() {
+  let turn = 0;
+  async function keychain() { // 매끈한 윤곽으로 만든다. 계산기를 못 받으면(아주 옛 브라우저) 예전 칸 방식으로
+    const S = window.P3S, me = ++turn; let M = null; try { M = S && (await S.load()); } catch (e) {} if (!M) return keychain0(); if (me !== turn) return;
+    const v = (n) => form.elements[n]?.value, num = (n, lo, hi) => Math.min(hi, Math.max(lo, +v(n) || lo)), text = ((v("text") || "").trim() || "UrTeam").slice(0, 24), shape = v("shape"), down = v("style") === "down", two = v("two") === "2";
+    const polys = await S.text(text, num("th", 3, 60), v("face") || "", v("weight") || 800); if (me !== turn) return;
+    if (!polys.length) throw new Error(EN ? "These letters cannot be drawn. Try other letters." : "이 글자는 그릴 수 없습니다. 다른 글자를 넣어 보세요.");
+    const r = S.keychain(M, { polys, shape, down, two, base: num("base", 1.2, 10), raise: num("raise", 0.4, 5), pad: num("pad", 1, 20) }), P = root.p3;
+    const name = (text.replace(/[\\/:*?"<>|\s]+/g, "_") || "keychain") + (shape === "plate" ? "_plate" : "_keyring"), nm = { one: name, plate: EN ? "Plate" : "판", art: EN ? "Letters" : "글자" };
+    P.put(r.map((q) => { const m = P.mk(nm[q.id], q.pos, q.idx); if (q.id !== "one") m.fileCol = { c: q.id === "art" ? [.13, .14, .16] : [.93, .93, .9], a: 1 }; return m; }), name, EN ? `Made "${text}". Turn it around, then download or get a print quote.` : `'${text}' 모델을 만들었습니다. 돌려 보고 내려받거나 바로 출력 견적을 받으세요.`);
+  }
+  function keychain0() {
     const v = (n) => form.elements[n].value, num = (n, lo, hi) => Math.min(hi, Math.max(lo, +v(n) || lo));
     const text = (v("text") || "UrTeam").slice(0, 24), shape = v("shape"), style = v("style"), weight = v("weight");
     const th = num("th", 3, 60), base = num("base", 1.2, 10), raise = num("raise", 0.4, 5), pad = num("pad", 1, 20);
@@ -87,14 +97,14 @@
   let img = null;
   function litho() {
     if (!img) { say(EN ? "Choose a photo first." : "먼저 사진을 고르세요."); return; }
-    const v = (n) => form.elements[n].value, num = (n, lo, hi) => Math.min(hi, Math.max(lo, +v(n) || lo));
-    const wmm = num("w", 30, 250), tmin = num("tmin", 0.4, 3), tmax = Math.max(tmin + 0.4, num("tmax", 1, 8)), frame = num("frame", 0, 15), c = +v("res") || 0.4, flip = form.elements.flip.checked;
+    const v = (n) => form.elements[n]?.value, num = (n, lo, hi) => Math.min(hi, Math.max(lo, +v(n) || lo));
+    const wmm = num("w", 30, 250), tmin = num("tmin", 0.4, 3), tmax = Math.max(tmin + 0.4, num("tmax", 1, 8)), frame = num("frame", 0, 15), c = +v("res") || 0.4, flip = form.elements.flip.checked, bend = v("bend") === "1", bri = (+v("bri") || 0) / 100, con = 1 + (+v("con") || 0) / 100;
     const nx = Math.round(wmm / c), ny = Math.max(2, Math.round(nx * img.height / img.width));
     const cv = d.createElement("canvas"); cv.width = nx; cv.height = ny; const g = cv.getContext("2d", { willReadFrequently: true });
     if (flip) { g.translate(nx, 0); g.scale(-1, 1); }
     g.drawImage(img, 0, 0, nx, ny); const px = g.getImageData(0, 0, nx, ny).data;
-    const fr = Math.round(frame / c), Wv = nx + 1, Hv = ny + 1, pos = new Float32Array((Wv * Hv + 2 * (Wv + Hv) + 1) * 3), idx = [];
-    const lum = (x, y) => { x = Math.min(nx - 1, Math.max(0, x)); y = Math.min(ny - 1, Math.max(0, y)); const i = (y * nx + x) * 4; return (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255; };
+    const fr = Math.round(frame / c), Wv = nx + 1, Hv = ny + 1, pos = new Float32Array((Wv * Hv * (bend ? 2 : 1) + 2 * (Wv + Hv) + 1) * 3), idx = [];
+    const lum = (x, y) => { x = Math.min(nx - 1, Math.max(0, x)); y = Math.min(ny - 1, Math.max(0, y)); const i = (y * nx + x) * 4; return Math.min(1, Math.max(0, ((0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255 - 0.5) * con + 0.5 + bri)); };
     // 위 면: 꼭짓점마다 두께 (어두울수록 두껍게), 테두리는 가장 두껍게
     for (let y = 0; y < Hv; y++) for (let x = 0; x < Wv; x++) {
       const inFrame = x <= fr || y <= fr || x >= nx - fr || y >= ny - fr;
@@ -104,6 +114,15 @@
     }
     const T = (x, y) => y * Wv + x;
     for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { idx.push(T(x, y + 1), T(x + 1, y + 1), T(x + 1, y), T(x, y + 1), T(x + 1, y), T(x, y)); }
+    if (bend) { // 휘어진 판: 뒷면도 칸을 나눠 120도 원통에 두른다. 세워 둔 자세로 만든다
+      const B = Wv * Hv, R = (nx * c) / (2 * Math.PI / 3), Bk = (x, y) => B + T(x, y);
+      for (let i = 0; i < B; i++) { pos[(B + i) * 3] = pos[i * 3]; pos[(B + i) * 3 + 1] = pos[i * 3 + 1]; pos[(B + i) * 3 + 2] = 0; }
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) idx.push(Bk(x, y + 1), Bk(x + 1, y), Bk(x + 1, y + 1), Bk(x, y + 1), Bk(x, y), Bk(x + 1, y));
+      const side = (a, b) => idx.push(T(...a), Bk(...a), Bk(...b), T(...a), Bk(...b), T(...b));
+      for (let x = 0; x < nx; x++) { side([x, ny], [x + 1, ny]); side([x + 1, 0], [x, 0]); } for (let y = 0; y < ny; y++) { side([nx, y + 1], [nx, y]); side([0, y], [0, y + 1]); }
+      for (let i = 0; i < B * 2; i++) { const a = (pos[i * 3] - (nx * c) / 2) / R, r = R + pos[i * 3 + 2], up = pos[i * 3 + 1]; pos[i * 3] = r * Math.sin(a); pos[i * 3 + 1] = R - r * Math.cos(a); pos[i * 3 + 2] = up; }
+      return send("lithophane_curved", { pos: pos.subarray(0, B * 6), idx: new Uint32Array(idx) }, EN ? `Curved lithophane, ${wmm} mm along the curve × ${fmt(ny * c)} mm. It stands on its own.` : `휘어진 리토판을 만들었습니다. 곡면을 따라 ${wmm} mm, 높이 ${fmt(ny * c)} mm 이고 스스로 섭니다.`);
+    }
     // 둘레: 위 면 가장자리 꼭짓점과 바닥 꼭짓점을 잇는다 (바닥은 둘레 꼭짓점 + 가운데 한 점의 부채꼴 — 이음매가 정확히 맞는다)
     const ring = []; for (let x = 0; x < nx; x++) ring.push([x, ny]); for (let y = ny; y > 0; y--) ring.push([nx, y]); for (let x = nx; x > 0; x--) ring.push([x, 0]); for (let y = 0; y < ny; y++) ring.push([0, y]);
     let n = Wv * Hv; const bot = ring.map(([x, y]) => { const i = n++; pos[i * 3] = x * c; pos[i * 3 + 1] = (ny - y) * c; pos[i * 3 + 2] = 0; return i; });
@@ -118,7 +137,7 @@
   const fmt = (n) => Math.round(n * 10) / 10;
 
   let t = 0;
-  const run = () => { clearTimeout(t); t = setTimeout(() => { try { kind === "litho" ? litho() : keychain(); } catch (e) { say((EN ? "Could not make it: " : "만들지 못했습니다: ") + window.p3Why(e)); } }, 250); };
+  const run = () => { clearTimeout(t); t = setTimeout(() => { const no = (e) => say((EN ? "Could not make it: " : "만들지 못했습니다: ") + window.p3Why(e)); try { kind === "litho" ? litho() : keychain().catch(no); } catch (e) { no(e); } }, 250); };
   form.addEventListener("input", (e) => { if (e.target.type !== "file") run(); });
   form.addEventListener("submit", (e) => { e.preventDefault(); run(); });
   if (kind === "litho") form.elements.photo.addEventListener("change", () => {
