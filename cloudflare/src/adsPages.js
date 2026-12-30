@@ -401,36 +401,43 @@ export const SSO_CHECK_URL = "https://ur-team.com/api/sso-check";
 export const SSO_OWNER = "tobe2111";
 const SSO_TOKEN = /^\d{13}\.[0-9a-f]{32}\.[A-Za-z0-9_-]{40,50}$/;
 const SSO_USED = "ads_sso_used";
-export async function adsSso(ctx) {
-  const { env, db, query, addCookie, isProd } = ctx;
-  const t = String(query.get("t") || "");
-  const fail = (why) => html(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>광고 콘솔</title><div style="font:15px/1.7 system-ui,sans-serif;max-width:460px;margin:80px auto;padding:0 20px"><h1 style="font-size:20px">바로 들어가지 못했습니다</h1><p>${esc(why)}</p><p><a href="https://ur-team.com/admin/#adsai">유어팀 관리자에서 다시 누르기</a> · <a href="/login?next=%2Fsuper%2Fads">콘솔 로그인으로 들어가기</a></p></div>`, 403);
-  if (!SSO_TOKEN.test(t)) return fail("입장권 모양이 맞지 않습니다.");
+// 입장권 확인: 맞으면 "", 아니면 까닭. 한 번 쓴 입장권은 다시 못 쓴다 (로그인과 관리자 창구 adminBridge.js 가 함께 쓴다)
+export async function ssoTicket(db, t) {
+  if (!SSO_TOKEN.test(t)) return "입장권 모양이 맞지 않습니다.";
   const [expS, nonce] = t.split(".");
-  if (!(Number(expS) > Date.now()) || Number(expS) > Date.now() + 120e3) return fail("입장권이 만료되었습니다(1분).");
+  if (!(Number(expS) > Date.now()) || Number(expS) > Date.now() + 120e3) return "입장권이 만료되었습니다(1분).";
   // 같은 입장권을 두 번 쓰지 못하게, 쓴 것을 D1 에 적어 둔다(만료된 것은 지운다)
   let used = {};
   try { used = JSON.parse((await D.getSetting(db, SSO_USED)) || "{}") || {}; } catch { used = {}; }
   const now = Date.now();
   for (const k of Object.keys(used)) if (!(used[k] > now)) delete used[k];
-  if (used[nonce]) return fail("이미 쓴 입장권입니다.");
+  if (used[nonce]) return "이미 쓴 입장권입니다.";
   let ok = false;
   try {
     const r = await fetch(SSO_CHECK_URL + "?t=" + encodeURIComponent(t), { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) });
     const j = r.ok ? await r.json().catch(() => null) : null;
     ok = !!(j && j.ok === true && j.id === SSO_OWNER);
   } catch { ok = false; }
-  if (!ok) return fail("유어팀 관리자에서 확인되지 않았습니다.");
+  if (!ok) return "유어팀 관리자에서 확인되지 않았습니다.";
   used[nonce] = Number(expS);
   await D.setSetting(db, SSO_USED, JSON.stringify(used));
+  return "";
+}
+export async function adsSso(ctx) {
+  const { env, db, query, addCookie, isProd } = ctx;
+  const t = String(query.get("t") || "");
+  const fail = (why) => html(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>광고 콘솔</title><div style="font:15px/1.7 system-ui,sans-serif;max-width:460px;margin:80px auto;padding:0 20px"><h1 style="font-size:20px">바로 들어가지 못했습니다</h1><p>${esc(why)}</p><p><a href="https://ur-team.com/admin/#adsai">유어팀 관리자에서 다시 누르기</a> · <a href="/login?next=%2Fsuper%2Fads">콘솔 로그인으로 들어가기</a></p></div>`, 403);
+  const why = await ssoTicket(db, t);
+  if (why) return fail(why);
+  const { safeTo } = await import("./adminBridge.js"), to = safeTo(query.get("to"));
   const boss = (await D.listSuperAdmins(db).catch(() => []))[0];
   const user = boss && (await D.getUserById(db, boss.id));
   if (!user) return fail("콘솔 운영자 계정이 없습니다.");
   // 이미 같은 운영자로 온전히 로그인해 있으면 그 로그인을 그대로 둔다. 광고 전용 세션으로 덮어쓰면 콘솔의 다른 화면이 모두 로그인을 다시 묻는다
   // (ctx.user 는 온전한 로그인일 때만 있다: 광고 전용 세션은 이 주소에서 로그인 안 한 것으로 친다, index.js)
-  if (ctx.user && ctx.user.id === user.id && !ctx.user.scope) return redirect("/super/ads", 303, { "cache-control": "no-store" });
+  if (ctx.user && ctx.user.id === user.id && !ctx.user.scope) return redirect(to, 303, { "cache-control": "no-store" });
   addCookie(sessionCookie(await sessionTokenForUser(user, env.SESSION_SECRET, { scope: "ads", maxAge: 12 * 3600 }), isProd));
-  return redirect("/super/ads", 303, { "cache-control": "no-store" });
+  return redirect(to, 303, { "cache-control": "no-store" });
 }
 
 export async function adsDemo(ctx) {

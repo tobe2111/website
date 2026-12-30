@@ -28,6 +28,7 @@ import * as adsTrack from "./adsTrack.js";
 import * as chat from "./chat.js";
 import * as chatPages from "./chatPages.js";
 import * as powerlinkPages from "./powerlinkPages.js";
+import { handleBridge, scopeOk } from "./adminBridge.js";
 
 // 나가는 스타일시트에서 주석만 뗀다(아이솔레이트마다 한 번).
 //
@@ -814,8 +815,8 @@ async function handle(request, env) {
   if (assocEarly) assocEarly.catch(() => {});
   const csrf = await csrfToken(seed, env.SESSION_SECRET);
   let user = await userFromToken(db, cookies[SESSION_COOKIE], env.SESSION_SECRET);
-  // ur-team.com 관리자에서 넘어온 세션(scope=ads)은 광고 콘솔 안에서만 로그인으로 친다. 다른 화면에서는 로그인 안 한 사람과 같다.
-  if (user && user.scope === "ads" && !/^\/super\/ads(\/|$)/.test(pathname)) user = null;
+  // ur-team.com 관리자에서 넘어온 세션(scope=ads)은 정해 둔 화면(광고 · 상담 · 고객사 보기)에서만 로그인으로 친다. 열쇠 · 보안 설정은 따로 로그인해야 한다.
+  if (user && user.scope === "ads" && !scopeOk(request.method, pathname)) user = null;
   const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "?";
 
   // 공개 API, 폼·CSRF·세션 체계 밖이다. 인증은 Bearer 키로만 하고 본문은 JSON 이므로
@@ -843,6 +844,9 @@ async function handle(request, env) {
     const res = await ads.handleApi({ env, db, url, request });
     return finalize(res, setCookies, env, timing);
   }
+
+  // 유어팀 관리자(ur-team.com/admin)가 서버끼리 자료를 가져가는 창구. 문턱은 1분짜리 일회용 입장권 (adminBridge.js)
+  if (pathname === "/super/bridge") return finalize(await handleBridge({ env, db, url, request }), setCookies, env, timing);
 
   // 메타가 새 상담 신청을 알려 오는 길 (metaAssets.js). 로그인도 폼 토큰도 없고, 문턱은 앱 시크릿으로 만든 서명이다.
   if (pathname === "/hooks/meta") {
