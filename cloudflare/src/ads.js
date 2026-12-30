@@ -1692,7 +1692,7 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   if ((c.enabled || (isManaged(c) && c.managed != null)) && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
   if (c.last_at && c.last_mode === "profit" && marginKnown(c) && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (win && win.stopped) out.push({ key: "stopped", label: `광고 멈춤 ${win.stopped}일`, w: 5, why: ["광고비가 0원. 비즈머니 잔액 · 검수 보류 · 꺼 둔 캠페인 확인"] });
-  if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
+  if (Number(c.last_alerts) > 0 && !(win && win.resting)) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
   if (c.last_mode === "efficiency" && Number(c.last_cost ?? 1) > 0 && !clientTracked(c) && !clientPlatform(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
   // 이탈 위험
   const churn = [];

@@ -1,0 +1,70 @@
+// '쉬는 중' 표시: 일부러 멈춘 광고는 알림을 거두고, 다시 나가면 저절로 풀린다 (src/adsRest.js)
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import { makeEnv } from "./shim.js";
+import * as D from "../src/db.js";
+import * as A from "../src/ads.js";
+import * as G from "../src/googleAds.js";
+import * as M from "../src/metaAds.js";
+import { ensureSchema } from "../src/schema.js";
+import { restMap, restingOf, quietReport, dropRest, kstDay } from "../src/adsRest.js";
+import { superChannels, channelRows } from "../src/channelsPage.js";
+import { superRest } from "../src/contactPlan.js";
+import { superGads, alertsBlock } from "../src/gadsPages.js";
+import { superMeta } from "../src/metaPages.js";
+import { superAds } from "../src/adsPages.js";
+
+const DAY = 86400000, now = Date.now(), day = (n) => kstDay(now - n * DAY);
+const daily = (from) => Array.from({ length: 14 }, (_, i) => ({ date: day(14 - i), cost: 14 - i > from ? 5000 : 0 }));
+const stop = { type: "stopped", level: "높음", days: 5, title: "광고가 5일째 나가지 않고 있습니다", detail: "확인" };
+let db, env;
+const ctx = (form) => ({ db, env, user: { id: "u", name: "운영", role: "SUPERADMIN" }, csrf: "c", query: new URLSearchParams(), url: new URL("https://x.test/super/channels"), request: new Request("https://x.test/super/channels", { headers: { origin: "https://x.test", host: "x.test" } }), form: form && new URLSearchParams(form) });
+const page = async (f) => (await (await f(ctx())).text());
+before(async () => {
+  env = makeEnv(); db = env.DB; await ensureSchema(db);
+  const rep = { generatedAt: new Date(now).toISOString(), mode: "efficiency", period: { days: 28 }, totals: { cost: 45000, sales: 0, clk: 90 }, daily: daily(5), alerts: [stop], plan: [{ id: "stopped", title: "광고가 멈춘 까닭 확인하기" }, { id: "x", title: "다른 일" }] };
+  await D.run(db, "INSERT INTO ads_clients (customer_id,name,added_at,token,last_at,last_mode,last_cost,last_alerts) VALUES ('1','가상 꽃집','2026-01-01','tok1',?,'efficiency',45000,1)", rep.generatedAt);
+  await D.run(db, "INSERT INTO ads_reports (customer_id,json,updated_at) VALUES ('1',?,?)", JSON.stringify(rep), rep.generatedAt);
+  for (const d of daily(5)) await D.run(db, "INSERT INTO ads_history (customer_id,date,cost) VALUES ('1',?,?)", d.date, d.cost);
+  await G.saveAccount(db, "1234567890", G.normalizeAccount((k) => ({ name: "가상 학원" })[k]));
+  await G.saveReport(db, "1234567890", { ...rep, proposals: [] });
+  await M.saveAccount(db, M.normalizeAccount((k) => ({ account_id: "777777", name: "가상 카페", managed: "1" })[k]).value);
+  await M.saveReport(db, "777777", { ...rep, proposals: [] });
+});
+
+test("표시한 날부터 돈이 나가면 쉬는 것이 아니다", () => {
+  const map = { g1: new Date(now).toISOString() };
+  assert.equal(restingOf(map, "g1", daily(5)), true);
+  assert.equal(restingOf(map, "g2", daily(5)), false);
+  assert.equal(restingOf(map, "g1", [...daily(5), { date: day(0), cost: 1 }]), false);
+  assert.equal(restingOf(map, "g1", daily(5), { at: new Date(now + 1000).toISOString(), cost: 300 }), false);
+  assert.equal(restingOf(map, "g1", daily(5), { at: new Date(now - DAY).toISOString(), cost: 300 }), true);
+  const r = quietReport(map, "g1", { daily: daily(5), alerts: [stop, { type: "spike" }], plan: [{ id: "stopped" }, { id: "x" }] });
+  assert.deepEqual([r.alerts.length, r.plan.length, r.resting], [1, 1, true]);
+  const wins = new Map([["1", { spent: day(6), stopped: 5 }]]), back = new Map([["1", { resumed: true, stopped: stop }]]);
+  assert.equal(dropRest({ n1: map.g1 }, wins, back).size, 0, "오늘 다시 나간 곳은 그대로");
+  assert.equal(wins.get("1").stopped, 5);
+});
+test("단추를 누르면 세 매체 모두 알림이 사라지고, 풀면 돌아온다", async () => {
+  const before = await page(superChannels);
+  for (const k of ["n1", "g1234567890", "m777777"]) assert.ok(before.includes(`name="key" value="${k}"`), k);
+  assert.match(before, /광고가 멈춘 광고주 3곳/); assert.doesNotMatch(before, /id="rest"/);
+  assert.match(await page(superAds), /id="ads-halted"/);
+  assert.match(await page(superGads), /나가지 않고 있습니다/);
+  for (const k of ["n1", "g1234567890", "m777777"]) assert.match(decodeURIComponent((await superRest(ctx({ key: k }))).headers.get("location")), /쉬는 중으로 표시했습니다/);
+  const h = await page(superChannels);
+  assert.doesNotMatch(h, /광고가 멈춘 광고주|일째 멈춤|일부러 쉬는 중/); assert.match(h, /쉬는 중으로 표시한 광고 <span class="badge badge-muted">3곳/);
+  assert.ok((await channelRows(db)).every((r) => !r.stopped));
+  const n = await page(superAds); assert.doesNotMatch(n, /id="ads-halted"/); assert.match(n, /알림을 뺀 고객 1곳: 가상 꽃집/);
+  for (const f of [superGads, superMeta]) { const t = await page(f); assert.doesNotMatch(t, /나가지 않고 있습니다|멈춘 까닭/); assert.match(t, /표시해 둔 계정이라/); }
+  await superRest(ctx({ key: "g1234567890", undo: "1" }));
+  assert.deepEqual(Object.keys(await restMap(db)).sort(), ["m777777", "n1"]);
+  assert.match(await page(superChannels), /광고가 멈춘 광고주 1곳/);
+});
+test("없는 고객 · 이상한 값은 저장하지 않는다. 저장된 원본 리포트는 그대로", async () => {
+  for (const key of ["n999", "g999", "x1", "", "n1;"]) assert.match(decodeURIComponent((await superRest(ctx({ key }))).headers.get("location")), /찾지 못했습니다/);
+  assert.equal(Object.keys(await restMap(db)).length, 2);
+  assert.equal((await M.getReport(db, "777777")).alerts.length, 1);
+  assert.match(alertsBlock({ resting: true, alerts: [] }), /저절로 풀립니다/);
+  assert.equal(A.STOP_DAYS, 3);
+});

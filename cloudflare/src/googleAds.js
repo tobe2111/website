@@ -21,6 +21,7 @@
 //       GOOGLE_ADS_LOGIN_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
 import * as D from "./db.js";
 import { cap, leadConv, stoppedNote } from "./util.js";
+import { restMap, quietReport } from "./adsRest.js";
 import { mailShell } from "./email.js";
 
 export const GADS_VERSION = "v25";
@@ -1134,7 +1135,7 @@ export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
   let sent = 0;
   for (const a of accounts.slice(0, 50)) {
     if ((await D.getSetting(db, weeklyKey(a.customer_id))) === week) continue;
-    const report = await getReport(db, a.customer_id);
+    const report = quietReport(await restMap(db), `g${digits(a.customer_id)}`, await getReport(db, a.customer_id));      // 일부러 쉬는 고객에게 주마다 멈췄다고 하지 않게
     const gen = Date.parse((report && report.generatedAt) || "");
     if (!report || (report.account && report.account.demo) || !Number.isFinite(gen) || now - gen > 3 * DAY) continue;
     const m = await weeklyMail(db, a, report, now);

@@ -8,6 +8,7 @@
 //   남의 서버 스크립트가 돌지 않는다는 것 자체가 장점이기도 하다.
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
+import { restMap, dropRest, restForm } from "./adsRest.js";
 import { machineOpen } from "./traffic.js";
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, kstStamp, KAKAO_CHAT, callName, chargeWords, haltWords, reviewWhat } from "./util.js";
@@ -1339,6 +1340,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const readyP = early(A.readyOf(db, clients).catch(() => []));
   const soldP = early(A.soldQuestions(db, autoOn).catch(() => []));
   const wins = await winsP, backOn = A.dropResumed(wins, await urgentP);      // 멈췄다가 오늘 다시 나가기 시작한 고객
+  const rested = dropRest(await restMap(db), wins, await urgentP);          // 고객이 일부러 쉰다고 한 곳
   // 문의 추적, 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
   const leadCounts = new Map();
   for (const r of await trackP) {
@@ -1459,8 +1461,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <ul class="ads-todo">${halted.map((c) => {
       const al = (urgent.get(c.customer_id) || {}).stopped || null, days = wins.get(c.customer_id).stopped;
       return `<li><span class="ads-todo-k">${days}일째</span><div><b>${esc(c.name)}</b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)}${al && CAUSE[al.cause] ? ` · ${CAUSE[al.cause]}` : ""}</span></div>
-      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">안내 문구 복사</button></li>`;
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">안내 문구 복사</button>${restForm(`n${c.customer_id}`, c.name, "일부러 쉬는 중", csrf, { to: "ads" })}</li>`;
     }).join("")}</ul></section>` : "";
+  const restLine = rested.size ? `<p class="ads-small ads-muted">쉬는 중으로 표시해 알림을 뺀 고객 ${rested.size}곳: ${clients.filter((c) => rested.has(String(c.customer_id))).map((c) => esc(c.name)).join(", ")} · <a href="/super/channels#rest">표시 풀기</a></p>` : "";
   const backLine = backOn.length ? `<p class="flash flash-ok" id="ads-back">오늘 광고가 다시 나가기 시작했습니다: ${backOn.map((b) => `<b>${esc((clients.find((c) => String(c.customer_id) === b.id) || {}).name || b.id)}</b> (${b.days}일 만에, ${esc(stamp(b.at))} 확인)`).join(", ")}</p>` : "";
   // 멈추기 전에: 잔액이 곧 떨어질 고객(적게 남은 순) · 심사에서 반려된 광고가 있는 고객
   const byU = (k) => clients.filter((c) => (urgent.get(c.customer_id) || {})[k]).map((c) => ({ c, u: urgent.get(c.customer_id)[k], link: `${origin}/ads/r/${c.token}` }));
@@ -1864,7 +1867,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${noPlanPanel}${backLine}${soldPanel}${haltPanel}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${noPlanPanel}${backLine}${soldPanel}${haltPanel}${restLine}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}
