@@ -192,7 +192,9 @@ test("네이버에 묶인 구글 · 메타: 네이버 리포트에서 지금 성
   const put = (demo) => D.run(d, "INSERT OR REPLACE INTO gads_reports (customer_id, json, updated_at) VALUES ('3334445555',?,'x')", JSON.stringify({ generatedAt: new Date().toISOString(), mode: "efficiency", account: { demo }, totals: { cost: 5000, clk: 9 }, daily: [] }));
   assert.equal((await f(`/ads/r/${T}/google`))[0], 404, "리포트가 없으면 닫힘"); assert.doesNotMatch((await f(`/ads/r/${T}`))[1], /함께 맡기신/);
   await put(true); assert.equal((await f(`/ads/r/${T}/google`))[0], 404, "보기용 가짜 리포트는 고객에게 안 보임");
+  const S = await import("../src/mediaShare.js"); assert.equal((await S.shareState(d)).report.size, 0);
   await put(false); await G.saveMonth(d, "3334445555", "2026-11", { month: "2026-11", totals: { cost: 1000 } });
+  assert.match(S.shareLine(await S.shareState(d), { customer_id: "3334445555", name: "x" }, O, "c", "gads"), new RegExp(`/ads/r/${T}/google"`)); assert.match(S.shareLine(await S.shareState(d), { account_id: "888888", name: "x" }, O, "c", "meta"), new RegExp(`/ads/r/${T}"`));
   const home = (await f(`/ads/r/${T}`))[1]; assert.match(home, /함께 맡기신 광고의 지금 성과/); assert.ok(home.includes(`/ads/r/${T}/google"`)); assert.ok(!home.includes(`/ads/r/${T}/meta"`));
   const [s, g] = await f(`/ads/r/${T}/google`); assert.equal(s, 200); assert.match(g, /묶인가게 님 구글 광고 리포트/); assert.doesNotMatch(g, /내부계정이름|\/super\//); assert.ok(g.includes(`/ads/r/${T}/m/2026-11/google"`)); assert.ok(g.includes(`href="/ads/r/${T}"`));
   assert.equal((await f(`/ads/r/${T}/m/2026-11/google`))[0], 200); assert.equal((await f(`/ads/r/${T}/meta`))[0], 404); assert.equal((await f("/ads/r/wrongtokenwrongtoken12/google"))[0], 404);
