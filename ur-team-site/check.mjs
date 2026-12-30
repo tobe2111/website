@@ -41,6 +41,8 @@ for (const f of walk(DIST).filter((x) => x.endsWith(".html"))) {
     if (!existsSync(resolve(m[1]))) bad.push(`${where}: 없는 배경 그림 ${m[1]}`);
   }
   if (/\{\{\w+\}\}/.test(html)) bad.push(`${where}: 채워지지 않은 {{…}} 자리표시`);
+  // 2026-12-30 사장님 "시작 금액만 보이기": 손님 화면은 레진 시작 금액만 바로 보여 주고 나머지 소재는 견적으로 답한다. 옛 약속이 글로 다시 들어오지 않게 막는다
+  { const t = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, "").match(/소재별 (?:금액|가격|견적)[을이]? 바로|(?:금액|견적)이 소재별로 바로|소재별로 바로 나옵|prices? by material (?:right away|instantly)/i); if (t && !/^dist\/shop|^shop\//.test(where)) bad.push(`${where}: 이제 시작 금액만 바로 나오는데 '${t[0]}'라고 적혀 있음`); }
   if (/<!--@/.test(html)) bad.push(`${where}: 끼워 넣지 못한 <!--@ …--> 조각`);
   if (/imweb\.me|framerusercontent\.com/.test(html)) bad.push(`${where}: 예전 사이트(아임웹·프레이머) 파일을 아직 불러옴`);
   if (!/<title>[^<]+<\/title>/.test(html)) bad.push(`${where}: 제목(title) 없음`);
