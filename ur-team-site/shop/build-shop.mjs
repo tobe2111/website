@@ -485,9 +485,11 @@ ${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 
   });
   for (const p of O) {
     const [sn, sd] = ONDEUNG_SERIES[p.series];
-    const same = O.filter((x) => x.cat === p.cat && x.code !== p.code);
+    const oi = O.indexOf(p), ring = [...O.slice(oi + 1), ...O.slice(0, oi)]; // 이 상품 바로 뒤부터 한 바퀴: 늘 목록 앞쪽만 추천되지 않게
+    const catN = (x) => (O.filter((y) => y.cat === x.cat).length > 1 ? 1 : 0); // 같은 무늬가 하나뿐인 상품을 먼저 채운다
+    const same = ring.filter((x) => x.cat === p.cat && x.code !== p.code);
     const oneCat = same.length >= 4; // 네 칸을 채운다. 같은 무늬가 모자라면 같은 시리즈에서 더하고 제목도 시리즈 이름으로
-    const more = (oneCat ? same : same.concat(O.filter((x) => x.series === p.series && x.cat !== p.cat && x.code !== p.code))).slice(0, 4);
+    const more = (oneCat ? same : same.concat(ring.filter((x) => x.series === p.series && x.cat !== p.cat && x.code !== p.code).sort((x, y) => catN(x) - catN(y)))).slice(0, 4);
     const shots = [[oBig(p), p.series === "H" ? "불을 켠 모습" : "갓의 짜임"], O_SCENE[p.code] && [`/assets/img/p3/ondeung-d-${O_SCENE[p.code]}.webp`, "방 안에 놓은 모습"]].filter((x) => x && x[0]);
     const main = shots[0];
     const dm = oDims(p);
