@@ -394,13 +394,38 @@
       after.push(function () {
         if (!window.AdsChart) return;
         parts.forEach(function (b) {
-          window.AdsChart.daily(document.getElementById("nv-bd-" + b[0]), arr(bd[b[0]]).map(function (r) { return { label: String(r.key), cost: n(r.cost), profit: n(r.profit), sales: n(r.sales), leads: r.leads }; }),
+          window.AdsChart.daily(document.getElementById("nv-bd-" + b[0]), arr(bd[b[0]]).map(function (r) { return { label: String(r.key), cost: n(r.cost), profit: n(r.profit), sales: n(r.sales), leads: r.leads, imp: n(r.imp) }; }),
             EFF ? [{ key: "cost", label: "광고비", type: "bar", color: "#94a3b8" }]
               : [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, NOMARGIN ? { key: "sales", label: "전환매출", type: "bar", color: "#d97706" } : { key: "profit", label: "실제 이익", type: "bar", color: "#059669" }],
-            { extra: function (r) { return (EFF ? "" : "전환매출 " + won(r.sales)) + (r.leads != null ? (EFF ? "" : " · ") + "광고 문의 " + cnt(r.leads) + "건" : ""); } });
+            { extra: function (r) { return (n(r.imp) > 0 ? "노출 " + cnt(r.imp) + "번 · " : "") + (EFF ? "" : "전환매출 " + won(r.sales)) + (r.leads != null ? (EFF ? "" : " · ") + "광고 문의 " + cnt(r.leads) + "건" : ""); } });
         });
       });
     }
+    // 캠페인마다 실제로 언제 나갔나 · 하루 예산 (업체가 자주 묻는 '주말에 나가나요 · 몇 시까지 나가나요 · 예산이 얼마예요'에 이 표 하나로 답함)
+    var rtm = R.runTimes && typeof R.runTimes === "object" ? R.runTimes : null, rtRows = arr(rtm && rtm.rows).filter(function (r) { return r && r.name; });
+    var hourSpan = function (hs) {      // [7,8,9,12] → "7시 ~ 10시 · 12시 ~ 13시" (끝나는 시각까지)
+      var out = [], a = null, b = null;
+      hs.concat([99]).forEach(function (h) {
+        if (a !== null && h === b + 1) { b = h; return; }
+        if (a !== null) out.push(a + "시 ~ " + (b + 1) + "시");
+        a = b = h;
+      });
+      return out.join(" · ");
+    };
+    var hourKeys = function (o, get) { return Object.keys(o || {}).map(Number).filter(function (h) { return h >= 0 && h < 24 && n(get(o[h])) > 0; }).sort(function (x, y) { return x - y; }); };
+    var runTimes = rtRows.length ? panel('<h2 class="ads-h3">언제 나가나 · 하루 예산</h2><p class="ads-muted ads-small">' + esc(String(rtm.since || "").slice(5)) + " ~ " + esc(String(rtm.until || "").slice(5)) +
+      "에 실제로 노출된 때입니다(네이버 설정 화면이 아니라 결과를 센 것). 예산과 쓴 돈은 부가세 별도입니다.</p>" +
+      '<div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>하루 예산</th><th>나간 날 평균 쓴 돈</th><th class="ads-l">요일</th><th class="ads-l">시간</th></tr></thead><tbody>' + rtRows.map(function (r) {
+        var W = ["월", "화", "수", "목", "금", "토", "일"], wk = arr(r.weekday), on = [], off = [], un = [];
+        W.forEach(function (w, i) { (wk[i] == null ? un : n(wk[i]) > 0 ? on : off).push(w); });
+        var hs = hourKeys(r.hours, function (v) { return arr(v)[0]; }), tot = 0, late = 0, lateCost = 0;
+        hs.forEach(function (h) { var v = arr(r.hours[h]); tot += n(v[0]); if (h >= 17) { late += n(v[0]); lateCost += n(v[2]); } });
+        var last = r.last && r.last.hours ? hourKeys(r.last.hours, function (v) { return v; }) : [];
+        return '<tr><td class="ads-name">' + esc(r.name) + "</td><td>" + (n(r.budget) > 0 ? won(r.budget) : "한도 없음") + "</td><td>" + won(r.dayCost) + '</td><td class="ads-l">' + (on.join(" · ") || "없음") +
+          (off.length ? '<span class="ads-sub2">노출 0번: ' + off.join(" · ") + "</span>" : "") + (un.length ? '<span class="ads-sub2">자료 못 받음: ' + un.join(" · ") + "</span>" : "") +
+          '</td><td class="ads-l">' + hourSpan(hs) + '<span class="ads-sub2">오후 5시 이후: ' + (late ? "노출 " + cnt(late) + "번 (전체의 " + Math.max(1, Math.round(late / tot * 100)) + "%) · " + won(lateCost) : "노출 0번") + "</span>" +
+          (last.length ? '<span class="ads-sub2">가장 최근 (' + esc(String(r.last.date || "").slice(5)) + "): " + hourSpan(last) + "</span>" : "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>") : "";
     var memo = R.weeklyMemo ? panel('<h2 class="ads-h3">📌 이번 주 우선순위 <span class="ads-tag">AI 마케터</span></h2><div class="ads-summary">' + esc(plain(R.weeklyMemo)) + "</div>") : "";
     var ei = arr(R.extensionIdeas).filter(function (x) { return x && x.adgroup; });
     var extIdeas = ei.length ? panel('<h2 class="ads-h3">확장소재 문구 초안 <span class="ads-tag">AI 제안</span></h2><p class="ads-muted ads-small">확장소재가 없거나 부족한 광고그룹에 붙일 문구입니다. 광고 문구에 있는 사실로만 썼습니다, 확인 후 네이버 광고시스템에서 등록해 주세요.</p>' +
@@ -702,7 +727,7 @@
       A("rp-weekly") + weekly + A("rp-leads") + leadsPanel + proof + store + A("rp-charts") + charts + A("rp-recs") +
       fold("키워드 · 캠페인별 추천", nItems ? "키워드 " + cnt(nItems) + "개 · 끄기 · 낮추기 · 올리기" : "", actions + shopping + campTable + rankPanel) +
 A("rp-off") + fold("나가지 않는 광고", cnt(offN) + "개 · 심사 반려 · 품절", offAds) +
-A("rp-setup") + fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
+A("rp-setup") + fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + runTimes + breakdown + draft) +
 A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + negN + "개" : "", arr(R.adCopy).length ? "문구 제안" : "", arr(cdg.low).length ? "덜 눌리는 키워드 " + arr(cdg.low).length + "개" : ""].filter(Boolean).join(" · "), neg + posKw + adTests + adCopy + extEffect + extIdeas + ctrPanel + lowQ + sug) +
       fold("검증 · 학습 기록", "", expLine + btLine) +
       '<p class="ads-muted ads-small ads-center">' + (AUTOPILOT ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 조치 기록에 남고, 거기서 되돌리거나 담당자에게 말씀하시면 됩니다."
