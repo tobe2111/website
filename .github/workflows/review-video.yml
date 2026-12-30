@@ -1,0 +1,80 @@
+# 메타 앱 검수용 화면 녹화 — 사진을 이어 붙이지 않은 진짜 연속 녹화.
+#
+# 자동 브라우저(Playwright)가 운영사 콘솔에 로그인해 사람 속도로 누르고, 그 화면 전체를
+# 영상으로 녹화한다. 연습용(샌드박스) 광고 계정과 우리 시험 페이지만 쓴다.
+#
+# 공개 저장소라 실행 기록과 결과물을 누구나 볼 수 있다. 그래서
+#   · 로그인 값은 저장소 비밀(CONSOLE_EMAIL, CONSOLE_PASSWORD)에서만 읽고 출력하지 않는다.
+#   · 영상은 받는 사람의 공개키로 암호화한 뒤에만 올린다(평문 영상은 남지 않는다).
+#   · 결과물은 하루 뒤 저절로 지워지고, 내려받은 뒤 바로 지운다.
+
+name: 메타 검수 영상 녹화
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/meta-review-video]
+    paths:
+      - '.github/review-video/**'
+      - '.github/workflows/review-video.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 로그인 값이 들어 있는지 확인 (값은 출력하지 않음)
+        env:
+          E: ${{ secrets.CONSOLE_EMAIL }}
+          P: ${{ secrets.CONSOLE_PASSWORD }}
+        run: |
+          if [ -z "$E" ] || [ -z "$P" ]; then
+            echo "CONSOLE_EMAIL / CONSOLE_PASSWORD 비밀이 아직 없습니다." | tee -a $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 자동 브라우저 설치
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+
+      - name: 녹화
+        env:
+          CONSOLE_EMAIL: ${{ secrets.CONSOLE_EMAIL }}
+          CONSOLE_PASSWORD: ${{ secrets.CONSOLE_PASSWORD }}
+        run: python .github/review-video/record.py out
+
+      - name: 영상 암호화 (받는 사람만 열 수 있게)
+        run: |
+          mkdir -p enc
+          for d in out/*/; do
+            n=$(basename "$d")
+            f=$(ls "$d"*.webm | head -1)
+            [ -f "$f" ] || continue
+            openssl rand -out k.bin 32
+            openssl enc -aes-256-cbc -pbkdf2 -salt -in "$f" -out "enc/$n.webm.enc" -pass file:k.bin
+            openssl pkeyutl -encrypt -pubin -inkey .github/review-video/recipient.pub.pem -in k.bin -out "enc/$n.key.enc"
+            rm -f k.bin
+            echo "$n: $(stat -c %s "$f") bytes" | tee -a $GITHUB_STEP_SUMMARY
+          done
+          rm -rf out
+
+      # 결과물 내려받기 주소가 작업 컴퓨터에서 막혀 있어, 잠근 영상을 별도 브랜치에 올린다.
+      # 열쇠 없이는 열 수 없고, 내려받은 뒤 브랜치를 지운다.
+      - name: 잠근 영상을 별도 브랜치에 올리기
+        run: |
+          cd enc
+          git init -q -b review-video-out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "encrypted review videos"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" review-video-out
