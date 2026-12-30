@@ -1337,11 +1337,13 @@ export async function getMonthly(db, id, ym) {
   if (!r) return null;
   try { return JSON.parse(r.json); } catch { return null; }
 }
+// 광고를 쉰 달(광고비 0원)의 결산은 고객 화면 · 보낼 목록에 띄우지 않는다. 합계가 안 적힌 예전 것은 그대로 보임
+export const MONTH_RAN = "COALESCE(json_extract(json,'$.totals.cost'),1)>0";
 export const listMonths = async (db, id) =>
-  (await D.all(db, "SELECT month FROM ads_monthly WHERE customer_id=? ORDER BY month DESC LIMIT 36", String(id))).map((r) => r.month);
+  (await D.all(db, `SELECT month FROM ads_monthly WHERE customer_id=? AND ${MONTH_RAN} ORDER BY month DESC LIMIT 36`, String(id))).map((r) => r.month);
 export async function monthsByClient(db) {
   const out = {};
-  for (const r of await D.all(db, "SELECT customer_id, month FROM ads_monthly ORDER BY month DESC")) (out[r.customer_id] ||= []).push(r.month);
+  for (const r of await D.all(db, `SELECT customer_id, month FROM ads_monthly WHERE ${MONTH_RAN} ORDER BY month DESC`)) (out[r.customer_id] ||= []).push(r.month);
   return out;
 }
 

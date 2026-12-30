@@ -93,3 +93,14 @@ test("남은 돈의 변화: 손해인데 좋아진 것처럼 % 로 말하지 않
   assert.equal(t(-97, -100), "지난달과 비슷한 손해"); assert.equal(t(-50, -100), "지난달보다 손해 줄어듦"); assert.equal(t(-150, -100), "지난달보다 손해 늘어남");
   assert.equal(t(50, -100), "지난달은 손해"); assert.equal(t(-50, 100), "지난달은 이익");
 });
+
+test("광고를 쉰 달(0원)의 결산은 보낼 목록 · 고객 화면에 없고, 뺀 고객 이름만 적는다", async () => {
+  await D.run(db, "INSERT INTO ads_clients (customer_id, name, added_at, token) VALUES ('333', '쉰<i>가게', '2026-12-01', 'tokC')");
+  await D.run(db, "INSERT INTO ads_monthly (customer_id, month, json) VALUES ('333','2026-12',?), ('333','2026-11',?)", JSON.stringify({ totals: { cost: 0 } }), JSON.stringify({ totals: { cost: 5000 } }));
+  assert.deepEqual(await A.listMonths(db, "333"), ["2026-11"]);
+  assert.deepEqual((await A.monthsByClient(db))["333"], ["2026-11"]);
+  const m = await rowsNow();
+  assert.ok(!m.rows.some((r) => r.key === "n333")); assert.deepEqual(m.rested, ["쉰<i>가게"]);
+  const h = monthBox(m, O, "c", now);
+  assert.match(h, /12월에 광고비가 없어 뺀 고객 1곳: 쉰&lt;i&gt;가게/);
+});
