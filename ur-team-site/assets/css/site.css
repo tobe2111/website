@@ -5426,6 +5426,13 @@ img, svg, a { -webkit-user-drag: none; }
 .tl[data-simple].is-ready .tl__next { display: none; }
 .tl[data-simple] .tl__pop-body:empty { display: none; }
 .p3-nudge__b .btn { flex: 1 1 130px; justify-content: center; padding-inline: 8px; font-size: 15px; white-space: nowrap; }
+/* PC: 오른쪽 결과 칸의 '이대로 출력 견적 받기'를 가리지 않게, 왼쪽 아래의 낮은 띠로 (휴대폰은 그대로) */
+@media (min-width: 1000px) {
+  .p3-nudge { left: max(24px, calc((100vw - 1254px) / 2)); right: auto; bottom: 20px; width: min(660px, 47vw); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; padding: 16px 44px 16px 20px; }
+  .p3-nudge__k { justify-self: start; margin: 0 0 6px; } .p3-nudge__h { grid-column: 1; margin: 0; }
+  .p3-nudge__s { grid-column: 1; margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; }
+  .p3-nudge__b { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; } .p3-nudge__b .btn { flex: none; width: 168px; }
+}
 
 /* 휴대폰: 표는 옆으로 밀어 보더라도 표 아래 설명 문장은 화면 너비 안에서 줄바꿈 (2026-12-26) */
 @media (max-width: 720px) {
