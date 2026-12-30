@@ -857,17 +857,20 @@ test("업종 문구를 쓰는 유형만 표시로 구분된다", async () => {
 test("고객사 카드는 손볼 곳부터 오고, 이유를 스스로 말한다", async () => {
   const S = await superSession();
   const ok = await D.createAssociation(S.env.DB, { slug: "ok", name: "정상곳", kind: "merchant" });
+  const dry = await D.createAssociation(S.env.DB, { slug: "dry", name: "잔액없는곳", kind: "merchant" });
+  await S.env.DB.prepare("UPDATE associations SET created_at=datetime('now') WHERE id=?").bind(dry.id).run();
   const off = await D.createAssociation(S.env.DB, { slug: "off", name: "닫힌곳", kind: "merchant" });
   await D.addCredit(S.env.DB, ok.id, 5000);
   await S.env.DB.prepare("UPDATE associations SET active=0 WHERE id=?").bind(off.id).run();
   await S.env.DB.prepare("UPDATE associations SET created_at=datetime('now') WHERE id=?").bind(ok.id).run();
   const html = await S.get("/super");
 
-  const order = [...html.matchAll(/<b>(정상곳|닫힌곳)<\/b>/g)].map((m) => m[1]);
-  assert.deepEqual(order, ["닫힌곳", "정상곳"], "화면이 닫힌 곳이 먼저 와야");
+  const order = [...html.matchAll(/<b>(정상곳|닫힌곳|잔액없는곳)<\/b>/g)].map((m) => m[1]);
+  assert.deepEqual(order, ["잔액없는곳", "정상곳", "닫힌곳"], "손볼 곳이 먼저, 일부러 닫은 곳은 맨 아래");
   assert.match(html, /고객이 보는 화면이 닫혀 있습니다/, "왜 손봐야 하는지 카드가 말해야");
   assert.match(html, /badge-no">손볼 곳 1</);
-  assert.match(html, /class="org-card is-off needs"/);
+  assert.match(html, /class="org-card needs"/);
+  assert.match(html, /<details class="org-shut"><summary>닫아 둔 곳 <b>1곳/);
 });
 
 test("모두 정상이면 손볼 곳 배지가 없다", async () => {

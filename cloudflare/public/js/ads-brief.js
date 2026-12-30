@@ -33,7 +33,7 @@
   function sec(title, body, note) { if (!body) return ""; no++; return '<section class="rp-sec"><h2><i>' + no + "</i>" + esc(title) + "</h2>" + (note ? '<p class="rp-ex">' + note + "</p>" : "") + body + "</section>"; }
 
   // ---------- 성과 흐름 ----------
-  var DAYS = arr(R.daily).filter(function (d) { return d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || "")); }).slice(-56);
+  var DAYS = arr(data.earlier).concat(arr(R.daily)).filter(function (d) { return d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || "")); }).slice(-56);
   var FULL = DAYS.filter(function (d) { return !d.partial; });
   var MET = [["cost", "광고비", won], ["clk", "누른 횟수", function (v) { return cnt(v) + "번"; }]];
   if (SALES) MET.push(["sales", "광고로 생긴 매출", won]);
@@ -137,13 +137,17 @@
 
   // ---------- 할 일 · 바꾼 것 ----------
   function plan() {
-    var L = arr(R.plan).filter(function (x) { return x && x.title; }).slice(0, 3);
+    var ALL = arr(R.plan).filter(function (x) { return x && x.title; }), L = ALL.filter(function (x, i) { return i < 3 || Math.max(n(x.saveDay), n(x.gainDay)) > 0; }).slice(0, 8);      // 급한 셋과, 요약 문장이 센 '돈이 되는 할 일' 모두
     // 자세한 보고서가 할 일을 감추는 때(광고가 멈춘 동안 등)에는 여기서도 감춘다
     if (!L.length || !app.querySelector(".ads-plan")) return "";
     // 이익을 말할 수 없는 고객에게는 근거 줄의 '남은 돈'도 뺀다
     var why = function (x) { return PROFIT ? x.why : String(x.why || "").replace(/\s*·\s*남은 돈 [-+]?[\d,]+원/g, ""); };
-    return '<table class="rp-t rp-plan"><thead><tr><th scope="col">순서</th><th scope="col" class="l">할 일</th><th scope="col" class="l rp-w">근거</th><th scope="col" class="l">기대 효과</th></tr></thead><tbody>' + L.map(function (x, i) {
-      return "<tr><td>" + (i + 1) + '</td><td class="l"><b>' + esc(x.title) + '</b></td><td class="l rp-w">' + esc(why(x) || "-") + '</td><td class="l">' + (PROFIT && x.effect ? esc(x.effect) : "-") + "</td></tr>"; }).join("") + "</tbody></table>";
+    // 이익을 말할 수 없는 고객에게는 덜 쓰는 광고비만 말한다 (요약 문장의 '한 달 광고비 약 얼마'와 같은 셈). 말할 것이 하나도 없으면 칸을 뺀다
+    var eff = function (x) { var d = Math.round(n(x.saveDay) * 30); return PROFIT ? (x.effect || "") : d > 0 && !(n(x.gainDay) > 0) ? "한 달 광고비 약 " + (d >= 10000 ? Math.floor(d / 10000).toLocaleString("ko-KR") + "만 원" : won(d)) + " 줄어듦" : ""; };
+    var E = L.some(function (x) { return eff(x); });
+    return '<table class="rp-t rp-plan"><thead><tr><th scope="col">순서</th><th scope="col" class="l">할 일</th><th scope="col" class="l rp-w">근거</th>' + (E ? '<th scope="col" class="l">기대 효과</th>' : "") + "</tr></thead><tbody>" + L.map(function (x, i) {
+      return "<tr><td>" + (i + 1) + '</td><td class="l"><b>' + esc(x.title) + '</b></td><td class="l rp-w">' + esc(why(x) || "-") + "</td>" + (E ? '<td class="l">' + esc(eff(x) || "-") + "</td>" : "") + "</tr>"; }).join("") + "</tbody></table>" +
+      (ALL.length > L.length ? '<p class="rp-rest">이 밖에 점검할 것 ' + (ALL.length - L.length) + "개는 자세한 보고서에 있습니다.</p>" : "");
   }
   function changed() {
     var L = arr(data.actions).filter(function (a) { return a && a.doneAt; }).slice(0, 5);

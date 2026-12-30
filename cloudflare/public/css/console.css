@@ -79,6 +79,16 @@
 /* 단추 하나에 설명 한 줄: 단추 바로 옆에 붙이고, 여러 줄이면 설명끼리 줄을 맞춤 */
 .nx[data-console] .ads-row:has(>.btn+.ads-small){justify-content:flex-start;gap:6px 14px}
 .nx[data-console] .ads-row:has(>.btn+.ads-small)>.ads-small{flex:1 1 220px;min-width:0}
+.nx-offs{display:grid;gap:8px;margin:0;padding:0 0 4px 18px;color:var(--a-sub);font-size:14px;line-height:1.65}
+.nx-offs b{color:var(--a-ink);font-weight:600}
+/* 닫아 둔 고객사 */
+.org-shut{margin-top:6px}
+.org-shut>summary{padding:12px 4px;color:var(--a-sub);font-size:14px;cursor:pointer}
+.org-shut>summary b{color:var(--a-ink)}
+/* 영업 카드: 좁은 화면에서 판 밖으로 나가지 않게 */
+.nx[data-console] .lead-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.nx[data-console] .lead-card{min-width:0;border:0;border-radius:16px;background:#f5f7fb;overflow-wrap:anywhere}
+.nx[data-console] .stage-chip{border:0;border-radius:10px;background:#f1f4f9}
 .nx-acts{display:grid;gap:8px;margin:6px 0 12px;padding:0;list-style:none}
 .nx-acts li{display:grid;grid-template-columns:270px minmax(0,1fr);align-items:center;gap:14px}
 .nx-acts .btn{justify-self:start}

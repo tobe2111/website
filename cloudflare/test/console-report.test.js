@@ -154,3 +154,32 @@ test("고객 카드: 접는 줄에 이름과 광고비가 있고, 접기는 스�
   assert.ok(css.indexOf(".is-fold .ads-client:not(.is-open)>") > css.indexOf("@media (max-width:860px)"));
   assert.match(js, /classList\.contains\("ads-client"\)\) window\.adsFoldCard\(el, true\)/);      // 다른 판에서 고객 이름을 누르면 펼쳐서 보여 줌
 });
+
+test("고객 보고서: 리포트 앞날을 쌓아 둔 기록으로 이어 붙이고, 빠진 날을 만나면 멈춘다", async () => {
+  const env2 = makeEnv(), { ensureSchema } = await import("../src/schema.js"); await ensureSchema(env2.DB); const db = env2.DB;
+  const day = (n) => new Date(Date.parse("2026-12-01T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  for (let i = -40; i < 14; i++) if (i !== -30) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES ('77', ?, ?, 0, 3, 1, 500)", day(i), 100 + i);
+  const daily = Array.from({ length: 14 }, (_, i) => ({ date: day(i), cost: 1 }));
+  const got = await A.earlierDays(db, "77", daily);
+  assert.equal(got.length, 29); assert.equal(got[0].date, day(-29)); assert.equal(got.at(-1).date, day(-1)); assert.equal(got.at(-1).sales, 500);
+  assert.equal((await A.earlierDays(db, "77", daily, 20)).length, 6);
+  assert.deepEqual(await A.earlierDays(db, "77", []), []);
+});
+
+test("추천 적중률은 맞춰 본 추천이 다섯 건은 되어야 고객에게 보인다", () => {
+  assert.equal(A.backtestCount({ windows: [{ stop: { n: 0 }, up: { n: 1 } }], summary: "" }), 1);
+  assert.equal(A.backtestCount({ windows: [], summary: "'증액' 추천 1건 중 0건(0%)" }), 1);
+  assert.ok(A.backtestCount({ windows: [{ stop: { n: 11 }, up: { n: 4 } }] }) >= A.BACKTEST_MIN);
+  assert.equal(A.backtestCount(null), 0);
+});
+
+test("모든 매체 화면: 멈춘 날 수가 14일에서 끊기지 않고 네이버 광고 화면과 같다", async () => {
+  const env2 = makeEnv(), { ensureSchema } = await import("../src/schema.js"), { channelRows } = await import("../src/channelsPage.js"); await ensureSchema(env2.DB); const db = env2.DB, now = Date.now();
+  const day = (k) => new Date(now + 9 * 3600000 - k * 86400000).toISOString().slice(0, 10);
+  await A.syncClients(db, [{ id: "88", name: "가게B" }]);
+  for (let k = 40; k >= 1; k--) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES ('88', ?, ?, 0, 0, 0, 0)", day(k), k > 20 ? 1000 : 0);
+  await D.run(db, "INSERT INTO ads_reports (customer_id, json) VALUES ('88', ?)", JSON.stringify({ generatedAt: new Date(now).toISOString(), mode: "efficiency", totals: { cost: 8000, sales: 0 },
+    daily: Array.from({ length: 14 }, (_, i) => ({ date: day(14 - i), cost: 0 })), alerts: [{ type: "stopped", days: 14, title: "멈춤" }] }));
+  const want = (await A.costWindows(db)).get("88").stopped, [row] = await channelRows(db, now);
+  assert.ok(want > 14, String(want)); assert.equal(row.naver.alert.days, want);
+});

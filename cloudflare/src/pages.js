@@ -7096,11 +7096,12 @@ export async function superConsole(ctx) {
   };
   const ranked = list.map((a) => ({ a, ...orgAttention(a) }))
     .sort((x, y) => x.rank - y.rank || (x.d === null ? 1e9 : x.d) - (y.d === null ? 1e9 : y.d));
-  const needAttention = ranked.filter((r) => r.rank < 3).length;
-  const orgCards = ranked.map(({ a, why, d }) => {
+  // 일부러 닫아 둔 곳은 손볼 곳이 아니다. 아래에 접어 두고, 열려 있는 곳만 센다.
+  const needAttention = ranked.filter((r) => r.a.active && r.rank < 3).length;
+  const orgCard = ({ a, why, d }) => {
     const K = kindById(a.kind);
     const bal = balByAssoc.get(a.id) || 0;
-    return `<a class="org-card${a.active ? "" : " is-off"}${why ? " needs" : ""}" href="/super/org/${a.id}">
+    return `<a class="org-card${a.active ? (why ? " needs" : "") : " is-off"}" href="/super/org/${a.id}">
       <span class="org-top"><b>${esc(a.name)}</b>
         <span class="badge ${K.badge}">${esc(K.label)}</span>${a.active ? "" : '<span class="badge badge-no">비활성</span>'}</span>
       <span class="org-meta"><code>${esc(prettyPath("/t/" + a.slug))}</code></span>
@@ -7108,14 +7109,17 @@ export async function superConsole(ctx) {
       <span class="org-foot"><span class="act-stamp${d === null || d >= 30 ? " is-cold" : ""}"
         title="점포·공지·행사·게시글·서명을 통틀어 마지막으로 움직인 시각">${d === null ? "활동 없음" : d <= 0 ? "오늘 활동" : `${d}일 전 활동`}</span>
         · 알림톡 ${bal > 0 ? `${bal.toLocaleString()}원` : "<b class=\"txt-warn\">잔액 없음</b>"}</span></a>`;
-  }).join("");
+  };
+  const orgOpen = ranked.filter((r) => r.a.active), orgShut = ranked.filter((r) => !r.a.active);
+  const orgCards = orgOpen.map(orgCard).join("");
   const orgPanel = `<section class="panel"><div class="panel-head"><h2 class="panel-title">고객사 <span class="badge badge-muted">${list.length}곳</span>${
       needAttention ? `<span class="badge badge-no">손볼 곳 ${needAttention}</span>` : ""}</h2>
       </div>
     ${list.length ? `<p class="panel-hint">${needAttention
-        ? "<b>손볼 곳이 위에 옵니다</b>, 화면이 닫힌 곳, 잔액이 없어 안내가 못 나가는 곳, 한 달 넘게 조용한 곳 순입니다."
-        : "모두 정상입니다. 최근 움직인 순서로 보여 드립니다."} 한 곳을 누르면 주소·유형·요금제·알림톡·관리자 계정이 <b>한 화면에</b> 모여 있습니다.</p>
-      <div class="org-grid">${orgCards}</div>`
+        ? "<b>손볼 곳이 위에 옵니다</b>, 잔액이 없어 안내가 못 나가는 곳, 한 달 넘게 조용한 곳 순입니다."
+        : !orgOpen.length ? "지금은 모두 닫아 두었습니다." : "모두 정상입니다. 최근 움직인 순서로 보여 드립니다."} 한 곳을 누르면 주소·유형·요금제·알림톡·관리자 계정이 <b>한 화면에</b> 모여 있습니다.</p>
+      ${orgCards ? `<div class="org-grid">${orgCards}</div>` : ""}
+      ${orgShut.length ? `<details class="org-shut"${orgOpen.length ? "" : " open"}><summary>닫아 둔 곳 <b>${orgShut.length}곳</b> <span class="ads-muted">고객이 보는 화면이 닫혀 있어요</span></summary><div class="org-grid">${orgShut.map(orgCard).join("")}</div></details>` : ""}`
       : `<p class="panel-hint">아직 고객사가 없습니다. <a href="#new-assoc">첫 조직 만들기 →</a></p>`}
   </section>`;
 

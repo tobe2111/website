@@ -382,9 +382,10 @@ export async function adsDashboard(ctx) {
     return html(layout({ title, description: OG_REPORT, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
+  const earlier = report ? await A.earlierDays(ctx.db, c.customer_id, report.daily).catch(() => []) : [];      // 리포트는 14일치 날짜뿐이라 그 앞날
   const body = `<div class="ads ads-app"><div class="container">${note}${monthBar}
     <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), calls, experiment: experiment ? A.experimentLine(experiment) : "",
-      ...leadData(c, leads, weekly), haltLine, resumed: now1.resumed })}</script>
+      ...leadData(c, leads, weekly), haltLine, resumed: now1.resumed, earlier })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
@@ -1152,7 +1153,7 @@ export async function adsMonthly(ctx) {
     ${rowsOf(m.daily).some((d) => num0(d.cost) > 0) ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${showProfit ? " · 실제 이익" : ""}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), !showProfit)}</section>` : ""}
     ${campRows ? `<section class="ads-print-sec"><h2 class="ads-h3">캠페인별</h2><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>${eff ? "" : noMargin ? "<th>매출</th><th>매출 ÷ 광고비</th>" : "<th>실제 ROAS</th><th>실제 이익</th>"}${noJudge ? "" : '<th class="ads-l">판단</th>'}</tr></thead><tbody>${campRows}</tbody></table></section>` : ""}
     ${baseBlock}
-    ${(() => { const bt = A.backtestOf(m.backtest ? m : latest || {}); const b = bt ? JSON.parse(bt) : null; return b ? `<section class="ads-print-sec"><h2 class="ads-h3">추천 적중률 (지난 4주 검증)</h2>
+    ${(() => { const bt = A.backtestOf(m.backtest ? m : latest || {}); const b = bt ? JSON.parse(bt) : null; return b && A.backtestCount(b) >= A.BACKTEST_MIN ? `<section class="ads-print-sec"><h2 class="ads-h3">추천 적중률 (지난 4주 검증)</h2>
       <p>${esc(A.backtestLine(b))}${b.summary ? `, ${esc(b.summary)}` : ""}</p>
       <p class="ads-muted ads-small">지난 4주 동안 '끄기 검토' · '증액' 으로 판정한 항목이 그 뒤 실제로 손해 · 이익이었는지 다시 맞춰 본 비율입니다.</p></section>` : ""; })()}
     ${topBlock ? `<section class="ads-print-sec"><h2 class="ads-h3">한 달 결과로 본 추천</h2>${topBlock}</section>` : ""}
