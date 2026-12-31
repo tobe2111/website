@@ -7,6 +7,7 @@ import * as C from "./metaContracts.js";
 import * as L from "./metaLinks.js";
 import * as R from "./metaReady.js";
 import { todoLog, ageOf } from "./metaTodo.js";
+import { inviteBlock, ourBiz, bizId, saveBiz } from "./metaInvite.js";
 import { pulseState, moneyOf } from "./metaPulse.js";
 import { changesState, changeLine, restless } from "./metaChanges.js";
 import { getBudget, saveBudget, getPace } from "./metaPace.js";
@@ -475,14 +476,16 @@ export async function superMeta(ctx) {
   const { found, skipped } = await splitFound(db, "m", await M.foundAccounts(db, new Set(accounts.map((a) => a.account_id)))), skippedHtml = skippedList(skipped, `${HERE}/found`, csrf);
   const foundPanel = found.length ? `<section class="panel" id="meta-found"><h2 class="panel-title">아직 추가하지 않은 광고 계정 <span class="badge badge-wait">${found.length}곳</span></h2>
     <p class="panel-hint">우리 메타 토큰으로 볼 수 있는 광고 계정입니다. 고르면 바로 분석을 시작하고, 그다음부터는 매일 아침 봅니다. 마진율은 모르면 비워 두세요.</p>
+    ${found.every((c) => c.active === false) ? `<p class="ads-small"><b>지금 광고 중인 계정은 없습니다.</b> 추가해도 광고를 시작하기 전에는 분석할 숫자가 없습니다. 고객 계정은 아래 <a href="#meta-invite">고객 광고 계정 넘겨받기</a>로 받으세요.</p>` : ""}
     <form method="post" action="${HERE}/found">${hidden(csrf)}
       <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b>${c.active === true ? ` <span class="badge badge-ok">광고 중</span>` : c.active === false ? ` <span class="badge badge-muted">최근 28일 광고 없음</span>` : ""}<span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}${c.access === "client" ? " · 고객사가 넘겨줌" : ""}</span></span></label>
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
       <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button>${skipButton}</div></form>${skippedHtml}</section>` : skippedHtml ? `<section class="panel">${skippedHtml}</section>` : "";
+  const invitePanel = missing.length ? "" : inviteBlock({ here: HERE, csrf, id: await ourBiz(db), open: !anyReport && !found.some((c) => c.active === true) });
   const prep = [
     [!missing.length, "메타 토큰 넣기", `<a href="/super#s-keys">키와 연결</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣습니다. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`],
     [accounts.length > 0, "광고 계정 추가", found.length ? "아래 '아직 추가하지 않은 광고 계정'에서 고릅니다. 마진율은 나중에 넣어도 됩니다." : missing.length ? "토큰을 넣으면 볼 수 있는 계정을 불러와 골라서 추가합니다." : `<a href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a>에서 골라서 추가합니다.`],
-    [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동으로 돌고, 바로 보려면 아래 <b>지금 분석</b>을 누릅니다."],
+    [anyReport, "첫 분석", "계정을 추가하면 바로 시작합니다. 최근 28일에 나간 광고가 있어야 결과가 나옵니다."],
   ];
   const keyPanel = `${pulseBox}${alarm}<section class="panel"><h2 class="panel-title">메타 연결 ${prepBadge(prep)}</h2>
     ${prepList(prep) || `<p class="panel-hint">메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다.</p>`}
@@ -500,7 +503,7 @@ export async function superMeta(ctx) {
       <p class="dash-sub">페이스북 · 인스타그램 광고를 AI 가 매일 분석해 올린 제안을 확인하고, 승인한 것만 메타에 반영합니다</p></div></div>
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     <div class="console-grid">${side("meta")}<div class="console-main">
-      ${keyPanel}${foundPanel}${addPanel}
+      ${keyPanel}${foundPanel}${invitePanel}${addPanel}
       ${blocks.join("") || `<p class="empty">아직 등록한 메타 계정이 없습니다. ${found.length ? "위 목록에서 고르거나 " : "위 "}<b>메타 계정 추가</b>로 넣어 주세요.</p>`}
       <p class="honest-line">바꾸는 것은 두 가지뿐입니다: 하루 예산(한 번에 20% 이내, 예산이 광고세트에 걸려 있으면 광고세트, 캠페인에 걸려 있으면 캠페인) · 손해 나는 광고세트 / 소재 끄기.
         타기팅 · 소재를 고치지 않고 (새 캠페인은 사람이 '캠페인' 화면에서 누를 때만 꺼진 상태로 만듦), 캠페인은 끄지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다. 계정 설정에서 '자동 운영'을 켠 계정만 안전 기준 안에서 스스로 바꾸고, 네이버 광고의 '자동 운영 전체 멈춤'을 누르면 메타도 함께 멈춥니다.</p>
@@ -526,6 +529,13 @@ export async function superMetaSave(ctx) {
   return back(`${HERE}#m-${r.value.accountId}`, !prev && r.value.managed && !M.missingKeys(await envOf(ctx)).length ? `추가했습니다. ${await startNow(ctx)}` : "저장했습니다. 다음 아침 자동 실행부터 분석합니다.");
 }
 // 찾은 광고 계정에서 고른 것만 추가 (알려 온 목록에 있는 번호만 받음)
+export async function superMetaInvite(ctx) {
+  const r = bizId(ctx.form.get("biz"));
+  if (r.error) return back(`${HERE}#meta-invite`, r.error, true);
+  await saveBiz(ctx.db, r.id);
+  await audit(ctx, "meta.invite", "고객 안내문에 쓸 우리 비즈니스 ID 저장");
+  return back(`${HERE}#meta-invite`, "안내문을 만들었습니다. '고객 광고 계정 넘겨받기'에서 복사해 고객에게 보내세요.");
+}
 export async function superMetaFound(ctx) {
   const { db, form } = ctx;
   const names = new Map((await M.foundAccounts(db, new Set((await M.listAccounts(db)).map((a) => a.account_id)))).map((c) => [c.id, c.name]));
