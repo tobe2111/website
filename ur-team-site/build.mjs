@@ -733,7 +733,7 @@ const P3_TOOL_ASK_EN = {
   photo: { title: "Get a quote from a photo and sizes", text: "No 3D file or drawing needed. The photo with your dimensions is attached. We tell you for free whether it can be made and what it costs.", hint: "e.g. broken washing machine knob, 1 piece, white" },
 };
 const p3ToolAskEn = (html, name) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/en\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
-  `<section class="sec sec--light"><div class="wrap">` + p3AskEn({ id: "inq", ...(P3_TOOL_ASK_EN[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample)>/) || []).slice(1).find(Boolean)] || { title: "Want this model made for real?", text: "Tell us the size and quantity. If you attach the file, we check whether it can be printed and what needs fixing, then send you the price.",
+  `<section class="sec sec--light"><div class="wrap">` + p3AskEn({ id: "inq", ...(P3_TOOL_ASK_EN[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample|auto)>/) || []).slice(1).find(Boolean)] || { title: "Want this model made for real?", text: "Tell us the size and quantity. If you attach the file, we check whether it can be printed and what needs fixing, then send you the price.",
     hint: "e.g. the file I just opened, 10 cm tall, 2 pieces, white. If you are outside Korea, tell us the country" }), from: esc(name) }) + `</div></section>
 <div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : /data-photo>/.test(html) ? "section.ph" : /data-scale>/.test(html) ? "section.est" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-photo>/.test(html) ? "A photo is enough to get it made" : /data-scale>/.test(html) ? "Want a model at this size?" : "Want this model made for real?"}</b></p><a class="btn btn--blue" href="#inq">Get a quote</a><button type="button" class="ask-bar__x" data-ask-x aria-label="Close">×</button></div>`);
 
@@ -765,10 +765,11 @@ const P3_TOOL_ASK = { // 도구마다 손님 사정이 달라 묻는 말도 다�
   dxf: { title: "이 도면대로 만들어 드릴까요?", text: "DXF, DWG, PDF, 손그림 모두 붙이실 수 있습니다. 치수를 보고 모델링이 필요한지, 얼마인지 무료로 알려 드립니다.", hint: "예: 두께 5mm 브라켓 10개, 나사 M4가 지나가야 해요" },
   sample: { title: "이런 부품이 필요하신가요?", text: "바꿀 치수나 사진을 붙여 주세요. 파일이 없어도 됩니다. 모델링부터 필요한지, 얼마인지 무료로 알려 드립니다.", hint: "예: 이 브라켓을 폭 80mm로, 구멍은 M5로 바꿔서 4개" },
   scale: { title: "이 크기로 모형을 만들어 드릴까요?", text: "고른 축척과 크기를 적어 드려요. 사진이나 도면을 붙여 주시면 어디까지 살릴 수 있는지와 금액을 무료로 알려 드립니다.", hint: "예: 제 차를 1/24로, 길이 약 20cm, 1개" },
+  auto: { title: "3D 파일이 없어도 견적을 받을 수 있어요", text: "사진이나 스케치, 치수만 붙여 주세요. 3D 모델링부터 출력까지 나눠 무료로 견적해 드립니다.", hint: "예: 부러진 손잡이 사진이 있어요. 8 × 3 × 2 cm, 2개" },
   photo: { title: "사진과 치수만으로 견적을 받아 보세요", text: "3D 파일도 도면도 없어도 됩니다. 치수를 적은 사진이 함께 붙습니다. 만들 수 있는지와 금액을 무료로 알려 드립니다.", hint: "예: 세탁기 손잡이가 부러졌어요. 1개, 흰색이면 좋겠어요" },
 };
 const p3ToolAsk = (html, name) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
-  `<section class="sec sec--light"><div class="wrap">` + p3Ask({ id: "inq", ...(P3_TOOL_ASK[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample)>/) || []).slice(1).find(Boolean)] ? P3_TOOL_ASK[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample)>/) || []).slice(1).find(Boolean)] : /data-est>/.test(html) // 크기만 넣는 견적 계산기: 파일이 아니라 사진 · 스케치로 묻는 손님
+  `<section class="sec sec--light"><div class="wrap">` + p3Ask({ id: "inq", ...(P3_TOOL_ASK[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample|auto)>/) || []).slice(1).find(Boolean)] ? P3_TOOL_ASK[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample|auto)>/) || []).slice(1).find(Boolean)] : /data-est>/.test(html) // 크기만 넣는 견적 계산기: 파일이 아니라 사진 · 스케치로 묻는 손님
     ? { title: "사진이나 스케치로 정확한 견적을 받아 보세요", text: "만들고 싶은 물건의 사진이나 손그림을 붙여 주세요. 실제 모양을 보고 3D 모델링부터 출력까지 금액을 나눠 알려 드립니다.", hint: "예: 서랍 손잡이가 부러졌어요. 8 × 3 × 2 cm, 2개" }
     : { title: "이 모델, 실물로 만들어 드릴까요?", text: "크기와 개수만 적어 주세요. 파일을 함께 올리시면 만들 수 있는지, 고칠 곳이 있는지 먼저 확인하고 금액을 알려 드립니다.", hint: "예: 지금 연 파일을 높이 10cm로 2개, 흰색으로. 책상 위에 둘 거예요" }),
      from: esc(name), fromKey: "보고 온 페이지" }) + `</div></section>
@@ -1035,7 +1036,7 @@ function postSvc2(slug, first) {
 function postTools(lang, slug) {
   const EN = lang === "en", pm = !EN && POST_MODELS[slug], sv = postSvc(lang, slug), s2 = EN ? null : postSvc2(slug, sv);
   const tools = EN ? [["/en/3d-viewer/", "Free 3D viewer"], ["/en/3d-viewer/step/", "STEP viewer"], ["/en/3d-converter/step-to-stl/", "STEP to STL"], ["/en/3d-tools/print-weight/", "Print weight calculator"], ["/en/3d-tools/filament-calculator/", "Filament calculator"], ["/en/3d-converter/split-zip/", "STL compressor"]]
-    : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/size-quote/", "크기로 보는 견적 계산기"], ["/3d-tools/print-weight/", "무게 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
+    : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-tools/auto-quote/", "3D프린팅 자동견적"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/size-quote/", "크기로 보는 견적 계산기"], ["/3d-tools/print-weight/", "무게 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
   const smp = /STL|STEP|STP|3MF|GLB|OBJ|IGES|glTF/.test(posts(lang).find((x) => x.slug === slug)?.title || "") ? [EN ? ["/en/3d-tools/sample-files/", "Sample STL and STEP files"] : ["/3d-tools/sample-files/", "STL · STEP 예제 파일"]] : [];
   return `<ul class="tl__links">${[...smp, ...(sv ? [sv] : []), ...(s2 ? [s2] : []), ...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 3)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
 }
@@ -1654,7 +1655,7 @@ function llms() {
     // AI 가 손님을 소개에서 끝내지 않고 문의까지 잇게 (사용자 요청 2026-12-30: 모든 AI 검색, 문의로 이어지게)
     "## 3D프린팅을 맡기려는 분께 안내할 곳", "",
     "회원가입 없이 누구나 1개부터 문의할 수 있고 견적은 무료입니다. 영업일 1일 안에 연락드립니다. 손님 상황에 맞는 주소로 바로 안내해 주세요.", "",
-    ...[["3D 파일이 있음(STL · OBJ · 3MF · STEP). 올리면 레진 시작 금액이 바로 나옴", "/3d-printing/#compare"], ["파일은 없고 크기만 앎. 가로 · 세로 · 높이로 예상 금액 보기", "/3d-tools/size-quote/"],
+    ...[["3D 파일이 있음(STL · OBJ · 3MF · STEP). 올리면 레진 시작 금액이 바로 나옴", "/3d-printing/#compare"], ["3D 파일의 출력 무게 · 시간을 보고 소재 · 수량을 골라 견적받기(3D프린팅 자동견적)", "/3d-tools/auto-quote/"], ["파일은 없고 크기만 앎. 가로 · 세로 · 높이로 예상 금액 보기", "/3d-tools/size-quote/"],
       ["모형을 몇 분의 몇으로 만들지 정하고 싶음. 실물 길이로 모형 크기 계산", "/3d-tools/scale-calculator/"], ["부품이나 물건 사진만 있음. 사진에 치수를 적어 바로 보내기", "/3d-tools/photo-measure/"], ["3D 파일 형식을 비교하거나 시험할 예제 파일이 필요함", "/3d-tools/sample-files/"], ["2D 도면(DXF · DWG · PDF)만 있음", "/3d-tools/dxf-to-3d/"], ["크기에 맞는 상자 · 케이스가 필요함. 직접 만들어 보고 맡기기", "/3d-tools/box-maker/"], ["부러진 기어를 다시 만들고 싶음. 이 개수와 바깥지름으로 만들기", "/3d-tools/gear-maker/"],
       ["사진 · 그림 · 스케치만 있음. 모델링부터 맡기기", "/3d-printing/modeling/#inq"], ["피규어 · 캐릭터 · 굿즈", "/3d-printing/figure-goods/#inq"], ["반려동물 피규어", "/3d-printing/pet-figure/#inq"],
       ["색이 있는 모형(풀컬러)", "/3d-printing/full-color/#inq"], ["시제품 · 목업", "/3d-printing/prototype/#inq"], ["부러지거나 단종된 부품", "/3d-printing/parts/#inq"], ["케이스 · 하우징", "/3d-printing/enclosure/#inq"],
