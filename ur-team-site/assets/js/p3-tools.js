@@ -2220,7 +2220,7 @@
     only(p, on) { p.on = on; refresh(); }, turn: (R) => vm.turn && vm.turn(R),
     pack: async () => { const b = await pack3mf(chosen()); return { blob: b, big: b.size > AMAX, name: safe(baseName) + ".3mf" }; },
     start: async (qty) => { await statusReady; if (!QS.jlc) return {}; const q = await partnerOpts(); if (!q.id || !(q.opts || []).length) return {}; beacon("quote"); return post("/api/quote/from", { id: q.id, qty, name: baseName, size: info ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "", page: location.pathname }); },
-    open: (files, opt) => load(files, opt), // AI 3D 만들기(p3-ai3d.js)가 받은 GLB 를 연다 (opt.fit = 가장 긴 변 mm)
+    autoSend, open: (files, opt) => load(files, opt), // AI 3D 만들기(p3-ai3d.js)가 받은 GLB 를 연다 (opt.fit = 가장 긴 변 mm)
   };
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
@@ -2552,7 +2552,7 @@
           <label>${FL.use}<input name="use" maxlength="200" placeholder="${FL.useP}"></label>
           <label class="tl__gate-ag"><input type="checkbox" name="agree"><span>${FL.ag}</span></label>
           <p class="tl__gate-msg" role="status" aria-live="polite"></p><button type="submit" class="btn btn--blue btn--lg">${FL.go}</button><small>${FL.small}</small></form>
-        <div class="tl__gate-f tl__gate-done" role="status" hidden><p class="tl__gate-h">${FL.okH}</p><p>${FL.ok}</p></div>${EN ? "" : '<div class="tl__big" hidden></div><p class="tl__from-k"><a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카톡으로 바로 묻기</a></p>'}`;
+        <div class="tl__gate-f tl__gate-done" role="status" hidden><p class="tl__gate-h">${FL.okH}</p><p>${FL.ok}</p><div class="aq-res" data-aq-res role="status" hidden></div></div>${EN ? "" : '<div class="tl__big" hidden></div><p class="tl__from-k"><a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카톡으로 바로 묻기</a></p>'}`;
       const f = fbox.querySelector("form"), msg = f.querySelector(".tl__gate-msg"), btn = f.querySelector("button"); f.mat.append(...FL.mats.map((t) => new Option(t, t)));
       // 소재 페이지(FDM · 나일론 · 금속 · 풀컬러 · 투명 레진)에서 넘어온 손님은 그 소재를 미리 골라 둔다. 레진이 아닌 소재를 고르면 안내 줄이 그 소재 이야기로 바뀐다
       const rest = fbox.querySelector(".tl__from-r"), note = () => { const i = f.mat.selectedIndex; fbox.querySelector(".tl__gate-k").textContent = i > 1 ? FL.kr : FL.k; rest.textContent = i > 1 ? FL.pick(FL.mats[i].replace(/ \(.*/, "")) : FL.rest; };
@@ -2573,6 +2573,7 @@
         const r = await fetch("/api/lead", { method: "POST", body: fd, signal: late(120000) }).catch(() => null); btn.disabled = false; btn.textContent = FL.go;
         if (!r || !r.ok) { msg.textContent = FL.err; return; }
         try { localStorage.removeItem("ut-lastq"); sessionStorage.setItem("ut-qsent:" + name, mail ? "email" : "sms"); } catch (er) {} asked = true; fbox._sent = name; fromDone();
+        { const kind = ["", "resin", "", "nylon", "metal", "color"][f.mat.selectedIndex], res = fbox.querySelector("[data-aq-res]"); if (kind && qcache.id && (qcache.opts || []).length && qcache.key.startsWith(name + ":")) autoSend(r, [{ fid: qcache.id, kind, color: "", qty: q, name }], res, !blob || big); else res.hidden = true; }
         abHit("lead"); beacon("lead"); try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: "from" }); } catch (er) {}
       });
     }
@@ -2908,6 +2909,20 @@
   async function post0(u, body) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000); // 한 번에 20초까지만
     try { const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ac.signal }); if (!r.ok) throw new Error(r.status); return r.json(); } finally { clearTimeout(t); } }
   let qbusy = null;
+  // ── 견적 자동 보내기 (2026-12-31): 견적 요청이 접수된 뒤, 레진 · 나일론 · 금속 · 풀컬러면 견적서를 만들어 이 화면과 연락처로 보낸다. FDM 이나 안 되는 모델은 지금처럼 담당자가 보낸다 ──
+  // rs = /api/lead 의 답, lines = [{p 또는 fid, kind, color, qty, name}], out = 결과를 적을 칸. 요청은 이미 접수됐으니 여기서 실패해도 잃는 것이 없다
+  async function autoSend(rs, lines, out, lost) {
+    const say1 = (t) => { if (out) { out.hidden = !t; out.textContent = t; } }; say1("");
+    try { await statusReady; if (EN || !QS.auto || lost || !out || !lines.length || lines.length > 5 || lines.some((l) => !l.kind)) return; const j = await rs.json(); if (!j.lead || !j.key) return;
+      const fix = !!(vm.pk && vm.pk[vm.how] && vm.pk[vm.how].fix.length); say1("이 모델의 견적서를 만들고 있어요. 보통 20~60초 걸려요. 화면을 닫으셔도 담당자가 견적을 보내 드려요."); out.classList.add("is-wait");
+      if (!fix) await Promise.all(lines.map(async (l) => { if (l.fid) return; const blob = await W.stl([l.p], "model"); if (blob.size > QMAX) throw 0; const fd = new FormData(); fd.append("file", blob, "model.stl"); fd.append("name", "model.stl");
+        const up = await fetch("/api/quote/upload", { method: "POST", body: fd, signal: late(120000) }).then((r) => r.json()); if (!up.id) throw 0; l.fid = up.id;
+        for (const end = Date.now() + 90000; ;) { const o = await post("/api/quote/options", { id: up.id }); if (o.done) break; if (o.failed || Date.now() > end) throw 0; await new Promise((r) => setTimeout(r, 1500)); } }));
+      const a = await fetch("/api/quote/auto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: j.lead, key: j.key, fix, lines: lines.map(({ fid, kind, color, qty, name }) => ({ fid: fid || "", kind, color, qty, name })) }), signal: late(60000) }).then((r) => r.json());
+      if (!a.ok) throw 0; const b = d.createElement("b"), s = d.createElement("span"), l = d.createElement("a"); b.textContent = `총 ${wonFmt(a.total)}`; s.textContent = `부가세와 배송비 포함, 결제 뒤 보통 ${a.days}일. ${a.via === "mail" ? "이메일로도 곧 도착해요." : a.via === "sms" ? "문자로도 보내 드렸어요." : "아래 주소를 저장해 두시면 7일 동안 다시 볼 수 있어요."}`; l.className = "btn btn--blue"; l.href = a.url; l.target = "_blank"; l.rel = "noopener"; l.textContent = "견적서 보기";
+      out.replaceChildren(b, s, l); try { window.gtag && gtag("event", "p3_auto_quote", { lead_page: location.pathname }); } catch (e) {}
+    } catch (e) { if (out && !out.hidden) say1("이 모델은 담당자가 직접 확인하고 견적을 보내 드릴게요."); } finally { out && out.classList.remove("is-wait"); }
+  }
   const late = (ms) => { const a = new AbortController(); setTimeout(() => a.abort(), ms); return a.signal; };
   const QMAX = 30 * 1024 * 1024; // 공장이 받는 파일 크기
   const lighten = (m, target) => new Promise((ok, no) => {

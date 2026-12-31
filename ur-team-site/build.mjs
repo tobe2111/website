@@ -1218,6 +1218,7 @@ function renderPosts(lang) {
     [/mesh|error|repair|hole|normal|manifold|오류|수리/, "/3d-tools/stl-check/", "STL 오류 검사", "파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다"],
     [/stl|obj|3mf|glb|gltf|step|format|file|파일|형식/, "/3d-converter/", "3D 파일 변환기", "STL · OBJ · 3MF · GLB를 서로 바꿉니다"],
     [/scale|miniature|diorama|축척|모형|미니어처|건축/, "/3d-tools/scale-calculator/", "축척 계산기", "실물 길이와 축척을 넣으면 모형이 몇 cm인지 나옵니다"],
+    [/cost|price|quote|비용|단가|견적/, "/3d-tools/auto-quote/", "3D프린팅 자동견적", "파일을 올리면 모델마다 무게, 받침, 출력 시간을 재고 그 내역으로 견적을 받습니다"],
     [/cost|price|quote|비용|단가|견적/, "/3d-tools/size-quote/", "3D프린팅 견적 계산기", "파일이 없어도 크기만 넣으면 시작 금액이 나옵니다"],
     [/cost|price|weight|batch|quote|비용|단가|견적|무게/, "/3d-tools/print-weight/", "3D프린팅 무게 계산기", "모델을 올리면 재료별 출력 무게를 계산합니다"],
     [/pla|petg|abs|asa|tpu|filament|nylon|필라멘트|재료/, "/3d-tools/filament-calculator/", "필라멘트 계산기", "무게 ↔ 길이, 스풀에 남은 양을 계산합니다"],
