@@ -402,7 +402,7 @@ async function admin(req, env, url, look) {
     if ("pdue" in b) L.pdue = /^20\d{2}-\d{2}-\d{2}$/.test(b.pdue || "") ? b.pdue : ""; // 3D 업무 현황: 손님과 약속한 날
     if ("sub" in b) { // 3D 업무 현황: 맡긴 곳 (JLC 가 아닌 하청 업체, 손님 화면에는 안 나감). 맡기면 결제된 건은 '제작 중'으로
       const x = b.sub && typeof b.sub === "object" ? b.sub : {}, v = String(x.v || "").replace(/[\r\n<>]/g, " ").trim().slice(0, 40), st = P3B_SUB[x.st] ? x.st : "send", o = L.sub || {};
-      L.sub = v ? { v, st, at: o.v === v && o.st === st ? o.at : Date.now(), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || "") ? x.due : "", ...subCost("cost" in x ? x : o.v === v ? o : {}) } : null;
+      L.sub = v ? { v, st, at: o.v === v && o.st === st ? o.at : Date.now(), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || "") ? x.due : "", ...subJob(x, o, v, st), ...subCost("cost" in x ? x : o.v === v ? o : {}) } : null;
       if (L.sub && st !== "send" && L.status === "paid") L.status = "making";
       if (o.cost || (L.sub && L.sub.cost)) await subBook(kv, id, L); }
     if ("cat" in b && !only3d) { if (LEAD_CATS.includes(b.cat)) L.cat = b.cat; else delete L.cat; } // 문의 종류를 사장님이 직접 고른 것 (화면이 글로 짐작한 것보다 먼저)
@@ -431,6 +431,13 @@ async function admin(req, env, url, look) {
   if (p === "/api/admin/lead-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
+    if (req.method === "POST") { // 우리가 만든 파일(최종 모델 등)을 의뢰에 붙이기: 맡기는 곳에 보낼 때
+      const max = vfMax(env); if (+(req.headers.get("content-length") || 0) > max) return J({ error: "big", message: `파일이 너무 큽니다. ${Math.round(max / 1048576)}MB 까지 올릴 수 있어요.` });
+      const buf = await req.arrayBuffer(), name = String(url.searchParams.get("name") || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 120) || "file"; if (!buf.byteLength || buf.byteLength > max) return J({ error: "size", message: "빈 파일이거나 너무 큰 파일입니다." });
+      const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none", message: "문의를 찾지 못했습니다." });
+      const n = Math.max(1, ...(L.files || []).map((x) => +x.n || 1)) + 1; if (n > 50) return J({ error: "many", message: "파일이 너무 많습니다." });
+      const meta = { name, size: buf.byteLength, type: "" }; await vfPut(env, kv, "leadfile:" + id + "-" + n, buf, meta, { expirationTtl: LEAD_TTL });
+      L.files = [...(L.files || []), { n, ...meta, own: 1 }]; L.updatedAt = Date.now(); await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); return J({ ok: true, n, lead: L }); }
     const fn = Math.max(1, Math.min(99, Math.round(+url.searchParams.get("n") || 1))); // 51부터는 메일에 붙어 온 파일
     if (url.searchParams.has("e")) { const m = await leadModel(env, kv, id, fn, +url.searchParams.get("e")).catch(() => null); // zip 안의 모델 하나
       return m && m.buf ? new Response(m.buf, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(m.name)}`, "cache-control": "no-store", "x-content-type-options": "nosniff" } }) : new Response("", { status: 404 }); }
@@ -3736,6 +3743,34 @@ async function venGate(req, env, url) {
   }
 }
 
+// ── 맡긴 곳 화면 /w/<문의>-<열쇠> : 작업 요청서 (손님 이름 · 연락처 · 금액은 나가지 않는다) ──
+async function workPublic(req, env, url) {
+  const kv = store(env), m = url.pathname.match(/^\/w\/([\w-]{6,40})-([A-Za-z0-9]{23})(?:\/(did)|\/f\/(\d{1,2}))?\/?$/), HD = { "x-robots-tag": "noindex, nofollow", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" };
+  const NF = () => new Response("요청서를 찾지 못했습니다. 보내 드린 링크를 다시 확인해 주세요.", { status: 404, headers: { ...HD, "content-type": "text/plain; charset=utf-8" } });
+  if (!kv || !m) return NF(); const id = m[1], L = await kv.get("lead:" + id, "json"), s = L && L.sub;
+  if (!s || !s.key || !same(s.key, m[2]) || L.status === "lost") return NF();
+  const base = `/w/${id}-${s.key}`, over = s.st === "got" || ["shipped", "done"].includes(L.status), files = over ? [] : (s.fl || []).map((n) => [n, leadFileOf(L, n)]).filter(([, f]) => f);
+  if (m[4]) { const n = +m[4]; if (!files.some(([k]) => k === n)) return NF(); const f = await vfGet(env, kv, "leadfile:" + id + (n > 1 ? "-" + n : "")); if (!f) return NF();
+    return new Response(f.body, { headers: { ...HD, "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8\'\'${encodeURIComponent((leadFileOf(L, n) || {}).name || "file")}` } }); }
+  if (m[3]) { const back = (q) => new Response(null, { status: 303, headers: { ...HD, location: base + q } });
+    if (req.method !== "POST" || over) return back(""); if (shopBusy(req, 20)) return back("?e=1");
+    const f = await req.formData().catch(() => null), go = String((f && f.get("go")) || ""), say = String((f && f.get("say")) || "").replace(/[<>]/g, " ").trim().slice(0, 500), now = Date.now(), who = `${s.v} · ${L.no || ""}`; if (!["ack", "fin", "un", "say"].includes(go) || (go === "say" && !say)) return back("?e=2");
+    if (go === "ack") s.ack = s.ack || now; if (go === "fin") { s.fin = now; s.ack = s.ack || now; } if (go === "un") delete s.fin; if (say) s.say = [...(s.say || []), { at: now, t: say }].slice(-20);
+    L.updatedAt = now; await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+    if (go === "fin") await ownerAlert(env, `📋 다 만들었대요 · ${who}${say ? " · " + say.slice(0, 120) : ""}`, "p3b").catch(() => {}); else if (say) await ownerAlert(env, `💬 맡긴 곳에서 온 말 · ${who} · ${say.slice(0, 160)}`, "p3b").catch(() => {}); else if (go === "ack") await ownerLater(env, `작업을 맡았대요 · ${who}`, "p3b").catch(() => {});
+    return back("?ok=" + go); }
+  const ok = { ack: "맡으신 것으로 적었습니다. 고맙습니다.", fin: "다 만드신 것으로 적었습니다. 유어팀이 곧 연락드리겠습니다.", un: "되돌렸습니다.", say: "보냈습니다." }[url.searchParams.get("ok")] || "", e = url.searchParams.get("e") ? "보내지 못했습니다. 잠시 뒤 다시 눌러 주세요." : "", sz = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round((n || 0) / 1024)) + "KB"), due = s.due ? `${+s.due.slice(5, 7)}월 ${+s.due.slice(8)}일` : "";
+  const btn = (go, t, c) => `<form method="post" action="${base}/did"><input type="hidden" name="go" value="${go}"><button class="${c}">${t}</button></form>`;
+  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>작업 요청서 | ${ORG.name}</title><link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#161c2a;font:16px/1.65 Pretendard,system-ui,sans-serif;word-break:keep-all}main{max-width:560px;margin:0 auto;padding:28px 20px 56px}img{display:block}h1{margin:26px 0 4px;font-size:24px;line-height:1.35;letter-spacing:-.02em}h2{margin:26px 0 8px;font-size:15px}.no{margin:0;color:#5b6472;font-size:14px}.due{margin:14px 0 0;font-weight:600}.box{margin-top:18px;padding:18px;border-radius:12px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere}ul{margin:0;padding:0;list-style:none}.f a{display:flex;justify-content:space-between;gap:14px;padding:13px 16px;margin-bottom:6px;border-radius:10px;background:#fff;color:#1747e6;text-decoration:none;font-weight:600;overflow-wrap:anywhere}.f small{flex:none;color:#5b6472;font-weight:400}button{width:100%;min-height:52px;border:1px solid #cbd2dc;border-radius:10px;background:#fff;color:#161c2a;font:600 16px Pretendard,sans-serif;cursor:pointer}button.p{border-color:#1747e6;background:#1747e6;color:#fff}form{margin:10px 0 0}textarea{width:100%;min-height:84px;padding:12px;border:1px solid #cbd2dc;border-radius:10px;font:16px/1.6 Pretendard,sans-serif;margin-bottom:8px}.msg{margin:18px 0 0;padding:12px 16px;border-radius:10px;background:#e6f4ea;color:#17603a;font-weight:600}.msg.no2{background:#fdeceb;color:#a32020}.say li{padding:8px 0;border-bottom:1px solid #e1e6ed;font-size:15px}.say small{color:#5b6472}.help{margin-top:30px;color:#5b6472;font-size:14px}.help a{color:#1747e6}
+</style></head><body><main><img src="/assets/img/urteam_black.webp" alt="유어팀" width="106" height="20"><h1>${over ? "끝난 작업입니다" : s.fin ? "다 만드신 작업입니다" : "작업 요청서"}</h1><p class="no">${h(s.v)}, 요청 번호 ${h(L.no || id.slice(0, 8))}</p>${ok || e ? `<p class="msg${e ? " no2" : ""}" role="status">${ok || e}</p>` : ""}
+${due && !over ? `<p class="due">${due}까지 받고 싶습니다</p>` : ""}<div class="box">${h(s.req || "자세한 내용은 따로 말씀드리겠습니다.")}</div>
+${files.length ? `<h2>파일 ${files.length}개</h2><ul class="f">${files.map(([n, f]) => `<li><a href="${base}/f/${n}" download>${h(f.name)}<small>${sz(f.size)}</small></a></li>`).join("")}</ul>` : ""}
+${over ? "" : s.fin ? btn("un", "아직 덜 만들었어요 (되돌리기)", "") : `${s.ack ? "" : btn("ack", "제가 맡겠습니다", "p")}${btn("fin", "다 만들었습니다", s.ack ? "p" : "")}`}
+${over ? "" : `<h2>유어팀에 전할 말</h2>${(s.say || []).length ? `<ul class="say">${s.say.map((x) => `<li>${h(x.t)} <small>${new Date(x.at + 9 * 3600e3).toISOString().slice(5, 10).replace("-", "/")}</small></li>`).join("")}</ul>` : ""}<form method="post" action="${base}/did"><input type="hidden" name="go" value="say"><textarea name="say" maxlength="500" required aria-label="유어팀에 전할 말" placeholder="예: 비용은 8만 원, 금요일까지 됩니다. 색은 어떤 것으로 할까요?"></textarea><button>보내기</button></form>`}
+<p class="help">바로 통화하려면 <a href="tel:${ORG.phone.replace(/[^0-9]/g, "")}">${ORG.phone}</a></p></main></body></html>`, { headers: { ...HD, "content-type": "text/html; charset=utf-8" } });
+}
+
 // ── 손님 화면 /rfq/<번호>-<열쇠> : 출력소 견적 비교 · 한 곳 고르기 ──
 async function rfqPublic(req, env, url) {
   const kv = store(env), m = url.pathname.match(/^\/rfq\/([A-Za-z0-9]{12})-([A-Za-z0-9]{16})(\/pick|\/review)?\/?$/);
@@ -4657,6 +4692,12 @@ const isJlc = (v) => /^jlc/i.test(String(v || "JLC"));
 // 하청비 (3D 업무 현황의 맡긴 곳): 부가세 포함 금액 · 증빙 · 준 날 → 장부 1줄(auto "sub:<문의>"). 맡기기 전이면 아직 안 적고, 금액을 지우거나 맡긴 곳을 빼면 줄도 지운다
 const SUB_EV = { ...FAB_EV, payroll: 1 }; // payroll = 개인에게 지급(원천징수): 매입이 아니라 비용
 const subCost = (x) => { const c = Math.max(0, Math.min(1e9, Math.round(+x.cost || 0))); return c ? { cost: c, ev: SUB_EV[x.ev] ? x.ev : "tax_invoice", paid: /^20\d{2}-\d{2}-\d{2}$/.test(x.paid || "") ? x.paid : "" } : {}; };
+// 작업 요청서: 맡긴 곳에 보내는 링크 /w/<문의>-<열쇠>. 요청 글(req) · 보여 줄 파일(fl) · 확인함(ack) · 다 만들었음(fin) · 남긴 말(say). 맡긴 곳이 바뀌면 열쇠가 바뀌어 옛 링크는 안 열린다
+function subJob(x, o, v, st) {
+  const k = o.v === v ? o : {}, req = String("req" in x ? x.req || "" : k.req || "").replace(/\r/g, "").replace(/[<>]/g, " ").trim().slice(0, 2000), fl = (Array.isArray(x.fl) ? x.fl : k.fl || []).map(Number).filter((n) => n >= 1 && n <= 99).slice(0, 30);
+  return { key: k.key || crypto.randomUUID().replace(/-/g, "").slice(0, 20) + "xK7", req, fl, ...(k.ack ? { ack: k.ack } : {}), ...(k.fin && !(o.st === "got" && st !== "got") ? { fin: k.fin } : {}), ...(k.say ? { say: k.say } : {}) };
+}
+const leadFileOf = (L, n) => (n === 1 ? L.file : (L.files || []).find((f) => +f.n === n) || ((L.mail && L.mail.att) || []).find((f) => +f.n === n)) || null;
 async function subBook(kv, id, l, now = Date.now()) {
   const x = l.sub, on = !!(x && x.cost && (x.st !== "send" || x.paid)), auto = "sub:" + id, raw = await kv.get("admin:ledger"), L = raw ? JSON.parse(raw) : { version: 1, rows: [] }, i = L.rows.findIndex((r) => r.auto === auto);
   if (x && x.cost) x.bk = on ? 1 : 0;
@@ -5000,7 +5041,7 @@ async function p3Board(env, kv, b, only3d, now = Date.now(), money = false) {
   if (b.op === "shop") { // 맡기는 곳 넣기 · 고치기 · 빼기 (del)
     const name = String(b.name || "").replace(/[\r\n<>]/g, " ").trim().slice(0, 40); if (!name) return { error: "업체 이름을 넣어 주세요." };
     let list = ((await kv.get("p3b:shops", "json").catch(() => null)) || []).filter((x) => x.name !== name);
-    if (!b.del) { if (b.fdm) list = list.map((x) => ({ ...x, fdm: 0 })); list = [...list, { name, fdm: b.fdm ? 1 : 0 }].slice(-20); }
+    if (!b.del) { if (b.fdm) list = list.map((x) => ({ ...x, fdm: 0 })); list = [...list, { name, fdm: b.fdm ? 1 : 0, phone: String(b.phone || "").replace(/[^\d+-]/g, "").slice(0, 20), email: /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(String(b.email || "").trim()) ? String(b.email).trim().slice(0, 80) : "" }].slice(-20); }
     await kv.put("p3b:shops", JSON.stringify(list)); return { ok: true, shops: list };
   }
   const id = String(b.id || ""); if (!/^[\w-]{6,40}$/.test(id)) return { error: "문의를 찾지 못했습니다." };
@@ -7182,6 +7223,7 @@ export default {
     if ((url.pathname === "/api/lead/mail" || url.pathname === "/api/lead/mail/file") && req.method === "POST") { try { return await leadMail(req, env); } catch { return new Response(null, { status: 500 }); } } // Gmail 스크립트 [mail]
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
+    if (url.pathname.startsWith("/w/")) { try { return await workPublic(req, env, url); } catch { return new Response("잠시 뒤 다시 시도해 주세요.", { status: 500 }); } } // 맡긴 곳이 보는 작업 요청서
     if (url.pathname.startsWith("/rfq/")) { try { return await rfqPublic(req, env, url); } catch { return new Response("잠시 뒤 다시 시도해 주세요.", { status: 500 }); } } // 출력소 견적 비교 [ven]
     if (url.pathname.startsWith("/api/ven/")) return venGate(req, env, url); // 출력소 입점 [ven]
     if (url.pathname === "/api/order-status" && req.method === "POST") { try { return await orderStatus(req, env); } catch { return QJ({ error: "server" }, 500); } }
