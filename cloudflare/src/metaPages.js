@@ -407,6 +407,7 @@ export async function superMeta(ctx) {
   const { AUTOPILOT_PAUSE_KEY } = await import("./ads.js");
   const [write, paused] = await Promise.all([M.writeState(db), D.getSetting(db, AUTOPILOT_PAUSE_KEY).then((v) => v === "1")]);
   const [cuts, rests, sent, share, origin] = await Promise.all([M.metaCuts(db), restMap(db), sentMap(db), shareState(db), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
+  const pulse = await pulseState(db), begun = new Set((pulse ? pulse.items : []).filter((x) => x.type === "start").map((x) => String(x.id)));
   for (const a of accounts) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
     if (report) anyReport = true;
@@ -415,8 +416,8 @@ export async function superMeta(ctx) {
     a.month_budget = mb;
     const [deals, links] = await Promise.all([C.contractStats(db, a, report), L.linksState(db, a.account_id)]);
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
-      <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? ` <span class="badge badge-muted">광고 쉬는 중</span>` : ""}</h2></div>
-      ${idle && a.managed ? `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
+      <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? (begun.has(String(a.account_id)) ? ` <span class="badge badge-ok">광고 시작함</span>` : ` <span class="badge badge-muted">광고 쉬는 중</span>`) : ""}</h2></div>
+      ${idle && a.managed ? begun.has(String(a.account_id)) ? `<p class="ads-small">쉬던 광고가 시작됐습니다. 다음 아침부터 분석하고, 첫 주에는 낮에도 도착과 결과가 잡히는지 봅니다.</p>` : `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 그날 낮에 알려 드리고, 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
       ${cutBlock(a, cuts[M.digits(a.account_id)], csrf, sent[`m${M.digits(a.account_id)}`])}
       ${mb && a.managed ? paceBlock(mb, mp) : ""}
       ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}
@@ -433,7 +434,7 @@ export async function superMeta(ctx) {
         <form method="post" action="${HERE}/account/${esc(a.account_id)}/delete" class="inline-form" data-confirm="이 메타 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">${hidden(csrf)}<button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
     </section>`);
   }
-  const have = new Set(accounts.filter((a) => a.managed).map((a) => String(a.account_id))), pulse = await pulseState(db);
+  const have = new Set(accounts.filter((a) => a.managed).map((a) => String(a.account_id)));
   const nowBad = pulse ? pulse.items.filter((x) => !x.id || have.has(String(x.id))) : [];
   const pulseBox = nowBad.length ? `<section class="panel ads-alarm" role="alert"><h2 class="panel-title">지금 확인해 주세요 <span class="badge badge-muted">${esc(kstStamp(pulse.at, { year: false }))} 점검</span></h2>
       ${nowBad.map((x) => `<p class="ads-small">${x.name ? `<b>${esc(x.name)}</b> ` : ""}${esc(x.text)}</p>`).join("")}</section>` : "";

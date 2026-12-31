@@ -595,6 +595,11 @@ export async function watchNews(db, accounts, since, now = Date.now()) {
     if (st.stop) todo.push(`${name}: 자동 운영이 쉬었습니다. ${st.stop}`);
     for (const h of Array.isArray(st.held) ? st.held : []) if (/사람이 확인/.test(h.why)) todo.push(`${name}: '${h.name}' ${h.why}`);
   }
+  // 등록하지 않아 아무도 보지 않는 계정에서 광고비가 나가는 것 (목록에서 뺀 곳은 말하지 않음)
+  const { splitFound } = await import("./adsFound.js");
+  const have = new Set((await listAccounts(db)).map((a) => a.account_id));
+  const run = (await splitFound(db, "m", await foundAccounts(db, have))).found.filter((a) => a.active === true);
+  if (run.length) todo.unshift(`등록하지 않은 광고 계정 ${run.length}곳에서 광고비가 나가고 있는데 분석도 감시도 하지 않고 있습니다: ${run.slice(0, 5).map((a) => a.name || "이름 없는 계정").join(", ")}${run.length > 5 ? " 외" : ""}. 우리 고객이면 메타 광고 화면에서 추가하고, 아니면 목록에서 빼 주세요.`);
   return { did, todo: todo.slice(0, 30) };
 }
 // 접근 권한이 풀린 계정과 그렇게 된 날 {번호: {at}}. 예전엔 '분석이 안 올라옴, 실행 기록을 보라'고만 날마다 나와 까닭을 알 수 없었다
