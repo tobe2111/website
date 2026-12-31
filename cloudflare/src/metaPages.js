@@ -6,6 +6,7 @@ import { restMap, quietReport } from "./adsRest.js";
 import * as C from "./metaContracts.js";
 import * as L from "./metaLinks.js";
 import * as R from "./metaReady.js";
+import { todoLog, ageOf } from "./metaTodo.js";
 import { pulseState, moneyOf } from "./metaPulse.js";
 import { changesState, changeLine, restless } from "./metaChanges.js";
 import { getBudget, saveBudget, getPace } from "./metaPace.js";
@@ -170,17 +171,23 @@ export function creativeTable(c) {
     <p class="ads-small ads-muted">멈춰 봄: 광고가 보인 횟수 중 3초 넘게 본 비율. 끝까지 봄: 그중 끝까지(긴 영상은 15초) 본 비율. ${c.peers ? "이 계정의 다른 영상과 견줬습니다." : "견줄 영상이 3개가 안 돼 숫자만 보여 줍니다."}</p>` : "";
   return `<details class="ads-diag"><summary>소재 성적표: 어떤 소재가 왜 잘되나</summary><div class="table-scroll">${shape}${clip}</div></details>`;
 }
-export function diagnosisBlock(report) {
+// 요즘 없어진 할 일. 고쳐서인지 저절로인지는 모르므로 없어졌다고만 말함
+function goneNote(log) {
+  const rows = list(log && log.gone);
+  return rows.length ? `<details class="ads-diag"><summary>최근 30일에 없어진 할 일 ${rows.length}건</summary><ul class="ads-small">${rows.slice(0, 10).map((g) => `<li>✅ <b>${esc(g.title)}</b> <span class="ads-muted">${esc(String(g.at).slice(5).replace("-", "/"))} 확인 · ${Number(g.days) || 1}일 동안 있었음</span></li>`).join("")}</ul></details>` : "";
+}
+export function diagnosisBlock(report, log = null) {
   const d = report && report.diagnosis;
   if (!d || typeof d !== "object") return "";
   const todo = list(d.todo), good = d.good && d.good.title ? d.good : null;
   const seg = segmentTable("보인 자리", d.place, d.kind, d.placeNote) + segmentTable("본 사람", d.people, d.kind, d.peopleNote);
   const flow = funnelTable(d.funnel), tests = trialTable(d.trials), made = creativeTable(d.creative);
-  if (!todo.length && !good && !seg && !flow && !tests && !made) return "";
+  const gone = goneNote(log), age = (x) => { const n = x.type === "format" ? 0 : ageOf(log, x); return n >= 3 ? ` <span class="badge ${n > 7 ? "badge-no" : "badge-muted"}">${n}일째</span>` : ""; };
+  if (!todo.length && !good && !seg && !flow && !tests && !made && !gone) return "";
   return `<h3 class="ads-h3">전문가 진단 <span class="badge badge-muted">할 일 ${todo.length}건</span></h3>
     ${good ? `<p class="ads-small"><b>${esc(good.title)}</b> ${esc(good.why)} ${esc(good.how)}</p>` : ""}
-    ${todo.length ? `<ol class="ads-print-next">${todo.map((x) => `<li><b>${esc(x.title)}</b><span class="ads-sub2">${esc(x.why)}</span><span class="ads-sub2">할 일: ${esc(x.how)}</span></li>`).join("")}</ol>`
-      : `<p class="ads-small">지금 급하게 고칠 것은 보이지 않습니다.</p>`}
+    ${todo.length ? `<ol class="ads-print-next">${todo.map((x) => `<li><b>${esc(x.title)}</b>${age(x)}<span class="ads-sub2">${esc(x.why)}</span><span class="ads-sub2">할 일: ${esc(x.how)}</span></li>`).join("")}</ol>`
+      : `<p class="ads-small">지금 급하게 고칠 것은 보이지 않습니다.</p>`}${gone}
     ${seg ? `<details class="ads-diag"><summary>어디서 누구에게 팔렸나</summary><div class="table-scroll">${seg}</div><p class="ads-small ads-muted">${SEG_NOTE}</p></details>` : ""}${flow}${tests}${made}`;
 }
 // 새 소재 문구: 잘된 소재의 사실만 써서 자동 실행이 일주일에 한 번 쓴 것. 사람이 보고 골라 씀 (자동으로 광고가 되지 않음)
@@ -242,7 +249,7 @@ export function startBlock(a, s) {
 }
 const SEG_NOTE = "평균 비용이 비싸다고 그 자리나 나이를 빼는 것은 권하지 않습니다. 메타는 다음 1건이 싸게 나올 곳에 돈을 쓰기 때문에, 평균만 보고 빼면 전체 비용이 오히려 오를 수 있습니다.";
 
-export function reportBlock(a, report, csrf, done = new Set(), actions = [], sentRec = null, deals = null) {
+export function reportBlock(a, report, csrf, done = new Set(), actions = [], sentRec = null, deals = null, log = null) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
   const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
@@ -265,7 +272,7 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = [], sen
     ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
     ${dealsBlock(a, report, deals, csrf)}
     ${insightsBlock(report.insights)}
-    ${diagnosisBlock(report)}
+    ${diagnosisBlock(report, log)}
     ${ideasBlock(a, report.ideas)}
     <h3 class="ads-h3">적용하면 바뀔 것 <span class="badge badge-muted">${M.planItems(report).length}건</span></h3>
     ${planRows(a, report, csrf, done, deals)}
@@ -443,7 +450,7 @@ export async function superMeta(ctx) {
       ${mb && a.managed ? paceBlock(mb, mp) : ""}
       ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}
       ${autoBlock(a, auto)}
-      ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`], deals)}
+      ${idle && a.managed && !report ? "" : reportBlock(a, report, csrf, done, actions, sent[`m${M.digits(a.account_id)}`], deals, await todoLog(db, a.account_id))}
       ${a.managed && !idle && !missing.length ? linksBlock(a, links, csrf) : ""}
       ${a.managed && !idle ? changesBlock(ch) : ""}
       ${historyRows(a, actions, csrf)}
