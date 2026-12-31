@@ -16,6 +16,8 @@ export const WORDS = [
   ["낚시 루어", "2026-12-31-fishing-lure-prototype-making"],
   ["악기 부품|기타 노브", "2026-12-31-musical-instrument-parts-making"],
   ["프라모델", "2026-12-31-plastic-model-kit-replacement-parts"],
+  ["설 전에|설 연휴", "2026-12-31-seollal-3d-printing-deadline"],
+  ["구체관절인형|인형 소품", "2026-12-31-bjd-doll-props-making"],
   ["스탬프", "2026-12-30-custom-stamp-making"],
   ["캠핑용품|유모차|스키 용품", "2026-12-30-leisure-goods-replacement-parts"],
   ["코스터|컵받침", "2026-12-30-custom-coaster-making"],
