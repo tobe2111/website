@@ -3,6 +3,7 @@
 import { esc } from "./util.js";
 
 const SAY = {
+  restplan: (r) => [r.title, r.why.join(" ")],
   stopped: (r) => [`광고가 ${r.label.replace(/\D/g, "")}일째 나가지 않습니다`, "충전금(비즈머니) · 광고 심사 · 꺼 둔 캠페인을 확인해 주세요. 일부러 쉬는 것이면 그대로 두면 됩니다."],
   alerts: (r) => [`이상 신호가 ${r.label.replace(/\D/g, "")}건 있습니다`, "무엇인지는 리포트 맨 위에 적혀 있습니다."],
   loss: () => ["광고비가 남는 돈보다 많습니다", "리포트의 '지금 할 일'을 위에서부터 해 주세요."],
@@ -23,6 +24,8 @@ const SEC = { key: ["fine", "설정에서 넣기"], margin: ["basic", "설정에
 // 할 일: 문제(위험 신호) 먼저, 그다음 준비 단계 하나. 같은 말이 두 번 나오지 않게 추적은 한 번만
 export function cardTodos(risks, steps) {
   // 광고가 멈췄으면 광고비가 준 것은 같은 이야기라 한 번만
+  // 다시 켜기로 한 날이면 '멈춤'도 같은 이야기
+  if (risks.some((r) => r.key === "restplan")) risks = risks.filter((r) => r.key !== "stopped");
   const stopped = risks.some((r) => r.key === "stopped");
   const list = risks.map((r) => (r.key === "churn" && stopped ? { ...r, why: (r.why || []).filter((x) => !/광고비가 이전/.test(x)) } : r)).filter((r) => r.key !== "churn" || (r.why || []).length);
   const out = list.sort((a, b) => b.w - a.w).map((r) => {

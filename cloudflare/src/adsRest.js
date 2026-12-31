@@ -5,13 +5,57 @@ import { esc } from "./util.js";
 
 const REST_KEY = "ads_rest";
 export const kstDay = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
-export async function restMap(db) {
-  try { const v = JSON.parse((await D.getSetting(db, REST_KEY)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+const readMap = async (db, k) => { try { const v = JSON.parse((await D.getSetting(db, k)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; } };
+// 날짜를 정해 둔 쉬는 기간도 그 기간 안에서는 '쉬는 중'으로 본다. 시각은 오늘 0시: 어제 조금 샌 돈 때문에 쉬는 날이 풀리지 않게
+export async function restMap(db, now = Date.now()) {
+  const v = await readMap(db, REST_KEY), plans = await restPlans(db), today = kstDay(now);
+  for (const [k, p] of Object.entries(plans)) if (p.from <= today && today <= p.to.slice(0, 10)) v[k] = new Date(Date.parse(`${today}T00:00:00+09:00`)).toISOString();
+  return v;
 }
 export async function setRest(db, key, on, now = Date.now()) {
-  const v = await restMap(db);
+  const v = await readMap(db, REST_KEY);
   if (on) v[key] = new Date(now).toISOString(); else delete v[key];
   await D.setSetting(db, REST_KEY, JSON.stringify(v));
+  if (!on) await setRestPlan(db, key, null, now);
+}
+
+// 쉬는 기간 정해 두기 {열쇠: {from: "2026-01-01", to: "2026-01-04T08:30"}} (한국 시각). 광고를 끄고 켜지는 않고, 때가 되면 운영사에 알린다.
+// 고객이 '며칠 쉬고 언제부터 다시'라고 부탁하면 다시 켜는 것을 잊기 쉬웠다 (12-31)
+const PLAN_KEY = "ads_rest_plan", PLAN_MAX = 120, PLAN_AFTER = 7;
+const kstMin = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 16);
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const realDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00Z`)) && addDays(d, 0) === d;
+export async function restPlans(db) {
+  const v = await readMap(db, PLAN_KEY), out = {};
+  for (const [k, p] of Object.entries(v)) if (p && realDay(String(p.from)) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(p.to))) out[k] = { from: p.from, to: p.to };
+  return out;
+}
+export function checkPlan(from, day, time, now = Date.now()) {
+  if (!realDay(from) || !realDay(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { error: "쉬는 첫날과 다시 켤 날 · 시각을 모두 골라 주세요." };
+  if (day <= from) return { error: "다시 켤 날은 쉬는 첫날보다 뒤여야 합니다." };
+  if (`${day}T${time}` <= kstMin(now)) return { error: "다시 켤 때가 이미 지났습니다." };
+  if (day > addDays(from, PLAN_MAX)) return { error: `쉬는 기간은 ${PLAN_MAX}일까지 정할 수 있습니다.` };
+  return { value: { from, to: `${day}T${time}` } };
+}
+export async function setRestPlan(db, key, plan, now = Date.now()) {
+  const v = await restPlans(db), had = !!v[key], old = addDays(kstDay(now), -PLAN_AFTER);
+  if (!plan && !had) return;
+  for (const [k, p] of Object.entries(v)) if (p.to.slice(0, 10) < old) delete v[k];
+  if (plan) v[key] = plan; else delete v[key];
+  await D.setSetting(db, PLAN_KEY, JSON.stringify(v));
+}
+const md = (d) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
+export const planWords = (p) => `${md(p.from)}부터 쉬고 ${md(p.to)} ${p.to.slice(11)}에 다시 켜기`;
+// 지금 할 일. spent = 마지막으로 돈이 나간 날, live = 1시간 점검 {at, cost}
+export function planStep(p, { spent = "", live = null } = {}, now = Date.now()) {
+  if (!p) return null;
+  const t = kstMin(now), today = t.slice(0, 10), back = p.to.slice(0, 10), at = p.to.slice(11);
+  const ran = String(spent || "") >= today || (!!live && Number(live.cost) > 0 && kstDay(Date.parse(live.at)) === today);
+  if (today === addDays(p.from, -1)) return { label: "오늘 밤 끄기", title: "오늘 밤 12시 전에 광고를 꺼 주세요", how: `${planWords(p)}로 정해 두었습니다. 지금 켜져 있는 캠페인을 적어 둔 뒤 끄면, 나중에 같은 것만 다시 켤 수 있습니다.` };
+  if (p.from <= today && today < back) return ran ? { label: "쉬는 날 광고 나감", title: "쉬기로 한 날인데 광고비가 나가고 있습니다", how: "네이버 광고 화면에서 켜져 있는 캠페인이 남았는지 확인해 주세요." } : null;
+  if (today < back || today > addDays(back, PLAN_AFTER) || ran || String(spent || "") >= back) return null;
+  const how = "네이버 광고 화면에서 쉬기 전에 켜져 있던 캠페인만 켜고, 충전금이 남았는지 봐 주세요. 광고비가 나가기 시작하면 이 알림은 사라집니다.";
+  return t >= p.to ? { label: "다시 켤 때 지남", title: `광고를 다시 켜기로 한 때가 지났습니다 (${md(back)} ${at})`, how } : { label: "오늘 다시 켜기", title: `오늘 ${at}에 광고를 다시 켜 주세요`, how };
 }
 // daily: [{date, cost}] · live: 네이버 1시간 점검 {at, cost}. 표시한 날(한국 날짜)부터 나간 돈이 있으면 쉬는 것이 아님
 export function restingOf(map, key, daily = [], live = null) {

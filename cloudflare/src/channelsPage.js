@@ -9,7 +9,7 @@ import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
 import { getLive, liveAlerts } from "./adsLive.js";
-import { restMap, restingOf } from "./adsRest.js";
+import { restMap, restingOf, restPlans, planWords } from "./adsRest.js";
 import { foundTodo, linkTodo } from "./adsFound.js";
 import { failList, failTodo } from "./adsFail.js";
 import { sentMap, rowWaits } from "./contactSent.js";
@@ -78,10 +78,10 @@ export async function channelRows(db, now = Date.now()) {
     if (lead && lead.recent > 0) { c.counted = lead.recent; c.why = `문의 · 신청 ${lead.recent}건`; }
     return c;
   };
-  const live = await getLive(db).catch(() => ({})), rests = await restMap(db);
+  const live = await getLive(db).catch(() => ({})), rests = await restMap(db), plans = await restPlans(db);
   // 쉬는 중으로 표시한 매체: 멈춤 · 충전 알림을 거두고 '쉬는 중'만 남긴다
   const quiet = (cell, key, lv = null) => {
-    if (cell && restingOf(rests, key, cell.daily.map(([date, cost]) => ({ date, cost })), lv)) Object.assign(cell, { alert: null, resting: key, restAt: rests[key], askCalls: false });
+    if (cell && restingOf(rests, key, cell.daily.map(([date, cost]) => ({ date, cost })), lv)) Object.assign(cell, { alert: null, resting: key, restAt: rests[key], restWords: plans[key] ? planWords(plans[key]) : "", askCalls: false });
     return cell;
   };
   // 네이버 리포트의 날짜별 광고비는 14일뿐이라, 매일 쌓아 둔 기록(ads_history)으로 그 앞날을 채운다 (같은 날은 리포트 값이 먼저)

@@ -7,7 +7,7 @@ import * as A from "../src/ads.js";
 import * as G from "../src/googleAds.js";
 import * as M from "../src/metaAds.js";
 import { ensureSchema } from "../src/schema.js";
-import { restMap, setRest, restingOf, quietReport, dropRest, kstDay } from "../src/adsRest.js";
+import { restMap, setRest, restingOf, quietReport, dropRest, kstDay, restPlans, setRestPlan, checkPlan, planStep } from "../src/adsRest.js";
 import { superMetaFound } from "../src/metaPages.js";
 import { superGadsFound } from "../src/gadsPages.js";
 import { restPanel } from "../src/contactPlan.js";
@@ -110,4 +110,36 @@ test("매시간 점검 · 고객 리포트 · 이상 신호 메일도 쉬는 중
   assert.equal(await G.sendAlertMail(env, db, { customer_id: "77", managed: 1, report_email: "a@example.com" }, rep, send), false); assert.equal(sent, 0);
   await setRest(db, "g77", false);
   assert.equal(await G.sendAlertMail(env, db, { customer_id: "77", managed: 1, report_email: "a@example.com" }, rep, send), true); assert.equal(sent, 1);
+});
+
+test("쉬는 기간: 끌 때 · 새는 돈 · 켤 때를 때맞춰 말하고, 다시 나가면 조용해진다", () => {
+  const p = { from: "2020-01-01", to: "2020-01-04T08:30" }, at = (s) => Date.parse(`${s}:00+09:00`);
+  const say = (when, x) => (planStep(p, x, at(when)) || {}).label || "";
+  assert.equal(say("2019-12-30T12:00"), "");
+  assert.equal(say("2019-12-31T21:00", { spent: "2019-12-31" }), "오늘 밤 끄기");
+  assert.equal(say("2020-01-02T09:00", { spent: "2020-01-01" }), "");
+  assert.equal(say("2020-01-02T09:00", { live: { cost: 100, at: new Date(at("2020-01-02T08:10")).toISOString() } }), "쉬는 날 광고 나감");
+  assert.equal(say("2020-01-04T07:00", { spent: "2019-12-31" }), "오늘 다시 켜기");
+  assert.equal(say("2020-01-04T09:00", { spent: "2019-12-31" }), "다시 켤 때 지남");
+  assert.equal(say("2020-01-04T11:00", { live: { cost: 100, at: new Date(at("2020-01-04T10:10")).toISOString() } }), "");
+  assert.equal(say("2020-01-05T09:00", { spent: "2020-01-04" }), "");
+  assert.equal(say("2020-01-20T09:00", { spent: "2019-12-31" }), "");
+  const n = at("2019-12-31T21:00");
+  assert.deepEqual(checkPlan("2020-01-01", "2020-01-04", "08:30", n).value, p);
+  for (const a of [["", "2020-01-04", "08:30"], ["2020-02-31", "2020-03-04", "08:30"], ["2020-01-04", "2020-01-04", "08:30"], ["2019-01-01", "2019-01-04", "08:30"], ["2020-01-01", "2020-12-04", "08:30"], ["2020-01-01", "2020-01-04", "25:00"]]) assert.ok(checkPlan(...a, n).error, a.join());
+});
+test("쉬는 기간 안에서는 알림을 거두고, 어제 조금 샌 돈으로 풀리지 않으며, 지우면 돌아온다", async () => {
+  await setRest(db, "n1", false);
+  const back = new Date(now + 9 * 3600e3 + 3 * DAY).toISOString().slice(0, 10), form = (o) => ({ ...ctx(o), params: { id: "1" } });
+  assert.match(decodeURIComponent((await A.superAdsRestPlan(form({ from: day(1), to: back, time: "08:30" }))).headers.get("location")), /저장했습니다/);
+  assert.equal(restingOf(await restMap(db), "n1", [{ date: day(1), cost: 500 }]), true);
+  assert.equal(restingOf(await restMap(db), "n1", [{ date: day(0), cost: 500 }]), false);
+  const h = await page(superAds); assert.doesNotMatch(h, /id="ads-halted"/); assert.match(h, /에 다시 켜기<\/span>/);
+  assert.match(await page(superChannels), /부터 쉬고/);
+  await setRestPlan(db, "n1", { from: day(4), to: `${day(1)}T08:30` });
+  assert.match(await page(superAds), /다시 켜기로 한 때가 지났습니다/);
+  assert.equal("n1" in (await restMap(db)), false, "켤 때가 지나면 멈춤 알림도 돌아온다");
+  assert.match(decodeURIComponent((await A.superAdsRestPlan(form({ clear: "1" }))).headers.get("location")), /지웠습니다/);
+  assert.deepEqual(await restPlans(db), {});
+  assert.match(decodeURIComponent((await A.superAdsRestPlan(form({ from: "x" }))).headers.get("location")), /모두 골라/);
 });
