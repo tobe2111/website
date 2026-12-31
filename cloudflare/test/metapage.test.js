@@ -937,3 +937,20 @@ test("소재 성적표: 모양 비교 · 영상이 놓치는 곳 · 이름은 �
   assert.match(creativeTable({ ...c, kind: "sale", peers: false, formats: [{ name: "사진", ads: 1, cost: 1, results: 2, roas: 2.5 }] }), /2\.50배[\s\S]*3개가 안 돼/);
   assert.equal(creativeTable(null), ""); assert.equal(creativeTable({ formats: [], videos: [] }), "");
 });
+
+test("구글 · 메타 분석 실패: 계정마다 까닭과 할 일을 알리고, 새 리포트가 오면 지운다 (12-31)", async () => {
+  const { makeEnv: mk } = await import("./shim.js"), { ensureSchema: es } = await import("../src/schema.js"), F = await import("../src/mediaFail.js"), G = await import("../src/googleAds.js"), { linkTodo } = await import("../src/adsFound.js");
+  const e = mk(), db = e.DB, day = 864e5, now = Date.now(); await es(db); await D.createUser(db, { email: "op@example.com", name: "운영", role: "SUPERADMIN", passwordHash: "x", salt: "x", associationId: null }); const auth = { authorization: `Bearer ${await A.issueSyncToken(db)}`, "content-type": "application/json" };
+  const put = async (p, b, method = "PUT") => (await worker.fetch(new Request(`http://localhost/ads/api/${p}`, { method, headers: auth, ...(method === "PUT" ? { body: JSON.stringify(b) } : {}) }), e, { waitUntil() {}, passThroughOnException() {} })).status;
+  await D.run(db, "INSERT INTO gads_accounts (customer_id, name, managed) VALUES ('1000000001','구글<b>가게',1)"); await D.run(db, "INSERT INTO meta_accounts (account_id, name, managed) VALUES ('20000001','메타가게',1)");
+  assert.equal(await put("gads/reports/1000000001/fail", { why: "off", code: "CUSTOMER_NOT_ENABLED" }), 200); assert.equal(await put("meta/reports/20000001/fail", { why: "<b>", code: "<i>Key Error" }), 200);
+  assert.equal(await put("gads/reports/1999999999/fail", { why: "off" }), 404); assert.equal(await put("meta/reports/20000001/fail", null, "GET"), 405);
+  let f = await F.mediaFails(db); assert.deepEqual([f.g1000000001.why, f.m20000001.why, f.m20000001.code], ["off", "other", "iKeyError"]);
+  assert.match(F.mediaFailNote("g", f.g1000000001), /결제 설정/); assert.match(F.mediaFailNote("m", f.m20000001), /iKeyError.*Claude/); assert.equal(F.mediaFailNote("m", undefined), "");
+  let todo = (await linkTodo(db)).join("|"); assert.match(todo, /안 되는 계정 1곳.*#g-1000000001">구글&lt;b&gt;가게/); assert.doesNotMatch(todo, /메타가게/, "저절로 풀릴 수 있는 첫날은 조용히");
+  await F.saveMediaFail(db, "m20000001", { why: "busy" }, now + day); f = await F.mediaFails(db, now + day); assert.equal(f.m20000001.days, 1); assert.match((await linkTodo(db, now + day)).join("|"), /메타가게<\/a> \(1일째\)/);
+  const lines = F.failLines([{ k: "g1", name: "가" }, { k: "g2", name: "나" }, { k: "m3", name: "다" }], { g1: { why: "key", days: 0 }, g2: { why: "key", days: 0 } });
+  assert.equal(lines.length, 2); assert.match(lines[0], /2곳: 가, 나\. .*권한이 없/); assert.match(lines[1], /다\. 분석이 시작되지/); assert.doesNotMatch(lines.join(), /GitHub|\u2014/);
+  assert.equal(await put("meta/reports/20000001/idle", {}), 200); assert.deepEqual(Object.keys(await F.mediaFails(db, now + day)), ["g1000000001"], "쉬는 계정으로 확인되면 지움");
+  assert.deepEqual(await F.mediaFails(db, now + 3 * day), {}, "소식이 끊기면 내림"); assert.ok(G.watchGads);
+});

@@ -5,6 +5,7 @@
 // 바꾸는 것은 revate metaads/apply.py 와 같은 두 가지뿐: 하루 예산(예산이 걸린 광고세트 또는 캠페인) · 손해 나는 광고세트 / 소재 끄기.
 // 반영한 것은 기록에 남고, 그 사이 메타에서 값이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import * as D from "./db.js";
+import * as F from "./mediaFail.js";
 import { stoppedNote, clientName } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
@@ -542,6 +543,16 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     const st = body.value && body.value.start;
     if (st && typeof st === "object" && Array.isArray(st.checks)) await D.setSetting(db, startKey(mi[1]), JSON.stringify(st));
     await saveIdle(db, mi[1]);
+    await F.clearMediaFail(db, `m${mi[1]}`);
+    return jres({ ok: true });
+  }
+  const mf = path.match(/^\/ads\/api\/meta\/reports\/(\d{5,20})\/fail$/);
+  if (mf) {
+    if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getAccount(db, mf[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 메타 계정입니다." }, 404);
+    const body = await readJson(request, 2000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    await F.saveMediaFail(db, `m${mf[1]}`, body.value);
     return jres({ ok: true });
   }
   const m = path.match(/^\/ads\/api\/meta\/reports\/(\d{5,20})$/);
@@ -555,6 +566,7 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     if (!r.value.generatedAt) r.value.generatedAt = new Date().toISOString();
     const first = !(await getReport(db, m[1]));
     await saveReport(db, m[1], r.value);
+    await F.clearMediaFail(db, `m${m[1]}`);
     if (first) await sendFirstMail(env, db, await getAccount(db, m[1]), r.value).catch(() => 0);
     let mailed = false;
     try { mailed = await sendAlertMail(env, db, await getAccount(db, m[1]), r.value); } catch { mailed = false; }
@@ -670,13 +682,13 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
         if (read === false || (read === null && old[id])) {
           cuts[id] = old[id] || { at: new Date(now).toISOString() };
           if (!old[id]) lost.push(name);
-        } else stale.push(name);
+        } else stale.push({ k: `m${id}`, name });
       }
     }
     await saveCuts(db, cuts);
     // 끊긴 날 한 번만 알림. 그 뒤로는 '오늘 할 일'에 남는다
     if (lost.length) out.problems.push(`메타 광고 계정에 들어갈 권한이 풀린 곳 ${lost.length}곳: ${lost.slice(0, 10).join(", ")}${lost.length > 10 ? " 외" : ""}. 우리 비즈니스 설정에서 시스템 사용자 배정이 빠졌는지 먼저 보고, 그대로라면 광고주에게 연결을 끊었는지 물어봐 주세요.`);
-    if (stale.length) out.problems.push(`오늘 아침 분석이 안 올라온 계정 ${stale.length}곳: ${stale.slice(0, 10).join(", ")}${stale.length > 10 ? " 외" : ""}. GitHub → Actions → 메타 광고 AI 리포트의 실행 기록을 확인해 주세요.`);
+    if (stale.length) out.problems.push(...F.failLines(stale, await F.mediaFails(db, now)));
   }
   const last = Date.parse((prev && (prev.newsAt || prev.at)) || ""), since = Number.isFinite(last) && last < now && now - last < 3 * DAY ? last : now - DAY;
   const news = await watchNews(db, accounts, since, now).catch(() => ({ did: [], todo: [] }));
