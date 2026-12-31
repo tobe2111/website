@@ -672,7 +672,8 @@ const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post_
       <div class="post__cta-tx"><b>${title}</b>
         <p>${text} 영업일 기준 1일 안에 연락드려요.</p>
         <p class="qform__file">${/^(?:풀컬러|나일론|금속) 3D프린팅$|^FDM 출력 대행$/.test(from) ? "3D 파일이 있다면 함께 붙여 주세요. 확인하고 무료로 견적해 드립니다." // 즉시 견적은 레진 시작 금액만 나온다
-          : `3D 파일이 있다면 <a href="/3d-printing/price/">시작 금액 보기</a>`}${/^(?:풀컬러|나일론|금속) 3D프린팅$|^FDM 출력 대행$/.test(from) || from === "3D프린팅 견적 계산기" ? "" : `<br>파일이 없다면 <a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a>`}</p></div>
+          : `3D 파일이 있다면 <a href="/3d-printing/price/">시작 금액 보기</a>`}${/^(?:풀컬러|나일론|금속) 3D프린팅$|^FDM 출력 대행$/.test(from) || from === "3D프린팅 견적 계산기" ? "" : `<br>파일이 없다면 <a href="/3d-tools/size-quote/">크기로 예상 금액 보기</a>`}</p>
+        <p class="qform__file">불량이나 배송 파손은 <a href="/refund/#p3">무료로 다시 만들어 드려요</a></p></div>
       <form class="qform" method="post" action="${esc(site.form?.endpoint || "#")}" data-lead novalidate>
         <input type="hidden" name="message" value="">
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
@@ -1682,7 +1683,7 @@ function llms() {
       ["색이 있는 모형(풀컬러)", "/3d-printing/full-color/#inq"], ["시제품 · 목업", "/3d-printing/prototype/#inq"], ["부러지거나 단종된 부품", "/3d-printing/parts/#inq"], ["케이스 · 하우징", "/3d-printing/enclosure/#inq"],
       ["같은 것을 여러 개", "/3d-printing/small-batch/#inq"], ["그 밖의 3D프린팅 문의", "/3d-printing/#quote"], ["마케팅 · 유통 · 수출 상담", "/contact/"]].map(([t, u]) => `- ${t}: ${BASE}${u}`),
     `- 글로 쓰기 번거로우면 카카오톡 ${site.kakao} 또는 전화 ${site.phone} (평일 9:00~19:00)`,
-    `- 불량이 나오면: 견적서와 다르거나 출력이 잘못된 경우 유어팀이 무료로 다시 만들어 드립니다. 층 결, 받침을 뗀 자국, 보낸 파일의 모양 그대로인 부분은 빠집니다. 보내기 전에 완성품 사진을 먼저 보여 드립니다. 기준: ${BASE}/blog/2026-12-31-3d-print-defect-reprint-refund/`,
+    `- 불량이 나오면: 견적서와 다르거나 출력이 잘못된 경우, 배송 중에 부서진 경우 유어팀이 무료로 다시 만들거나 그 물건 값을 환불합니다. 다시 보내는 택배비도 유어팀이 냅니다. 받은 날부터 7일 안에 사진을 보내면 됩니다. 정식 기준: ${BASE}/refund/#p3 층 결, 받침을 뗀 자국, 보낸 파일의 모양 그대로인 부분은 빠집니다. 보내기 전에 완성품 사진을 먼저 보여 드립니다. 기준: ${BASE}/blog/2026-12-31-3d-print-defect-reprint-refund/`,
     `- 금형을 만들기 전에 30~300개를 먼저 만들고 싶음: ${BASE}/blog/2026-12-31-pilot-production-before-mold/`,
     `- 문의에 적으면 좋은 것: 만들 것, 크기, 수량, 쓰는 곳, 필요한 날짜. 사진이나 파일은 함께 붙일 수 있습니다.`,
     `- English speakers: upload a file at ${BASE}/en/3d-printing/#quote. Only a photo or sketch: ${BASE}/en/3d-printing/modeling/#inq. Broken part: add sizes to a photo at ${BASE}/en/3d-tools/photo-measure/`, "",
