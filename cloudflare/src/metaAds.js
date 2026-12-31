@@ -12,6 +12,7 @@ import { restMap, quietReport } from "./adsRest.js";
 import { readChanges, changesState, changesKey, touchedByHand } from "./metaChanges.js";
 import { budgetKey, paceKey, getPace } from "./metaPace.js";
 import { URL_PARAMS, checkLinks, linksState, linkTodos, linksKey } from "./metaLinks.js";
+import { logTodo, todoLog, agedTodos, todoKey } from "./metaTodo.js";
 import { checkReady, readyState, readyDue, readyKey } from "./metaReady.js";
 import { contractStats, contractHold, contractTodos, monthDeals } from "./metaContracts.js";
 
@@ -63,7 +64,7 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?,?,?)", readyKey(id), changesKey(id), autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?,?,?,?)", todoKey(id), readyKey(id), changesKey(id), autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
 }
 // 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
 // (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
@@ -567,6 +568,7 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     const first = !(await getReport(db, m[1]));
     await saveReport(db, m[1], r.value);
     await F.clearMediaFail(db, `m${m[1]}`);
+    await logTodo(db, m[1], r.value).catch(() => null);      // 할 일이 며칠째인지
     if (first) await sendFirstMail(env, db, await getAccount(db, m[1]), r.value).catch(() => 0);
     let mailed = false;
     try { mailed = await sendAlertMail(env, db, await getAccount(db, m[1]), r.value); } catch { mailed = false; }
@@ -603,6 +605,7 @@ export async function watchNews(db, accounts, since, now = Date.now()) {
     if (!rep || (rep.account && rep.account.demo) || !Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) continue;
     const dx = rep.diagnosis && Array.isArray(rep.diagnosis.todo) ? rep.diagnosis.todo : [];
     for (const x of dx) if (x && x.type === "health") todo.push(`${name}: ${str(x.title).slice(0, 150)}. ${str(x.how).slice(0, 300)}`);
+    for (const x of agedTodos(await todoLog(db, a.account_id), now)) todo.push(`${name}: ${x}`);
     for (const x of linkTodos(await linksState(db, a.account_id), now)) todo.push(`${name}: ${x}`);
     for (const x of contractTodos(await contractStats(db, a, rep))) todo.push(`${name}: ${x}`);
     const st = Number(a.auto_level) ? await autoState(db, a.account_id) : null;
