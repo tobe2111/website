@@ -12,6 +12,7 @@ import { esc, KAKAO_CHAT, kstStamp, callName, periodKo, clientName } from "./uti
 import { layout, assetUrl, flash } from "./render.js";
 import { html, json, back } from "./http.js";
 import * as D from "./db.js";
+import * as F from "./mediaFail.js";
 import * as G from "./googleAds.js";
 import * as T from "./trackCheck.js";
 
@@ -331,7 +332,7 @@ export async function superGads(ctx) {
   if (links) await G.saveWaits(db, accounts, links).catch(() => {});      // 방금 수락했으면 '오늘 할 일'에서도 바로 사라지게
   const blocks = [];
   let anyReport = false;
-  const [rests, sent, share] = await Promise.all([restMap(db), sentMap(db), shareState(db)]);
+  const [rests, sent, share] = await Promise.all([restMap(db), sentMap(db), shareState(db)]), fails = await F.mediaFails(db);
   const origin = accounts.length && ctx.url ? await import("./adsPages.js").then((P) => P.publicOrigin(ctx)).catch(() => "") : "";
   for (const a of accounts) {
     const [report, actions, months] = await Promise.all([G.getReport(db, a.customer_id).then((r) => quietReport(rests, `g${G.digits(a.customer_id)}`, r)), G.listActions(db, a.customer_id), G.listMonths(db, a.customer_id)]);
@@ -342,6 +343,7 @@ export async function superGads(ctx) {
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || G.dashed(a.customer_id))} <span class="badge badge-muted">${esc(G.dashed(a.customer_id))}</span>
         ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
       ${linkHelp(links, a, csrf, sent[`g${G.digits(a.customer_id)}`])}
+      ${a.managed && !(links && G.linkBlocked(links, a.customer_id)) ? F.mediaFailNote("g", fails[`g${G.digits(a.customer_id)}`]) : ""}
       ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions, sent: sent[`g${G.digits(a.customer_id)}`] })}
       ${shareLine(share, a, origin, csrf, "gads")}
       <p class="ads-small"><b>월간 보고서</b> ${months.length ? months.slice(0, 6).map((m) => `<a class="btn btn-ghost btn-sm" href="${HERE}/${esc(G.digits(a.customer_id))}/month/${esc(m)}" target="_blank" rel="noopener">${esc(m.replace("-", "년 "))}월 ↗</a>`).join(" ") : `<span class="ads-muted">매달 1일 아침에 지난달 것이 만들어집니다 (그달에 광고비를 쓴 계정만).</span>`}</p>
