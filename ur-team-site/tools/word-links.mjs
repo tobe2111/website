@@ -21,6 +21,8 @@ export const WORDS = [
   ["졸업 선물", "2026-12-31-graduation-gift-custom-making"],
   ["렌즈 캡|카메라 부품", "2026-12-31-camera-accessory-3d-printing"],
   ["개업 선물", "2026-12-31-opening-gift-custom-making"],
+  ["테이블 번호판", "2026-12-31-table-number-sign-making"],
+  ["플라스틱 캡", "2026-12-31-plastic-cap-plug-making"],
   ["스탬프", "2026-12-30-custom-stamp-making"],
   ["캠핑용품|유모차|스키 용품", "2026-12-30-leisure-goods-replacement-parts"],
   ["코스터|컵받침", "2026-12-30-custom-coaster-making"],
