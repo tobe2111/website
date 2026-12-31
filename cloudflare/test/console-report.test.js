@@ -244,3 +244,9 @@ test("유난히 돈이 많이 나간 날: 일부러 눌렀다고 단정하지 �
   assert.match(js, /x\.why === "odd"\) && data\.operator/);                    // 조사 요청 글은 담당자 화면에만
   for (const k of ["odd", '"new"', "seen", "price", "clicks"]) assert.ok(js.includes(`${k}: ["`), k);      // 분석이 주는 까닭 다섯 가지에 모두 말이 있음
 });
+
+test("하루 예산 낮추기 권유는 돈이 튄 날이 있을 때만, 자동 운영이 아닐 때만", () => {
+  const js = src("../public/js/ads-report.js");
+  assert.match(js, /var bgd = AUTOPILOT \? \[\]/);
+  assert.match(js, /if \(spikes && bgd\.length\)/);
+});

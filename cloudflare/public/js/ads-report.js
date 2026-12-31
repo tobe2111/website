@@ -463,6 +463,10 @@
           '<p class="ads-small"><b>기기</b> ' + [["M", "휴대폰"], ["P", "PC"]].filter(function (k) { return dv[k[0]]; }).map(function (k) { return k[1] + " " + pair(dv[k[0]]); }).join(" · ") + "</p>"
           : '<p class="ads-muted ads-small">시간 · 키워드별 자료는 네이버에서 아직 받지 못했습니다.</p>') + "</div>");
     }).join("");
+    var bgd = AUTOPILOT ? [] : arr(R.budgetGuard).filter(function (g) { return g && n(g.to) > 0; });      // 자동 운영은 예산을 스스로 정함
+    if (spikes && bgd.length) spikes += panel('<div class="ads-spk"><h2 class="ads-h3">다시 생겨도 덜 새게: 하루 예산 낮추기</h2><p>평소 손님은 막지 않으면서, 하루에 나갈 수 있는 돈만 줄입니다. 손님이 늘면 다시 올리면 됩니다. (부가세 별도)</p>' +
+      '<div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>지금</th><th>평소 가장 많이 쓴 날</th><th>권하는 예산</th></tr></thead><tbody>' + bgd.map(function (g) {
+        return '<tr><td class="ads-name">' + esc(g.name) + "</td><td>" + won(g.budget) + "</td><td>" + won(g.top) + "</td><td><b>" + won(g.to) + "</b></td></tr>"; }).join("") + "</tbody></table></div></div>");
     var memo = R.weeklyMemo ? panel('<h2 class="ads-h3">📌 이번 주 우선순위 <span class="ads-tag">AI 마케터</span></h2><div class="ads-summary">' + esc(plain(R.weeklyMemo)) + "</div>") : "";
     var ei = arr(R.extensionIdeas).filter(function (x) { return x && x.adgroup; });
     var extIdeas = ei.length ? panel('<h2 class="ads-h3">확장소재 문구 초안 <span class="ads-tag">AI 제안</span></h2><p class="ads-muted ads-small">확장소재가 없거나 부족한 광고그룹에 붙일 문구입니다. 광고 문구에 있는 사실로만 썼습니다, 확인 후 네이버 광고시스템에서 등록해 주세요.</p>' +
