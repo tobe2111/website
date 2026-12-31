@@ -398,6 +398,7 @@ async function admin(req, env, url, look) {
     if (L.status !== was && ["paid", "making", "shipped", "done"].includes(L.status) && !L.paidAt) L.paidAt = Date.now();
     if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
     if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
+    if ("work" in b) L.work = ["model", "print"].includes(b.work) ? b.work : ""; // 3D 의뢰 종류: 모델링부터 · 출력만 (비우면 화면이 글과 파일로 짐작)
     if ("md" in b) { const v = P3B_MD[b.md] ? b.md : ""; if (v !== (L.md || "")) { L.md = v; L.mdAt = Date.now(); } } // 3D 업무 현황: 모델링 진행
     if ("pdue" in b) L.pdue = /^20\d{2}-\d{2}-\d{2}$/.test(b.pdue || "") ? b.pdue : ""; // 3D 업무 현황: 손님과 약속한 날
     if ("sub" in b) { // 3D 업무 현황: 맡긴 곳 (JLC 가 아닌 하청 업체, 손님 화면에는 안 나감). 맡기면 결제된 건은 '제작 중'으로
