@@ -190,6 +190,7 @@ export const GLOBAL = [
   ["POST", "/super/ads/quick-start", ads.superAdsQuickStart, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/tuning/reset", ads.superAdsTuningReset, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/managed", ads.superAdsManaged, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/restplan", ads.superAdsRestPlan, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/name", ads.superAdsRename, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/delete", ads.superAdsDelete, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/asked", ads.superAdsAsked, "SUPERADMIN"],

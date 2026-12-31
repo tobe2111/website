@@ -15,7 +15,7 @@ import { json, back } from "./http.js";
 import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { getLive, liveAlerts, saveLive } from "./adsLive.js";
-import { restMap, dropRest } from "./adsRest.js";
+import { restMap, dropRest, restPlans, setRestPlan, checkPlan, planWords } from "./adsRest.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
@@ -269,7 +269,8 @@ async function clientsOut(db) {
   const early = await warmEarlyIds(db), out = {}, rests = await restMap(db), miss = await missingMonth(db).catch(() => ({ ids: new Set() }));
   // 운영사가 '쉬는 중'으로 표시한 고객: 1시간 점검이 '클릭 0 · 잔액 바닥' 메일을 보내지 않게
   const resting = Object.keys(rests).some((k) => k[0] === "n") ? dropRest(rests, await costWindows(db).catch(() => new Map()), new Map()) : new Set();
-  for (const r of await listClients(db)) out[r.customer_id] = { ...clientOut(r), autopilotWarmEarly: early.includes(String(r.customer_id)), ...(resting.has(String(r.customer_id)) ? { resting: true } : {}), ...(miss.ids.has(String(r.customer_id)) ? { noMonth: miss.ym } : {}),
+  const plans = await restPlans(db);
+  for (const r of await listClients(db)) out[r.customer_id] = { ...clientOut(r), ...(plans[`n${r.customer_id}`] ? { restPlan: plans[`n${r.customer_id}`] } : {}), autopilotWarmEarly: early.includes(String(r.customer_id)), ...(resting.has(String(r.customer_id)) ? { resting: true } : {}), ...(miss.ids.has(String(r.customer_id)) ? { noMonth: miss.ym } : {}),
     ...(r.autopilot && r.autopilot_plus ? { restGroups: await restGroups(db, r.customer_id).catch(() => null) } : {}) };
   return out;
 }
@@ -4615,6 +4616,23 @@ export async function superAdsManaged(ctx) {
   await audit(ctx, on ? "광고AI관리켬" : "광고AI관리끔", `고객번호 ${c.customer_id}`);
   return back(`${HERE}#c-${c.customer_id}`, on ? `${c.name}: AI 관리를 켰습니다. 내일 아침 8시부터 매일 분석하고, 자동 운영이 켜져 있으면 광고도 손봅니다.`
     : `${c.name}: AI 관리를 껐습니다. 내일부터 아침 분석 · 자동 운영에서 빠집니다.`);
+}
+
+// 쉬는 기간 정해 두기 (광고는 바꾸지 않음, 때가 되면 운영사에 알림)
+export async function superAdsRestPlan(ctx) {
+  const c = await getClient(ctx.db, ctx.params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const f = ctx.form, to = `${HERE}#c-${c.customer_id}`, key = `n${c.customer_id}`;
+  if (f.get("clear") === "1") {
+    await setRestPlan(ctx.db, key, null);
+    await audit(ctx, "광고쉬는기간", `고객번호 ${c.customer_id} · 지움`);
+    return back(to, `${c.name}: 정해 둔 쉬는 기간을 지웠습니다.`);
+  }
+  const p = checkPlan(String(f.get("from") || ""), String(f.get("to") || ""), String(f.get("time") || ""));
+  if (p.error) return back(to, `${c.name}: ${p.error}`, true);
+  await setRestPlan(ctx.db, key, p.value);
+  await audit(ctx, "광고쉬는기간", `고객번호 ${c.customer_id} · ${p.value.from} ~ ${p.value.to}`);
+  return back(to, `${c.name}: ${planWords(p.value)}로 저장했습니다. 끌 때와 켤 때 알려 드립니다. 광고를 끄고 켜는 것은 네이버에서 직접 해 주세요.`);
 }
 
 // 고객 카드의 '심의 업종', 자동(이름 · 키워드로 판단) / 심의 업종 / 아님

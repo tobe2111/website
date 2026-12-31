@@ -8,7 +8,7 @@
 //   남의 서버 스크립트가 돌지 않는다는 것 자체가 장점이기도 하다.
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
-import { restMap, dropRest, restForm, quietNaver } from "./adsRest.js";
+import { restMap, dropRest, restForm, quietNaver, restPlans, planStep, planWords } from "./adsRest.js";
 import { failList, failPanel } from "./adsFail.js";
 import { sentMap, sentAttrs, sentLine } from "./contactSent.js";
 import { machineOpen } from "./traffic.js";
@@ -1414,6 +1414,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const cuLog = await cuLogP, cuBy = new Map();
   for (const x of cuLog) { const v = cuBy.get(x.customerId) || { ask: 0, done: 0 }; v[x.ask ? "ask" : "done"]++; cuBy.set(x.customerId, v); }
   const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0, cuBy.get(c.customer_id))]));
+  const plans = await restPlans(db), liveNow = Object.keys(plans).length ? await getLive(db) : {};      // 정해 둔 쉬는 기간: 끌 때 · 켤 때가 되면 맨 위에
+  for (const c of clients) { const st = planStep(plans[nk(c)], { spent: (wins.get(c.customer_id) || {}).spent, live: liveNow[c.customer_id] }); if (st) risk.get(c.customer_id).unshift({ key: "restplan", label: st.label, title: st.title, w: 6, why: [st.how] }); }
   const RCLS = { stopped: "badge-no", mailwrong: "badge-no", mailstop: "badge-wait", undoask: "badge-no", cundo: "badge-wait", stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
   const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
@@ -1726,6 +1728,15 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </form>
       </div>
       <div class="cc-panel cc-list" data-cc-panel="etc">
+      <details><summary>쉬는 기간 정해 두기 ${plans[nk(c)] ? `<span class="badge badge-ok">${esc(planWords(plans[nk(c)]))}</span>` : ""}</summary>
+        <p class="panel-hint">'며칠 쉬고 언제부터 다시'라는 부탁을 받으면 적어 두세요. 끌 때와 켤 때가 되면 이 카드와 운영사 메일로 알려 드리고, 쉬는 동안에는 멈춤 · 충전 알림을 띄우지 않습니다. <b>광고를 끄고 켜는 것은 네이버에서 직접 하셔야 합니다.</b>${A.isManaged(c) ? "" : " AI 관리가 꺼진 고객은 메일 없이 이 카드에만 보입니다."}</p>
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/restplan" class="ads-client-grid">
+          <label>쉬는 첫날<input type="date" name="from" value="${esc((plans[nk(c)] || {}).from || "")}" required /></label>
+          <label>다시 켤 날<input type="date" name="to" value="${esc(((plans[nk(c)] || {}).to || "").slice(0, 10))}" required /></label>
+          <label>다시 켤 시각<input type="time" name="time" value="${esc(((plans[nk(c)] || {}).to || "").slice(11) || "08:30")}" required /></label>
+          <div class="ads-client-toggles"><button class="btn btn-primary btn-xs">저장</button>
+            ${plans[nk(c)] ? '<button class="btn btn-ghost btn-xs" name="clear" value="1" formnovalidate>지우기</button>' : ""}</div>
+        </form></details>
       <details><summary>AI 관리 <span class="badge ${A.isManaged(c) ? "badge-ok" : "badge-muted"}">${A.isManaged(c) ? "켜짐" : "꺼짐"}</span></summary>
         <p class="panel-hint">켜 두면 매일 아침 이 고객 광고를 분석합니다. 분석만 하고 광고는 바꾸지 않습니다.</p>${managedForm}</details>
       ${marginsBlock(c)}
