@@ -1603,8 +1603,10 @@ body.qk-open{overflow:hidden}
   const real = window.fetch.bind(window); let bt = 0;
   const bar = (s, login) => { const b = q("netBar"); q("netT").textContent = s; q("netL").hidden = !login; b.hidden = false; clearTimeout(bt); if (!login) bt = setTimeout(() => { b.hidden = true; }, 9000); };
   document.addEventListener("click", (e) => { if (e.target.id === "netX") q("netBar").hidden = true; });
-  window.fetch = async (u, o) => { const my = typeof u === "string" && u.startsWith("/api/admin/"), w = my && !!o && !!o.method && o.method !== "GET"; let r;
-    try { r = await real(u, o); } catch (e) { if (!w) throw e; bar("인터넷이 끊겼어요. 연결을 확인하고 다시 눌러 주세요."); return new Response('{"ok":false,"net":1,"error":"인터넷이 끊겨 저장하지 못했어요. 다시 눌러 주세요.","message":"인터넷이 끊겨 저장하지 못했어요. 다시 눌러 주세요."}', { status: 599, headers: { "content-type": "application/json" } }); }
+  const near = new Map(); // 메뉴를 오갈 때 같은 자료를 8초 안에 또 묻지 않는다. 무엇이든 저장하면 앞뒤로 비워 늘 새로 읽는다
+  const same = (u, o) => { const n = Date.now(), c = near.get(u); if (c && n - c.at < 8e3) return c.p.then((r) => r.clone()); const p = real(u, o), x = { at: n, p }; near.set(u, x); const bad = () => { if (near.get(u) === x) near.delete(u); }; p.then((r) => { if (!r.ok) bad(); }, bad); return p.then((r) => r.clone()); };
+  window.fetch = async (u, o) => { const my = typeof u === "string" && u.startsWith("/api/admin/"), w = my && !!o && !!o.method && o.method !== "GET"; let r; if (w) near.clear();
+    try { r = await (my && !w && !(o && (o.signal || o.cache)) && !/lead-file|vault\/file|fresh=1|csv=1/.test(u) ? same(u, o) : real(u, o)); if (w) near.clear(); } catch (e) { if (!w) throw e; bar("인터넷이 끊겼어요. 연결을 확인하고 다시 눌러 주세요."); return new Response('{"ok":false,"net":1,"error":"인터넷이 끊겨 저장하지 못했어요. 다시 눌러 주세요.","message":"인터넷이 끊겨 저장하지 못했어요. 다시 눌러 주세요."}', { status: 599, headers: { "content-type": "application/json" } }); }
     if (my && r.status === 401) bar("로그인이 풀렸어요. 새 창에서 로그인한 뒤, 이 화면에서 다시 눌러 주세요.", 1);
     else if (w && r.status >= 500 && !/json/.test(r.headers.get("content-type") || "")) bar("서버가 잠깐 답하지 않아 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     else if (my && r.ok && !q("netL").hidden) q("netBar").hidden = true;
