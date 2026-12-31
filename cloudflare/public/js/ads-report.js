@@ -428,6 +428,30 @@
           (last.length ? '<span class="ads-sub2">가장 최근 (' + esc(String(r.last.date || "").slice(5)) + "): " + hourSpan(last) + "</span>" : "") +
           (offH.length ? '<span class="ads-sub2">최근 3일은 안 나감: ' + hourSpan(offH) + "</span>" : "") + "</td></tr>";
       }).join("") + "</tbody></table></div>") : "";
+    // 유난히 돈이 많이 나간 날: 왜 그랬는지 한 줄 + 그날의 시간 · 키워드 · 기기 (누가 눌렀는지는 네이버가 알려 주지 않아 '신호가 있나'까지만)
+    var spk = arr(R.spikeDays).filter(function (x) { return x && x.date && x.usual; });
+    var spikes = spk.map(function (x) {
+      var u = x.usual, cpc = n(x.clk) ? n(x.cost) / n(x.clk) : 0, ucpc = n(u.clk) ? n(u.cost) / n(u.clk) : 0;
+      var why = {
+        odd: ["확인이 필요합니다. 평소 비율이면 " + cnt(Math.round(n(x.expClk))) + "번쯤 눌렸을 텐데 " + cnt(x.clk) + "번 눌렸습니다.", "일부러 누른 것이라고 단정할 수는 없지만, 네이버에 클릭 조사를 요청할 만한 날입니다."],
+        "new": ["평소에 안 나가던 캠페인이 이날 나갔습니다" + (arr(x.newCamps).filter(Boolean).length ? ": " + arr(x.newCamps).filter(Boolean).join(" · ") : "") + ".", "견줄 평소 기록이 없어, 눌린 비율로는 일부러 누른 것인지 판단할 수 없습니다."],
+        seen: ["광고가 평소보다 많이 보여서 많이 눌렸습니다.", "보인 횟수에 비해 유난히 많이 눌린 것은 아니어서, 일부러 누른 신호는 보이지 않습니다."],
+        price: ["클릭 1번 값이 평소보다 비쌌습니다.", "보인 횟수에 비해 유난히 많이 눌린 것은 아니어서, 일부러 누른 신호는 보이지 않습니다."],
+        clicks: ["클릭이 평소보다 많았습니다.", "다만 우연히 생길 수 있는 폭이거나 클릭 수가 적어, 일부러 누른 것이라고 보기는 어렵습니다."],
+      }[x.why] || ["", ""];
+      var tr = function (k, a, b) { return "<tr><td>" + k + "</td><td>" + a + "</td><td>" + b + "</td></tr>"; };
+      var hs = Object.keys(x.hours || {}).map(Number).sort(function (a, b) { return a - b; });
+      var dv = x.device || {}, pair = function (v) { return cnt(arr(v)[0]) + "번 · " + won(arr(v)[1]); };
+      return panel('<div class="ads-spk"><h2 class="ads-h3">' + esc(String(x.date).slice(5)) + " · " + won(x.cost) + "</h2><p><b>" + esc(why[0]) + "</b><br />" + esc(why[1]) + "</p>" +
+        '<div class="table-scroll"><table class="ads-table"><thead><tr><th></th><th>이날</th><th>평소 하루</th></tr></thead><tbody>' +
+        tr("광고비", won(x.cost), won(u.cost)) + tr("보인 횟수", cnt(x.imp) + "번", cnt(u.imp) + "번") + tr("클릭", cnt(x.clk) + "번", cnt(Math.round(n(u.clk))) + "번") +
+        tr("클릭 1번 값", cpc ? won(cpc) : "-", ucpc ? won(ucpc) : "-") + "</tbody></table></div>" +
+        (arr(x.keys).length ? '<div class="table-scroll"><table class="ads-table"><thead><tr><th>돈이 나간 키워드</th><th>보임</th><th>클릭</th><th>광고비</th></tr></thead><tbody>' + arr(x.keys).map(function (k) {
+          return '<tr><td class="ads-name">' + esc(k.name) + "</td><td>" + cnt(k.imp) + "</td><td>" + cnt(k.clk) + "</td><td>" + won(k.cost) + "</td></tr>"; }).join("") + "</tbody></table></div>" : "") +
+        (hs.length ? '<p class="ads-small"><b>시간별 클릭</b> ' + hs.map(function (h) { return h + "시 " + cnt(x.hours[h][0]) + "번"; }).join(" · ") + "</p>" +
+          '<p class="ads-small"><b>기기</b> ' + [["M", "휴대폰"], ["P", "PC"]].filter(function (k) { return dv[k[0]]; }).map(function (k) { return k[1] + " " + pair(dv[k[0]]); }).join(" · ") + "</p>"
+          : '<p class="ads-muted ads-small">시간 · 키워드별 자료는 네이버에서 아직 받지 못했습니다.</p>') + "</div>");
+    }).join("");
     var memo = R.weeklyMemo ? panel('<h2 class="ads-h3">📌 이번 주 우선순위 <span class="ads-tag">AI 마케터</span></h2><div class="ads-summary">' + esc(plain(R.weeklyMemo)) + "</div>") : "";
     var ei = arr(R.extensionIdeas).filter(function (x) { return x && x.adgroup; });
     var extIdeas = ei.length ? panel('<h2 class="ads-h3">확장소재 문구 초안 <span class="ads-tag">AI 제안</span></h2><p class="ads-muted ads-small">확장소재가 없거나 부족한 광고그룹에 붙일 문구입니다. 광고 문구에 있는 사실로만 썼습니다, 확인 후 네이버 광고시스템에서 등록해 주세요.</p>' +
@@ -729,7 +753,8 @@
     var jumpNav = jumps.length >= 3 ? '<nav class="ads-jump ads-noprint" aria-label="리포트 바로 가기">' +
       jumps.map(function (j) { return '<a href="#' + j[1] + '">' + esc(j[2]) + "</a>"; }).join("") + "</nav>" : "";
     return hero + jumpNav + kpis + A("rp-todo") + (todoPanel ? '<div class="ads-split">' + todoPanel + comment + "</div>" : comment) + A("rp-calls") + (PLAT ? callsPanel() : "") + memo + effNote + track +
-      A("rp-weekly") + weekly + A("rp-leads") + leadsPanel + proof + store + A("rp-charts") + charts + A("rp-recs") +
+      A("rp-weekly") + weekly + A("rp-leads") + leadsPanel + proof + store + A("rp-charts") + charts +
+      fold("유난히 돈이 많이 나간 날", spk.map(function (x) { return String(x.date).slice(5) + " " + won(x.cost); }).join(" · "), spikes) + A("rp-recs") +
       fold("키워드 · 캠페인별 추천", nItems ? "키워드 " + cnt(nItems) + "개 · 끄기 · 낮추기 · 올리기" : "", actions + shopping + campTable + rankPanel) +
 A("rp-off") + fold("나가지 않는 광고", cnt(offN) + "개 · 심사 반려 · 품절", offAds) +
 A("rp-setup") + fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + runTimes + breakdown + draft) +

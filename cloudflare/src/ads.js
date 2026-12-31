@@ -2780,7 +2780,7 @@ export const PULSE = [
   ["tracking", "전환 추적 점검", "all", 1], ["breakdown.hour", "시간대 분석", "all", 1], ["breakdown.device", "기기 분석", "all", 1], ["deviceSetup", "기기 설정 점검", "all", 1],
   ["negativeKeywords", "제외 키워드 제안", "all", 1], ["positiveKeywords", "새 키워드 제안", "all", 1], ["ctrDiag", "클릭률 진단", "all", 1], ["lowQuality", "품질 점수 진단", "all", 0],
   ["extProfile", "확장소재 현황", "all", 1], ["adProfile", "문구 분포", "all", 1], ["adTests", "문구 승패", "all", 0], ["budgetLimited", "예산 부족 캠페인", "all", 0],
-  ["budgetShift", "예산 옮기기", "all", 0], ["runTimes", "노출 시간표", "all", 0], ["schedulePlan", "시간대 배분안", "all", 0], ["season", "계절 흐름", "all", 0], ["reach", "확장 검색 점검", "all", 0], ["demand", "검색 수요 예측", "all", 0],
+  ["budgetShift", "예산 옮기기", "all", 0], ["runTimes", "노출 시간표", "all", 0], ["spikeDays", "많이 나간 날", "all", 0], ["schedulePlan", "시간대 배분안", "all", 0], ["season", "계절 흐름", "all", 0], ["reach", "확장 검색 점검", "all", 0], ["demand", "검색 수요 예측", "all", 0],
   ["effBacktest", "효율 판단 과거 검증", "all", 0], ["backtest", "이익 판단 과거 검증", "all", 0], ["simTune", "과거 자료로 기준 고르기", "all", 0],
   ["shoppingProducts", "쇼핑 상품 판단", "all", 0], ["expansion", "새 키워드 확장", "all", 0], ["weeklyPast", "성적표 기준 폭", "auto", 1], ["baseline", "시작 전후 비교", "auto", 0],
   ["adCopy", "새 문구", "auto", 0], ["extensionIdeas", "확장소재 초안", "auto", 0], ["extEffect", "확장소재 효과", "auto", 0], ["aiKeywords", "AI 새 키워드", "auto", 0],
