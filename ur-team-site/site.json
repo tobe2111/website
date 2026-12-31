@@ -78,6 +78,9 @@
     "turnstileSiteKey": "",
     "retentionDays": 365
   },
+  "hold": {
+    "/3d-tools/image-to-3d": "/3d-printing/modeling/"
+  },
   "redirects": {
     "/assets/files/media/google-display-ads.pdf": "/brochures/",
     "/3d-tools/subscription": "/3d-tools/",
