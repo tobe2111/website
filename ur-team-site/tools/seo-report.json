@@ -1,7 +1,7 @@
 {
- "date": "2026-12-30",
+ "date": "2026-12-31",
  "score": 100,
- "pages": 719,
+ "pages": 749,
  "counts": {},
  "hubs": [
   {
@@ -10,7 +10,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 295,
+   "inbound": 316,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -23,7 +23,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 295,
+   "inbound": 316,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -36,7 +36,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 65,
+   "inbound": 64,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -49,7 +49,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 293,
+   "inbound": 314,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -62,7 +62,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 295,
+   "inbound": 316,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -75,7 +75,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 295,
+   "inbound": 316,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -88,7 +88,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 295,
+   "inbound": 316,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -101,7 +101,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 295,
+   "inbound": 316,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -114,7 +114,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 295,
+   "inbound": 316,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -127,7 +127,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 106,
+   "inbound": 117,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -140,7 +140,7 @@
    "inTitle": true,
    "inH1": true,
    "faq": true,
-   "inbound": 91,
+   "inbound": 98,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -153,7 +153,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 295,
+   "inbound": 316,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -166,7 +166,7 @@
    "inTitle": false,
    "inH1": false,
    "faq": true,
-   "inbound": 106,
+   "inbound": 117,
    "inLlms": true,
    "rivals": [],
    "missing": [],
@@ -356,8 +356,12 @@
    "geo": true
   }
  ],
- "stale": 238,
+ "stale": 239,
  "staleSample": [
+  {
+   "url": "/blog/2026-09-01-3d-print-quality-inspection/",
+   "lastmod": "2026-09-01"
+  },
   {
    "url": "/blog/2026-08-31-instagram-boost-vs-ads-manager/",
    "lastmod": "2026-08-31"
@@ -393,10 +397,6 @@
   {
    "url": "/blog/2026-07-30-naver-search-ads-report-reading/",
    "lastmod": "2026-07-30"
-  },
-  {
-   "url": "/blog/2026-07-24-3d-printing-reorder-records/",
-   "lastmod": "2026-07-24"
   }
  ],
  "todo": [],
