@@ -5,6 +5,7 @@
 import { restMap, quietReport } from "./adsRest.js";
 import * as C from "./metaContracts.js";
 import * as L from "./metaLinks.js";
+import * as R from "./metaReady.js";
 import { pulseState, moneyOf } from "./metaPulse.js";
 import { changesState, changeLine, restless } from "./metaChanges.js";
 import { getBudget, saveBudget, getPace } from "./metaPace.js";
@@ -338,6 +339,25 @@ export function linksBlock(a, st, csrf) {
       <p class="ads-small ads-muted" style="margin:8px 0">돌고 있는 광고를 고치면 메타가 다시 검토하고 학습을 새로 시작할 수 있습니다. 잘되고 있는 광고는 그대로 두고 새 광고부터 붙여도 됩니다.</p>` : ""}
     <p class="ads-small ads-muted" style="margin:8px 0">${st ? `${esc(kstStamp(st.at, { year: false }))}에 켜져 있는 광고 ${Number(st.ads) || 0}개${st.more ? "(앞의 200개)" : ""} 중 홈페이지로 보내는 ${Number(st.linked) || 0}개를 봤습니다. ` : ""}매일 아침 읽기만 해서 확인합니다. 이미 올린 게시물을 광고한 것과 메타 신청서 광고는 주소를 알 수 없어 빠집니다.</p>${btn}</details>`;
 }
+// 켜기 전 페이지 점검: 쉬는 계정에서, 다시 켜면 손님이 도착할 페이지
+export function pageBlock(a, st, csrf) {
+  const n = st ? st.pages.reduce((k, p) => k + list(p.found).length, 0) : 0, bad = R.badCount(st), none = st && !st.pages.length;
+  return `<h3 class="ads-h3">켜기 전 페이지 점검 <span class="badge ${!st || none ? "badge-muted" : n ? "badge-no" : "badge-ok"}">${!st ? "아직 안 함" : none ? "볼 페이지 없음" : bad ? `고칠 것 ${bad}개` : n ? `확인할 것 ${n}개` : "문제 없음"}</span></h3>
+    ${(st ? st.pages : []).map((p) => `<p class="ads-small" style="overflow-wrap:anywhere;margin:12px 0 4px"><b>${esc(p.url)}</b><br><span class="ads-muted">${esc(list(p.ads).join(", "))}</span></p>
+      <ul class="ads-small">${list(p.found).length ? p.found.map((x) => `<li>${x.level === "bad" ? "⚠️" : "🔎"} <b>${esc(x.title)}</b> ${esc(x.how)}</li>`).join("") : "<li>✅ 페이지가 열리고 메타 픽셀도 맞게 있습니다.</li>"}</ul>`).join("")}
+    ${none ? `<p class="ads-small">지난 광고에서 홈페이지 주소를 찾지 못했습니다. 이미 올린 게시물을 광고했거나 메타 신청서로 받은 광고일 수 있습니다.</p>` : ""}
+    <p class="ads-small ads-muted" style="margin:8px 0">${st ? `${esc(kstStamp(st.at, { year: false }))}에 봤습니다${st.more ? " (앞의 3개 페이지)" : ""}. ` : "광고를 다시 켜면 손님이 도착할 페이지를 미리 열어 봅니다. "}쉬는 동안 일주일에 한 번 읽기만 해서 확인합니다. 구매 · 신청이 실제로 잡히는지는 한 번 직접 해 보셔야 압니다.</p>
+    <form method="post" action="${HERE}/${esc(a.account_id)}/pages" class="inline-form">${hidden(csrf)}<button class="btn btn-ghost btn-sm">지금 페이지 점검</button></form>`;
+}
+export async function superMetaPageCheck(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const at = `${HERE}#m-${a.account_id}`;
+  try {
+    const st = await R.checkReady(await envOf(ctx), ctx.db, a, await M.getStart(ctx.db, a.account_id), { fetchImpl: ctx.fetchImpl }), n = st.pages.reduce((k, p) => k + p.found.length, 0);
+    return back(at, !st.pages.length ? "지난 광고에서 홈페이지 주소를 찾지 못했습니다." : n ? `켜기 전에 볼 것이 ${n}개 있습니다.` : `페이지 ${st.pages.length}개에 문제가 없습니다.`);
+  } catch (e) { return back(at, M.hintOf(e), true); }
+}
 export async function superMetaLinks(ctx) {
   const a = await M.getAccount(ctx.db, ctx.params.id);
   if (!a) return back(HERE, "없는 계정입니다.", true);
@@ -418,7 +438,7 @@ export async function superMeta(ctx) {
     const [deals, links] = await Promise.all([C.contractStats(db, a, report), L.linksState(db, a.account_id)]);
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? (begun.has(String(a.account_id)) ? ` <span class="badge badge-ok">광고 시작함</span>` : ` <span class="badge badge-muted">광고 쉬는 중</span>`) : ""}</h2></div>
-      ${idle && a.managed ? begun.has(String(a.account_id)) ? `<p class="ads-small">쉬던 광고가 시작됐습니다. 다음 아침부터 분석하고, 첫 주에는 낮에도 도착과 결과가 잡히는지 봅니다.</p>` : `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 그날 낮에 알려 드리고, 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
+      ${idle && a.managed ? begun.has(String(a.account_id)) ? `<p class="ads-small">쉬던 광고가 시작됐습니다. 다음 아침부터 분석하고, 첫 주에는 낮에도 도착과 결과가 잡히는지 봅니다.</p>` : `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 그날 낮에 알려 드리고, 다음 아침부터 분석합니다.</p>${startBlock(a, start)}${missing.length ? "" : pageBlock(a, await R.readyState(db, a.account_id), csrf)}` : ""}
       ${cutBlock(a, cuts[M.digits(a.account_id)], csrf, sent[`m${M.digits(a.account_id)}`]) || (a.managed ? F.mediaFailNote("m", fails[`m${M.digits(a.account_id)}`]) : "")}
       ${mb && a.managed ? paceBlock(mb, mp) : ""}
       ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}

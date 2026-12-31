@@ -26,7 +26,7 @@ export function linksOf(creative) {
 const hasAdId = (tags, link) => /(^|&)ad_id=(\{\{ad\.id\}\}|%7B%7Bad\.id%7D%7D)(&|$)/i.test(`${String(tags || "").replace(/^\?/, "")}&${new URL(link).search.slice(1)}`);
 
 // 우리가 만든 홈페이지면 { site, dead }, 남의 사이트면 null. 우리 주소는 서버가 자기를 부르지 않게 DB 로 확인
-async function ours(env, db, link) {
+export async function ours(env, db, link) {
   const u = new URL(link), host = u.hostname.toLowerCase();
   let main = ""; try { main = new URL(String(env.PUBLIC_ORIGIN || "")).hostname.toLowerCase(); } catch {}
   let site = await D.getAssociationByDomain(db, host.replace(/^www\./, "")), path = u.pathname;

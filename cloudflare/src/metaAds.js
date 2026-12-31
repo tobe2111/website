@@ -12,6 +12,7 @@ import { restMap, quietReport } from "./adsRest.js";
 import { readChanges, changesState, changesKey, touchedByHand } from "./metaChanges.js";
 import { budgetKey, paceKey, getPace } from "./metaPace.js";
 import { URL_PARAMS, checkLinks, linksState, linkTodos, linksKey } from "./metaLinks.js";
+import { checkReady, readyState, readyDue, readyKey } from "./metaReady.js";
 import { contractStats, contractHold, contractTodos, monthDeals } from "./metaContracts.js";
 
 export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET", "META_SANDBOX_TOKEN"];
@@ -62,7 +63,7 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?,?)", changesKey(id), autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?,?,?)", readyKey(id), changesKey(id), autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
 }
 // 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
 // (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
@@ -666,6 +667,7 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
       // 광고 링크 점검 (읽기만). 못 읽은 계정은 지난 결과를 그대로 두고, 40시간이 지나면 알림에서 빠짐
       if (!out.problems.some((p) => /연결이 끊겼/.test(p))) for (const a of accounts.slice(0, 20))
         if (!(await idleAt(db, a.account_id, now))) await checkLinks(env2, db, a, opts, now).catch(() => null);
+        else if (readyDue(await readyState(db, a.account_id), now)) await checkReady(env2, db, a, await getStart(db, a.account_id), opts, now).catch(() => null);      // 쉬는 계정: 켜면 도착할 페이지를 일주일에 한 번
     }
     const stale = [], old = await metaCuts(db), cuts = {}, lost = [];
     let asked = 0;
