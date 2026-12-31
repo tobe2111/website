@@ -235,3 +235,10 @@ test("한 쪽 요약 그래프: 구매를 세는 고객만 최근 이틀을 빼�
   assert.deepEqual(run([], []), [0, []]);
   assert.match(s, /구매가 아직 덜 잡혀 뺐습니다/);
 });
+
+test("유난히 돈이 많이 나간 날: 일부러 눌렀다고 단정하지 않고 까닭과 자료를 보여 줌", () => {
+  const js = src("../public/js/ads-report.js");
+  assert.match(js, /fold\("유난히 돈이 많이 나간 날"/);
+  assert.match(js, /일부러 누른 것이라고 단정할 수는 없지만/);
+  for (const k of ["odd", '"new"', "seen", "price", "clicks"]) assert.ok(js.includes(`${k}: ["`), k);      // 분석이 주는 까닭 다섯 가지에 모두 말이 있음
+});
