@@ -3,11 +3,12 @@
 // 3D 화면과 파일 읽기는 p3-tools.js(root.p3), 출력 경로는 /assets/vendor/slicer-0.5.0/run.js (three-slicer, AGPL-3.0). 이 파일도 같은 조건으로 공개한다.
 // FDM 금액은 관리자 '그램당 단가'에서 켰을 때만 나온다(기본 꺼짐: 출력하는 분께 확인하고 사람이 보낸다). 레진 시작 금액은 단추를 눌렀을 때만 파일을 보내 계산한다.
 var p3auto = (() => {
-  const DENS = { pla: 1.24, petg: 1.27, abs: 1.04, asa: 1.07, tpu: 1.21, resin: 1.12 }, K = [0.02, 0.0135, 4]; // K = 빠른 장비의 시간 식 (p3-more.js 의 출력 시간 계산기와 같은 값)
+  const DENS = { pla: 1.24, petg: 1.27, abs: 1.04, asa: 1.07, tpu: 1.21, resin: 1.12, nylon: 1.01, metal: 7.9, color: 1.18 }, FAC = ["resin", "nylon", "metal", "color"], K = [0.02, 0.0135, 4]; // K = 빠른 장비의 시간 식 (p3-more.js 의 출력 시간 계산기와 같은 값)
   const skin = (w) => 0.6 + 0.15 * w;
   // 경로를 계산하기 전의 어림값. s = {vol, area, size} (mm), o = {mat, fill, h, walls}
   function guess(s, o) {
     if (o.mat === "resin") { const v = Math.min(s.vol, s.area * 2); return { g: v / 1000 * DENS.resin, sup: 0, sec: 0, rough: true }; } // 레진은 속을 비워 겉 2mm만
+    if (FAC.includes(o.mat)) return { g: s.vol / 1000 * DENS[o.mat], sup: 0, sec: 0, rough: true }; // 나일론 · 금속 · 풀컬러는 파일 모양 그대로
     const sh = Math.min(s.vol, s.area * skin(o.walls)), inn = (s.vol - sh) * o.fill / 100;
     return { g: (sh + inn) / 1000 * DENS[o.mat], sup: 0, sec: (K[0] * sh + K[1] * inn) / o.h + K[2] * Math.ceil(s.size[2] / o.h), rough: true };
   }
@@ -22,7 +23,7 @@ var p3auto = (() => {
   const real = (s, o) => ({ g: (s.sh + s.inn) / 1000 * DENS[o.mat], sup: s.sup / 1000 * DENS[o.mat], sec: (K[0] * s.sh + K[1] * (s.inn + s.sup)) / o.h + K[2] * s.n });
   // 관리자가 켰을 때의 금액. pr = /api/price, L = [{mat, g, sup, sec, q}]. 하나라도 단가가 없으면 0(견적으로 안내)
   function money(pr, L) {
-    if (!pr || !pr.auto || !L.length || L.some((l) => l.mat === "resin" || l.mat === "any" || !(+pr[l.mat] > 0))) return { each: L.map(() => 0), total: 0 };
+    if (!pr || !pr.auto || !L.length || L.some((l) => FAC.includes(l.mat) || l.mat === "any" || !(+pr[l.mat] > 0))) return { each: L.map(() => 0), total: 0 };
     const up = (v) => Math.round(v / 100) * 100, each = L.map((l) => up((+pr.base || 0) + (l.g + l.sup) * pr[l.mat] + l.sec / 3600 * (+pr.hour || 0) + (l.sup >= 1 ? +pr.clean || 0 : 0)));
     return { each, total: Math.max(+pr.min || 0, each.reduce((a, v, i) => a + v * L[i].q, 0)) + Math.max(0, +(pr.ship ?? 3500) || 0) };
   }
@@ -39,7 +40,7 @@ var p3auto = (() => {
     const now = S[0], min = Math.min(...S.map((s) => s.hang)), best = S.filter((s) => s.hang <= min * 1.05 + 20).sort((a, b) => b.base - a.base)[0];
     return now.hang <= best.hang * 1.05 + 20 && now.base >= best.base * 0.8 ? null : best.R;
   }
-  return { DENS, guess, sum, real, money, fits, lay };
+  return { DENS, FAC, guess, sum, real, money, fits, lay };
 })();
 if (typeof document !== "undefined") (() => {
   const d = document, root = d.querySelector("[data-auto]"), P = root && root.p3; if (!P) return;
@@ -47,7 +48,7 @@ if (typeof document !== "undefined") (() => {
   const fmt = (n, k = 0) => (+n).toLocaleString("ko-KR", { maximumFractionDigits: k }), won = (n) => fmt(n) + "원", gr = (g) => (g < 0.1 ? "0.1g 미만" : fmt(g, g < 10 ? 1 : 0) + "g");
   const hm = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m}분` : m % 60 && m < 600 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${fmt(m / 60)}시간`; };
   const ga = (n, x) => { try { window.gtag && gtag("event", n, { lead_page: location.pathname, ...x }); } catch (e) {} };
-  const MAT = { any: "추천받기", pla: "PLA", petg: "PETG", abs: "ABS", asa: "ASA", tpu: "TPU", resin: "레진" };
+  const MAT = { any: "추천받기", pla: "PLA", petg: "PETG", abs: "ABS", asa: "ASA", tpu: "TPU", resin: "레진", nylon: "나일론", metal: "금속", color: "풀컬러" }, fac = (o) => p3auto.FAC.includes(o.mat);
   const O = $("[data-aq-opt]"), list = $("[data-aq-list]"), tot = $("[data-aq-total]"), mon = $("[data-aq-money]"), F = $("[data-aq-form]"), done = $("[data-aq-done]"), msg = $("[data-aq-msg]"), st = $("[data-aq-st]"), pgr = $("[data-aq-pg]"), tip = $("[data-aq-tip]");
   const Q = new WeakMap(), OV = new WeakMap(), RES = new WeakMap(); // 모델마다: 수량 · 따로 고른 조건 · 계산 결과(크기나 방향이 바뀌면 st 가 새로 생겨 저절로 버려진다)
   let PR = {}, wk = null, now = null, resin = null, rrun = 0, all = false;
@@ -55,10 +56,10 @@ if (typeof document !== "undefined") (() => {
   const glob = () => ({ mat: val("mat"), color: val("color"), fill: +val("fill"), h: +val("h"), walls: +val("walls"), sup: val("sup") });
   const opt = (p) => ({ ...glob(), ...OV.get(p) }), calcO = (o) => (o.mat === "any" ? { ...o, mat: "pla" } : o), qty = (p) => Q.get(p) || 1;
   const stOf = (p) => (p.st ||= P.analyze(p, true)), key = (o) => [o.h, o.walls, o.fill, o.sup].join();
-  function result(p) { const o = calcO(opt(p)), s = stOf(p); if (o.mat === "resin") return p3auto.guess(s, o); const r = RES.get(s)?.get(key(o)); return r && r.n ? p3auto.real(r, o) : { ...p3auto.guess(s, o), wait: !r }; }
+  function result(p) { const o = calcO(opt(p)), s = stOf(p); if (fac(o)) return p3auto.guess(s, o); const r = RES.get(s)?.get(key(o)); return r && r.n ? p3auto.real(r, o) : { ...p3auto.guess(s, o), wait: !r }; }
 
   // ── 출력 경로 계산: 한 번에 모델 하나씩. 조건이 바뀌면 필요 없어진 계산은 멈춘다 ──
-  const can = (p) => p.idx.length / 3 <= 15e5 && calcO(opt(p)).mat !== "resin" && Math.max(...stOf(p).size) <= 1000;
+  const can = (p) => p.idx.length / 3 <= 15e5 && !fac(opt(p)) && Math.max(...stOf(p).size) <= 1000;
   const need = () => { const on = P.chosen(); return on.length > 24 ? [] : on.filter((p) => can(p) && !RES.get(stOf(p))?.has(key(calcO(opt(p))))); };
   const keep = (s, k, r) => { if (!RES.has(s)) RES.set(s, new Map()); RES.get(s).set(k, r); };
   function stop() { if (wk) wk.terminate(); wk = null; if (now) clearTimeout(now.t); now = null; }
@@ -74,7 +75,7 @@ if (typeof document !== "undefined") (() => {
   }
 
   // ── 견적 내역 ──
-  const say = (o) => [MAT[o.mat], o.color, ...(o.mat === "resin" ? [] : [`채움 ${o.fill}%`, `층 ${o.h}mm`])].join(", ");
+  const say = (o) => [MAT[o.mat], ...(o.mat === "metal" || o.mat === "color" ? [] : [o.color]), ...(fac(o) ? [] : [`채움 ${o.fill}%`, `층 ${o.h}mm`])].join(", ");
   function card(p, i, m) {
     const o = opt(p), r = result(p), s = stOf(p), li = el("li", "aq__m"), top = el("div", "aq__mt"), nm = el("b", "", p.name || `모델 ${i + 1}`), x = el("button", "aq__x", "빼기"); x.type = "button"; x.setAttribute("aria-label", `${nm.textContent} 빼기`); nm.title = nm.textContent;
     x.addEventListener("click", () => P.only(p, false)); top.append(nm, ...(P.parts().length > 1 ? [x] : []));
@@ -114,8 +115,8 @@ if (typeof document !== "undefined") (() => {
     totals();
   }
   function change() { resin = null; rrun++; draw(); pump(); }
-  const MT = { any: "쓰실 곳을 적어 주시면 맞는 소재를 골라 드려요. 무게는 PLA로 계산해 둘게요.", pla: "모양 확인, 소품, 전시용. 단단하지만 55℃쯤부터 물러져요.", petg: "물이 닿거나 조금 더 질겨야 하는 생활 부품에.", abs: "열과 충격을 견디는 케이스, 기계 부품에.", asa: "햇빛을 받는 바깥에서 쓰는 부품에.", tpu: "고무처럼 말랑한 패킹, 보호 케이스에.", resin: "표면이 매끈하고 세밀해요. 피규어, 정밀 모형에. 속을 비운 무게로 계산해요." };
-  const sync = () => { const m = val("mat"); $("[data-aq-mt]").textContent = MT[m]; for (const n of ["fill", "h", "walls", "sup"]) O.elements[n].closest("label").classList.toggle("is-na", m === "resin"); };
+  const MT = { any: "쓰실 곳을 적어 주시면 맞는 소재를 골라 드려요. 무게는 PLA로 계산해 둘게요.", pla: "모양 확인, 소품, 전시용. 단단하지만 55℃쯤부터 물러져요.", petg: "물이 닿거나 조금 더 질겨야 하는 생활 부품에.", abs: "열과 충격을 견디는 케이스, 기계 부품에.", asa: "햇빛을 받는 바깥에서 쓰는 부품에.", tpu: "고무처럼 말랑한 패킹, 보호 케이스에.", resin: "표면이 매끈하고 세밀해요. 피규어, 정밀 모형에. 속을 비운 무게로 계산해요.", nylon: "질기고 살짝 휘어요. 끼워 맞추는 케이스, 실제로 쓰는 부품에.", metal: "스테인리스로 만들어요. 힘과 열을 받는 작은 부품에.", color: "파일에 든 색까지 한 번에 뽑아요. 캐릭터, 인물 피규어에." };
+  const sync = () => { const m = val("mat"); $("[data-aq-mt]").textContent = MT[m]; for (const n of ["fill", "h", "walls", "sup"]) O.elements[n].closest("label").classList.toggle("is-na", p3auto.FAC.includes(m)); O.elements.color.closest("label").classList.toggle("is-na", m === "metal" || m === "color"); };
   O.addEventListener("submit", (e) => e.preventDefault());
   O.addEventListener("change", (e) => { if (!e.target.name) return; sync(); if (["mat", "color", "fill"].includes(e.target.name)) P.parts().forEach((p) => { const v = OV.get(p); if (v) { const c = { ...v }; delete c[e.target.name]; OV.set(p, c); } }); if (P.parts().length) change(); });
   O.addEventListener("click", (e) => { const b = e.target.closest("[data-tip]"); if (!b) return; e.preventDefault(); const h = O.querySelector("#" + b.getAttribute("aria-controls")), open = h.hidden; O.querySelectorAll(".aq__h").forEach((x) => { x.hidden = true; }); O.querySelectorAll("[data-tip]").forEach((x) => x.setAttribute("aria-expanded", "false")); h.hidden = !open; b.setAttribute("aria-expanded", open); });
@@ -126,7 +127,7 @@ if (typeof document !== "undefined") (() => {
   $("[data-aq-more]").addEventListener("change", async (e) => { const f = [...e.target.files], old = P.isDemo() ? [] : [...P.parts()], nm = P.name(); e.target.value = ""; if (!f.length) return; const was = P.parts(); await P.open(f); if (old.length && P.parts() !== was) { P.put(old.concat(P.parts()), nm); } });
 
   // ── 보내기 ──
-  const text = ({ L, M, g, sec }) => L.slice(0, 20).map((l, i) => `${i + 1}. ${(l.p.name || "모델").slice(0, 60)} · ${l.p.st.size.map((v) => fmt(v, 1)).join(" × ")} mm · ${l.q}개\n   ${say(l.o)}${l.o.mat === "resin" ? "" : `, 외벽 ${l.o.walls}줄, 받침 ${{ no: "없이", grid: "자동", tree: "나무 모양" }[l.o.sup]}`} · 1개 ${l.rough ? "약 " : ""}${gr(l.g)}${l.sup >= 0.1 ? ` + 받침 ${gr(l.sup)}` : ""}${l.sec ? ` · ${hm(l.sec)}` : ""}${M.each[i] ? ` · 약 ${won(M.each[i])}` : ""}`).join("\n") + (L.length > 20 ? `\n그 밖에 ${L.length - 20}개` : "") + `\n합계: 약 ${gr(g)}${sec ? `, 출력 약 ${hm(sec)}` : ""}`;
+  const text = ({ L, M, g, sec }) => L.slice(0, 20).map((l, i) => `${i + 1}. ${(l.p.name || "모델").slice(0, 60)} · ${l.p.st.size.map((v) => fmt(v, 1)).join(" × ")} mm · ${l.q}개\n   ${say(l.o)}${fac(l.o) ? "" : `, 외벽 ${l.o.walls}줄, 받침 ${{ no: "없이", grid: "자동", tree: "나무 모양" }[l.o.sup]}`} · 1개 ${l.rough ? "약 " : ""}${gr(l.g)}${l.sup >= 0.1 ? ` + 받침 ${gr(l.sup)}` : ""}${l.sec ? ` · ${hm(l.sec)}` : ""}${M.each[i] ? ` · 약 ${won(M.each[i])}` : ""}`).join("\n") + (L.length > 20 ? `\n그 밖에 ${L.length - 20}개` : "") + `\n합계: 약 ${gr(g)}${sec ? `, 출력 약 ${hm(sec)}` : ""}`;
   $("[data-aq-copy]").addEventListener("click", async (e) => { const b = e.currentTarget, t = "3D프린팅 견적 내역 (ur-team.com)\n" + text(totals()); let ok = true; try { await navigator.clipboard.writeText(t); } catch (er) { ok = false; } b.textContent = ok ? "복사했어요" : "복사하지 못했어요"; setTimeout(() => { b.textContent = "내역 복사"; }, 2000); });
   F.addEventListener("submit", async (e) => {
     e.preventDefault(); if (P.isDemo()) return P.quote(); if (!P.chosen().length) { msg.textContent = "견적 받을 모델을 하나 이상 넣어 주세요."; return; }
@@ -139,6 +140,7 @@ if (typeof document !== "undefined") (() => {
     if (!lost) fd.append("attachment", pk.blob, pk.name);
     const c = new AbortController(), t = setTimeout(() => c.abort(), 120000), r = await fetch("/api/lead", { method: "POST", body: fd, signal: c.signal }).catch(() => null); clearTimeout(t); b.disabled = false; b.textContent = "이 내역으로 무료 견적 받기";
     if (!r || !r.ok) { msg.textContent = "보내지 못했어요. 잠시 뒤 다시 눌러 주세요."; return; }
+    P.autoSend(r, T.L.map((l) => ({ p: l.p, kind: fac(l.o) ? l.mat : "", color: l.o.color, qty: l.q, name: l.p.name || P.name() })), done.querySelector("[data-aq-res]"), lost);
     F.hidden = true; done.hidden = false; $("[data-aq-big]").hidden = !lost; done.focus(); P.beacon("lead"); ga("lead_submit", { qab: "auto" });
   });
   $("[data-aq-again]").addEventListener("click", () => { F.hidden = false; done.hidden = true; });

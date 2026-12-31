@@ -5887,3 +5887,6 @@ body.is-tlnear .float { display: none; }
 @media (min-width: 761px) { .aq .tl__cta { display: none; } }
 @media (max-width: 760px) { .aq__out { margin-inline: -4px; padding: 18px 14px; } body.is-aqform .aq .tl__cta { transform: translateY(110%); } }
 @media (prefers-reduced-motion: reduce) { .aq__mat span { transition: none; } }
+/* 자동 견적 결과 (견적 요청을 받은 자리에서 바로 보이는 견적서) */
+.aq-res { margin: 14px 0; padding: 16px 0; border-block: 1px solid var(--line-2); font-size: 14.5px; line-height: 1.6; } .aq-res[hidden] { display: none; }
+.aq-res b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.02em; } .aq-res span { display: block; margin: 2px 0 12px; color: var(--ink-2); } .aq-res .btn { width: 100%; justify-content: center; }

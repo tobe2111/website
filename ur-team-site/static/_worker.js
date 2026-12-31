@@ -500,6 +500,7 @@ async function admin(req, env, url, look) {
       o.ship = Math.max(0, Math.min(1000, +b.ship || 0)); o.min = Math.max(0, Math.min(1e7, Math.round(+b.min || 0))); o.fx = Math.max(0, Math.min(5000, +b.fx || 0));
       o.days = String(b.days || QDEF.days).slice(0, 20); o.fxPad = Math.max(0, Math.min(10, +b.fxPad || 0)); o.jlcBase = Math.max(0, Math.min(1e6, +b.jlcBase || 0)); o.jlcLow = Math.max(0, Math.min(1e5, +b.jlcLow || 50));
       o.own = b.own === true; o.pcb = b.pcb === true; o.from = b.from !== false;
+      o.auto = b.auto === true; o.autoUp = Math.max(0, Math.min(300, +b.autoUp || 0)); o.autoBase = Math.max(0, Math.min(1e6, Math.round(+b.autoBase || 0))); o.autoMax = Math.max(10000, Math.min(1e7, Math.round(+b.autoMax || QDEF.autoMax)));
       o.mg = {}; for (const k of MG_KEYS) { const v = +((b.mg || {})[k]) || 0; if (v > 0) o.mg[k] = Math.max(1.5, Math.min(10, v)); }
       await kv.put("admin:quote", JSON.stringify(o));
     }
@@ -870,7 +871,7 @@ async function partsLookup(env, codes, qty) {
   });
   return { ok: true, qty: q, rows, raw: d };
 }
-const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0, fxPad: 2, jlcLow: 50, mg: {}, own: false, pcb: false, from: true }; // from: 손님에게는 레진 시작 금액만 보이고 정확한 견적은 연락처를 받은 뒤 사람이 보낸다 (2026-12-30 사용자: "시작 금액만 보이기". 바로 결제 · 소재별 금액은 막음) // pcb: 손님 PCB 즉시 견적 (기본 꺼짐 — 관리자 카드로 실제 가격을 확인한 뒤 켠다) // own: 손님 견적에 유어팀 직접 출력 가격도 보이기 (2026-12-07 사용자: 끔 — 모든 견적을 JLC 가격으로)
+const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0, fxPad: 2, jlcLow: 50, mg: {}, own: false, pcb: false, from: true, auto: false, autoUp: 0, autoBase: 0, autoMax: 1000000 }; // auto: 견적 요청이 오면 공장 소재(FDM 빼고)는 견적서를 만들어 바로 보낸다 (2026-12-31 사용자). autoUp(%) · autoBase(원)를 더해 평소 견적보다 낮지 않게, autoMax(원, 부가세 별도)보다 크면 사람이 // from: 손님에게는 레진 시작 금액만 보이고 정확한 견적은 연락처를 받은 뒤 사람이 보낸다 (2026-12-30 사용자: "시작 금액만 보이기". 바로 결제 · 소재별 금액은 막음) // pcb: 손님 PCB 즉시 견적 (기본 꺼짐 — 관리자 카드로 실제 가격을 확인한 뒤 켠다) // own: 손님 견적에 유어팀 직접 출력 가격도 보이기 (2026-12-07 사용자: 끔 — 모든 견적을 JLC 가격으로)
 // 소재별 마진: 방식(materialTechnicsName) → 묶음. 비워 두면 기본 마진. 모두 최소 1.5배(사용자 결정)
 const MG_GROUP = [[/^(SLS|MJF)/i, "nylon"], [/^(SLM|BJ)/i, "metal"], [/^WJP/i, "color"], [/^SLA/i, "resin"], [/^FDM/i, "eng"], [/^PCB/i, "pcb"]];
 const MG_KEYS = ["nylon", "metal", "color", "resin", "eng", "pcb"];
@@ -1079,7 +1080,7 @@ async function leadQuote(env, kv, id, L, b) {
     const P = (Array.isArray(b.lines) ? b.lines : []).slice(0, 12).map((x) => ({ k: key(Math.round(+x.n || 1), x.e === undefined || x.e === null || x.e === "" ? -1 : Math.round(+x.e)), mat: String(x.mat || "").slice(0, 60), color: String(x.color || "").slice(0, 60), qty: Math.min(1000, Math.max(1, Math.round(+x.qty || 1))) }));
     if (!P.length) return { error: "lines" }; const cfg = await quoteCfg(env), fx = await fxRate(env, cfg);
     await Promise.all(P.map(async (x) => { x.jp = J0[x.k] ? await jlcPrice(env, J0[x.k].f, x.mat, x.color, x.qty).catch(() => ({ ok: false })) : { ok: false }; }));
-    const good = P.filter((x) => x.jp.ok), out = leadQuoteKrw(cfg, good, fx.rate), hrs = Math.max(0, ...good.map((x) => (x.jp.del && +x.jp.del.deliveryDate) || 0));
+    const good = P.filter((x) => x.jp.ok), raw = leadQuoteKrw(cfg, good, fx.rate), out = cfg.auto ? autoLevel(cfg, raw, good.map((x) => x.qty), 1.1) : raw, hrs = Math.max(0, ...good.map((x) => (x.jp.del && +x.jp.del.deliveryDate) || 0));
     return { ok: true, lines: P.map((x) => (x.jp.ok ? { k: x.k, unit: out[good.indexOf(x)], qty: x.qty } : { k: x.k, fail: 1 })), days: hrs ? `${Math.ceil(hrs / 24) + 5}~${Math.ceil(hrs / 24) + 10}` : cfg.days };
   }
   return { error: "op" };
@@ -1088,6 +1089,55 @@ function leadQuoteKrw(cfg, P, rate) { // → 줄마다 단가(원, 부가세 포
   if (!P.length) return []; const U = P.reduce((s, x) => s + x.jp.usd, 0), tax = P.map((x) => (x.jp.dutyIn ? x.jp.tax || 0 : 0)), base = Math.max(...P.map((x, i) => (x.jp.ship ?? cfg.ship) - tax[i]));
   const raw = P.map((x, i) => (x.jp.usd + base * (x.jp.usd / U) + tax[i]) * (x.jp.dutyIn ? 1 : 1 + cfg.customs / 100) * rate * (1 + (cfg.fxPad || 0) / 100) * mgOf(cfg, x.jp.tech)), up = Math.max(1, cfg.min / raw.reduce((s, v) => s + v, 0));
   return P.map((x, i) => { const st = x.qty >= 10 ? 10 : 100; return Math.ceil(raw[i] * up / x.qty / st - 1e-6) * st; });
+}
+// ── 견적 자동 보내기 (2026-12-31 사용자: "JLC로 하여금 내가 보통 내는 견적의 그 이상들로 해서 자동 견적 보내주는걸로") ──
+// 손님이 견적을 부탁한 바로 그 모델만, 레진 · 나일론 · 금속 · 풀컬러만. FDM · 추천 · 큰 금액 · 고칠 곳이 있는 파일은 지금처럼 사람이 보낸다. 공장 주문은 만들지 않는다.
+// 줄마다 단가를 평소 견적 수준으로 올린다: 합계 × (1 + autoUp%) + autoBase. vat = 1.1 이면 부가세 포함 값
+function autoLevel(cfg, unit, qty, vat = 1) {
+  const S = unit.reduce((s, u, i) => s + u * qty[i], 0); if (!(S > 0)) return unit;
+  const k = (S * (1 + (+cfg.autoUp || 0) / 100) + (+cfg.autoBase || 0)) / S * vat;
+  return unit.map((u, i) => { const st = qty[i] >= 10 ? 10 : 100; return Math.ceil(u * k / st - 1e-6) * st; });
+}
+const AQ_COLOR = { 흰색: /^(흰색|자연 흰색|기본색)$/, 검정: /^검정$/, 회색: /회색$/ };
+function autoMats(d, kind, color) { // 고른 소재에 맞는 공장 소재 (싼 것부터 둘). 금속은 스테인리스 316L, 나일론은 섬유가 안 든 PA12 만
+  const out = []; for (const m of d.threeDimensionsMaterials || []) {
+    if (!LQ_KIND[kind].test(String(m.materialTechnicsName || "")) || m.enableFlag === false || m.unableReason) continue;
+    const raw = String(m.materialName || ""), name = pubMatName(raw, String(m.materialTechnicsName || ""));
+    if ((kind === "resin" && /투명|내열/.test(name)) || (kind === "nylon" && name !== "나일론 PA12") || (kind === "metal" && name !== "스테인리스 316L")) continue;
+    const dl = (m.materialDeliveryVOList || []).filter((x) => x.openFlag !== false), dv = dl.find((x) => x.deliveryType === 2) || dl[0] || {}, want = (kind === "resin" || kind === "nylon") && AQ_COLOR[color];
+    const cs = (m.materialColorList || []).map((x) => ({ id: String(x.materialColorAccessId || ""), n: jlcColorKo(String(x.materialColor || "")) })).filter((x) => x.n !== "색 무작위"), hit = cs.find((x) => !want || want.test(x.n)), c = hit || (kind === "nylon" && cs[0]); // 나일론은 색이 몇 가지뿐이라 없으면 있는 색으로 내고 견적서에 색을 적는다
+    if (c) out.push({ mat: String(m.materialAccessId), color: c.id, cn: c.n, name, far: hit ? 0 : 1, full: `${name}${name.includes(c.n.replace(/^자연 /, "")) || kind === "color" || kind === "metal" ? "" : ` (${c.n})`}`, p: (+dv.startPrice || 0) + (+dv.price || 0) * 20 }); }
+  const near = out.filter((x) => !x.far); return (near.length ? near : out).sort((a, b) => a.p - b.p).slice(0, 2);
+}
+const AQ_WHY = { mat: "맞는 소재나 색이 없음", price: "공장 금액을 못 받음", max: "금액이 큼", fix: "파일에 고칠 곳이 있음", file: "파일이 안 붙음" };
+async function autoQuote(req, env) {
+  const kv = store(env), cfg = await quoteCfg(env); if (!kv || !cfg.auto || !cfg.on || !jlcKeys(env)) return QJ({ off: 1 });
+  const b = await req.json().catch(() => ({})), id = String(b.lead || ""), key = String(b.key || ""), now = Date.now(); if (!/^\d{14}-\w{6}$/.test(id) || key.length < 16) return QJ({ error: "lead" }, 400);
+  let L = null; for (const w of [0, 1500, 3000]) { if (w) await new Promise((ok) => setTimeout(ok, w)); L = await kv.get("lead:" + id, "json").catch(() => null); if (L) break; }
+  if (!L || L.aqk !== key || now - L.at > 30 * 6e4) return QJ({ error: "lead" }, 403);
+  if (L.qdoc) return QJ({ error: "done" }); if (L.aqAt) return QJ({ error: "busy" }); // 한 문의에 한 번
+  const P = (Array.isArray(b.lines) ? b.lines : []).map((x) => ({ fid: String((x && x.fid) || ""), kind: String((x && x.kind) || ""), color: String((x && x.color) || ""), name: String((x && x.name) || "모델").replace(/[<>\r\n]/g, " ").trim().slice(0, 60) || "모델", qty: Math.min(1000, Math.max(1, Math.round(+(x && x.qty) || 1))) }));
+  if (!P.length || P.length > 5 || P.some((x) => !/^\d{6,}$/.test(x.fid) || !Object.hasOwn(LQ_KIND, x.kind) || (x.color && !AQ_COLOR[x.color] && x.kind !== "metal" && x.kind !== "color"))) return QJ({ person: 1 });
+  const dk = "aq:day:" + new Date(now + 9 * 3600e3).toISOString().slice(0, 10), dn = parseInt(await kv.get(dk), 10) || 0; if (dn >= 40) return QJ({ person: 1 }); await kv.put(dk, String(dn + 1), { expirationTtl: 2 * 86400 }); // 하루 40통까지 (남의 주소로 마구 보내지 못하게. 메일에는 손님이 적은 글을 넣지 않는다)
+  L.aqAt = now; const save =() => kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }), person = async (w) => { L.notes = `${L.notes ? L.notes + "\n" : ""}[자동 견적 안 보냄] ${AQ_WHY[w]}`; await save().catch(() => {}); return QJ({ person: 1 }); };
+  if (b.fix) return person("fix"); if (!L.file) return person("file");
+  const fx = await fxRate(env, cfg); let miss = "";
+  await Promise.all(P.map(async (x) => { const r = await tdpResult(env, x.fid).catch(() => null), ms = r && okOf(r) ? autoMats(dataOf(r) || {}, x.kind, x.color) : []; if (!ms.length) { miss = miss || "mat"; return; }
+    const g = (await Promise.all(ms.map(async (m) => { const jp = await jlcPrice(env, x.fid, m.mat, m.color, x.qty).catch(() => ({ ok: false })); return jp.ok ? { m, jp, krw: custKrw(cfg, jp, fx.rate) } : null; }))).filter(Boolean).sort((a, c) => a.krw - c.krw)[0];
+    if (!g) { miss = miss || "price"; return; } x.jp = g.jp; x.m = g.m; }));
+  if (miss) return person(miss);
+  const unit = autoLevel(cfg, leadQuoteKrw(cfg, P, fx.rate), P.map((x) => x.qty)), sup = P.reduce((s, x, i) => s + unit[i] * x.qty, 0); if (sup > cfg.autoMax) return person("max");
+  const hrs = Math.max(0, ...P.map((x) => (x.jp.del && +x.jp.del.deliveryDate) || 0)), days = hrs ? `${Math.ceil(hrs / 24) + 5}~${Math.ceil(hrs / 24) + 10}` : cfg.days, qid = rid(20), who = String(L.name || L.email || "").trim();
+  const q = { no: new Date(now + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + rid(4).toUpperCase(), at: now, customer: L.name ? who : "고객", items: P.map((x, i) => ({ name: `${x.name} · ${x.m.full}`, qty: x.qty, price: unit[i] })), vatIncluded: false, validDays: 7, lead: id, auto: 1,
+    memo: `보내 주신 파일 그대로 만드는 금액이며 배송비가 들어 있습니다.\n받으시기까지 결제 뒤 보통 ${days}일입니다.\n결제 뒤 담당자가 파일을 확인하고 만들기 시작합니다. 금액이 달라지거나 고칠 곳이 있으면 먼저 연락드리고, 원치 않으시면 전액 환불해 드립니다.\n도색, 후가공, 모델 수정은 들어 있지 않습니다. 필요하시면 말씀해 주세요.` };
+  const total = qdocSum(q).total, url = "https://ur-team.com/q/" + qid; Object.assign(L, { qdoc: qid, quotedAt: now, amount: total, status: "quoted", aqs: 1, jlc: P.map((x) => ({ item: x.name, qty: x.qty, fid: x.fid, mat: x.m.mat, color: x.m.color, fast: false })) });
+  await kv.put("qdoc:" + qid, JSON.stringify(q), { expirationTtl: LEAD_TTL }); await kv.put("qno:" + q.no, qid, { expirationTtl: LEAD_TTL }); await save();
+  let via = ""; // 보내기: 이메일은 회사 Gmail, 휴대폰은 문자. 못 보내면 사장님 알림에 적고 화면의 견적서만 남는다
+  if (L.email) { const body = `안녕하세요, 유어팀입니다.\n견적을 부탁해 주셔서 감사합니다. 보내 주신 모델의 견적서를 보내 드립니다.\n\n${P.map((x, i) => `- ${P.length > 1 ? `모델 ${i + 1}, ` : ""}${x.m.full}, ${x.qty}개`).join("\n")}\n\n총액: ${won0(total)}원 (부가세, 배송비 포함)\n받으시기까지: 결제 뒤 보통 ${days}일\n견적서 유효 기간: 7일\n\n견적서 보기, 결제:\n${url}\n\n결제 뒤 담당자가 파일을 확인하고 만들기 시작합니다. 고칠 곳이 있으면 먼저 연락드립니다.\n소재나 수량을 바꾸고 싶거나 궁금한 점은 카카오톡 채팅으로 편하게 물어봐 주세요.\nhttps://pf.kakao.com/_AITdn/chat\n\n감사합니다.\n유어팀 드림\n카카오톡 채팅: https://pf.kakao.com/_AITdn/chat`;
+    const r = await leadMailQueue(kv, id, L, { subject: "[유어팀] 3D프린팅 견적서를 보내 드립니다", body, later: 1 }, "자동 견적", now).then((x) => x.json()).catch(() => ({})); if (r.ok) via = "메일"; }
+  else if (L.phone && (await shopSms(env, L.phone, `[유어팀] 부탁하신 3D프린팅 견적서입니다. 총 ${won0(total)}원 (부가세, 배송비 포함)\n견적서: ${url}\n궁금한 점은 카카오톡으로 물어봐 주세요: https://pf.kakao.com/_AITdn/chat`, "3D프린팅 견적서").catch(() => false))) { via = "문자"; L.replies = [...(L.replies || []), { at: now, t: `자동 견적서 ${won0(total)}원 ${url}`, by: "자동 견적" }].slice(-20); await save().catch(() => {}); }
+  await ownerAlert(env, `💬 자동 견적 보냄 · ${who || L.phone || ""}\n${won0(total)}원 · ${P.length > 1 ? `모델 ${P.length}개` : q.items[0].name.slice(0, 60)}\n\n${via ? via + "로 보냄" : "화면에만 보임, 직접 보내 주세요"} · 번호 ${q.no}`, "inbox/" + id, 500).catch(() => {});
+  return QJ({ ok: true, url: "/q/" + qid, total, days, via: via === "메일" ? "mail" : via ? "sms" : "" });
 }
 async function costAuto(env, budget = 12, now = Date.now(), only = "") {
   const kv = store(env); if (!kv || !jlcKeys(env)) return "off";
@@ -1278,11 +1328,11 @@ async function startPrice(env, cfg, id, qty) {
   const ps = (await Promise.all(os.map(async (o) => { const jp = await jlcPrice(env, id, o.mat, o.color, qty).catch(() => ({ ok: false })); return jp.ok ? { krw: custKrw(cfg, jp, fx.rate), name: o.name, usd: jp.usd, ship: jp.ship ?? cfg.ship, fx: fx.rate, del: jp.del } : null; }))).filter(Boolean);
   if (!ps.length) return null; // 실패는 기억하지 않는다
   const { del, ...v } = ps.reduce((a, b) => (b.krw < a.krw ? b : a)); v.days = del && del.deliveryDate ? `${Math.ceil(del.deliveryDate / 24) + 5}~${Math.ceil(del.deliveryDate / 24) + 10}` : cfg.days;
-  STARTP.set(k, { at: Date.now(), v }); if (STARTP.size > 500) STARTP.clear(); return v;
+  STARTP.set(k, { at: Date.now(), v }); if (STARTP.size > 500) STARTP.clear(); return { ...v };
 }
 async function quote(req, env, url) {
   const p = url.pathname, cfg = await quoteCfg(env), keys = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
-  if (p === "/api/quote/status") return QJ({ on: cfg.on && keys, days: cfg.days, own: !cfg.from && (!!cfg.own || !(cfg.on && keys)), pcb: !!(cfg.pcb && keys), from: !!cfg.from }); // JLC 가 꺼져 있으면 유어팀 가격으로 대신
+  if (p === "/api/quote/status") return QJ({ on: cfg.on && keys, days: cfg.days, own: !cfg.from && (!!cfg.own || !(cfg.on && keys)), pcb: !!(cfg.pcb && keys), from: !!cfg.from, auto: !!(cfg.auto && cfg.on && keys) }); // JLC 가 꺼져 있으면 유어팀 가격으로 대신
   if (req.method !== "POST") return QJ({ error: "method" }, 405);
   if (p === "/api/quote/pcb") { // 손님 PCB 즉시 견적 — 관리자가 켜야만 (공장 이름 · 달러 원가는 보내지 않음)
     if (!(cfg.pcb && keys)) return QJ({ error: "off" }, 503);
@@ -1312,6 +1362,7 @@ async function quote(req, env, url) {
     if (!id) console.log("quote upload fail", JSON.stringify(jlcWhy(r)).slice(0, 300));
     return id ? QJ({ id: String(id) }) : QJ({ error: "upload" }, 424);
   }
+  if (p === "/api/quote/auto") return quoteLimit(req, 200) ? autoQuote(req, env) : QJ({ error: "busy" }, 429); // 받은 견적 요청에 견적서를 만들어 보낸다
   const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
   if (!id) return QJ({ error: "id" }, 400);
   if (p === "/api/quote/options") {
@@ -1324,6 +1375,7 @@ async function quote(req, env, url) {
     if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
     const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1))), v = await startPrice(env, cfg, id, qty);
     if (!v) return QJ({ krw: 0, qty });
+    if (cfg.auto) v.krw = autoLevel(cfg, [v.krw], [1], 1.1)[0]; // 보내는 견적서(부가세 포함 총액)와 같은 기준으로 보인다. v 는 기억해 둔 값의 사본이어야 한다
     const kv = store(env);
     if (kv && !v.hit) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), size: String(b.size || "").slice(0, 40), mat: `${v.name} (시작 금액)`, qty, fast: false, usd: v.usd, ship: v.ship, fx: v.fx, krw: v.krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
     return QJ({ krw: v.krw, qty, days: v.days });
@@ -1813,7 +1865,7 @@ async function leadMailQueue(kv, id, L, m, who, now = Date.now()) {
   await kv.put("mailead:o:" + oid, JSON.stringify({ lead: id, to, subject, body, tid: (!(draft && draft.nw) && L.mail && L.mail.tid) || "", at: now, base: Math.max(leadIO(L).said, leadIO(L).in), ...(files.length ? { files } : {}), ...(draft ? { draft } : {}) }), { expirationTtl: 7 * 86400 });
   L.mails = [...(L.mails || []), { id: oid, at: now, t: body, by: who, st: "wait", ...(names.length ? { files: names } : {}) }].slice(-20); L.updatedAt = now;
   await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); await kv.put("mailead:oflag", String(now));
-  const r = c.go ? await mailGo(c.go, { id: oid }, 25e3) : null, h = L.mails[L.mails.length - 1]; // 바로 보내기: 실패하면 1분마다 도는 쪽이 보낸다
+  const r = c.go && !m.later ? await mailGo(c.go, { id: oid }, 25e3) : null, h = L.mails[L.mails.length - 1]; // 바로 보내기: 실패하면 1분마다 도는 쪽이 보낸다
   if (r && r.done) { h.st = r.ok ? "sent" : "fail"; if (r.ok) h.sentAt = Date.now(); else h.err = String(r.err || "").slice(0, 200);
     const out = r.ok ? h.sentAt : Math.min(Date.now(), Math.max(0, Math.round(+r.said || 0))); if (out) L.mail = { ...(L.mail || {}), out: Math.max((L.mail && L.mail.out) || 0, out) };
     // 결과는 mailDone 도 적지만, KV 는 다른 곳에서 쓴 값이 1분쯤 늦게 보여서 여기서도 적는다 (같은 이름은 1초에 한 번만 쓸 수 있어 한 번 더 해 본다)
@@ -2068,6 +2120,7 @@ async function leadIn(req, env) {
     if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) { const meta = { name: "표시한 그림.jpg", size: shot.size, type: "image/jpeg" };
       try { await vfPut(env, kv, "leadfile:" + id + "-2", b, meta, { expirationTtl: LEAD_TTL }); lead.files = [{ n: 2, ...meta, shot: 1 }]; } catch {} } // 그림을 못 남겨도 문의는 남긴다
   }
+  if (lead.funnel === "quote-gate" && lead.lang !== "en") lead.aqk = rid(20); // 이 요청을 보낸 화면만 자동 견적을 부를 수 있게 (/api/quote/auto)
   const put = () => kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
   if (!(await put().catch(() => new Promise((ok) => setTimeout(ok, 1200)).then(put)).then(() => true, () => false))) { // 저장이 막히면(하루 한도 등) 문의를 잃지 않게 알림에 전부 담아 보내고, 알림도 못 가면 손님께 오류를 보인다 (2026-12-31)
     const a = await ownerAlert(env, `🚨 문의함 저장 실패, 이 알림에만 남은 문의예요\n${lead.name || "이름 없음"} · ${[lead.phone, lead.email].filter(Boolean).join(" · ")}\n\n${lead.message || ""}${file instanceof Blob && file.size > 0 ? `\n\n손님이 붙인 파일 ${String(file.name || "").slice(0, 80)} 은 다시 받아 주세요` : ""}`, "inbox", 1800).catch(() => []);
@@ -2086,7 +2139,7 @@ async function leadIn(req, env) {
   }
   const dr = replyDraft(lead, (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg);
   await ownerAlert(env, `💬 새 문의 · ${lead.name || "이름 없음"}\n${String(lead.message || "").replace(/\s+/g, " ").trim().slice(0, 120)}\n\n${[lead.phone || lead.email, dr.hit.length ? "답장 초안 준비됨" : "", lead.file ? "첨부 " + lead.file.name : ""].filter(Boolean).join(" · ")}${lead.fileDrop ? `\n⚠ 첨부 ${lead.fileDrop.name}(${Math.round(lead.fileDrop.size / 1048576)}MB) 너무 커서 못 받음, 다시 받아 주세요` : ""}`, "inbox/" + id, 500).catch(() => {});
-  return new Response(JSON.stringify({ ok: true, no: lead.no }), { headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, no: lead.no, ...(lead.aqk ? { lead: id, key: lead.aqk } : {}) }), { headers: { "content-type": "application/json" } });
 }
 // ── 견적 비교에서 바로 결제: 손님이 고른 선택지로 문의 + 주문서(견적서)를 만들고 /q/<id> 카드 결제로 보낸다 ──
 // 제휴 생산(JLC) 가격은 서버가 다시 계산한다. 유어팀 직접 출력은 브라우저 계산값(최소 금액 이상)을 받고,
