@@ -500,6 +500,7 @@ async function admin(req, env, url, look) {
       o.ship = Math.max(0, Math.min(1000, +b.ship || 0)); o.min = Math.max(0, Math.min(1e7, Math.round(+b.min || 0))); o.fx = Math.max(0, Math.min(5000, +b.fx || 0));
       o.days = String(b.days || QDEF.days).slice(0, 20); o.fxPad = Math.max(0, Math.min(10, +b.fxPad || 0)); o.jlcBase = Math.max(0, Math.min(1e6, +b.jlcBase || 0)); o.jlcLow = Math.max(0, Math.min(1e5, +b.jlcLow || 50));
       o.own = b.own === true; o.pcb = b.pcb === true; o.from = b.from !== false;
+      if (b.auto === undefined) { const c = await quoteCfg(env); for (const k of ["auto", "autoUp", "autoBase", "autoMax"]) b[k] = c[k]; } // 예전에 열어 둔 관리자 화면에서 저장해도 자동 견적이 꺼지지 않게
       o.auto = b.auto === true; o.autoUp = Math.max(0, Math.min(300, +b.autoUp || 0)); o.autoBase = Math.max(0, Math.min(1e6, Math.round(+b.autoBase || 0))); o.autoMax = Math.max(10000, Math.min(1e7, Math.round(+b.autoMax || QDEF.autoMax)));
       o.mg = {}; for (const k of MG_KEYS) { const v = +((b.mg || {})[k]) || 0; if (v > 0) o.mg[k] = Math.max(1.5, Math.min(10, v)); }
       await kv.put("admin:quote", JSON.stringify(o));
