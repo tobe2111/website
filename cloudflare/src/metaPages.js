@@ -15,6 +15,7 @@ import { esc, kstStamp, periodKo, clientName, callName, KAKAO_CHAT } from "./uti
 import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
+import * as F from "./mediaFail.js";
 import * as M from "./metaAds.js";
 import { publicOrigin, svgDaily, delta, profitDelta, settleLine, REPORT_CSS, PRODUCT } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
@@ -406,7 +407,7 @@ export async function superMeta(ctx) {
   let anyReport = false;
   const { AUTOPILOT_PAUSE_KEY } = await import("./ads.js");
   const [write, paused] = await Promise.all([M.writeState(db), D.getSetting(db, AUTOPILOT_PAUSE_KEY).then((v) => v === "1")]);
-  const [cuts, rests, sent, share, origin] = await Promise.all([M.metaCuts(db), restMap(db), sentMap(db), shareState(db), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]);
+  const [cuts, rests, sent, share, origin] = await Promise.all([M.metaCuts(db), restMap(db), sentMap(db), shareState(db), ctx.url ? publicOrigin(ctx).catch(() => "") : ""]), fails = await F.mediaFails(db);
   const pulse = await pulseState(db), begun = new Set((pulse ? pulse.items : []).filter((x) => x.type === "start").map((x) => String(x.id)));
   for (const a of accounts) {
     const [idle, start, report, actions, auto, months] = await Promise.all([M.idleAt(db, a.account_id), M.getStart(db, a.account_id), M.getReport(db, a.account_id).then((r) => quietReport(rests, `m${M.digits(a.account_id)}`, r)), M.listActions(db, a.account_id), M.autoState(db, a.account_id), M.listMonths(db, a.account_id)]);
@@ -418,7 +419,7 @@ export async function superMeta(ctx) {
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}${idle && a.managed ? (begun.has(String(a.account_id)) ? ` <span class="badge badge-ok">광고 시작함</span>` : ` <span class="badge badge-muted">광고 쉬는 중</span>`) : ""}</h2></div>
       ${idle && a.managed ? begun.has(String(a.account_id)) ? `<p class="ads-small">쉬던 광고가 시작됐습니다. 다음 아침부터 분석하고, 첫 주에는 낮에도 도착과 결과가 잡히는지 봅니다.</p>` : `<p class="ads-small">${esc(kstStamp(idle, { year: false }))}에 확인했습니다. 최근 28일 동안 나간 광고가 없어 분석할 숫자가 없습니다. 고장이 아니며, 광고를 시작하면 그날 낮에 알려 드리고, 다음 아침부터 분석합니다.</p>${startBlock(a, start)}` : ""}
-      ${cutBlock(a, cuts[M.digits(a.account_id)], csrf, sent[`m${M.digits(a.account_id)}`])}
+      ${cutBlock(a, cuts[M.digits(a.account_id)], csrf, sent[`m${M.digits(a.account_id)}`]) || (a.managed ? F.mediaFailNote("m", fails[`m${M.digits(a.account_id)}`]) : "")}
       ${mb && a.managed ? paceBlock(mb, mp) : ""}
       ${readyBlock(a, M.autoReady(a, { idle, report, write, paused }))}
       ${autoBlock(a, auto)}

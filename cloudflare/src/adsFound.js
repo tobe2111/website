@@ -1,6 +1,7 @@
 // 우리 열쇠로 보이는데 아직 분석하지 않는 구글 · 메타 광고 계정: '오늘 할 일'에 알리고, 분석할 필요가 없는 곳은 목록에서 뺀다
 // (빼는 길이 없으면 날마다 같은 할 일이 남는다). 뺀 것은 언제든 되돌린다. 광고나 매체 연결은 건드리지 않는다.
 import * as D from "./db.js";
+import * as F from "./mediaFail.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { esc } from "./util.js";
@@ -39,7 +40,7 @@ export async function googleFound(db, accounts) {
 }
 // 구글 · 메타 계정 연결이 막힌 곳: 구글은 수락을 기다리는 곳과 끊긴 · 거절된 곳을 나눠 (할 일이 서로 다르다)
 export async function linkTodo(db, now = Date.now()) {
-  const [waits, list, cuts, metas] = await Promise.all([G.linkWaits(db), G.listAccounts(db), M.metaCuts(db), M.listAccounts(db)]);
+  const [fails, waits, list, cuts, metas] = await Promise.all([F.mediaFails(db, now), G.linkWaits(db), G.listAccounts(db), M.metaCuts(db), M.listAccounts(db)]);
   const on = list.filter((a) => Number(a.managed) && waits[G.digits(a.customer_id)]).map((a) => ({ a, w: waits[G.digits(a.customer_id)] }));
   const line = (rows) => rows.slice(0, 4).map(({ a, w }) => { const d = Math.floor((now - Date.parse(w.at)) / 86400000); return `<a href="/super/gads#g-${esc(G.digits(a.customer_id))}">${esc(a.name || G.dashed(a.customer_id))}</a>${d > 0 ? ` (${d}일째)` : ""}`; }).join(", ") + (rows.length > 4 ? ` 외 ${rows.length - 4}곳` : "");
   const wait = on.filter((x) => x.w.st === "PENDING"), cut = on.filter((x) => x.w.st !== "PENDING"), out = [];
@@ -47,6 +48,9 @@ export async function linkTodo(db, now = Date.now()) {
   if (wait.length) out.push(`<b>구글 연결 수락을 기다리는 광고주 ${wait.length}곳</b>: 수락해야 분석이 시작됩니다. 수락 방법을 카톡으로 보내 주세요. ${line(wait)}`);
   const off = metas.filter((a) => a.managed && cuts[M.digits(a.account_id)]);
   if (off.length) out.push(`<b>메타 접근 권한이 풀린 광고주 ${off.length}곳</b>: 분석이 멈춰 있습니다. 우리 비즈니스 설정의 배정을 먼저 보고, 그대로라면 광고주에게 물어보세요. ${off.slice(0, 4).map((a) => { const d = Math.floor((now - Date.parse(cuts[M.digits(a.account_id)].at)) / 86400000); return `<a href="/super/meta#m-${esc(a.account_id)}">${esc(a.name || `act_${a.account_id}`)}</a>${d > 0 ? ` (${d}일째)` : ""}`; }).join(", ")}${off.length > 4 ? ` 외 ${off.length - 4}곳` : ""}`);
+  const more = F.mediaFailTodo([...list.filter((a) => Number(a.managed) && !waits[G.digits(a.customer_id)]).map((a) => ({ k: `g${G.digits(a.customer_id)}`, name: a.name || G.dashed(a.customer_id) })),
+    ...metas.filter((a) => a.managed && !cuts[M.digits(a.account_id)]).map((a) => ({ k: `m${M.digits(a.account_id)}`, name: a.name || `act_${a.account_id}` }))], fails);
+  if (more) out.push(more);
   return out;
 }
 // '모든 매체 한눈에' 할 일 한 줄. 메타는 지금 광고 중인 것만 센다 (쉬는 계정까지 재촉하지 않게)

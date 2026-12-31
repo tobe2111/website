@@ -20,6 +20,7 @@
 // 열쇠: GOOGLE_ADS_DEVELOPER_TOKEN · GOOGLE_ADS_CLIENT_ID · GOOGLE_ADS_CLIENT_SECRET · GOOGLE_ADS_REFRESH_TOKEN ·
 //       GOOGLE_ADS_LOGIN_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
 import * as D from "./db.js";
+import * as F from "./mediaFail.js";
 import { cap, leadConv, stoppedNote, clientName } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
@@ -781,6 +782,15 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
     await saveMonth(db, mm[1], mm[2], v);
     return jres({ ok: true });
   }
+  const mf = path.match(/^\/ads\/api\/gads\/reports\/(\d{10})\/fail$/);
+  if (mf) {
+    if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getAccount(db, mf[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 구글 계정입니다." }, 404);
+    const body = await readJson(request, 2000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    await F.saveMediaFail(db, `g${mf[1]}`, body.value);
+    return jres({ ok: true });
+  }
   const m = path.match(/^\/ads\/api\/gads\/reports\/(\d{10})$/);
   if (m) {
     if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -791,6 +801,7 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
     if (r.error) return jres({ error: r.error }, 400);
     if (!r.value.generatedAt) r.value.generatedAt = new Date().toISOString();
     await saveReport(db, m[1], r.value);
+    await F.clearMediaFail(db, `g${m[1]}`);
     let auto = [], mailed = false;
     const acc = await getAccount(db, m[1]);
     try { auto = await autoApply(env, db, acc, r.value); } catch { auto = []; }
@@ -982,9 +993,9 @@ export async function watchGads(env, now = Date.now(), send = null, opts = {}) {
       if (Number.isFinite(added) && now - added < STALE_HOURS * 3600 * 1000) continue;   // 어제 넣은 계정은 내일부터
       const rep = await getReport(db, a.customer_id);
       const gen = Date.parse((rep && rep.generatedAt) || "");
-      if (!Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) stale.push(a.name || dashed(a.customer_id));
+      if (!Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) stale.push({ k: `g${digits(a.customer_id)}`, name: a.name || dashed(a.customer_id) });
     }
-    if (stale.length) out.problems.push(`오늘 아침 분석이 안 올라온 계정 ${stale.length}곳: ${stale.slice(0, 10).join(", ")}${stale.length > 10 ? " 외" : ""}. GitHub → Actions → 구글 광고 AI 리포트의 실행 기록을 확인해 주세요.`);
+    if (stale.length) out.problems.push(...F.failLines(stale, await F.mediaFails(db, now)));
   }
   await D.setSetting(db, GADS_WATCH_KEY, JSON.stringify(out));
   if (!out.problems.length) return out;
