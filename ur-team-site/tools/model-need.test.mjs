@@ -14,6 +14,6 @@ test("손님이 고른 것과 보낸 파일로 나눈다", () => {
   assert.equal(k({ message: "x", files: [{ n: 101, name: "내가만든.stl", own: 1 }, ...f("사진.jpg")] }), "model", "우리가 만든 파일은 손님 파일로 치지 않는다"); assert.equal(k({ message: "x", files: f("a.jpg"), funnel: "instant-pay" }), "print"); assert.equal(k({ message: "[필요한 일] 모델링부터", work: "print" }), "print", "사람이 고른 것이 먼저");
 });
 test("모델링부터 할 일은 결제된 뒤 '모델링' 단계를 거치고, 출력만 할 일은 바로 제작 준비로 간다", () => {
-  const m = { message: "[필요한 일] 모델링부터" }; assert.equal(X.stage({ ...m, status: "new" }), "ask"); assert.equal(X.stage({ ...m, status: "accepted" }), "pay", "돈을 받기 전에는 입금이 먼저"); assert.equal(X.stage({ ...m, status: "paid" }), "model"); assert.equal(X.md({ ...m, status: "paid" }), "todo");
+  const m = { message: "[필요한 일] 모델링부터" }; assert.equal(X.stage({ ...m, status: "new" }), "ask"); assert.equal(X.stage({ ...m, status: "accepted" }), "pay", "돈을 받기 전에는 입금이 먼저"); assert.equal(X.stage({ ...m, status: "accepted", md: "todo" }), "pay", "돈을 받기 전에 필요로만 적어 둔 것"); assert.equal(X.stage({ ...m, status: "accepted", md: "doing" }), "model"); assert.equal(X.stage({ ...m, status: "paid" }), "model"); assert.equal(X.md({ ...m, status: "paid" }), "todo");
   assert.equal(X.stage({ ...m, status: "paid", md: "done" }), "ready"); assert.equal(X.stage({ ...m, status: "paid", files: [{ n: 101, name: "a.stl", own: 1 }] }), "ready", "내가 만든 3D 파일을 올리면 끝난 것"); assert.equal(X.stage({ ...m, status: "making" }), "make"); assert.equal(X.stage({ message: "x", file: { name: "a.stl" }, status: "paid" }), "ready");
 });
