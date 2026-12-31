@@ -1629,19 +1629,19 @@ export async function superAds(ctx, { issued = "" } = {}) {
 
   const row = (c) => {
     const link = `${origin}/ads/r/${c.token}`;
-    const last = c.last_at
-      ? `<div class="ads-cm"><span>최근 28일 광고비</span><b>${won(c.last_cost)}</b></div>
-         ${c.last_mode === "profit" ? `<div class="ads-cm"><span>실제 이익</span>${A.marginKnown(c) ? `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>` : "<b>마진 확인 전</b>"}</div>` : ""}
-         ${c.last_mode === "profit" || Number(c.last_sales) > 0 ? `<div class="ads-cm"><span>전환매출</span><b>${won(c.last_sales)}</b></div>` : ""}
-         <div class="ads-cm"><span>마지막 분석</span><b>${esc(stamp(c.last_at))}</b></div>`
-      : `<span class="ads-muted">아직 리포트 없음</span>`;
+    const last = !c.last_at ? "아직 리포트가 없습니다" : [
+      `최근 28일 광고비 <b>${won(c.last_cost)}</b>`,
+      ...(c.last_mode === "profit" ? [A.marginKnown(c) ? `실제 이익 <b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>` : "실제 이익은 마진 확인 전"] : []),
+      ...(c.last_mode === "profit" || Number(c.last_sales) > 0 ? [`전환매출 <b>${won(c.last_sales)}</b>`] : []),
+      `${esc(stamp(c.last_at))} 분석`].map((x) => `<span>${x}</span>`).join("");
     const search = `${c.name} ${c.naver_name} ${c.login_id} ${c.customer_id} ${c.manager || ""}`.toLowerCase();
     let diag = [];
     try { diag = c.last_diag ? JSON.parse(c.last_diag) : []; } catch {}
     const rk = risk.get(c.customer_id), ready = A.readinessOf(c, naverAdsReady(ctx.env));
     const todos = cardTodos(rk, ready.steps);
     const stopDays = (wins.get(c.customer_id) || {}).stopped || 0, al = (urgent.get(c.customer_id) || {}).stopped || null;
-    const openRun = '<button type="button" class="btn btn-ghost btn-xs" data-open-sec="run">바꾸기</button>';
+    const managedForm = `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/managed" class="inline-form ads-managed"><input type="hidden" name="on" value="${A.isManaged(c) ? "0" : "1"}" />
+          <button class="btn btn-ghost btn-xs">AI 관리 ${A.isManaged(c) ? "끄기" : "켜기"}</button></form>`;
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
       <button type="button" class="ads-client-fold" data-client-fold aria-expanded="false"><b>${esc(c.name)}</b><span class="ads-client-cost">${c.last_at ? won(c.last_cost) : "리포트 없음"}</span>${nextLine(todos, !!c.autopilot)}</button>
       <div class="cc-head">
@@ -1652,18 +1652,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">리포트 열기 ↗</a>
           <button type="button" class="btn btn-ghost btn-sm" data-copy="${esc(link)}">고객 링크 복사</button></div>
       </div>
-      <div class="ads-client-last">${last}</div>
-      <div class="cc-two">
+      <div class="cc-tabs" role="tablist" aria-label="${esc(c.name)}">${[["now", "할 일"], ["set", "설정"], ["etc", "관리"]].map(([k, v], i) => `<button type="button" role="tab" data-cc-tab="${k}" aria-selected="${i ? "false" : "true"}">${v}${k === "now" && todos.length ? ` <i>${todos.length}</i>` : ""}</button>`).join("")}</div>
+      <div class="cc-panel" data-cc-panel="now">
+        <p class="cc-nums">${last}</p>
         ${todoBox(todos, {
     ...(stopDays ? { stopped: `<button type="button" class="btn btn-ghost btn-xs" ${sentAttrs(nk(c), "광고 멈춤", csrf)} data-copy="${esc(stoppedAsk(c, stopDays, link, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">고객에게 물어볼 문구 복사</button>` } : {}),
-    on: "", })}
-        ${stateBox([
-    { name: "AI 관리", what: "매일 아침 광고를 분석합니다", on: A.isManaged(c), act: `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/managed" class="inline-form ads-managed"><input type="hidden" name="on" value="${A.isManaged(c) ? "0" : "1"}" />
-          <button class="btn btn-ghost btn-xs" aria-label="AI 관리 ${A.isManaged(c) ? "끄기" : "켜기"}">${A.isManaged(c) ? "끄기" : "켜기"}</button></form>` },
-    { name: "자동 운영", what: c.autopilot ? `AI 가 광고를 직접 고칩니다${c.autopilot_plus ? " (새 문구 · 새 키워드까지)" : ""}` : "꺼져 있어 AI 가 광고를 바꾸지 않습니다", on: !!c.autopilot, act: openRun },
-    { name: "고객에게 메일", what: c.enabled ? `${A.FREQUENCIES[c.frequency || "daily"] || "매일"} 리포트를 보냅니다` : "꺼져 있어 고객에게 메일이 가지 않습니다", on: !!c.enabled, act: openRun },
-  ])}
-      </div>
+    on: managedForm, })}
+        ${stateBox([["AI 관리", A.isManaged(c)], ["자동 운영", !!c.autopilot], ["고객 메일", !!c.enabled]])}
       <div class="ads-client-quick">
         ${A.clientTodo(c).length ? `${askButton(c, link, csrf)}<span class="ads-small ads-muted" data-asked-line="${esc(c.customer_id)}">${esc(askedLine(c).text)}</span>` : ""}
         <form method="post" action="/super/ads/run" class="inline-form"><input type="hidden" name="mode" value="test" />
@@ -1675,8 +1670,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
               : `요청됨 ${esc(stamp(runReq.at))}, 곧 시작`}</span>` : ""}</form>
         ${actCounts.get(c.customer_id) ? `<span class="ads-small">조치 기록 <b>${actCounts.get(c.customer_id)}건</b> (효과는 리포트에서)</span>` : ""}
       </div>
-      <details class="ads-client-more" data-client-more>
-        <summary>설정 <span class="ads-muted ads-small">기본 정보 · 운영 방식 · 그 밖의 관리</span></summary>
+      </div>
+      <div class="cc-panel" data-cc-panel="set" data-client-more>
       <form method="post" action="/super/ads/client/${esc(c.customer_id)}" class="ads-client-form cc-set" novalidate>
         <details class="cc-sec" data-sec="basic" open><summary>기본 정보 <span>이름 · 메일 · 마진율</span></summary>
         <div class="ads-client-grid">
@@ -1729,8 +1724,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
         </details>
         <div class="cc-save"><button class="btn btn-primary btn-sm">설정 저장</button></div>
       </form>
-      <h3 class="cc-h">그 밖의 관리</h3>
-      <div class="cc-list">
+      </div>
+      <div class="cc-panel cc-list" data-cc-panel="etc">
+      <details><summary>AI 관리 <span class="badge ${A.isManaged(c) ? "badge-ok" : "badge-muted"}">${A.isManaged(c) ? "켜짐" : "꺼짐"}</span></summary>
+        <p class="panel-hint">켜 두면 매일 아침 이 고객 광고를 분석합니다. 분석만 하고 광고는 바꾸지 않습니다.</p>${managedForm}</details>
       ${marginsBlock(c)}
       ${leadBlock(c)}
       ${(() => { let b = null; try { b = c.setup_brief ? JSON.parse(c.setup_brief) : null; } catch {}
@@ -1784,14 +1781,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${diag.length ? `<details class="ads-diag"><summary>자동 실행 점검 메모 ${diag.length}건 (운영사만 봅니다)</summary><ul>${diag.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>` : ""}
       </div></details>
       <details><summary>고객 삭제 · 광고 계정 번호가 틀렸을 때</summary>
-        ${c.autopilot ? "<p>자동 운영이 켜져 있어 삭제할 수 없습니다. 먼저 위에서 자동 운영을 끄고 저장해 주세요.</p>"
-      : `<p>이름 · 메일 · 마진율은 '기본 정보'에서 고칩니다. <b>광고 계정 번호(${esc(c.customer_id)})가 틀렸으면</b> 여기서 삭제하고 '고객 추가'에 맞는 번호로 다시 넣어 주세요.
+        ${c.autopilot ? "<p>자동 운영이 켜져 있어 삭제할 수 없습니다. 먼저 '설정' 탭에서 자동 운영을 끄고 저장해 주세요.</p>"
+      : `<p>이름 · 메일 · 마진율은 '설정' 탭에서 고칩니다. <b>광고 계정 번호(${esc(c.customer_id)})가 틀렸으면</b> 여기서 삭제하고 '고객 추가'에 맞는 번호로 다시 넣어 주세요.
         이 콘솔의 설정 · 키 · 고객 링크 · 분석 기록이 지워지고 <b>되살릴 수 없습니다</b>. 네이버 광고는 바뀌지 않습니다.</p>
         <form method="post" action="/super/ads/client/${esc(c.customer_id)}/delete" class="inline-form" data-confirm="${esc(c.name)} 고객을 삭제할까요? 설정 · 키 · 분석 기록이 지워지고 되살릴 수 없습니다. 네이버 광고는 바뀌지 않습니다.">
           ${c.last_at ? `<label>확인을 위해 표시 이름을 그대로 적어 주세요 <input type="text" name="confirm_name" maxlength="100" placeholder="${esc(c.name)}" autocomplete="off" required /></label>` : ""}
           <button class="btn btn-danger btn-xs">고객 삭제</button></form>`}</details>
       </div>
-      </details>
     </article>`;
   };
 
