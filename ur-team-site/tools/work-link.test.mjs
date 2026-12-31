@@ -50,8 +50,11 @@ test("받았거나 다른 곳으로 바꾸면 옛 링크로는 파일을 못 받
   await put({ sub: null }); assert.equal((await call(`/w/abc_def-123-${old.sub.key}`)).status, 404);
 });
 
-test("우리가 만든 파일을 의뢰에 붙여 같이 보낸다", async () => {
-  const { m, call, put, lead } = setup(), r = await (await call("/api/admin/lead-file?id=abc_def-123&name=final.stl", "POST", "NEW", { cookie: boss, "content-type": "application/octet-stream" })).json();
-  assert.equal(r.n, 3); assert.ok(m.has("leadfile:abc_def-123-3")); await put({ sub: { ...SUB, fl: [3] } }); assert.equal(await (await call(`/w/abc_def-123-${lead().sub.key}/f/3`)).text(), "NEW");
-  assert.equal((await call("/api/admin/lead-file?id=abc_def-123&name=x", "POST", "NEW")).status, 401);
+test("우리가 만든 파일 여러 개를 의뢰에 붙여 같이 보낸다. 손님 파일과 번호가 안 겹친다", async () => {
+  const { m, call, put, lead } = setup(), up = async (h, ...F) => { const fd = new FormData(); F.forEach(([n, b]) => fd.append("file", new File([b], n))); const r = new Response(fd); return call("/api/admin/lead-file?id=abc_def-123&min=2", "POST", await r.arrayBuffer(), { ...h, "content-type": r.headers.get("content-type") }); };
+  const r = await (await up({ cookie: boss }, ["final.stl", "NEW"], ["도면.pdf", "PDF2"])).json(); assert.deepEqual(r.ns, [101, 102]); assert.ok(m.has("leadfile:abc_def-123-101")); assert.ok(lead().files.find((f) => f.n === 101 && f.own && f.at)); assert.ok(lead().files.find((f) => f.n === 2), "손님 파일은 그대로");
+  await put({ sub: { ...SUB, fl: [101, 102] } }); const u = `/w/abc_def-123-${lead().sub.key}`; assert.equal(await (await call(u + "/f/101")).text(), "NEW"); assert.match(await (await call(u)).text(), /도면\.pdf/); assert.equal((await call(u + "/f/1")).status, 404);
+  assert.deepEqual((await (await up({ cookie: boss }, ["final.stl", "V2"])).json()).ns, [103]); assert.equal((await (await up({ cookie: boss }, ["빈.stl", ""])).json()).error, "size"); assert.equal((await up({}, ["x.stl", "NEW"])).status, 401);
+  const P = await (await up({ cookie: boss }, ["참고.png", "\x89PNG\r\n\x1a\n"], ["가짜.png", "<script>"])).json(); m.set("leadfile:abc_def-123-104", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]).buffer); await put({ sub: { ...SUB, fl: P.ns } });
+  assert.match(await (await call(u)).text(), /<img src="[^"]+\/f\/104\?show=1"/); assert.equal((await call(u + "/f/104?show=1")).headers.get("content-type"), "image/png"); assert.equal((await call(u + "/f/105?show=1")).headers.get("content-type"), "application/octet-stream", "그림인 척하는 파일은 열지 않는다");
 });

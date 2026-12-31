@@ -32,9 +32,9 @@ function setup() {
 function gmail(w, fresh) { // fresh = 처음 설치 (열쇠 없음). 아니면 이미 허용된 연결
   const threads = [], props = new Map(fresh ? [] : [["key", KEY]]), labels = new Map(), logs = [], out = []; const trg = [], drafts = []; let broke = false, uuid = 0, hide = false; // hide = 보낸 메일이 아직 Gmail 에 안 보임
   const ME = "jiwon@ur-team.com", went = (t, to, subject) => { if (!hide) (t || mk("thread-new" + ++uuid, [])).ms.push({ from: ME, to, subject, at: T }); };
-  const blob = (n, size, inl) => ({ name: n, inl, getName: () => n, getSize: () => size, getBytes: () => new Uint8Array(size).fill(65) });
+  const blob = (n, size, inl) => ({ name: n, inl, getName: () => n, getSize: () => size, getContentType: () => (/\.(png|jpe?g)$/i.test(n) ? "image/" + n.split(".").pop() : "application/octet-stream"), getBytes: () => new Uint8Array(size).fill(65) });
   let mid = 0; const msg = (o, t) => ({ getId: () => (o.id = o.id || "msg-" + ++mid), getReplyTo: () => o.rt || o.from, getThread: () => t, getBcc: () => "", getBody: () => o.html || "", isDraft: () => !!o.draft, isInTrash: () => false, getDate: () => new Date(o.at), getFrom: () => o.from, getTo: () => o.to || "jiwon@ur-team.com", getCc: () => o.cc || "", getSubject: () => o.subject || "", getPlainBody: () => o.body || "",
-    getHeader: (h) => (o.h || {})[h] || "", reply: (b, x) => { if (broke) throw new Error("한도 초과"); out.push({ to: o.from, body: b, reply: true, name: x.name, ...(x.attachments ? { files: x.attachments.map((f) => f.name) } : {}) }); went(t, o.from); }, getAttachments: (q) => (o.files || []).map((f) => (typeof f === "string" ? blob(f, 1000) : f)).filter((f) => q.includeInlineImages || !f.inl) });
+    getHeader: (h) => (o.h || {})[h] || "", reply: (b, x) => { if (broke) throw new Error("한도 초과"); out.push({ to: o.from, body: b, reply: true, name: x.name, ...(x.attachments ? { files: x.attachments.map((f) => f.name) } : {}) }); went(t, o.from); }, getAttachments: (q) => (o.files || []).map((f) => (typeof f === "string" ? blob(f, 1000) : f)).filter((f) => (f.inl ? q.includeInlineImages : q.includeAttachments !== false)) });
   const draft = (id, t, o) => { const m = { from: ME, draft: true, at: T, mid: "m" + id, ...o }; t.ms.push(m); const d = { id, m, t, gone: false }; drafts.push(d); return d; };
   const drv = (d) => ({ getId: () => d.id, getMessageId: () => d.m.mid, getMessage: () => msg(d.m, d.t), deleteDraft: () => { d.gone = true; d.t.ms.splice(d.t.ms.indexOf(d.m), 1); } });
   const mk = (id, ms, spam) => { const t = { id, ms, spam, lb: new Set(), getId: () => id, isInSpam: () => !!t.spam, isInTrash: () => !!t.trash, getMessages: () => t.ms.map((o) => msg(o, t)), removeLabel: (l) => t.lb.delete(l.getName()), getPermalink: () => "https://mail.google.com/mail/u/0/#inbox/" + id, getLastMessageDate: () => new Date(Math.max(...t.ms.map((x) => x.at))),
@@ -448,6 +448,13 @@ test("메일 첨부: 손님이 붙인 파일만 1분 안에 옮겨 오고, 우�
   const p = w.stat.puts; T += 6e5; await g.run("scan"); T += 6e4; await g.run("outbox"); assert.equal(w.stat.puts, p, "달라진 게 없으면 저장하지 않는다");
   await own(w, "DELETE", "/api/admin/leads", { id }); assert.ok(![...w.m.keys()].some((k) => k.startsWith("leadfile:" + id) || k === "mailead:a:" + id), "문의를 지우면 파일도 지운다");
 });
+test("메일 글 속에 붙여 넣은 그림도 온다. 작은 서명 그림, 우리 서명, 답장에 딸려 온 같은 그림은 빼고", async () => {
+  const w = setup(), g = gmail(w), pic = (n, s) => ({ ...pngOf(g, n, s), inl: true }), KB = 1024;
+  const t = g.mk("thread-p1", [cust({ id: "msg-p1", files: [g.blob("도면.stl", 500), pic("logo.png", 3 * KB), pic("image001.png", 60 * KB)] }), sentTo("lead@example.com", { at: T - 60e3, body: "답", files: [pic("우리서명.png", 40 * KB)] })]);
+  await g.run("setup"); const L = () => w.leads().find((l) => l.funnel === "mail"), id = L().id; assert.deepEqual(L().mail.att.map((a) => [a.name, a.k]), [["도면.stl", "msg-p1.0"], ["image001.png", "msg-p1.51"]]);
+  T += 6e4; await g.run("outbox"); const r = await show(w, id, 52); assert.equal(r.headers.get("content-type"), "image/png"); assert.equal((await r.arrayBuffer()).byteLength, 60 * KB);
+  T += 6e5; t.ms.push(cust({ id: "msg-p2", at: T, body: "추가", files: [pic("image001.png", 60 * KB), pic("우리서명.png", 40 * KB), pic("새그림.jpg", 90 * KB)] })); T += 6e5; await g.run("scan"); assert.deepEqual(L().mail.att.map((a) => a.name), ["도면.stl", "image001.png", "새그림.jpg"]);
+});
 test("메일 첨부: 문의에 적히지 않은 파일과 틀린 열쇠는 받지 않고, 스팸함 메일의 파일은 옮기지 않는다", async () => {
   const w = setup(), g = gmail(w); g.mk("thread-g1", [cust({ id: "msg-g1", files: [g.blob("a.pdf", 10)] })]); await g.run("setup"); const id = w.leads()[0].id, H = { authorization: "Bearer " + KEY }, put = (q, h = H, size = 10) => w.raw("/api/lead/mail/file?" + q, new Uint8Array(size), { ...h, "content-length": String(size) }).then((r) => r.status);
   assert.equal(await put(`id=${id}&n=51&k=msg-g1.0`, { authorization: "Bearer " + "z".repeat(40) }, 400), 401); assert.equal(await put(`id=${id}&n=51&k=msg-g1.1`), 404); assert.equal(await put(`id=${id}&n=1&k=msg-g1.0`), 404); assert.equal(await put(`id=../x&n=51&k=msg-g1.0`), 404); assert.equal(await put(`id=${id}&n=51&k=msg-g1.0`), 200);
@@ -455,8 +462,8 @@ test("메일 첨부: 문의에 적히지 않은 파일과 틀린 열쇠는 받�
 });
 test("메일 첨부: 7판으로 바꾸면 예전 문의의 첨부 이름을 한 번 채우고, 오래된 문의의 파일은 눌렀을 때만 가져온다", async () => {
   const w = setup(), g = gmail(w); g.mk("thread-h1", [cust({ id: "msg-h1", files: [g.blob("새것.pdf", 10)] })]); g.mk("thread-h2", [cust({ id: "msg-h2", from: "old@example.com", at: T - 10 * DAY, files: [g.blob("끝난것.pdf", 10)] })]); await g.run("setup");
-  for (const l of w.leads()) { const { id, ...L } = l; delete L.mail.att; if (L.email === "old@example.com") L.status = "done"; w.m.set("lead:" + id, JSON.stringify(L)); w.m.delete("mailead:g:" + id); } g.props.delete("outAtt"); const up = w.leads().map((l) => l.updatedAt);
-  T += 6e5; await g.run("scan"); assert.equal(g.props.get("outAtt"), "done"); assert.deepEqual(w.leads().map((l) => l.updatedAt), up); T += 6e4; await g.run("outbox"); const old = w.leads().find((l) => l.status === "done"), nw = w.leads().find((l) => l.status !== "done");
+  for (const l of w.leads()) { const { id, ...L } = l; delete L.mail.att; if (L.email === "old@example.com") L.status = "done"; w.m.set("lead:" + id, JSON.stringify(L)); w.m.delete("mailead:g:" + id); } g.props.delete("outPic"); const up = w.leads().map((l) => l.updatedAt);
+  T += 6e5; await g.run("scan"); assert.equal(g.props.get("outPic"), "done"); assert.deepEqual(w.leads().map((l) => l.updatedAt), up); T += 6e4; await g.run("outbox"); const old = w.leads().find((l) => l.status === "done"), nw = w.leads().find((l) => l.status !== "done");
   assert.equal(old.mail.att[0].name, "끝난것.pdf"); assert.ok((await state(w, nw.id)).f[51]); assert.deepEqual((await state(w, old.id)).f, {});
   T += 6e4; assert.ok((await (await own(w, "POST", ATT, { id: old.id })).json()).ok); assert.equal((await state(w, old.id)).wait, true); await g.run("outbox"); assert.ok((await state(w, old.id)).f[51]);
   const c = JSON.parse(w.m.get("mailead:cfg")); c.v = 6; w.m.set("mailead:cfg", JSON.stringify(c)); assert.equal((await (await own(w, "POST", ATT, { id: old.id })).json()).error, "oldscript");
