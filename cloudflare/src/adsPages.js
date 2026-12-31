@@ -19,7 +19,7 @@ import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse, redirect } from "./http.js";
 import { sessionTokenForUser, sessionCookie } from "./auth.js";
 import * as D from "./db.js";
-import { cardTodos, todoBox, stateBox } from "./adsCard.js";
+import { cardTodos, todoBox, stateBox, nextLine } from "./adsCard.js";
 import * as A from "./ads.js";
 import { getLive, liveReport } from "./adsLive.js";
 import { BIZ, serviceHostPath, CHAT_TAG } from "./homepageSite.js";
@@ -1439,8 +1439,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   // 빠른 시작, 리포트는 만들어지는데 발송이 꺼진 고객을 광고비 큰 순서로. 메일 · 마진 · 발송을 한 화면에서 한 번에
   const qs = clients.filter((c) => !c.enabled && !A.mailStopOf(c) && c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 8);
   const askAgain = clients.filter((c) => !c.enabled && !A.mailStopOf(c) && askedLine(c).again).length;
-  const quickPanel = qs.length ? `<section class="panel" id="quick-start">
-    <h2 class="panel-title">빠른 시작, 리포트 발송 켜기 <span class="badge badge-wait">발송 꺼진 고객 ${clients.filter((c) => !c.enabled && !A.mailStopOf(c)).length}곳</span></h2>
+  const quickPanel = qs.length ? `<details class="panel panel-fold" id="quick-start"><summary class="panel-title">빠른 시작, 리포트 발송 켜기 <span class="badge badge-wait">발송 꺼진 고객 ${clients.filter((c) => !c.enabled && !A.mailStopOf(c)).length}곳</span>${askAgain ? ` <span class="badge badge-no">다시 부탁할 고객 ${askAgain}곳</span>` : ""}</summary>
     <p class="panel-hint">광고비가 큰 곳부터 3~5곳만 먼저 켜 보세요. <b>메일 · 마진을 모르면 '부탁 문구 복사'</b>를 눌러 고객에게 카톡으로 보내세요, 고객이 직접 넣으면 발송이 저절로 켜집니다.
       이미 알고 있으면 여기 적고 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다.</p>
     ${askAgain ? `<p class="flash flash-err">부탁한 지 ${ASK_WAIT_DAYS}일이 넘도록 링크를 안 열어 본 고객 ${askAgain}곳, 다시 보내거나 전화해 보세요.</p>` : ""}
@@ -1455,7 +1454,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label class="ads-check"><input type="checkbox" name="on_${esc(c.customer_id)}" value="1" /> 켜기</label></div>`).join("")}${qs.length > 3 ? "</details>" : ""}
       <div class="ads-client-toggles"><label class="ads-check"><input type="checkbox" name="confirmed" value="1" /> 적은 마진율은 고객에게 확인한 값입니다</label>
         <button class="btn btn-primary btn-sm">한 번에 저장</button></div>
-    </form></section>` : "";
+    </form></details>` : "";
   // 광고가 멈춘 고객: 다른 무엇보다 먼저. 돈이 안 나가니 다른 표에서는 '조용한 고객'으로만 보인다
   const halted = clients.filter((c) => (wins.get(c.customer_id) || {}).stopped).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0));
   const urgent = await urgentP;
@@ -1640,10 +1639,11 @@ export async function superAds(ctx, { issued = "" } = {}) {
     let diag = [];
     try { diag = c.last_diag ? JSON.parse(c.last_diag) : []; } catch {}
     const rk = risk.get(c.customer_id), ready = A.readinessOf(c, naverAdsReady(ctx.env));
+    const todos = cardTodos(rk, ready.steps);
     const stopDays = (wins.get(c.customer_id) || {}).stopped || 0, al = (urgent.get(c.customer_id) || {}).stopped || null;
     const openRun = '<button type="button" class="btn btn-ghost btn-xs" data-open-sec="run">바꾸기</button>';
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
-      <button type="button" class="ads-client-fold" data-client-fold aria-expanded="false"><b>${esc(c.name)}</b><span class="ads-client-cost">${c.last_at ? won(c.last_cost) : "리포트 없음"}</span>${rk.length ? `<span class="ads-client-risk">${riskBadges(c)}</span>` : ""}</button>
+      <button type="button" class="ads-client-fold" data-client-fold aria-expanded="false"><b>${esc(c.name)}</b><span class="ads-client-cost">${c.last_at ? won(c.last_cost) : "리포트 없음"}</span>${nextLine(todos, !!c.autopilot)}</button>
       <div class="cc-head">
         <div class="ads-client-id"><b class="ads-client-name">${esc(c.name)}</b>
           <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id && c.login_id !== c.naver_name ? ` · ${esc(c.login_id)}` : ""} · 광고 계정 번호 ${esc(c.customer_id)}</div>
@@ -1654,7 +1654,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div>
       <div class="ads-client-last">${last}</div>
       <div class="cc-two">
-        ${todoBox(cardTodos(rk, ready.steps), {
+        ${todoBox(todos, {
     ...(stopDays ? { stopped: `<button type="button" class="btn btn-ghost btn-xs" ${sentAttrs(nk(c), "광고 멈춤", csrf)} data-copy="${esc(stoppedAsk(c, stopDays, link, al, haltWords(A.haltFacts(wins.get(c.customer_id), al, (urgent.get(c.customer_id) || {}).cpc))))}">고객에게 물어볼 문구 복사</button>` } : {}),
     on: "", })}
         ${stateBox([
@@ -1796,8 +1796,6 @@ export async function superAds(ctx, { issued = "" } = {}) {
   };
 
   const board = clients.length ? (() => {
-    const today = clients.filter((c) => risk.get(c.customer_id).length && !contact.has(c.customer_id))
-      .sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id)) || b.last_cost - a.last_cost).slice(0, 5);
     const planCell = (c) => Number(c.last_plan_n) > 0
       ? `${Number(c.last_plan) > 0 ? `<b>한 달 약 ${won(c.last_plan)}</b>` : ""}<span class="ads-sub2">할 일 ${Number(c.last_plan_n)}개${c.autopilot ? " · 자동 운영 중" : ""}</span>` : "-";
     // 켜지 않아 놓치는 돈, 할 일의 효과가 큰데 자동 운영이 꺼진 고객 (켜면 다음 날부터 자동으로 하는 일)
@@ -1812,26 +1810,38 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <td>${planCell(c)}</td>
       <td>${c.coupang_at ? `<b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b>` : "-"}</td>
       <td>${c.last_at ? esc(stamp(c.last_at)) : "-"}</td><td>${Number(c.view_count) || 0}회${c.last_view_at ? `<span class="ads-sub2">${esc(stamp(c.last_view_at))}</span>` : ""}</td></tr>`;
-    return `<section class="panel" id="board"><div class="ads-row"><h2 class="panel-title">현황판</h2>
+    return `<details class="panel panel-fold" id="board"><summary class="panel-title">현황판 <span class="ads-small ads-muted">모든 고객을 표로 비교 · 정렬</span></summary><div class="ads-row">
       <div class="ads-row ads-board-ctl">
         <label class="ads-small">정렬 <select data-ads-sort><option value="risk">챙길 순</option><option value="cost">광고비 큰 순</option><option value="profit">이익 낮은 순</option><option value="plan">할 일 효과 큰 순</option><option value="name">이름 순</option></select></label>
         ${managers.length ? `<label class="ads-small">담당자 <select data-ads-manager><option value="">전체</option>${managers.map((m) => `<option>${esc(m)}</option>`).join("")}</select></label>` : ""}
       </div></div>
       ${idle.length ? `<div class="ads-today ads-idle"><b>켜지 않아 놓치는 돈, 한 달 약 ${won(idleSum)} (어림)</b>
-        <p class="ads-small ads-muted">자동 운영이 꺼져 있어 아무도 안 하고 있는 '지금 할 일'의 효과입니다. 고객을 열어 <b>자동 운영</b>을 켜면 다음 날부터 안전장치 안에서 알아서 합니다.</p>
+        <p class="ads-small ads-muted">자동 운영이 꺼져 있어 아무도 안 하고 있는 '지금 할 일'의 효과입니다. <b>고객 동의를 받은 곳만</b> 자동 운영을 켜 주세요. 켜면 다음 날부터 안전장치 안에서 알아서 합니다.</p>
         <ol>${idle.slice(0, 5).map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> 한 달 약 ${won(c.last_plan)} · 할 일 ${Number(c.last_plan_n)}개</li>`).join("")}</ol></div>` : ""}
-      ${today.length ? `<div class="ads-today"><b>오늘 챙길 고객</b><ol>${today.map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> ${riskBadges(c)}</li>`).join("")}</ol></div>`
-        : `<p class="panel-hint">${contact.size ? "위에서 연락할 고객 말고는 " : "지금 "}챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
       <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>할 일 효과</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
       <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
       <details class="ads-help ads-small"><summary>표시 뜻</summary>      <p>메일 주소 틀림: 받은 사람이 자기 메일이 아니라고 함, 주소 확인과 링크 재발급 필요. 고객이 메일 끔: 메일의 '그만 받기'를 누름. 되돌리기 요청: 고객이 자동 운영이 바꾼 것을 되돌리려 했지만 광고비 한도에 막힘, 연락 필요. 고객이 되돌림: 최근 14일에 3번 이상 직접 되돌림. 이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p></details>
-    </section>`;
+    </details>`;
   })() : "";
 
   // 고객 직접 추가, 네이버 '관리 중인 광고주' 목록에 안 뜨는 계정용. 고객이 없을 때는 펼쳐 둔다.
   // 브라우저가 저장된 네이버 로그인(아이디 · 비밀번호)을 자동으로 채우지 않게 new-password 로 둔다.
   const addPanel = `<details class="ads-addbox" id="add"${clients.length ? "" : " open"}>
-    <summary>＋ 고객 추가 <span class="ads-small ads-muted">네이버 목록에 안 뜨는 광고 계정을 직접 넣기</span></summary>
+    <summary>＋ 고객 추가 <span class="ads-small ads-muted">광고 계정 번호만 있으면 됩니다</span></summary>
+    <p class="panel-hint"><b>광고 계정 번호만</b> 넣고 추가해 보세요. 유어팀(대행사) 계정에 연결된 고객이면 그걸로 끝이고, 아니면 무엇이 더 필요한지 바로 알려 드립니다.</p>
+    <form method="post" action="/super/ads/client-add" class="ads-addform" autocomplete="off">
+      <label>광고 계정 번호 <small>CUSTOMER_ID · 숫자</small>
+        <input type="text" name="customer_id" inputmode="numeric" pattern="[0-9 -]{3,24}" required maxlength="24" placeholder="예: 1234567" autocomplete="off" data-lpignore="true" data-1p-ignore /></label>
+      <label>고객사 이름 <small>리포트에 보일 이름</small>
+        <input type="text" name="name" maxlength="100" placeholder="예: 원목가구몰" autocomplete="off" data-lpignore="true" data-1p-ignore /></label>
+      <label>액세스라이선스 <small>선택</small>
+        <input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
+      <label>비밀키 <small>선택</small>
+        <input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
+      <div class="ads-addform-foot"><button class="btn btn-primary">고객 추가</button>
+        <span class="ads-small ads-muted">새 고객에게는 메일이 가지 않습니다 (<b>발송 꺼짐</b>).</span></div>
+    </form>
+    <details class="ads-help ads-small"><summary>연결되지 않은 고객이면: 네이버 키 만드는 법</summary>
     <ol class="ads-steps ads-addsteps">
       <li><b>그 광고 계정의 주인(계정 책임자) 아이디</b>로 <a href="https://searchad.naver.com" target="_blank" rel="noopener">searchad.naver.com</a> 에 로그인합니다.
         <span class="ads-muted">네이버는 API 키를 계정 주인만 만들 수 있게 막아 둡니다, 유어팀처럼 <b>권한을 받은 계정</b>으로 들어가면
@@ -1846,36 +1856,26 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint"><b>연결되지 않은 고객:</b> 광고 계정 번호만 넣어 추가하고, 고객에게 <b>고객 링크의 ⚙ 설정</b>을 보내 고객이 키를 직접 만들어 넣게 합니다
       (고객은 키를 유어팀에 알려 줄 필요가 없습니다).
       키는 잠가서 저장하고 다시 보여 주지 않습니다.</p>
-    <form method="post" action="/super/ads/client-add" class="ads-addform" autocomplete="off">
-      <label>광고 계정 번호 <small>CUSTOMER_ID · 숫자</small>
-        <input type="text" name="customer_id" inputmode="numeric" pattern="[0-9 -]{3,24}" required maxlength="24" placeholder="예: 1234567" autocomplete="off" data-lpignore="true" data-1p-ignore /></label>
-      <label>고객사 이름 <small>리포트에 보일 이름</small>
-        <input type="text" name="name" maxlength="100" placeholder="예: 원목가구몰" autocomplete="off" data-lpignore="true" data-1p-ignore /></label>
-      <label>액세스라이선스 <small>선택</small>
-        <input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
-      <label>비밀키 <small>선택</small>
-        <input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
-      <div class="ads-addform-foot"><button class="btn btn-primary">고객 추가</button>
-        <span class="ads-small ads-muted">새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.</span></div>
-    </form></details>`;
+    </details></details>`;
 
   // 리포트는 있는데 28일 동안 광고비가 0원인 곳은 접어 둠 (새로 넣어 아직 리포트가 없는 고객은 그대로 보임)
   const resting = (c) => !!c.last_at && !(Number(c.last_cost) > 0) && !c.enabled && clients.length > 5;
+  const byRisk = clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id)) || (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0));
   const listPanel = `<section class="panel" id="clients">
     <div class="ads-row"><h2 class="panel-title">고객사 <span class="badge badge-muted">${clients.length}곳</span></h2>
       <div class="ads-row ads-list-ctl">
         ${clients.length > 3 ? `<input type="search" class="ads-filter" data-ads-filter placeholder="고객 검색 (이름 · 아이디 · 번호)" aria-label="고객 검색" />` : ""}
         ${clients.length ? '<a class="btn btn-ghost btn-xs" href="/super/ads/export" download title="서비스 개선용. 고객은 고객1 · 고객2 로 바뀌고 이름 · 아이디 · 메일 · 전화 · 링크 · 키는 빠집니다">분석용 데이터 ↓</a>' : ""}
       </div></div>
-    <p class="panel-hint">받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 매일 리포트가 나갑니다.</p>
+    <p class="panel-hint">급한 고객이 위에 있습니다. 누르면 할 일과 설정이 펼쳐집니다. 오른쪽 금액은 최근 28일 광고비입니다.</p>
+    ${addPanel}
+    ${clients.length ? `<div class="ads-clients">${byRisk.filter((c) => !resting(c)).map(row).join("")}</div>${clients.some(resting) ? `<details class="ads-help" data-idle-fold><summary>광고비가 없는 고객 ${clients.filter(resting).length}곳</summary><div class="ads-clients">${byRisk.filter(resting).map(row).join("")}</div></details>` : ""}`
+      : `<p class="empty">아직 고객이 없습니다. 위 <b>고객 추가</b>로 넣거나, 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 들어옵니다.</p>`}
+    <details class="ads-help ads-small"><summary>용어 · 쿠팡 · 발송 주기 도움말</summary>
     ${clients.some((c) => !c.enabled && !String(c.email || "").trim()) ? `<form method="post" action="/super/ads/bulk-enable" class="inline-form ads-bulkon"
       data-confirm="받을 메일이 빈 고객 ${clients.filter((c) => !c.enabled && !String(c.email || "").trim()).length}곳을 켜고, 리포트를 적은 메일로 받을까요? (고객 메일이 이미 적힌 고객은 켜지 않습니다)">
       <label class="ads-small">시험용 한 번에 켜기, 받을 메일이 빈 고객은 <input type="email" name="email" required placeholder="내 메일" autocomplete="email" /></label>
       <button class="btn btn-ghost btn-xs">메일 빈 ${clients.filter((c) => !c.enabled && !String(c.email || "").trim()).length}곳 켜기</button></form>` : ""}
-    ${addPanel}
-    ${clients.length ? `<div class="ads-clients">${clients.filter((c) => !resting(c)).map(row).join("")}</div>${clients.some(resting) ? `<details class="ads-help" data-idle-fold><summary>광고비가 없는 고객 ${clients.filter(resting).length}곳</summary><div class="ads-clients">${clients.filter(resting).map(row).join("")}</div></details>` : ""}`
-      : `<p class="empty">아직 고객이 없습니다. 위 <b>고객 추가</b>로 넣거나, 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 들어옵니다.</p>`}
-    <details class="ads-help ads-small"><summary>용어 · 쿠팡 · 발송 주기 도움말</summary>
       <p><b>마진율</b>: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · <b>자연구매</b>: 광고가 없어도 샀을 구매 비율 · <b>최소 클릭</b>: 이보다 적으면 '판단 보류'</p>
       <p><b>발송 주기</b>를 주 1회 · 월 1회로 줄여도, 광고비 급증 같은 <b>급한 이상 신호는 주기와 상관없이 바로</b> 보냅니다.</p>
       <p><b>쿠팡</b>은 자동으로 가져오는 공개 API 가 없어, 쿠팡 광고센터 보고서(.xlsx)를 고객마다 올립니다. 계산은 이 브라우저 안에서 끝나고 결과만 저장됩니다.</p>
@@ -1919,9 +1919,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${keyRisk}
       ${keyPanel}
       ${failPanel(await failList(db, clients).catch(() => []), sent, csrf)}
-      ${missingPanel}${noPlanPanel}${backLine}${soldPanel}${haltPanel}${restLine}${soonPanel}${readyPanel}${stuckPanel}${pulsePanel}${dropPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
-      ${board}
+      ${missingPanel}${noPlanPanel}${backLine}${soldPanel}${haltPanel}${restLine}${soonPanel}${stuckPanel}${dropPanel}${todoPanel}${autoPaused ? autoPanel : ""}
       ${listPanel}
+      ${autoPaused ? "" : autoPanel}${readyPanel}${quickPanel}${undoPanel}${modePanel}${pulsePanel}
+      ${board}
       ${alimPanel}
       ${guide}
     </div></div></div></section>`;
