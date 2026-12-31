@@ -224,3 +224,14 @@ test("고객 카드의 설정 칸은 모두 한 양식 안에 그대로 있다 (
     "max_bid", "spend_guard", "max_daily_cost", "target_roas", "phone", "manager", "meta_account_id", "google_customer_id", "memo", "vat", "alimtalk", "experiment", "naver_api_key", "naver_secret"])
     assert.equal(form.split(`name="${n}"`).length, 2, n);
 });
+
+test("한 쪽 요약 그래프: 구매를 세는 고객만 최근 이틀을 빼고, 뺐으면 까닭을 그래프 아래에 적는다 (12-31)", () => {
+  const s = src("../public/js/ads-brief.js"), cut = s.slice(s.indexOf("var LATE ="), s.indexOf("var SPANS ="));
+  assert.ok(cut.length > 100);
+  const run = new Function("MET", "DAYS", cut + "return [FULL.length, SKIP.map(function (d) { return d.date; })];");
+  const days = ["2026-12-30", "2026-12-31", "2027-01-01"].map((date, i) => ({ date, ...(i ? { partial: true } : {}) }));
+  assert.deepEqual(run([["cost"], ["clk"], ["sales"]], days), [1, ["2026-12-31", "2027-01-01"]]);
+  assert.deepEqual(run([["cost"], ["clk"]], days), [3, []], "광고비 · 누른 횟수는 어제 것까지 다 잡혀 있다");
+  assert.deepEqual(run([], []), [0, []]);
+  assert.match(s, /구매가 아직 덜 잡혀 뺐습니다/);
+});

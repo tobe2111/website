@@ -34,12 +34,15 @@
 
   // ---------- 성과 흐름 ----------
   var DAYS = arr(data.earlier).concat(arr(R.daily)).filter(function (d) { return d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || "")); }).slice(-56);
-  var FULL = DAYS.filter(function (d) { return !d.partial; });
   var MET = [["cost", "광고비", won], ["clk", "누른 횟수", function (v) { return cnt(v) + "번"; }]];
   if (SALES) MET.push(["sales", "광고로 생긴 매출", won]);
   if (CONV) MET.push(["conv", "구매 · 문의", function (v) { return (Math.round(n(v) * 10) / 10).toLocaleString("ko-KR") + "건"; }]);
   if (PROFIT) MET.push(["profit", "남은 돈", pm]);
   MET = MET.filter(function (m) { return DAYS.some(function (d) { return d[m[0]] != null && n(d[m[0]]) !== 0; }); });
+  // 구매가 며칠 늦게 잡히는 날은 구매 · 매출을 함께 보여 주는 고객만 뺀다. 광고비 · 누른 횟수뿐이면 어제 것까지 이미 다 잡혀 있다
+  var LATE = MET.some(function (m) { return m[0] !== "cost" && m[0] !== "clk"; });
+  var FULL = LATE ? DAYS.filter(function (d) { return !d.partial; }) : DAYS;
+  var SKIP = DAYS.length && FULL.length && DAYS[DAYS.length - 1] !== FULL[FULL.length - 1] ? DAYS.filter(function (d) { return d.date > FULL[FULL.length - 1].date; }) : [];
   var SPANS = [7, 14, FULL.length < 28 ? 21 : 28].filter(function (k) { return FULL.length >= k; });
   var state = { m: MET.length ? (PROFIT && MET.some(function (m) { return m[0] === "profit"; }) ? "profit" : MET[0][0]) : "", span: SPANS.length ? SPANS[SPANS.length - 1] : FULL.length };
   // 실제로 바꾼 것(적용한 조치)이 있는 날: 그래프에 번호로 표시
@@ -89,7 +92,7 @@
     return '<div class="rp-ga"><div class="rp-ms">' + tabs + '</div><div class="rp-gb"><div class="rp-gh"><b>' + esc(M[1]) + '</b><span class="rp-lg"><i></i>최근 ' + k + "일 (" + md(cur[0].date) + "~" + md(cur[k - 1].date) + ")</span>" + (prev ? '<span class="rp-lg is-prev"><i></i>그 앞 ' + k + "일</span>" : "") +
       (SPANS.length > 1 ? '<span class="rp-seg" role="group" aria-label="기간">' + SPANS.map(function (x) { return '<button type="button" data-rs="' + x + '" aria-pressed="' + (x === k) + '">' + x + "일</button>"; }).join("") + "</span>" : "") + "</div>" +
       '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("최근 " + k + "일 날마다의 " + M[1] + ". 합계 " + M[2](sum(cur, key))) + '">' + out.join("") + "</svg>" +
-      '<p class="rp-read" aria-live="off">' + (marks.length ? marks.map(function (m, i) { return '<span><i class="rp-n">' + (i + 1) + "</i>" + md(m[0]) + " " + esc(m[1][0].itemName) + " " + esc(m[1][0].action) + (m[1].length > 1 ? " 외 " + (m[1].length - 1) + "건" : "") + "</span>"; }).join("") : "그래프에서 날짜를 짚으면 그날의 숫자가 보입니다.") + "</p></div></div>";
+      '<p class="rp-read" aria-live="off">' + (marks.length ? marks.map(function (m, i) { return '<span><i class="rp-n">' + (i + 1) + "</i>" + md(m[0]) + " " + esc(m[1][0].itemName) + " " + esc(m[1][0].action) + (m[1].length > 1 ? " 외 " + (m[1].length - 1) + "건" : "") + "</span>"; }).join("") : "그래프에서 날짜를 짚으면 그날의 숫자가 보입니다.") + (SKIP.length ? "<span>" + md(SKIP[0].date) + (SKIP.length > 1 ? "~" + md(SKIP[SKIP.length - 1].date) : "") + "은 구매가 아직 덜 잡혀 뺐습니다. 며칠 안에 채워집니다.</span>" : "") + "</p></div></div>";
   }
 
   // ---------- 광고를 본 사람이 산 사람이 되기까지 ----------
@@ -181,7 +184,7 @@
     '<section class="rp-sec rp-basis"><h2><i>' + (++no) + "</i>기준</h2><dl><div><dt>광고비</dt><dd>매체에서 받은 값" + (ST.vat ? "에 부가세를 더한 값입니다." : " 그대로입니다.") + "</dd></div>" +
       (SALES ? "<div><dt>매출</dt><dd>광고를 누르고 들어와 생긴 매출입니다. 매체에 기록된 것만 셉니다.</dd></div>" : "") +
       (PROFIT ? "<div><dt>남은 돈</dt><dd>매출에 마진율 " + n(ST.margin) + "%를 곱하고 광고비를 뺀 돈입니다.</dd></div>" : "") +
-      (DAYS.length > FULL.length ? "<div><dt>최근 며칠</dt><dd>구매가 늦게 잡히는 날은 아직 집계 중이라 그래프에서 뺐습니다.</dd></div>" : "") + "</dl></section>" +
+      (SKIP.length ? "<div><dt>최근 며칠</dt><dd>구매가 늦게 잡히는 날은 아직 집계 중이라 그래프에서 뺐습니다.</dd></div>" : "") + "</dl></section>" +
     '<p class="rp-more ads-noprint"><button type="button" class="btn btn-ghost" data-view="full">자세한 보고서 보기</button><span>검색어마다의 결과, 광고 문구, 설정까지 모두 볼 수 있습니다.</span></p>';
   var box = brief.querySelector("[data-flow]");
   if (!box || !flow()) { var fs = box && box.closest(".rp-sec"); if (fs) { fs.remove(); brief.querySelectorAll(".rp-sec>h2>i").forEach(function (x, i) { x.textContent = i + 1; }); } box = null; }
