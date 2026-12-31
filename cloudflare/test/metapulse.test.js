@@ -7,6 +7,7 @@ import * as D from "../src/db.js";
 import * as M from "../src/metaAds.js";
 import { pulseMeta, pulseState, judge, localNow } from "../src/metaPulse.js";
 import { changeOf, readChanges, causeText, restless, touchedByHand } from "../src/metaChanges.js";
+import { startedOn, firstWeek } from "../src/metaStart.js";
 import { pace, saveBudget, getBudget, getPace } from "../src/metaPace.js";
 
 const HOUR = "hourly_stats_aggregated_by_advertiser_time_zone", DATE = "2026-12-16";
@@ -123,4 +124,45 @@ test("알림에 원인을 붙이고, 사람이 직접 손댄 것과 콘솔에서
   assert.equal(touchedByHand(st.items, "9002"), undefined, "콘솔에서 바꾼 것"); assert.equal(touchedByHand(st.items, "9001").text, "끔");
   assert.deepEqual(restless([1, 2, 3].map((h) => changeOf(act("update_ad_set_budget", h, won(h, h + 1))))).map((x) => x.n), [3]);
   const { changesBlock } = await import("../src/metaPages.js"), h = changesBlock(st, at(15)); assert.match(h, /4건 · 메타에서 직접 2건/); assert.match(h, /봄세트&lt;i&gt;/); assert.doesNotMatch(h, /undefined|Invalid|—/); assert.equal(changesBlock(null), "");
+});
+
+test("첫 주 지킴이: 새로 시작한 날 · 도착이 적음 · 결과가 안 잡힘을 가름", () => {
+  const d = (...x) => x.map((date_start) => ({ date_start, spend: "100" }));
+  assert.deepEqual(startedOn(d("2026-12-15", "2026-12-16"), DATE), { date: "2026-12-15", age: 1 });
+  assert.equal(startedOn([], DATE), null); assert.equal(startedOn([{ date_start: DATE, spend: "0" }], DATE), null);
+  assert.equal(startedOn(d("2026-12-09", DATE), DATE), null, "일주일 간격으로 도는 광고는 새 시작이 아님");
+  assert.equal(startedOn(d("2026-12-03", "2026-12-15"), DATE), null, "지난 2주 안에 광고가 있었음");
+  const t = (clicks, views, res = 0, extra = {}) => ({ spend: "50000", inline_link_clicks: String(clicks), actions: [{ action_type: "landing_page_view", value: String(views) }, { action_type: "lead", value: String(res) }], ...extra });
+  const k = (age, x) => firstWeek({ date: "2026-12-10", age }, x).map((y) => y.type);
+  assert.deepEqual(k(0, t(500, 0)), ["start"], "시작한 날은 집계가 늦어 시작만 알림");
+  assert.deepEqual(k(1, t(60, 10)), ["start", "arrive"]); assert.deepEqual(k(2, t(60, 40)), []); assert.deepEqual(k(2, t(40, 0)), [], "누름이 적으면 말하지 않음");
+  assert.deepEqual(k(3, t(150, 120)), ["result"]); assert.deepEqual(k(2, t(150, 120)), []); assert.deepEqual(k(5, t(500, 0, 3)), [], "신청이 들어오면 문제 없음");
+  assert.deepEqual(k(4, { spend: "1", inline_link_clicks: "300", actions: [{ action_type: "onsite_conversion.messaging_conversation_started_7d", value: "2" }] }), [], "메시지 광고");
+  assert.match(firstWeek({ date: DATE, age: 2 }, t(60, 0))[0].text, /픽셀이 없거나/); assert.deepEqual(firstWeek(null, null), []);
+});
+
+test("쉬는 계정도 낮에 봄: 켜면 그날 한 번 알리고, 계속 쉬거나 계정이 막힌 것은 조용히", async () => {
+  await M.saveIdle(db, "7771111", at(8));
+  const calls = [], none = await pulseMeta(env, at(10), send, api({}, [], calls));
+  assert.deepEqual([none.items, sent.length, calls.length], [0, 0, 2]);
+  await pulseMeta(env, at(12), send, api({ account_status: 3 }, [])); assert.equal(sent.length, 0);
+  const on = rowsOf(DATE, (h) => (h > 11 && h < 14 ? 5000 : 0));
+  assert.equal((await pulseMeta(env, at(14), send, api({}, on))).mailed, 1); assert.match(sent[0].subject, /광고 시작/); assert.match(sent[0].html, /오늘 시작됐습니다/); assert.doesNotMatch(sent[0].html, /undefined|NaN|—/);
+  await pulseMeta(env, at(16), send, api({}, on)); await pulseMeta(env, at(10, 10, "2026-12-17"), send, api({}, on)); assert.equal(sent.length, 1, "다음 날까지 다시 보내지 않음");
+});
+
+test("등록하지 않은 계정에서 광고비가 나가면 할 일로, 뺀 곳과 쉬는 곳은 조용히", async () => {
+  await M.saveFound(db, [{ id: "8880001", name: "새가게", status: 1, active: true }, { id: "8880002", name: "쉬는곳", status: 1, active: false }, { id: "7771111", name: "등록됨", status: 1, active: true }]);
+  const t = async () => (await M.watchNews(db, [], at(10) - 86400000, at(10))).todo;
+  const a = await t(); assert.equal(a.length, 1); assert.match(a[0], /계정 1곳.*새가게\./); assert.doesNotMatch(a[0], /쉬는곳|등록됨/);
+  await D.setSetting(db, "ads_found_skip", JSON.stringify(["m8880001"])); assert.deepEqual(await t(), []);
+});
+
+test("화면: 쉬던 계정이 시작하면 '광고가 없다'는 말 대신 시작했다고 보임", async () => {
+  const { superMeta } = await import("../src/metaPages.js"), now = Date.now();
+  await M.saveIdle(db, "7771111", now);
+  const page = async () => (await superMeta({ db, env, user: { name: "운영자", role: "SUPERADMIN" }, csrf: "c", query: new URLSearchParams() })).text();
+  assert.match(await page(), /광고 쉬는 중/);
+  await D.setSetting(db, "meta_pulse", JSON.stringify({ at: new Date(now).toISOString(), items: [{ key: "k", id: "7771111", name: "가게", type: "start", text: "시작" }] }));
+  const h = await page(); assert.match(h, /광고 시작함/); assert.match(h, /쉬던 광고가 시작됐습니다/); assert.doesNotMatch(h, /광고 쉬는 중|나간 광고가 없어/);
 });
