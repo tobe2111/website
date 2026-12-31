@@ -4469,6 +4469,8 @@ function goTo(h) { const m = String(h || "").match(/^([a-z0-9]+)(?:\/([\w-]+))?$
   if (T) { b.click(); goN++; const g = goN, i = +T[1]; const try1 = (n) => { if (g !== goN) return; const f = leaves().find((y) => y.k === k && y.i === i); if (f) return goLeaf(f); if (n < 25) setTimeout(() => try1(n + 1), 200); }; return try1(0); }
   if (k === "inbox" && x && !s) { ICAT = "all"; $("#iq").value = ""; const f = ["need", "stale", "quoted"].includes(x); $("#ifl").value = f ? x : ""; if (!f) GOLEAD = x; }
   if (k === "shop" && x && !s) GOORD = x;
+  const A = k === "quote" && x.match(/^auto-(\d{1,3})-(\d{1,6})$/); // #quote/auto-<더하기 %>-<기본 작업비>: 칸만 채워 두고 저장은 사장님이 누른다
+  if (A) { b.click(); const fill = () => { if (!QC) return; qf.auto.checked = true; qf.autoUp.value = A[1]; qf.autoBase.value = A[2]; qfExample(); const m = $("#qfMsg"); m.textContent = `자동 견적 켜기, 더하기 ${+A[1]}%, 기본 작업비 ${won(+A[2])}원을 채워 두었습니다. 맞으면 저장을 눌러 주세요.`; m.scrollIntoView({ block: "center" }); }; return void qload().then(() => { fill(); setTimeout(() => qf.auto.checked || fill(), 1500); }); } // 메뉴를 열 때 부른 답이 늦게 와 칸을 되돌리면 한 번 더
   b.click(); goN++; if (s || ((k === "inbox" || k === "shop") && x)) goSub(k, s || [k === "inbox" ? "문의" : "주문"], 0, goN); }
 window.QK = { // 빠른 찾기가 쓰는 손님, 장부 자료 (화면에서만 찾는다. 새로 모으거나 밖으로 보내지 않는다)
   async load() { if (LEADS.length || !(can("inbox") || can("p3"))) return; try { const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json(); if (j.rows && !LEADS.length) LEADS = j.rows; } catch (e) {} },
