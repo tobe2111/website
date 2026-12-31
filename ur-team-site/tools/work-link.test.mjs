@@ -31,6 +31,7 @@ test("맡기면 요청서가 열리고, 손님 정보와 고르지 않은 파일
   const u = `/w/abc_def-123-${lead().sub.key}`, r = await call(u), t = await r.text(); assert.equal(r.status, 200); assert.match(r.headers.get("x-robots-tag"), /noindex/);
   assert.match(t, /키링/); assert.match(t, /1월 5일/); assert.match(t, /a\.stl/); for (const x of ["홍길동", "1234", "hong@", "90000", "90,000", "private.pdf"]) assert.ok(!t.includes(x), x);
   assert.equal(await (await call(u + "/f/1")).text(), "STL"); assert.equal((await call(u + "/f/2")).status, 404); assert.equal((await call(u.slice(0, -1) + "0")).status, 404);
+  assert.match(t, /og:title" content="작업 요청서"/); const k = await (await call(u, "GET", undefined, { "user-agent": "Mozilla/5.0 KAKAOTALK 11" })).text(); assert.ok(k.includes("kakaotalk://web/openExternal?url=" + encodeURIComponent("https://ur-team.com" + u + "/f/1")), "카톡 안에서는 바깥 브라우저로 파일을 연다"); assert.ok(!t.includes("kakaotalk:"));
   assert.equal((await call("/api/admin/lead-file?id=abc_def-123")).status, 401);
 });
 
