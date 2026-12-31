@@ -1962,6 +1962,7 @@ async function leadMail(req, env, now = Date.now()) {
 }
 // ── 문의 답장 초안: 자주 묻는 질문을 찾아 사장님이 확인 · 고쳐서 보낼 글을 만든다 (저절로 보내지 않음) ──
 // 답은 쇼핑몰 설정 · 정해진 규칙(반품 7일 · 파손 90일 등)에서만 가져온다 — 모르는 것은 '확인 후 연락'으로 둔다.
+const hasFile = (L) => !!(L && (L.file || (L.files || []).some((x) => !x.shot) || ((L.mail || {}).att || []).length)); // 이미 파일을 보낸 손님에게 파일을 또 달라고 하지 않는다 (2026-12-31)
 const REPLY_RULES = [
   ["ship", /배송|발송|언제|며칠|도착|받을 수|오래 걸/, (c, d) => (d ? "3D프린팅 제작은 파일과 소재를 확인한 뒤 정확한 완성 · 발송 날짜를 알려 드려요. 급하시면 원하시는 날짜를 알려 주세요." : `쇼핑몰 상품 발송 안내: ${String(c.days?.adeuk || "결제 후 준비되는 대로 보내 드려요").replace(/\.?$/, ".")} 보낸 날 송장 번호를 알려 드리고, 주문 조회(${SHOP_HOST}/order/)에서 주문 번호와 휴대폰 뒷자리로 진행 상황을 보실 수 있어요.`)],
   ["fee", /배송비|택배비|무료 ?배송/, (c) => `배송비는 ${won0(c.ship ?? 3000)}원이고, ${c.free ? won0(c.free) + "원 이상 주문하시면 무료예요." : "주문 금액과 상관없이 같아요."}`],
@@ -1970,14 +1971,14 @@ const REPLY_RULES = [
   ["build", /조립|만들기 어렵|난이도|설명서|부품/, () => "부품마다 번호가 있고, 상자에 든 QR 코드를 찍으면 부품 목록 · 조립 그림 페이지가 열려요. 막히는 부분은 사진을 보내 주시면 알려 드릴게요."],
   ["stock", /재입고|품절|언제 ?(나와|판매|출시)|출시/, () => "상품 페이지의 '재입고 알림 받기' · '출시 알림 받기'로 신청하시면 판매를 시작할 때 한 번 알려 드려요."],
   ["track", /주문 ?조회|송장|어디쯤|배송 ?조회/, () => `주문 조회(${SHOP_HOST}/order/)에서 주문 번호와 휴대폰 뒷자리 4자리로 배송 현황까지 보실 수 있어요.`],
-  ["price3d", /견적|가격|비용|얼마|단가/, (c, d) => (d ? "모델 파일을 ur-team.com/3d-printing/ 에 올리시면 소재별 가격을 바로 보실 수 있어요. 파일을 보내 주시면 저희가 확인해서 정확한 견적서를 드릴게요." : "")],
-  ["file3d", /파일|STL|stl|도면|모델링/, (c, d) => (d ? "3D 파일(STL 등)을 보내 주시면 출력 가능 여부 · 크기 · 소재를 확인해서 알려 드려요. 파일이 없으면 사진이나 치수만으로도 상담할 수 있어요." : "")],
+  ["price3d", /견적|가격|비용|얼마|단가/, (c, d, m, L) => (d ? (hasFile(L) ? "보내 주신 파일과 내용은 잘 받았어요. 파일을 확인해서 영업일 1일 안에 총 금액(부가세와 배송비 포함), 받으실 수 있는 날짜, 만들 때 주의할 점을 보내 드릴게요.\n\n어디에 쓰시는지, 꼭 받으셔야 하는 날짜가 있는지 알려 주시면 더 정확하게 견적을 드릴 수 있어요." : "3D 파일이 있으면 이 메시지에 답장으로 보내 주세요. 파일이 없으면 사진이나 그림에 크기와 필요한 개수를 적어 보내 주셔도 돼요. 확인해서 정확한 견적서를 드릴게요.") : "")],
+  ["file3d", /파일|STL|stl|도면|모델링/, (c, d, m, L) => (d && !hasFile(L) && !/견적|가격|비용|얼마|단가/.test(m) ?"3D 파일(STL 등)을 보내 주시면 출력 가능 여부 · 크기 · 소재를 확인해서 알려 드려요. 파일이 없으면 사진이나 치수만으로도 상담할 수 있어요." : "")],
 ];
 const SHOP_ONLY = ["ship", "fee", "return", "gift", "build", "stock", "track"]; // 쇼핑몰 상품 안내라서 쇼핑몰 문의에만 쓴다 (마케팅 문의의 '환불' 에 반품 안내가 붙던 일을 막는다)
 const isShopLead = (L) => /^shop/.test(L.funnel || "") || /^\[쇼핑몰/.test(L.message || "") || /^\/shop\//.test(L.page || "") || (!is3dLead(L) && /아득|온등|키트/.test(L.message || ""));
 function replyDraft(L, cfg) {
   const m = String(L.message || ""), shop = isShopLead(L), d = !shop && (is3dLead(L) || /3d|3D|프린팅|출력/.test(m)), hit = [], body = [];
-  for (const [k, re, f] of REPLY_RULES) if (re.test(m) && (shop || !SHOP_ONLY.includes(k) || (d && k === "ship"))) { const t = f(cfg || SHOP_CFG0, d, m); if (t) { hit.push(k); body.push(t); } }
+  for (const [k, re, f] of REPLY_RULES) if (re.test(m) && (shop || !SHOP_ONLY.includes(k) || (d && k === "ship"))) { const t = f(cfg || SHOP_CFG0, d, m, L); if (t) { hit.push(k); body.push(t); } }
   const name = String(L.name || "").trim();
   const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 메시지에 답장 주시거나 카카오톡으로 물어봐 주세요.\n카카오톡 채팅: https://pf.kakao.com/_AITdn/chat"].join("\n\n");
   return { t, hit };
@@ -2060,12 +2061,16 @@ async function leadIn(req, env) {
   if (shot instanceof Blob && shot.size > 3 && shot.size <= 3 * 1024 * 1024) {
     const b = await shot.arrayBuffer(), h = new Uint8Array(b, 0, 3);
     if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) { const meta = { name: "표시한 그림.jpg", size: shot.size, type: "image/jpeg" };
-      await vfPut(env, kv, "leadfile:" + id + "-2", b, meta, { expirationTtl: LEAD_TTL }); lead.files = [{ n: 2, ...meta, shot: 1 }]; }
+      try { await vfPut(env, kv, "leadfile:" + id + "-2", b, meta, { expirationTtl: LEAD_TTL }); lead.files = [{ n: 2, ...meta, shot: 1 }]; } catch {} } // 그림을 못 남겨도 문의는 남긴다
   }
-  await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  const put = () => kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  if (!(await put().catch(() => new Promise((ok) => setTimeout(ok, 1200)).then(put)).then(() => true, () => false))) { // 저장이 막히면(하루 한도 등) 문의를 잃지 않게 알림에 전부 담아 보내고, 알림도 못 가면 손님께 오류를 보인다 (2026-12-31)
+    const a = await ownerAlert(env, `🚨 문의함 저장 실패, 이 알림에만 남은 문의예요\n${lead.name || "이름 없음"} · ${[lead.phone, lead.email].filter(Boolean).join(" · ")}\n\n${lead.message || ""}${file instanceof Blob && file.size > 0 ? `\n\n손님이 붙인 파일 ${String(file.name || "").slice(0, 80)} 은 다시 받아 주세요` : ""}`, "inbox", 1800).catch(() => []);
+    return a.some(Boolean) ? new Response(JSON.stringify({ ok: true, no: lead.no }), { headers: { "content-type": "application/json" } }) : new Response(null, { status: 500 });
+  }
   if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify" && is3dLead(lead)) { // 3D프린팅 문의만 접수 알림톡 (꺼져 있으면 아무것도 안 함)
     const k = await leadKakao(env, kv, lead).catch(() => ({ ok: false, why: "err" }));
-    if (k.ok || k.why === "send") { lead.kakao = k.ok ? { at: now } : { at: now, err: k.msg || "실패" }; await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL }); }
+    if (k.ok || k.why === "send") { lead.kakao = k.ok ? { at: now } : { at: now, err: k.msg || "실패" }; await put().catch(() => {}); }
   }
   // 상담 챗봇 엔진에도 넘긴다 — 손님에게 '카톡으로 상담하기' 알림톡을 보내고(답은 카카오톡 채널에서 한다),
   // 엔진 상담함에서 '카톡 안내 다시 보내기' 를 누를 수 있게. 엔진이 멈춰 있어도 여기 문의함 저장은 이미 끝났다.

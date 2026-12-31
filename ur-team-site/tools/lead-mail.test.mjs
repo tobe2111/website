@@ -427,7 +427,7 @@ test("답장 초안: 쇼핑몰 배송, 반품 안내는 쇼핑몰 문의에만 �
   put("web-shop02", { page: "/contact/", message: "아득 키트를 샀는데 부품이 부러졌어요. 교환되나요?" });
   const rows = (await (await own(w, "GET", "/api/admin/leads")).json()).rows, d = (id) => rows.find((l) => l.id === id).draft;
   assert.deepEqual(d("web-mkt001").hit, []); assert.doesNotMatch(d("web-mkt001").t, /반품|배송|주문 조회/);
-  assert.deepEqual(d("web-3dp001").hit, ["ship", "price3d", "file3d"]); assert.doesNotMatch(d("web-3dp001").t, /반품|주문 조회/);
+  assert.deepEqual(d("web-3dp001").hit, ["ship", "price3d"]); assert.match(d("web-3dp001").t, /3D 파일이 있으면/); assert.doesNotMatch(d("web-3dp001").t, /반품|주문 조회/); // 파일 안내는 견적 안내 안에 한 번만 (2026-12-31)
   assert.ok(d("web-shop01").hit.includes("return") && d("web-shop01").hit.includes("fee")); assert.ok(d("web-shop02").hit.includes("return"));
 });
 // ── 손님이 메일에 붙인 파일 (7판) ──
