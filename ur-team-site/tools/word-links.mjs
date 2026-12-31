@@ -23,6 +23,8 @@ export const WORDS = [
   ["개업 선물", "2026-12-31-opening-gift-custom-making"],
   ["테이블 번호판", "2026-12-31-table-number-sign-making"],
   ["플라스틱 캡", "2026-12-31-plastic-cap-plug-making"],
+  ["무료 재제작", "2026-12-31-3d-print-defect-reprint-refund"],
+  ["시험 생산", "2026-12-31-pilot-production-before-mold"],
   ["스탬프", "2026-12-30-custom-stamp-making"],
   ["캠핑용품|유모차|스키 용품", "2026-12-30-leisure-goods-replacement-parts"],
   ["코스터|컵받침", "2026-12-30-custom-coaster-making"],
