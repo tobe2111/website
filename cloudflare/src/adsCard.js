@@ -45,3 +45,8 @@ export function stateBox(rows) {
   return `<section class="cc-box"><h3>운영 상태</h3><ul class="cc-state">${rows.map((r) => `<li><div><b>${esc(r.name)}</b><span>${esc(r.what)}</span></div>
       <span class="cc-onoff${r.on ? " is-on" : ""}">${r.on ? "켜짐" : "꺼짐"}</span>${r.act}</li>`).join("")}</ul></section>`;
 }
+// 목록에서 접힌 한 줄: 가장 급한 일 하나와 나머지 개수
+export function nextLine(todos, auto) {
+  const t = todos[0];
+  return `<span class="cc-next is-${t ? t.tone : "ok"}">${auto ? '<i class="cc-onoff is-on">자동 운영</i>' : ""}<span>${t ? esc(t.title) : "할 일 없음"}${todos.length > 1 ? ` <em>외 ${todos.length - 1}</em>` : ""}</span></span>`;
+}

@@ -118,7 +118,7 @@
     });
   });
   window.adsFoldCard = function (card, open) { var b = card && card.querySelector("[data-client-fold]"); if (!b) return; card.classList.toggle("is-open", open); b.setAttribute("aria-expanded", open ? "true" : "false"); };
-  // 휴대폰: 고객 카드는 이름과 광고비 한 줄로 접어 두고, 누르면 편다 (넓은 화면은 늘 펼침, 모양은 console.css)
+  // 고객 카드는 이름 · 할 일 · 광고비 한 줄로 접어 두고, 누르면 편다 (모양은 console.css)
   document.querySelectorAll(".ads-clients").forEach(function (l) { l.classList.add("is-fold"); });
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-client-fold]"); if (b) window.adsFoldCard(b.parentNode, !b.parentNode.classList.contains("is-open")); });
 
@@ -147,11 +147,14 @@
 (function () {
   function openTarget() {
     var id = decodeURIComponent((location.hash || "").slice(1));
+    var box = id && document.getElementById(id);
+    if (box && box.tagName === "DETAILS") { box.open = true; box.scrollIntoView(); }      // 저장하고 접힌 칸(#add · #quick-start)으로 돌아온 경우
     if (!/^c-\d+$/.test(id)) return;
     var el = document.getElementById(id);
     var fold = el && el.closest("[data-idle-fold]");
-    if (fold && !fold.open) { fold.open = true; el.scrollIntoView(); }
+    if (fold && !fold.open) fold.open = true;
     if (el && el.classList.contains("ads-client")) window.adsFoldCard(el, true);
+    if (el) el.scrollIntoView();
     var more = el && el.querySelector("[data-client-more]");
     if (more) more.open = true;
   }
