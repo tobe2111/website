@@ -122,15 +122,28 @@
   document.querySelectorAll(".ads-clients").forEach(function (l) { l.classList.add("is-fold"); });
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-client-fold]"); if (b) window.adsFoldCard(b.parentNode, !b.parentNode.classList.contains("is-open")); });
 
-  // '설정에서 넣기 · 바꾸기': 그 고객 카드의 맞는 설정 칸을 펴고 그리로 간다
+  // 고객 카드의 세 탭 (할 일 · 설정 · 관리): 한 번에 하나만 보임. 스크립트가 없으면 셋 다 보임
+  window.adsCardTab = function (card, key) {
+    card.querySelectorAll("[data-cc-tab]").forEach(function (t) { t.setAttribute("aria-selected", t.getAttribute("data-cc-tab") === key ? "true" : "false"); });
+    card.querySelectorAll("[data-cc-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-cc-panel") !== key; });
+    card.setAttribute("data-tab", key);
+  };
+  document.querySelectorAll(".ads-client").forEach(function (c) { window.adsCardTab(c, "now"); });
   document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-cc-tab]"); if (t) return window.adsCardTab(t.closest(".ads-client"), t.getAttribute("data-cc-tab"));
+    // '설정에서 넣기 · 바꾸기': 맞는 탭으로 옮기고 그 칸을 편다
     var b = e.target.closest && e.target.closest("[data-open-sec]"), card = b && b.closest(".ads-client");
     if (!card) return;
-    var k = b.getAttribute("data-open-sec"), more = card.querySelector("[data-client-more]");
+    var k = b.getAttribute("data-open-sec");
     var sec = card.querySelector(k === "lead" ? 'details[id^="lead-"]' : '[data-sec="' + k + '"]');
-    if (!more || !sec) return;
-    more.open = true; sec.open = true;
+    if (!sec) return;
+    window.adsCardTab(card, sec.closest("[data-cc-panel]").getAttribute("data-cc-panel")); sec.open = true;
     sec.scrollIntoView({ block: "center" }); sec.querySelector("summary").focus({ preventScroll: true });
+  });
+  // 저장하고 돌아오면 보던 탭 그대로
+  document.addEventListener("submit", function (e) {
+    var card = e.target.closest && e.target.closest(".ads-client"); if (!card) return;
+    try { sessionStorage.setItem("ads-tab", card.id + " " + card.getAttribute("data-tab")); } catch (err) { /* 저장 못 하면 '할 일' 탭 */ }
   });
 
   var q = document.querySelector("[data-ads-filter]");
@@ -143,20 +156,21 @@
   });
 })();
 
-// 저장 뒤 '#c-고객번호'로 돌아오면 그 고객의 설정을 펼쳐 둠 (평소엔 접혀 있음)
+// '#c-고객번호'로 오면 그 고객을 펼쳐 둠 (평소엔 접혀 있음)
 (function () {
   function openTarget() {
     var id = decodeURIComponent((location.hash || "").slice(1));
     var box = id && document.getElementById(id);
     if (box && box.tagName === "DETAILS") { box.open = true; box.scrollIntoView(); }      // 저장하고 접힌 칸(#add · #quick-start)으로 돌아온 경우
-    if (!/^c-\d+$/.test(id)) return;
-    var el = document.getElementById(id);
-    var fold = el && el.closest("[data-idle-fold]");
+    var card = box && box.closest(".ads-client");
+    if (!card) return;
+    var fold = card.closest("[data-idle-fold]"), panel = box.closest("[data-cc-panel]"), kept = "";
     if (fold && !fold.open) fold.open = true;
-    if (el && el.classList.contains("ads-client")) window.adsFoldCard(el, true);
-    if (el) el.scrollIntoView();
-    var more = el && el.querySelector("[data-client-more]");
-    if (more) more.open = true;
+    window.adsFoldCard(card, true);
+    try { kept = sessionStorage.getItem("ads-tab") || ""; sessionStorage.removeItem("ads-tab"); } catch (err) { /* '할 일' 탭 */ }
+    if (panel) window.adsCardTab(card, panel.getAttribute("data-cc-panel"));
+    else if (kept.split(" ")[0] === card.id && kept.split(" ")[1]) window.adsCardTab(card, kept.split(" ")[1]);
+    box.scrollIntoView();
   }
   openTarget();
   window.addEventListener("hashchange", openTarget);

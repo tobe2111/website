@@ -8,10 +8,10 @@ const SAY = {
   loss: () => ["광고비가 남는 돈보다 많습니다", "리포트의 '지금 할 일'을 위에서부터 해 주세요."],
   stale: () => ["리포트가 이틀 넘게 새로 나오지 않았습니다", "아래 '지금 다시 분석'을 눌러 보세요. 그래도 그대로면 네이버 키를 확인해 주세요."],
   churn: (r) => ["고객이 떠날 수 있는 신호가 있습니다", r.why.join(" · ")],
-  notrack: () => ["광고로 온 손님이 샀는지 셀 수 없습니다", "아래 설정의 '문의 추적'에서 코드를 붙이면 셀 수 있습니다."],
+  notrack: () => ["광고로 온 손님이 샀는지 셀 수 없습니다", "'관리' 탭의 '문의 추적'에서 코드를 붙이면 셀 수 있습니다."],
 };
 const STEP = {
-  key: ["네이버 키가 필요합니다", "고객 링크를 보내면 고객이 직접 넣을 수 있습니다. 직접 넣으려면 '더 세밀한 설정'을 여세요."],
+  key: ["네이버 키가 필요합니다", "고객 링크를 보내면 고객이 직접 넣을 수 있습니다. 직접 넣어도 됩니다."],
   margin: ["마진율을 아직 모릅니다", "팔았을 때 남는 비율입니다. 자동 운영을 켜려면 필요합니다. 모르면 '마진율을 몰라요'에 체크하세요."],
   on: ["AI 관리가 꺼져 있습니다", "켜면 매일 아침 이 고객 광고를 분석합니다."],
   email: ["받을 메일이 비어 있습니다", "메일 발송이 켜져 있는데 보낼 주소가 없습니다."],
@@ -35,15 +35,16 @@ export function cardTodos(risks, steps) {
 }
 export const secButton = (key) => (SEC[key] ? `<button type="button" class="btn btn-ghost btn-xs" data-open-sec="${SEC[key][0]}">${SEC[key][1]}</button>` : "");
 
+// 설명은 맨 위 하나에만. 나머지는 제목만 보이고, 누르면 설명이 펴짐 (한꺼번에 다 적으면 무엇이 먼저인지 안 보임)
 export function todoBox(todos, acts = {}) {
-  return `<section class="cc-box"><h3>지금 할 일${todos.length ? ` <span class="cc-n">${todos.length}</span>` : ""}</h3>
-    ${todos.length ? `<ul class="cc-todo">${todos.map((t) => `<li class="is-${t.tone}"><div><b>${esc(t.title)}</b>${t.how ? `<span>${esc(t.how)}</span>` : ""}</div>${acts[t.key] || secButton(t.key)}</li>`).join("")}</ul>`
-    : '<p class="cc-none">지금은 할 일이 없습니다.</p>'}</section>`;
+  if (!todos.length) return '<p class="cc-none">지금은 할 일이 없습니다.</p>';
+  const act = (t) => acts[t.key] || secButton(t.key), [t, ...rest] = todos;
+  return `<section class="cc-first is-${t.tone}"><b>${esc(t.title)}</b>${t.how ? `<p>${esc(t.how)}</p>` : ""}${act(t)}</section>
+    ${rest.map((x) => `<details class="cc-more is-${x.tone}"><summary>${esc(x.title)}</summary><p>${esc(x.how || "")}</p>${act(x)}</details>`).join("")}`;
 }
-// 켜짐 · 꺼짐 석 줄. 단추는 바로 바꾸는 것(AI 관리)만, 나머지는 설정을 열어 준다
+// 켜짐 · 꺼짐 한 줄
 export function stateBox(rows) {
-  return `<section class="cc-box"><h3>운영 상태</h3><ul class="cc-state">${rows.map((r) => `<li><div><b>${esc(r.name)}</b><span>${esc(r.what)}</span></div>
-      <span class="cc-onoff${r.on ? " is-on" : ""}">${r.on ? "켜짐" : "꺼짐"}</span>${r.act}</li>`).join("")}</ul></section>`;
+  return `<div class="cc-state">${rows.map(([name, on]) => `<span class="cc-onoff${on ? " is-on" : ""}">${esc(name)} ${on ? "켜짐" : "꺼짐"}</span>`).join("")}<button type="button" class="cc-link" data-open-sec="run">바꾸기</button></div>`;
 }
 // 목록에서 접힌 한 줄: 가장 급한 일 하나와 나머지 개수
 export function nextLine(todos, auto) {

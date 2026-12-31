@@ -447,7 +447,7 @@ export async function superMeta(ctx) {
   // 토큰으로 볼 수 있는데 아직 등록하지 않은 계정: 매일 아침 자동 실행이 알려 준 목록에서 골라 한 번에 추가
   const { found, skipped } = await splitFound(db, "m", await M.foundAccounts(db, new Set(accounts.map((a) => a.account_id)))), skippedHtml = skippedList(skipped, `${HERE}/found`, csrf);
   const foundPanel = found.length ? `<section class="panel" id="meta-found"><h2 class="panel-title">아직 추가하지 않은 광고 계정 <span class="badge badge-wait">${found.length}곳</span></h2>
-    <p class="panel-hint">우리 메타 토큰으로 볼 수 있는 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
+    <p class="panel-hint">우리 메타 토큰으로 볼 수 있는 광고 계정입니다. 고르면 바로 분석을 시작하고, 그다음부터는 매일 아침 봅니다. 마진율은 모르면 비워 두세요.</p>
     <form method="post" action="${HERE}/found">${hidden(csrf)}
       <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b>${c.active === true ? ` <span class="badge badge-ok">광고 중</span>` : c.active === false ? ` <span class="badge badge-muted">최근 28일 광고 없음</span>` : ""}<span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}${c.access === "client" ? " · 고객사가 넘겨줌" : ""}</span></span></label>
         <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
@@ -482,6 +482,13 @@ export async function superMeta(ctx) {
     scripts: `<script src="${assetUrl("/js/ads-console.js")}" defer></script>` }), 200, NOSTORE);
 }
 
+// 새 계정을 넣으면 아침까지 기다리지 않고 바로 분석을 시작한다 (읽기 분석, '지금 분석'과 같은 실행)
+async function startNow(ctx) {
+  const { runMedia } = await import("./adsKick.js");
+  const r = await runMedia(ctx.env, "meta", ctx.user.name, Date.now(), ctx.fetchImpl).catch(() => ({ ok: false }));
+  return r.ok ? "바로 분석을 시작했습니다. 보통 2~3분 걸리고, 최근 28일에 광고가 있었으면 첫 결과를 메일로도 알려 드립니다."
+    : "분석을 바로 시작하지는 못했습니다. 10분 뒤 '지금 분석'을 누르거나, 그대로 두면 다음 아침에 분석합니다.";
+}
 export async function superMetaSave(ctx) {
   const prev = await M.getAccount(ctx.db, (ctx.params && ctx.params.id) || ctx.form.get("account_id") || "");      // 화면에 없던 칸은 지난 값을 그대로 둠
   const r = M.normalizeAccount((k) => ctx.form.get(k), prev || {});
@@ -489,7 +496,7 @@ export async function superMetaSave(ctx) {
   await M.saveAccount(ctx.db, r.value);
   if (ctx.form.get("month_budget") != null) await saveBudget(ctx.db, r.value.accountId, ctx.form.get("month_budget"));
   await audit(ctx, "meta.account", `메타 계정 저장 act_${r.value.accountId}`);
-  return back(`${HERE}#m-${r.value.accountId}`, "저장했습니다. 다음 아침 자동 실행부터 분석합니다.");
+  return back(`${HERE}#m-${r.value.accountId}`, !prev && r.value.managed && !M.missingKeys(await envOf(ctx)).length ? `추가했습니다. ${await startNow(ctx)}` : "저장했습니다. 다음 아침 자동 실행부터 분석합니다.");
 }
 // 찾은 광고 계정에서 고른 것만 추가 (알려 온 목록에 있는 번호만 받음)
 export async function superMetaFound(ctx) {
@@ -507,7 +514,7 @@ export async function superMetaFound(ctx) {
   }
   if (!n) return back(HERE, "추가할 광고 계정을 골라 주세요.", true);
   await audit(ctx, "meta.account", `찾은 메타 계정 ${n}곳 추가`);
-  return back(HERE, `${n}곳을 추가했습니다. 다음 아침부터 분석합니다.`);
+  return back(HERE, `${n}곳을 추가했습니다. ${await startNow(ctx)}`);
 }
 export async function superMetaDelete(ctx) {
   await M.deleteAccount(ctx.db, ctx.params.id);

@@ -154,7 +154,7 @@ test("고객 카드: 접는 줄에 이름과 광고비가 있고, 접기는 스�
   assert.match(css, /\.is-fold \.ads-client:not\(\.is-open\)>:not\(\.ads-client-fold\)\{display:none\}/);
   assert.match(h, /<span class="cc-next is-\w+">/);      // 접힌 줄에도 가장 급한 일이 보임
   assert.ok(h.indexOf('id="clients"') < h.indexOf('id="board"'), "고객 목록이 비교표보다 먼저");
-  assert.match(js, /classList\.contains\("ads-client"\)\) window\.adsFoldCard\(el, true\)/);      // 다른 판에서 고객 이름을 누르면 펼쳐서 보여 줌
+  assert.match(js, /window\.adsFoldCard\(card, true\)/);      // 다른 판에서 고객 이름을 누르면 펼쳐서 보여 줌
 });
 
 test("고객 보고서: 리포트 앞날을 쌓아 둔 기록으로 이어 붙이고, 빠진 날을 만나면 멈춘다", async () => {
@@ -213,6 +213,8 @@ test("고객 카드: 문제가 먼저, 준비 단계는 하나만, 같은 말을
   assert.match(t[0].title, /8일째/);
   assert.equal(cardTodos([{ key: "notrack", label: "전환 추적 없음", w: 2 }], [steps[2]]).length, 1);
   assert.match(todoBox([]), /할 일이 없습니다/);
+  const two = todoBox([{ key: "a", tone: "bad", title: "먼저", how: "이렇게" }, { key: "b", tone: "todo", title: "나중", how: "저렇게" }]);
+  assert.match(two, /<section class="cc-first is-bad"><b>먼저<\/b><p>이렇게/); assert.match(two, /<details class="cc-more is-todo"><summary>나중/);      // 설명은 급한 하나만 펴 둠
   assert.match(todoBox([{ key: "x", tone: "bad", title: "<b>", how: "" }]), /&lt;b&gt;/);
 });
 

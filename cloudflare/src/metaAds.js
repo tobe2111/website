@@ -563,8 +563,10 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     const r = checkReport(body.value);
     if (r.error) return jres({ error: r.error }, 400);
     if (!r.value.generatedAt) r.value.generatedAt = new Date().toISOString();
+    const first = !(await getReport(db, m[1]));
     await saveReport(db, m[1], r.value);
     await F.clearMediaFail(db, `m${m[1]}`);
+    if (first) await sendFirstMail(env, db, await getAccount(db, m[1]), r.value).catch(() => 0);
     let mailed = false;
     try { mailed = await sendAlertMail(env, db, await getAccount(db, m[1]), r.value); } catch { mailed = false; }
     let auto = null;
@@ -790,6 +792,28 @@ export async function alertMail(account, report) {
       <b style="display:block;font-size:15px">${mesc(a.title)}</b><p style="margin:4px 0 0">${mesc(a.detail)}</p></div>`).join("")}
     <p style="margin:14px 0 0;color:#6e6e73">담당자도 같은 내용을 보고 원인을 확인하고 있습니다. 직접 바꾸신 것이 있으면 이 메일에 답장으로 알려 주세요.</p>`;
   return { subject: `[${name}] 메타 광고 확인 필요: ${al[0] ? al[0].title : "이상 신호"}`, html: mailShell("메타 광고 이상 신호", inner, "유어팀 광고 리포트") };
+}
+// 새로 추가한 계정의 첫 분석이 끝나면 운영사에게 한 번: 무엇부터 볼지. 화면을 열어 놓고 기다리지 않게
+export function firstMail(account, report) {
+  const name = account.name || `act_${account.account_id}`, t = report.totals || {}, days = Number((report.period || {}).days) || 28, won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
+  const dx = report.diagnosis && Array.isArray(report.diagnosis.todo) ? report.diagnosis.todo.filter((x) => x && x.title).slice(0, 3) : [], plan = planItems(report).length;
+  const got = [`광고비 ${won(t.cost)}`, report.leads && Number(report.leads.count) ? `신청 ${Math.round(Number(report.leads.count)).toLocaleString("ko-KR")}건` : "", Number(t.sales) ? `매출 ${won(t.sales)}` : ""].filter(Boolean).join(" · ");
+  const inner = `<p style="margin:0 0 12px"><b>${mesc(name)}</b>의 첫 분석이 끝났습니다. 최근 ${days}일: ${mesc(got)}.</p>
+    ${dx.length ? `<h2 style="font-size:16px;margin:18px 0 6px">이것부터 보세요</h2><ol style="padding-left:18px;margin:6px 0">${dx.map((x) => `<li style="margin:8px 0"><b>${mesc(x.title)}</b><br>${mesc(x.how)}</li>`).join("")}</ol>` : "<p>지금 급하게 고칠 것은 보이지 않습니다.</p>"}
+    <p>${plan ? `승인을 기다리는 제안이 ${plan}건 있습니다. ` : ""}${Number(account.margin_confirmed) === 1 ? "" : "마진율을 아직 넣지 않아 이익은 말하지 않았습니다. 계정 설정에 넣으면 더 정확해집니다. "}운영사 콘솔의 메타 광고에서 자세히 볼 수 있습니다.${Number(account.auto_level) ? "" : " 광고는 바꾸지 않았습니다."}</p>`;
+  return { subject: `[메타 광고] 첫 분석이 끝났습니다: ${name}`, inner };
+}
+export async function sendFirstMail(env, db, account, report, send = null) {
+  if (!account || !account.managed || !report || (report.account && report.account.demo)) return 0;
+  const sender = send || await (await import("./adsOutbox.js")).adsSender(env, db, "", "ops");
+  if (!sender) return 0;
+  const { mailShell } = await import("./email.js"), { subject, inner } = firstMail(account, report);
+  let n = 0;
+  for (const u of (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).slice(0, 3)) {
+    const r = await sender({ to: u.email, subject, html: mailShell("첫 분석이 끝났습니다", inner, "유어팀 광고 리포트") }).catch(() => null);
+    if (r && r.sent) n++;
+  }
+  return n;
 }
 export async function sendAlertMail(env, db, account, report, send = null) {
   if (!account || !account.managed || !emailOk(account.report_email) || !report || (report.account && report.account.demo)) return false;
