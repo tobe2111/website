@@ -6028,6 +6028,8 @@ async function p3Admin(req, env, url, owner) { // 관리자: 목록(GET) · 사�
 // 2026-12-17 사장님 결정: AI 3D 만들기는 유료 — 매달 카드 자동결제 구독(월 price 원 · quota 번) + 다 쓰면 추가 횟수(xn 번 xprice 원, 일반 결제창). 무료 체험 없음.
 // daily = 사이트 전체 하루 안전 한도(엔진 비용 폭주 막기). 사장님 · 관리자 기기는 횟수 · 결제 없이.
 const AI3D_DEF = { on: true, daily: 100, price: 9900, quota: 10, xn: 5, xprice: 4900, eng: { tripo: true, meshy: true, hy3d: true } };
+// 2026-12-31 사장님 결정: 페이지를 내리고 보관. 새 구독 · 추가 결제 · 만들기 · 매달 자동결제를 모두 멈춘다(해지와 완성 파일 받기는 됨). 다시 열기: 이 값을 true 로, src/archive/image-to-3d.html 을 src/pages/3d-tools/ 로, site.json "hold" 에서 그 줄을 지운다
+const AI3D_OPEN = false;
 const AI3D_SUB = { ITEM: "유어팀 AI 3D 만들기 월 구독", XITEM: "유어팀 AI 3D 만들기 추가 횟수", PREFIX: "ai3-", XPREFIX: "ai3x-", PAGE: "/3d-tools/image-to-3d/" };
 const AI3D_ENG = {
   tripo: { name: "Tripo3D", modes: ["image", "multi", "text"] },
@@ -6084,6 +6086,11 @@ async function ai3dRenewOne(env, a, now, cfg) { // 매달 결제 한 건 (출력
 async function ai3dRenewAll(env, now) { // 매일 정기 작업(/api/sub/renew)이 부른다
   const kv = tgKV(env), today = tgToday(now), cfg = await ai3dCfg(env), out = { charged: 0, failed: 0, expired: 0, unknown: 0 };
   if (!kv) return out;
+  if (!AI3D_OPEN) { // 서비스를 내린 동안에는 결제하지 않는다. 남은 구독이 있으면 사장님께 한 번 알린다(남은 기간 환불은 사람이)
+    const n = (await kv.list({ prefix: "aisub:" })).keys.length;
+    if (n && !(await kv.get("ai3d:closed"))) { await ownerAlert(env, `🚨 AI 3D 만들기를 내렸는데 구독 중인 손님이 ${n}명 있습니다\n매달 결제는 멈췄습니다. 이번 달 요금을 돌려드릴지 확인해 주세요.`, "set/ai3d").catch(() => {}); await kv.put("ai3d:closed", String(now)); }
+    return out;
+  }
   let cursor;
   do {
     const pg = await kv.list({ prefix: "aisub:", cursor });
@@ -7033,10 +7040,11 @@ async function ai3dGate(req, env, url) {
   const left = who.boss ? null : me.left;
   const pg = AI3D_SUB.PAGE, go = (m) => tgGo(pg + "?msg=" + m + "#ai");
   if (p === "/api/ai3d/status") {
-    return J({ on: !!cfg.on && engines.length > 0, modes: [...new Set(engines.flatMap((e) => AI3D_ENG[e].modes))], uses: AI3D_USE, // 손님 화면에는 AI 회사 이름 · 엔진을 내보내지 않는다(사용자 결정)
+    return J({ on: AI3D_OPEN && !!cfg.on && engines.length > 0, modes: [...new Set(engines.flatMap((e) => AI3D_ENG[e].modes))], uses: AI3D_USE, // 손님 화면에는 AI 회사 이름 · 엔진을 내보내지 않는다(사용자 결정)
       login: !!who.uid, boss: who.boss, left, full: !who.boss && usedAll >= cfg.daily, providers: { google: tg.google, kakao: tg.kakao },
       billing: tg.billing, plan: { price: cfg.price, quota: cfg.quota, xn: cfg.xn, xprice: cfg.xprice }, ...(who.boss ? {} : me) });
   }
+  if (!AI3D_OPEN && (p === "/api/ai3d/start" || (/^\/api\/ai3d\/(sub|extra)\//.test(p) && p !== "/api/ai3d/sub/cancel"))) return req.method === "POST" ? J({ error: "off", message: "지금은 운영하지 않는 서비스입니다." }) : Response.redirect(url.origin + "/3d-printing/modeling/", 302);
   // ── 결제: 구독 시작(카드 등록 → 첫 달 결제) · 해지 · 추가 횟수(일반 결제창) ──
   if (p === "/api/ai3d/sub/fail") { const c = url.searchParams.get("code") || ""; return go(/CANCEL/.test(c) ? "canceled" : "cardfail"); }
   if (p.startsWith("/api/ai3d/sub/") || p.startsWith("/api/ai3d/extra/")) {

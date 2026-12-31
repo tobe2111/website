@@ -967,6 +967,7 @@ const POST_TOP = {
   "2026-12-31-bjd-doll-props-making": ["/3d-tools/scale-calculator/", "실물 크기를 넣으면 줄인 크기가 나옵니다", "축척 계산기 열기"],
   "2026-12-31-graduation-gift-custom-making": ["/3d-tools/keychain-maker/", "이름을 넣어 모양부터 만들어 보세요", "키링 만들기 열기"],
   "2026-12-31-camera-accessory-3d-printing": ["/3d-tools/photo-measure/", "부품 사진에 치수부터 적어 보세요", "사진에 치수 적기"],
+  "2026-12-31-opening-gift-custom-making": ["/3d-tools/logo-to-3d/", "로고 파일이 있다면 3D로 먼저 세워 보세요", "로고 3D 만들기 열기"],
   "2025-04-03-stl-file-viewer-online": ["/3d-viewer/stl/", "STL 파일, 지금 바로 열어 보세요", "STL 뷰어 열기"],
   "2026-12-20-how-to-open-step-file": ["/3d-viewer/step/", "STEP 파일, 지금 바로 열어 보세요", "STEP 뷰어 열기"],
   "2026-12-29-stl-to-step-conversion": ["/3d-viewer/stl/", "STL 파일부터 열어 크기와 모양을 확인해 보세요", "STL 파일 열어 보기"],
@@ -1271,6 +1272,7 @@ function renderPosts(lang) {
     [/bjd-doll/, "slug", "어떤 인형 소품을 만들고 싶으세요?", "인형 키와 소품 사진만 보내 주세요. 맞는 크기와 금액을 무료로 알려 드립니다.", "예: 키 60cm 인형용 의자 1개, 참고 사진 첨부"],
     [/graduation-gift/, "slug", "어떤 졸업 선물을 만들고 싶으세요?", "졸업식 날짜와 인원만 보내 주세요. 맞는 물건과 금액을 무료로 알려 드립니다.", "예: 2월 10일 졸업식, 28명, 이름 넣은 명패"],
     [/camera-accessory/, "slug", "어떤 카메라 부품이 필요하세요?", "장비 이름과 끼워지는 자리 치수만 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 바깥지름 62mm 렌즈 캡 1개, 사진 첨부"],
+    [/opening-gift/, "slug", "어떤 개업 선물을 만들고 싶으세요?", "개업 날짜와 로고나 간판 사진만 보내 주세요. 맞는 물건과 금액을 무료로 알려 드립니다.", "예: 3월 2일 개업, 카페 로고 명함꽂이 1개, 간판 사진 첨부"],
     [/custom-stamp/, "slug", "무엇에 찍을 스탬프인가요?", "로고 그림과 찍을 재료, 크기만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 도자기 바닥에 찍을 공방 로고, 구운 뒤 지름 20mm, 견본 1개"],
     [/leisure-goods/, "slug", "어떤 용품의 어느 조각이 부러졌나요?", "사진과 대략의 치수만 보내 주세요. 만들어도 되는 부품인지와 금액을 무료로 알려 드립니다.", "예: 캠핑 의자 발캡 4개, 봉 지름 16.2mm, 검은색, 사진 있음"],
     [/custom-coaster/, "slug", "어떤 모양의 컵받침을 생각하고 계세요?", "로고나 사진, 크기, 수량만 보내 주세요. 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 카페 건물 모양 컵받침, 10cm, 진한 회색, 견본 1개 뒤 20개, 뜨거운 잔 사용"],
@@ -1440,6 +1442,8 @@ function redirects() {
       `<meta name="robots" content="noindex, follow"><link rel="canonical" href="${BASE}${to}"><meta http-equiv="refresh" content="0; url=${to}">` +
       `<p><a href="${to}">새 주소로 이동합니다 · Moving to the new address</a></p></html>`);
   }
+  // 내려서 보관한 페이지(src/archive/)는 임시 이동(302)으로. 다시 열 때 site.json "hold" 에서 그 줄을 지운다
+  for (const [from, to] of Object.entries(site.hold || {})) lines.push(`${from} ${to} 302`, `${from}/ ${to} 302`);
   // 예전 아임웹 한국어 주소(/kr/…)는 위에서 따로 정하지 않은 것도 같은 이름의 새 주소로 보낸다 (Cloudflare 전용 규칙)
   lines.push("/kr/* /:splat 301");
   writeFileSync(join(DIST, "_redirects"), lines.join("\n") + "\n");
