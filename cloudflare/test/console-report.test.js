@@ -240,5 +240,7 @@ test("유난히 돈이 많이 나간 날: 일부러 눌렀다고 단정하지 �
   const js = src("../public/js/ads-report.js");
   assert.match(js, /fold\("유난히 돈이 많이 나간 날"/);
   assert.match(js, /일부러 누른 것이라고 단정할 수는 없지만/);
+  assert.match(js, /if \(B\) why = \["확인이 필요합니다/);                       // 한 시간에 몰린 날은 '신호가 보이지 않는다'고 말하지 않음
+  assert.match(js, /x\.why === "odd"\) && data\.operator/);                    // 조사 요청 글은 담당자 화면에만
   for (const k of ["odd", '"new"', "seen", "price", "clicks"]) assert.ok(js.includes(`${k}: ["`), k);      // 분석이 주는 까닭 다섯 가지에 모두 말이 있음
 });

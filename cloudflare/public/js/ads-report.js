@@ -439,10 +439,21 @@
         price: ["클릭 1번 값이 평소보다 비쌌습니다.", "보인 횟수에 비해 유난히 많이 눌린 것은 아니어서, 일부러 누른 신호는 보이지 않습니다."],
         clicks: ["클릭이 평소보다 많았습니다.", "다만 우연히 생길 수 있는 폭이거나 클릭 수가 적어, 일부러 누른 것이라고 보기는 어렵습니다."],
       }[x.why] || ["", ""];
+      var B = x.burst && n(x.burst.clk) ? x.burst : null, span = B ? cnt(B.hour) + "시~" + cnt(n(B.hour) + 1) + "시" : "", ask = "";
+      if (B) why = ["확인이 필요합니다. " + span + " 한 시간에 클릭 " + cnt(B.clk) + "번, " + won(B.cost) + "이 몰렸습니다.",
+        "한 손님이 여러 번 검색하며 눌렀을 수도 있어 일부러 누른 것이라고 단정할 수는 없지만, 네이버에 클릭 조사를 요청할 만한 날입니다."];
+      // 담당자만: 네이버 고객센터에 그대로 붙여 넣을 글
+      if ((B || x.why === "odd") && data.operator) {
+        var q = "네이버 검색광고에서 무효 클릭이 의심되어 조사를 요청합니다.\n- 날짜: " + x.date + " (이날 클릭 " + cnt(x.clk) + "번, " + won(x.cost) + ")\n" +
+          (B ? "- 몰린 시간: " + span + " 클릭 " + cnt(B.clk) + "번, " + won(B.cost) + "\n" : "") +
+          "- 의심 키워드: " + (B && arr(B.keys).length ? arr(B.keys) : arr(x.keys).slice(0, 5).map(function (k) { return k.name; })).join(", ") + "\n" +
+          "무효 클릭에 해당하는지, 해당한다면 환급이 가능한지 알려 주세요.";
+        ask = '<p class="ads-noprint"><button type="button" class="btn btn-ghost btn-xs" data-copy-text="' + esc(q) + '">네이버 조사 요청 글 복사</button></p>';
+      }
       var tr = function (k, a, b) { return "<tr><td>" + k + "</td><td>" + a + "</td><td>" + b + "</td></tr>"; };
       var hs = Object.keys(x.hours || {}).map(Number).sort(function (a, b) { return a - b; });
       var dv = x.device || {}, pair = function (v) { return cnt(arr(v)[0]) + "번 · " + won(arr(v)[1]); };
-      return panel('<div class="ads-spk"><h2 class="ads-h3">' + esc(String(x.date).slice(5)) + " · " + won(x.cost) + "</h2><p><b>" + esc(why[0]) + "</b><br />" + esc(why[1]) + "</p>" +
+      return panel('<div class="ads-spk"><h2 class="ads-h3">' + esc(String(x.date).slice(5)) + " · " + won(x.cost) + "</h2><p><b>" + esc(why[0]) + "</b><br />" + esc(why[1]) + "</p>" + ask +
         '<div class="table-scroll"><table class="ads-table"><thead><tr><th></th><th>이날</th><th>평소 하루</th></tr></thead><tbody>' +
         tr("광고비", won(x.cost), won(u.cost)) + tr("보인 횟수", cnt(x.imp) + "번", cnt(u.imp) + "번") + tr("클릭", cnt(x.clk) + "번", cnt(Math.round(n(u.clk))) + "번") +
         tr("클릭 1번 값", cpc ? won(cpc) : "-", ucpc ? won(ucpc) : "-") + "</tbody></table></div>" +
