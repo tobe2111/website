@@ -48,3 +48,7 @@ test("연락처, 주소, 계좌, 링크 열쇠는 가리고 나머지는 그대�
   for (const n of ["A", "B"]) b.m.set("lead:20261230abcdefgh123" + n, JSON.stringify({ id: "20261230abcdefgh123" + n, at, name: n, message: "m", status: "new" }));
   const ids = (await (await b.go("/api/admin/leads", { key })).json()).rows.map((r) => r.id); assert.equal(new Set(ids).size, 3, "가린 번호가 겹치면 다른 문의가 열린다"); assert.ok(!ids.some((x) => x.includes("abcdefgh")));
   assert.match(await (await b.go("/api/admin/leads", { own: 1 })).text(), /010-1234-5678/, "사장님 화면은 그대로"); });
+test("즉시 견적 설정: 자동 견적 칸이 없는 예전 화면에서 저장해도 켜 둔 값이 남고, 끄면 꺼진다", async () => {
+  const b = box(), put = async (body) => (await b.go("/api/admin/quote", { method: "PUT", own: true, body: JSON.stringify({ on: true, margin: 1.5, ...body }) })).json();
+  let c = (await put({ auto: true, autoUp: "7", autoBase: "3000" })).cfg; assert.deepEqual([c.auto, c.autoUp, c.autoBase], [true, 7, 3000]);
+  c = (await put({ margin: 2 })).cfg; assert.deepEqual([c.auto, c.autoUp, c.autoBase, c.margin], [true, 7, 3000, 2]); assert.equal((await put({ auto: false })).cfg.auto, false); });

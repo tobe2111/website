@@ -3136,12 +3136,14 @@ document.querySelectorAll("[data-tab=dash]").forEach((b) => b.addEventListener("
 const qf = $("#qf");
 async function qload(method, body) {
   const r = await fetch("/api/admin/quote", { method: method || "GET", credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = "서버 저장 공간이 연결되어 있지 않습니다."; return; } QC = { ...j.cfg, fxNow: j.fx && j.fx.rate };
+  const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = method === "PUT" ? "저장하지 못했습니다. 화면을 새로 고치고 다시 로그인한 뒤 해 보세요." : "서버 저장 공간이 연결되어 있지 않습니다."; return; } QC = { ...j.cfg, fxNow: j.fx && j.fx.rate };
   for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.fxPad.value = j.cfg.fxPad || ""; qf.jlcLow.value = j.cfg.jlcLow || ""; for (const k of ["nylon", "metal", "color", "resin", "eng", "pcb"]) qf["mg_" + k].value = (j.cfg.mg || {})[k] || ""; qf.on.checked = !!j.cfg.on; qf.from.checked = !!j.cfg.from; qf.own.checked = !!j.cfg.own; qf.pcb.checked = !!j.cfg.pcb; qf.auto.checked = !!j.cfg.auto; for (const k of ["autoUp", "autoBase", "autoMax"]) qf[k].value = j.cfg[k] || ""; qfExample();
   $("#qfFx").textContent = `지금 쓰는 환율: 1달러 = ${won(j.fx.rate)}원 (${j.fx.src === "manual" ? "직접 지정" : j.fx.src === "auto" ? "자동, 하루 두 번 갱신" : "예비값"})` + (j.keys ? "" : " · JLC 열쇠가 없어 제휴 생산 견적은 나오지 않습니다.");
-  if (method === "PUT") $("#qfMsg").textContent = "저장했습니다. 바로 반영됩니다.";
+  if (method === "PUT") $("#qfMsg").textContent = `저장했습니다. 자동 견적 보내기는 지금 ${j.cfg.auto ? "켜져" : "꺼져"} 있습니다.`;
+  return j.cfg;
 }
-qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, auto: qf.auto.checked, autoUp: qf.autoUp.value, autoBase: qf.autoBase.value, autoMax: qf.autoMax.value, from: qf.from.checked, own: qf.own.checked, pcb: qf.pcb.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, fxPad: qf.fxPad.value, days: qf.days.value, jlcLow: qf.jlcLow.value, mg: Object.fromEntries(["nylon", "metal", "color", "resin", "eng", "pcb"].map((k) => [k, qf["mg_" + k].value])) }); });
+const qfSave = () => qload("PUT", { on: qf.on.checked, auto: qf.auto.checked, autoUp: qf.autoUp.value, autoBase: qf.autoBase.value, autoMax: qf.autoMax.value, from: qf.from.checked, own: qf.own.checked, pcb: qf.pcb.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, fxPad: qf.fxPad.value, days: qf.days.value, jlcLow: qf.jlcLow.value, mg: Object.fromEntries(["nylon", "metal", "color", "resin", "eng", "pcb"].map((k) => [k, qf["mg_" + k].value])) });
+qf.addEventListener("submit", (e) => { e.preventDefault(); qfSave(); });
 // 지금 칸에 적힌 값으로 예시 계산 (서버 공식과 같음): 원가 10달러 + 배송 5달러, 관세는 JLC 가 따로 안 받는 경우
 function qfExample() {
   const fx0 = (QC && QC.fxNow) || 0, m = Math.max(1.5, +qf.margin.value || 1.5), cu = +qf.customs.value || 0, pad = +qf.fxPad.value || 0, min = +qf.min.value || 0;
@@ -4469,8 +4471,10 @@ function goTo(h) { const m = String(h || "").match(/^([a-z0-9]+)(?:\/([\w-]+))?$
   if (T) { b.click(); goN++; const g = goN, i = +T[1]; const try1 = (n) => { if (g !== goN) return; const f = leaves().find((y) => y.k === k && y.i === i); if (f) return goLeaf(f); if (n < 25) setTimeout(() => try1(n + 1), 200); }; return try1(0); }
   if (k === "inbox" && x && !s) { ICAT = "all"; $("#iq").value = ""; const f = ["need", "stale", "quoted"].includes(x); $("#ifl").value = f ? x : ""; if (!f) GOLEAD = x; }
   if (k === "shop" && x && !s) GOORD = x;
-  const A = k === "quote" && x.match(/^auto-(\d{1,3})-(\d{1,6})$/); // #quote/auto-<더하기 %>-<기본 작업비>: 칸만 채워 두고 저장은 사장님이 누른다
-  if (A) { b.click(); const fill = () => { if (!QC) return; qf.auto.checked = true; qf.autoUp.value = A[1]; qf.autoBase.value = A[2]; qfExample(); const m = $("#qfMsg"); m.textContent = `자동 견적 켜기, 더하기 ${+A[1]}%, 기본 작업비 ${won(+A[2])}원을 채워 두었습니다. 맞으면 저장을 눌러 주세요.`; m.scrollIntoView({ block: "center" }); }; return void qload().then(() => { fill(); setTimeout(() => qf.auto.checked || fill(), 1500); }); } // 메뉴를 열 때 부른 답이 늦게 와 칸을 되돌리면 한 번 더
+  const A = k === "quote" && x.match(/^auto-(\d{1,3})-(\d{1,6})$/); // #quote/auto-<더하기 %>-<기본 작업비>: 사장님께 묻고, 확인을 누르면 그대로 저장한 뒤 결과를 알린다
+  if (A) { b.click(); return void setTimeout(async () => { await qload(); if (!QC) return; const set = () => { qf.auto.checked = true; qf.autoUp.value = +A[1]; qf.autoBase.value = +A[2]; qfExample(); }; set();
+    if (!await ask(`견적서 자동으로 보내기를 켤까요?\n\n더하기 ${+A[1]}%, 기본 작업비 ${won(+A[2])}원 (부가세 별도)\n레진, 나일론, 금속, 풀컬러 견적서가 손님에게 바로 나갑니다.`)) return void qload();
+    set(); const c = await qfSave().catch(() => null); tell(c && c.auto ? "자동 견적을 켰습니다." : "저장하지 못했습니다. 화면을 새로 고치고 다시 해 주세요."); $("#qfMsg").scrollIntoView({ block: "center" }); }, 1200); }
   b.click(); goN++; if (s || ((k === "inbox" || k === "shop") && x)) goSub(k, s || [k === "inbox" ? "문의" : "주문"], 0, goN); }
 window.QK = { // 빠른 찾기가 쓰는 손님, 장부 자료 (화면에서만 찾는다. 새로 모으거나 밖으로 보내지 않는다)
   async load() { if (LEADS.length || !(can("inbox") || can("p3"))) return; try { const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json(); if (j.rows && !LEADS.length) LEADS = j.rows; } catch (e) {} },
