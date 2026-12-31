@@ -1471,7 +1471,9 @@ body.qk-open{overflow:hidden}
       <label>ASA (원/g)<input name="asa" inputmode="numeric"></label><label>TPU (원/g)<input name="tpu" inputmode="numeric"></label><label>레진 (원/g)<input name="resin" inputmode="numeric"></label>
       <label>최소 금액 (원)<input name="min" inputmode="numeric" placeholder="예: 5000"></label>
       <label>국내 택배비 (원, 0 = 무료 · 비우면 3,500)<input name="ship" inputmode="numeric" placeholder="3500"></label>
-    </div><p class="muted" style="margin-top:8px">손님 즉시 견적 · 견적 비교의 '유어팀 직접 출력' 금액에 택배비가 한 번 더해지고, 견적서에는 '국내 배송비' 줄로 따로 적힙니다.</p><div class="row" style="margin-top:12px"><button class="btn pri">단가 저장</button><span class="muted" id="pfMsg" role="status"></span></div></form>
+    </div><p class="muted" style="margin-top:8px">손님 즉시 견적 · 견적 비교의 '유어팀 직접 출력' 금액에 택배비가 한 번 더해지고, 견적서에는 '국내 배송비' 줄로 따로 적힙니다.</p>
+      <h3 style="margin:18px 0 6px;font-size:15px">자동견적 화면</h3><div class="grid"><label>장비 1시간 (원)<input name="hour" inputmode="numeric"></label><label>모델 1개 기본비 (원)<input name="base" inputmode="numeric"></label><label>받침 떼기, 모델 1개 (원)<input name="clean" inputmode="numeric"></label></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="auto" style="width:auto">자동견적에서 FDM 금액을 손님에게 바로 보여 주기</label><p class="muted" style="margin-top:4px">끄면 무게와 시간만 보이고 금액은 견적으로 보냅니다. 켜면 기본비 + (모델 + 받침 무게) × 그램당 단가 + 시간 × 장비비 + 받침 떼기에 택배비를 한 번 더해 보여 줍니다.</p><div class="row" style="margin-top:12px"><button class="btn pri">단가 저장</button><span class="muted" id="pfMsg" role="status"></span></div></form>
   </div>
   <div class="card" id="bkCard"><h2>백업</h2>
     <p class="muted">장부 전체를 파일 하나로 받아 두고, 다른 기기에서 불러올 수 있습니다.</p>
@@ -1684,7 +1686,7 @@ async function boot() {
   $("#pwCard").hidden = false; $("#priceCard").hidden = !can("settings");
   if (ME.owner) lazy("set", async () => { try { const jr = await (await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json();
     $("#jlcState").textContent = jr.configured ? `열쇠가 연결되어 있습니다. (보내는 곳: ${jr.base})` : "아직 열쇠가 없습니다. Cloudflare 에 JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY 를 Secret 으로 넣은 뒤 다시 배포해야 합니다."; } catch (e) { $("#jlcState").textContent = "확인하지 못했습니다."; } });
-  if (can("settings")) lazy("set", async () => { const b = pf.querySelector("button[type=submit],button:not([type])"); if (b) b.disabled = true; try { const pr = (await (await fetch("/api/admin/price", { credentials: "same-origin" })).json()).price || {}; for (const [k, v] of Object.entries(pr)) if (pf[k]) pf[k].value = v; if (b) b.disabled = false; } catch (e) {} });
+  if (can("settings")) lazy("set", async () => { const b = pf.querySelector("button[type=submit],button:not([type])"); if (b) b.disabled = true; try { const pr = (await (await fetch("/api/admin/price", { credentials: "same-origin" })).json()).price || {}; for (const [k, v] of Object.entries(pr)) if (pf[k]) { if (k === "auto") pf[k].checked = !!v; else pf[k].value = v; } if (b) b.disabled = false; } catch (e) {} });
   taxLoad(); years(); render();
 }
 function persist() {
@@ -3195,12 +3197,12 @@ $("#jf").addEventListener("submit", async (e) => { e.preventDefault(); const f =
   $("#jOut").hidden = false; $("#jOut").textContent = JSON.stringify(j.data ?? j, null, 2); });
 // ── 단가 · 도구 통계 ─────────────────────────────────────────
 const pf = $("#pf");
-pf.addEventListener("submit", async (e) => { e.preventDefault(); const body = {}; for (const el of pf.elements) if (el.name) body[el.name] = num(el.value);
+pf.addEventListener("submit", async (e) => { e.preventDefault(); const body = {}; for (const el of pf.elements) if (el.name) body[el.name] = el.type === "checkbox" ? el.checked : num(el.value);
   const r = await fetch("/api/admin/price", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   $("#pfMsg").textContent = r.ok ? "저장했습니다. 5분 안에 계산기에 반영됩니다." : "저장하지 못했습니다."; });
 const TOOLN = { "/3d-converter/": "3D 파일 변환기", "/3d-viewer/": "3D 뷰어", "/3d-tools/stl-check/": "STL 오류 검사", "/3d-tools/stl-repair/": "STL 자동 수리", "/3d-tools/print-weight/": "3D프린팅 무게 계산기", "/3d-tools/stl-resize/": "STL 크기 조절",
   "/3d-tools/keychain-maker/": "키링 · 명판 만들기", "/3d-tools/lithophane/": "리토판 만들기", "/3d-converter/split-zip/": "3D 파일 분할 압축", "/3d-printing/": "3D프린팅 대행 첫 화면", "/3d-printing/price-compare/": "견적 비교", "/3d-printing/price/": "3D프린팅 가격", "/3d-printing/pcb/": "PCB 견적", "/3d-tools/": "무료 도구 모음", "/3d-tools/stl-reduce/": "STL 용량 줄이기", "/3d-tools/image-to-3d/": "사진으로 3D 만들기", "/3d-tools/fit-tolerance/": "끼움 여유 계산",
-  "/3d-tools/filament-calculator/": "필라멘트 계산기", "/3d-tools/logo-to-3d/": "로고로 3D 만들기", "/3d-tools/print-time/": "출력 시간 계산기", "/3d-tools/qr-keychain/": "QR 키링 만들기", "/3d-tools/size-quote/": "크기로 견적 보기", "/3d-tools/stl-split/": "STL 나누기", "/3d-tools/wall-thickness/": "벽 두께 검사" };
+  "/3d-tools/filament-calculator/": "필라멘트 계산기", "/3d-tools/logo-to-3d/": "로고로 3D 만들기", "/3d-tools/print-time/": "출력 시간 계산기", "/3d-tools/qr-keychain/": "QR 키링 만들기", "/3d-tools/size-quote/": "크기로 견적 보기", "/3d-tools/auto-quote/": "자동견적", "/3d-tools/stl-split/": "STL 나누기", "/3d-tools/wall-thickness/": "벽 두께 검사" };
 const toolN = (p) => { if (p.startsWith("/en/")) { const k = toolN(p.slice(3)); return k === p.slice(3) ? p : k + " (영어)"; } return TOOLN[p] || (p.startsWith("/3d-converter/") ? p.slice(14, -1).toUpperCase().replace("-TO-", " → ") + " 변환" : p.startsWith("/3d-viewer/") ? p.slice(11, -1).toUpperCase() + " 뷰어" : p); };
 $("#sm").value = today().slice(0, 7);
 async function stats() {

@@ -1,0 +1,150 @@
+<!-- {"title": "3D프린팅 자동견적 · 파일 올리면 무게와 시간 바로", "name": "3D프린팅 자동견적", "description": "3D프린팅 자동견적입니다. STL, 3MF, STEP 파일을 올리면 모델마다 출력 무게, 받침, 시간을 바로 계산하고 소재, 채움, 수량을 바꿔 비교합니다. 그 내역 그대로 무료 견적을 받으세요.", "nav": "print3d", "image": "/assets/img/p3/tools/auto-quote.webp", "app": true, "keywords": ["3D프린팅 자동견적", "3D프린팅 온라인 견적", "3D프린터 견적 프로그램", "STL 견적", "3D프린팅 견적"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">3D프린팅 자동견적</h1>
+    <p class="lead">3D 파일을 올리면 모델마다 출력 무게와 시간, 받침까지 바로 계산합니다. 소재와 수량을 고르고 그 내역 그대로 3D프린팅 견적을 받으세요. 회원가입 없이 무료입니다.</p>
+  </div>
+</section>
+<section class="tl aq" data-p3tool data-simple data-preset="stl" data-auto>
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
+          <span>STL, 3MF, STEP, OBJ, IGES, PLY, GLB, ZIP. 여러 개를 한 번에 골라도 됩니다.</span>
+        </label>
+
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠이나 두 손가락으로 확대</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">무게와 시간은 이 브라우저 안에서 계산합니다.</p>
+        <div class="aq__bar"><button type="button" data-aq-flat>받침 적게 놓기</button><button type="button" data-aq-rot="x">앞으로 90° 눕히기</button><button type="button" data-aq-rot="y">옆으로 90° 눕히기</button><button type="button" data-aq-split hidden></button><label>모델 더 넣기<input type="file" multiple data-aq-more accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga"></label></div>
+        <p class="aq__tip" data-aq-tip role="status" aria-live="polite"></p>
+      </div>
+      <div class="tl__right">
+        <div class="aq__cols">
+          <form class="aq__opt" data-aq-opt>
+            <h2 class="aq__t">출력 옵션</h2>
+            <fieldset class="aq__mat"><legend>소재</legend><label><input type="radio" name="mat" value="pla" checked><span>PLA</span></label><label><input type="radio" name="mat" value="petg"><span>PETG</span></label><label><input type="radio" name="mat" value="abs"><span>ABS</span></label><label><input type="radio" name="mat" value="asa"><span>ASA</span></label><label><input type="radio" name="mat" value="tpu"><span>TPU 말랑</span></label><label><input type="radio" name="mat" value="resin"><span>레진</span></label><label><input type="radio" name="mat" value="any"><span>추천받기</span></label></fieldset>
+            <p class="aq__mtx" data-aq-mt></p>
+            <div class="aq__f">
+              <label><span class="aq__l">색상<button type="button" class="aq__q" data-tip aria-expanded="false" aria-controls="aq-h-color" aria-label="색상 설명">?</button></span><select name="color"><option value="흰색" selected>흰색</option><option value="검정">검정</option><option value="회색">회색</option><option value="그 밖의 색">그 밖의 색</option></select><small class="aq__h" id="aq-h-color" hidden>다른 색은 '그 밖의 색'을 고르고 남길 말에 적어 주세요. 되는 색인지 확인해 드려요.</small></label>
+              <label><span class="aq__l">채움<button type="button" class="aq__q" data-tip aria-expanded="false" aria-controls="aq-h-fill" aria-label="채움 설명">?</button></span><select name="fill"><option value="15" selected>15% (보통)</option><option value="30">30% (튼튼하게)</option><option value="50">50% (힘 받는 부품)</option><option value="100">100% (꽉 채움)</option></select><small class="aq__h" id="aq-h-fill" hidden>속을 얼마나 채울지예요. 전시용은 15%, 자주 만지는 물건은 30%, 힘을 받는 부품은 50%부터 보세요.</small></label>
+              <label><span class="aq__l">층 높이<button type="button" class="aq__q" data-tip aria-expanded="false" aria-controls="aq-h-h" aria-label="층 높이 설명">?</button></span><select name="h"><option value="0.12">0.12mm (곱게)</option><option value="0.2" selected>0.2mm (보통)</option><option value="0.28">0.28mm (빠르게)</option></select><small class="aq__h" id="aq-h-h" hidden>한 층의 두께예요. 얇을수록 결이 곱고 오래 걸려요.</small></label>
+              <label><span class="aq__l">외벽<button type="button" class="aq__q" data-tip aria-expanded="false" aria-controls="aq-h-walls" aria-label="외벽 설명">?</button></span><select name="walls"><option value="2">2줄</option><option value="3" selected>3줄 (보통)</option><option value="4">4줄</option></select><small class="aq__h" id="aq-h-walls" hidden>겉을 몇 줄로 두를지예요. 나사를 조이거나 부딪히는 물건은 4줄이 좋아요.</small></label>
+              <label><span class="aq__l">받침<button type="button" class="aq__q" data-tip aria-expanded="false" aria-controls="aq-h-sup" aria-label="받침 설명">?</button></span><select name="sup"><option value="grid" selected>필요한 곳만 자동</option><option value="tree">나무 모양</option><option value="no">받침 없이</option></select><small class="aq__h" id="aq-h-sup" hidden>공중에 뜬 부분을 받쳐 주는 기둥이에요. 출력한 뒤 떼어 냅니다.</small></label>
+              <label><span class="aq__l">크기 (%)</span><input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label>
+              <label class="aq__wide"><span class="aq__l">가장 긴 변 (mm)</span><input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="파일을 열면 표시"></label>
+            </div>
+          </form>
+          <div class="aq__out">
+            <div class="aq__th"><h2 class="aq__t">견적 내역</h2><button type="button" class="aq__lk" data-aq-copy>내역 복사</button></div>
+            <p class="aq__empty">3D 파일을 열면 모델마다 크기, 무게, 출력 시간이 여기에 나옵니다.</p>
+            <div class="aq__run"><p data-aq-st role="status" aria-live="polite"></p><div class="pk__pg" data-aq-pg hidden><i></i></div></div>
+            <ul class="aq__list" data-aq-list></ul>
+            <dl class="aq__sum" data-aq-total></dl>
+            <div class="aq__mon" data-aq-money></div>
+            <div class="aq__send" data-aq-send>
+              <form data-aq-form novalidate>
+                <label>휴대폰이나 이메일<input name="con" type="text" maxlength="120" autocomplete="tel" placeholder="010-0000-0000"></label>
+                <label>남길 말 (선택)<input name="use" maxlength="300" placeholder="예: 실내 선반에 달 부품, 1월 말까지"></label>
+                <label class="aq__ag"><input type="checkbox" name="agree"><span>견적 안내와 상담 연락을 위한 개인정보 수집, 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>)</span></label>
+                <p class="aq__msg" data-aq-msg role="status" aria-live="polite"></p>
+                <button type="submit" class="btn btn--blue btn--lg">이 내역으로 무료 견적 받기</button>
+                <small>고른 조건과 모델 파일이 함께 갑니다.</small>
+              </form>
+              <div class="aq__done" data-aq-done role="status" tabindex="-1" hidden><b>견적 요청을 받았어요</b><p>담당자가 파일을 확인하고 영업일 1일 안에 연락드립니다.</p><p data-aq-big hidden>모델 파일이 커서 함께 붙지 않았어요. <a href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡</a>으로 파일을 보내 주세요.</p><button type="button" class="aq__lk" data-aq-again>조건을 바꿔 다시 보내기</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">부품 <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <details class="tl__fold"><summary>모델 정보</summary><dl class="tl__info" data-info data-info-open><div><dt>크기</dt><dd>파일을 열면 표시됩니다</dd></div></dl></details>
+        <details class="tl__fold"><summary>파일 형식 · 크기 바꿔서 내려받기</summary><div class="tl__form">
+          <label>바꿀 형식<select data-to><option value="stl" selected>STL (이진, 3D프린팅 표준)</option><option value="stla">STL (문자)</option><option value="obj">OBJ</option><option value="3mf">3MF (3D프린팅용, 압축됨)</option><option value="glb">GLB (웹 · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>부품<select data-each><option value="one">한 파일에 모두 담기</option><option value="each">부품마다 따로 (ZIP 하나로 묶음)</option></select></label>
+          <label>원본 단위<select data-scale><option value="1">mm (대부분의 STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <label>압축<select data-pack><option value="none">압축 안 함</option><option value="zip">ZIP으로 압축</option></select></label>
+          <label>분할 <small>(큰 파일을 나눠 받기)</small><select data-split><option value="0">나누지 않음</option><option value="10">10 MB 씩</option><option value="25">25 MB 씩</option><option value="50">50 MB 씩</option><option value="100">100 MB 씩</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>변환해서 내려받기</button>
+          <button type="button" class="btn btn--ghost" data-png>화면을 PNG로 저장</button>
+        </div>
+        <p class="tl__small">3MF · OBJ · GLB · 문자 STL은 부품을 나눈 채로 한 파일에 담깁니다. 분할한 파일은 반디집 · 7-Zip 에서 첫 파일(.001)을 열면 하나로 합쳐집니다.</p></details>
+        <p class="tl__small">출력 경로 계산: three-slicer 0.5.0 (AGPL-3.0). <a href="/assets/vendor/slicer-0.5.0/SOURCE.txt">소스 코드와 이용 조건</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-auto.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">3D프린팅 자동견적은 이렇게 계산합니다</h2>
+    <p class="lead">부피에 숫자를 곱해 어림하지 않습니다. 고른 조건으로 모델을 층층이 잘라 노즐이 지나갈 길을 만들고, 그 길이로 재료와 시간을 셉니다. STL 견적에 필요한 받침 무게도 따로 보입니다.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">나오는 값</th><th scope="col">어디에 쓰나요</th><th scope="col">무엇에 따라 달라지나요</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">모델 무게</th><td>재료비</td><td>크기, 벽 두께, 채움, 소재</td></tr>
+        <tr><th scope="row">받침 무게</th><td>재료비와 떼어 내는 일</td><td>놓는 방향, 공중에 뜬 부분</td></tr>
+        <tr><th scope="row">출력 시간</th><td>장비를 쓰는 시간</td><td>층 높이, 채움, 높이</td></tr>
+        <tr><th scope="row">수량</th><td>개당 비용</td><td>함께 만들수록 준비와 배송 몫이 나뉨</td></tr>
+      </tbody></table></div></div>
+  </div>
+</section>
+<section class="sec sec--soft" id="save">
+  <div class="wrap">
+    <h2 class="h2">조건을 바꾸면 무게와 시간이 얼마나 달라지나요?</h2>
+    <p class="lead">같은 모델을 채움 15%, 층 높이 0.2mm로 뽑을 때를 1로 놓고 견준 값입니다. 모양에 따라 달라지니 위에서 직접 바꿔 보세요.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">바꾼 조건</th><th scope="col">재료</th><th scope="col">시간</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">채움 30%</th><td>약 1.4배</td><td>약 1.3배</td></tr>
+        <tr><th scope="row">채움 50%</th><td>약 2배</td><td>약 1.7배</td></tr>
+        <tr><th scope="row">채움 100%</th><td>약 3.5배</td><td>약 2.6배</td></tr>
+        <tr><th scope="row">층 높이 0.1mm</th><td>거의 같음</td><td>약 1.7배</td></tr>
+        <tr><th scope="row">층 높이 0.3mm</th><td>거의 같음</td><td>약 0.8배</td></tr>
+      </tbody></table></div></div>
+    <ul class="tl__notes">
+      <li>전시용이나 모양 확인용이라면 채움 15%로 충분한 경우가 많습니다.</li>
+      <li>튼튼해야 한다면 채움보다 외벽을 먼저 늘려 보세요.</li>
+      <li>받침이 많이 나오면 방향부터 바꿔 보세요. 재료와 떼는 자국이 함께 줄어듭니다.</li>
+    </ul>
+    <p>어떤 소재가 맞는지 모르겠으면 '추천받기'를 고르고 쓰실 곳을 적어 주세요. 금액을 정하는 기준은 <a href="/3d-printing/price/">3D프린팅 가격 안내</a>에 있습니다.</p>
+  </div>
+</section>
+<section class="sec" id="send">
+  <div class="wrap">
+    <h2 class="h2">3D프린팅 온라인 견적을 보낸 뒤에는 어떻게 되나요?</h2>
+    <ol class="tl__notes">
+      <li>담당자가 파일을 열어 얇은 벽, 구멍, 받침 자리를 확인합니다.</li>
+      <li>고칠 곳이 있으면 먼저 알려 드리고, 영업일 1일 안에 견적을 보내 드립니다.</li>
+      <li>결제한 뒤 FDM과 SLA 장비 62대로 만들어 보통 8~15일 안에 배송합니다. 1개도 맡습니다.</li>
+    </ol>
+    <p>같은 부품이 여러 개라면 <a href="/3d-printing/small-batch/">3D프린팅 소량 생산</a>을, 맡기는 순서가 처음이라면 <a href="/3d-printing/">3D프린팅 출력 대행</a>을 보세요. 3D프린터 견적 프로그램을 따로 설치할 필요 없이 이 페이지에서 끝납니다.</p>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>3D프린팅 자동견적은 무엇을 계산하나요?</summary><div class="acc__body"><p>파일을 열면 모델마다 실제 출력 경로를 만들어 재료 무게, 받침 무게, 출력 시간을 계산합니다. 소재, 채움, 층 높이, 수량을 바꾸면 그 조건으로 다시 계산합니다. 결과를 그대로 보내면 파일을 확인하고 금액을 알려 드립니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>금액도 바로 나오나요?</summary><div class="acc__body"><p>레진은 단추를 누르면 배송비를 더한 시작 금액이 바로 나옵니다. PLA, ABS 같은 FDM 소재는 무게와 시간이 바로 나오고, 금액은 파일을 확인한 뒤 영업일 1일 안에 보내 드립니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>계산한 무게가 실제와 얼마나 비슷한가요?</summary><div class="acc__body"><p>정식 출력 프로그램으로 계산한 값과 견주어 무게는 평균 9%쯤 차이가 났습니다. 받침은 프로그램마다 놓는 방식이 달라 차이가 더 큽니다. 최종 금액은 사람이 파일을 확인한 뒤 정합니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>파일이 서버로 올라가나요?</summary><div class="acc__body"><p>무게와 시간 계산은 지금 쓰시는 브라우저 안에서 합니다. 레진 시작 금액을 보거나 견적을 보낼 때만 모델 파일이 전송되고, 맡기신 파일은 거래가 끝나면 2시간 안에 지웁니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>파일 하나에 모델이 여러 개 들어 있어도 되나요?</summary><div class="acc__body"><p>됩니다. 3MF나 STEP의 부품은 모델마다 한 칸씩 나오고, 한 덩어리로 저장된 STL은 '떨어진 조각으로 나누기'를 누르면 나뉩니다. 모델마다 소재, 색상, 채움, 수량을 다르게 고를 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>받침은 꼭 필요한가요?</summary><div class="acc__body"><p>아래가 비어 공중에 뜬 부분이 있으면 필요합니다. '받침 적게 놓기'를 누르면 받침이 적게 드는 방향으로 모델을 돌려 줍니다. 받침을 떼어 내는 일은 기본 작업에 들어 있습니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>큰 모델도 견적을 받을 수 있나요?</summary><div class="acc__body"><p>한 번에 뽑을 수 있는 크기는 330 × 330 × 330mm 또는 305 × 305 × 457mm입니다. 이보다 크면 나눠 만들어 붙이는 방법으로 견적해 드립니다.</p></div></details>
+      <details><summary><span class="l">Q8</span>3D 파일이 없으면 어떻게 하나요?</summary><div class="acc__body"><p>사진이나 스케치, 치수만 있어도 됩니다. 이 페이지 아래 문의 칸에 사진을 붙여 주시면 3D 모델링부터 출력까지 나눠 견적해 드립니다. 모델링 견적은 무료입니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">함께 쓰는 무료 3D 도구</h2>
+    <ul class="tl__links"><li><a href="/3d-tools/size-quote/">파일 없이 크기로 예상 금액 보기</a></li><li><a href="/3d-tools/print-weight/">3D프린팅 무게 계산기</a></li><li><a href="/3d-tools/print-time/">출력 시간 계산기</a></li><li><a href="/3d-tools/wall-thickness/">얇은 벽 검사</a></li><li><a href="/3d-tools/stl-repair/">STL 자동 수리</a></li><li><a href="/3d-viewer/">3D 뷰어</a></li><li><a href="/3d-tools/">무료 3D 도구 모두 보기</a></li></ul>
+  </div>
+</section>
+<section class="cta"><div class="wrap"><a class="btn btn--blue" href="/3d-printing/#quote">견적 받기</a></div></section>

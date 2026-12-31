@@ -23,6 +23,7 @@
   // 모델에 딸린 파일: 재질(.mtl) · 데이터(.bin) · 겉면 그림. 모델과 함께 고르거나 ZIP으로 묶어 올린다
   const IMGX = ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tga"], SIDEX = ["mtl", "bin", ...IMGX];
   const SIMPLE = root.hasAttribute("data-simple"); // 화면을 줄인 도구: 결과 창은 짧게(무게 · 금액 단추 · 문의 단추) 늘 띄우고, 견적 권유 상자를 겹쳐 띄우지 않는다
+  const AUTO = root.hasAttribute("data-auto"); // 자동견적(p3-auto.js): 옵션 · 견적 내역 · 보내기가 옆에 늘 보여서, 견적 창을 띄우지 않고 그 칸으로 데려간다
   // 손님에게 보일 오류 글: 우리가 쓴 안내는 그대로, 브라우저가 낸 영어 오류(깨진 파일)는 쉬운 말로 바꾼다
   const why = window.p3Why = (e) => { const m = String((e && e.message) || e || ""), own = !(e instanceof Error) || e.constructor === Error;
     return m && own && (EN ? !/is not (?:a function|iterable|defined)|cannot read|undefined|^\d+$|^[A-Z0-9]{2,5}$|out of (?:range|bounds)|call stack|array (?:length|buffer)/i.test(m) : /[가-힣]/.test(m)) ? m
@@ -1763,7 +1764,7 @@
         const pc = (v) => fmt(v * 100, v < .1 ? 1 : 0); window.gtag && gtag("event", "p3_orient", { method: vm.how, same: r.same ? 1 : 0 }); if (r.same) return tell(Q.dirS(pc(r.now.over)), canUndo());
         const R = dirTo(r.best.d), U = canUndo() ? dM : [1, 0, 0, 0, 1, 0, 0, 0, 1]; turn(R); dM = [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => R[i * 3] * U[j] + R[i * 3 + 1] * U[3 + j] + R[i * 3 + 2] * U[6 + j]));
         tell(Q.dirY(pc(r.now.over), pc(r.best.over)) + (vm.how === "resin" ? (r.now.cup && !r.best.cup ? Q.dirC : "") : Q.dirB(r.best.base)) + Q.dirN, true);
-      }; dB.addEventListener("click", bx.dirGo);
+      }; dB.addEventListener("click", bx.dirGo); vm.turn = turn; // 자동견적 화면의 방향 단추도 같은 계산을 쓴다
       dU.addEventListener("click", () => { if (canUndo()) turn([0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => dM[j * 3 + i]))); dM = null; tell(""); });
       vm.sync = () => { if (!dK) { dJ++; if (!canUndo()) { dM = null; tell(""); } else if (dU.hidden) tell(""); } badOff();  vm.cur = Math.min(vm.cur, vm.n()); if (vm.cur === vm.n()) vm.cur = 0; bx.hidden = !info; see(); vm.peek(); }; uB.forEach((b) => b.addEventListener("click", see));
     }
@@ -1959,7 +1960,7 @@
       mB.className = "tl__lk"; mB.textContent = ""; mB.append(mkE("span")); box.prepend(line(W.mkH, W.mkS, mB)); mkUI();
       const pB = mkE("button", "tl__lk", W.prB), price = line(W.pr, W.prS, pB); pB.addEventListener("click", () => openQuote());
       const cta = mkE("div", "tl__cta"), a = mkE("button", "btn btn--blue"), kk = mkE("a", "btn btn--kakao", W.talk); kk.href = "https://pf.kakao.com/_AITdn/chat"; kk.target = "_blank"; kk.rel = "noopener"; cta.append(a, kk);
-      const need = () => vm.pk && vm.pk[vm.how].fix.length; a.addEventListener("click", () => { window.gtag && gtag("event", "p3_bar", { fix: need() ? 1 : 0, lead_page: location.pathname }); hush(); if (need()) vm.ask(vm.pk[vm.how].all); else openQuote(); });
+      const need = () => vm.pk && vm.pk[vm.how].fix.length; a.addEventListener("click", () => { window.gtag && gtag("event", "p3_bar", { fix: need() ? 1 : 0, lead_page: location.pathname }); hush(); if (need() && !AUTO) vm.ask(vm.pk[vm.how].all); else openQuote(); });
       side.append(box, price, cta); side.querySelectorAll(":scope > .tl__vm, :scope > .tl__dx, :scope > .tl__ms").forEach((e) => { e.classList.add("is-spare"); });
       // 변환기 · 다른 도구: 결과 한 줄 → 이 도구의 할 일 → 살펴보기(접힘) → 표시하고 문의
       if (PICK) { // 견적 화면: 모델 아래에는 이름과 '모델 살펴보기'만. 누르면 네 칸 · 표시하기 · 모델 정보가 열린다
@@ -1969,7 +1970,7 @@
       } else if (LITE) {
         const job = mkE("div", "tl__job"), inf = q("[data-info]").previousElementSibling, form = q("[data-go]").closest(".tl__form"), lab = (s) => { const e = q(s); return e && form.contains(e) ? e.closest(".tl__two") || e.closest("label") : null; };
         const mo = q("[data-more-out]"), tf = xt.tf = mkE("details", "tl__fold tl__tf"), sm = mkE("summary", "", W.more); sm.append(mkE("small", "", W.moreS)); wrapT.before(job, tf); tf.append(sm, wrapT); if (mo) job.append(mo);
-        if (SIMPLE) { const s = q(".tl__sum"); job.append(s, s.parentNode === right ? right.querySelector(":scope > .tl__fold") : ""); }
+        if (AUTO) price.remove(); else if /* 자동견적의 할 일은 옆 칸(p3-auto.js)에 있다 */ (SIMPLE) { const s = q(".tl__sum"); job.append(s, s.parentNode === right ? right.querySelector(":scope > .tl__fold") : ""); }
         else for (const e of [...right.children]) { if (e === inf) break; job.append(e); } // 검사표 · 벽 두께 표
         if (wall) job.append(thin);
         job.prepend(q("[data-msg]")); // 읽는 중 · 오류 · 끝났다는 말은 할 일 바로 위에
@@ -1985,13 +1986,13 @@
       const foldUp = (h, t, s, els) => { const o = mkE("details", "tl__fold"), m = mkE("summary", "", t); m.append(mkE("small", "", s)); o.append(m); h.before(o); h.remove(); o.append(...els); }; const hs = [...right.querySelectorAll(":scope > .tl__h")];
       if (hs[0]) foldUp(hs[0], W.inf, W.infS, [q("[data-info]")]); if (hs[1]) foldUp(hs[1], LITE ? W.dlH : W.dl, W.dlS, [right.querySelector(":scope > .tl__form"), right.querySelector(":scope > .tl__small")].filter(Boolean));
       // 컴퓨터에서는 도구를 모델 옆(오른쪽)에, 휴대폰 · 전체 화면에서는 모델 바로 아래(옆)에 둔다
-      const mq = matchMedia("(min-width: 861px)"); xt.place = () => { if (mq.matches && !PICK && !stage.classList.contains("is-full")) { if (side.parentNode !== right) right.prepend(side); } else if (side.parentNode !== stage) stage.append(side); }; mq.addEventListener("change", xt.place); xt.place();
+      const mq = matchMedia("(min-width: 861px)"); xt.place = () => { if (mq.matches && !PICK && !AUTO && !stage.classList.contains("is-full")) { if (side.parentNode !== right) right.prepend(side); } else if (side.parentNode !== stage) stage.append(side); }; mq.addEventListener("change", xt.place); xt.place();
       vm.go = go; vm.verdict = () => {
         const k = vm.pk && vm.pk[vm.how], n = k ? k.all.length : 0, f = k ? k.fix.length : 0; if (!PICK) d.body.classList.toggle("is-tlbar", parts.length > 0);
         const t = !parts.length ? "" : !info ? W.none : vm.busy ? W.busy : k ? (f ? W.fix(f) : n ? W.look(n) : W.ok) : vm.big ? W.far : W.big; if (vT.textContent !== t) vT.textContent = t;
         vS.textContent = info ? [info.size.map((v) => fmt(dm.unit === "cm" ? v / 10 : v, dm.unit === "cm" ? 2 : 1)).join(" × ") + " " + dm.unit, (info.est < .1 ? "" : EN ? "about " : "약 ") + gram(info.est), parts.length > 1 && !PICK ? W.parts(parts.length) : ""].filter(Boolean).join(" · ") : "";
         P.chk.em.textContent = n || ""; P.pt.em.textContent = parts.length > 1 ? fmt(parts.length, 0) : ""; run.hidden = !info || vm.busy || !!k || vm.big; run.firstChild.textContent = `${W.bigS} ${info ? fmt(info.tris, 0) : ""}`; bad0.textContent = W.bigB;
-        if (PICK) { vT.textContent = parts.length ? (srcFile ? srcFile.name : baseName) : ""; if (n) vS.textContent += ` · ${f ? "고칠" : "확인할"} 곳 ${f || n}`; } else if (where) where.hidden = !n || !info; a.textContent = f ? W.ask : W.quote; const all = parts.every((p) => p.on); q("[data-all]").hidden = all; q("[data-none]").hidden = !all || parts.length < 2;
+        if (PICK) { vT.textContent = parts.length ? (srcFile ? srcFile.name : baseName) : ""; if (n) vS.textContent += ` · ${f ? "고칠" : "확인할"} 곳 ${f || n}`; } else if (where) where.hidden = !n || !info; a.textContent = f && !AUTO ? W.ask : W.quote; const all = parts.every((p) => p.on); q("[data-all]").hidden = all; q("[data-none]").hidden = !all || parts.length < 2;
       };
       side.querySelectorAll("[data-u]").forEach((b) => b.addEventListener("click", vm.verdict)); go("chk");
       const f0 = d.querySelector("#inq form[data-lead]"); if (f0 && "IntersectionObserver" in window) new IntersectionObserver((es) => cta.classList.toggle("is-off", es[es.length - 1].isIntersecting), { rootMargin: "-35% 0px -20% 0px" }).observe(f0); if ("IntersectionObserver" in window) new IntersectionObserver((es) => d.body.classList.toggle("is-tlnear", es[es.length - 1].isIntersecting)).observe(side); // 문의를 적는 동안에는 보내기 단추를 가리지 않게 내린다
@@ -2214,12 +2215,17 @@
     mk: (name, pos, idx) => part(name, mesh(pos, idx)),
     put(list, name, msg) { paid = false; use(list, name, true); if (msg) say(msg); },
     quote: () => openQuote(), tryIt, demo: (v) => { demo = v; }, // 리토판 · 로고 도구의 예시 그림
+    // 자동견적(p3-auto.js)이 쓰는 것: 예시인지 · 자동 검사에서 나온 곳 · 문의에 붙일 파일 · 레진 시작 금액(이때만 파일을 보낸다)
+    isDemo: () => demo, bad: () => (vm.pk && vm.pk[vm.how] ? vm.pk[vm.how].all : []), beacon, abHit,
+    only(p, on) { p.on = on; refresh(); }, turn: (R) => vm.turn && vm.turn(R),
+    pack: async () => { const b = await pack3mf(chosen()); return { blob: b, big: b.size > AMAX, name: safe(baseName) + ".3mf" }; },
+    start: async (qty) => { await statusReady; if (!QS.jlc) return {}; const q = await partnerOpts(); if (!q.id || !(q.opts || []).length) return {}; beacon("quote"); return post("/api/quote/from", { id: q.id, qty, name: baseName, size: info ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "", page: location.pathname }); },
     open: (files, opt) => load(files, opt), // AI 3D 만들기(p3-ai3d.js)가 받은 GLB 를 연다 (opt.fit = 가장 긴 변 mm)
   };
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
     info = on.some((p) => p.idx.length) ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
-    if (xt.clear) xt.clear(); if (dm.reset) dm.reset(); if (vm.sync) vm.sync(); list(); show(); calc(); check(); kick(); qbtn(); if (PICK) pickStale();
+    if (xt.clear) xt.clear(); if (dm.reset) dm.reset(); if (vm.sync) vm.sync(); list(); show(); calc(); check(); kick(); qbtn(); if (PICK) pickStale(); if (AUTO) root.dispatchEvent(new CustomEvent("p3:change"));
   }
   function list() {
     const box = $("[data-parts]"), wrap = $("[data-parts-wrap]");
@@ -3312,7 +3318,7 @@
     }
     dl.textContent = ""; for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
   }
-  function openQuote() { if (!parts.length) return; if (demo) return void demoNote(true); if (PICK) { if (!pk.on) pickRun(); PK.scrollIntoView({ behavior: pkStill ? "auto" : "smooth", block: "start" }); return; } if (QS.from && CMP) return void runCompare(false); const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); if (vm.note) vm.note(); fillQuote(); beacon("quote"); }
+  function openQuote() { if (!parts.length) return; if (demo) return void demoNote(true); if (AUTO) return void root.dispatchEvent(new CustomEvent("p3:quote")); if (PICK) { if (!pk.on) pickRun(); PK.scrollIntoView({ behavior: pkStill ? "auto" : "smooth", block: "start" }); return; } if (QS.from && CMP) return void runCompare(false); const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); if (vm.note) vm.note(); fillQuote(); beacon("quote"); }
   // ── 금액을 보고 창을 닫은 손님에게 한 줄: 파일 · 수량 · 본 금액이 적힌 문의서로 (2026-12-24)
   // 이미 문의했거나 닫기를 누르면 다시 띄우지 않는다. A/B 두 화면에 똑같이 나온다.
   let seenQ = "", afterBar = null, asked = false;

@@ -348,6 +348,8 @@ async function admin(req, env, url, look) {
     if (req.method === "PUT") {
       const b = await req.json().catch(() => ({})), out = {};
       for (const k of ["pla", "petg", "abs", "asa", "tpu", "resin", "min"]) { const n = Math.round(Number(b[k])); if (n > 0 && n < 1e7) out[k] = n; }
+      for (const k of ["hour", "base", "clean"]) { const n = Math.round(Number(b[k])); if (n > 0 && n < 1e6) out[k] = n; } // 자동견적: 1시간 장비비 · 모델 1개 기본비 · 받침 떼기
+      if (b.auto === true) out.auto = true; // 자동견적 화면에 FDM 금액 보이기 (기본 꺼짐)
       if (b.ship !== "" && b.ship != null && Number.isFinite(Number(b.ship)) && Number(b.ship) >= 0 && Number(b.ship) < 1e6) out.ship = Math.round(Number(b.ship)); // 국내 택배비 (0 = 무료, 비우면 기본값)
       await kv.put("admin:price", JSON.stringify(out));
       return J({ ok: true, price: out });
@@ -7248,6 +7250,7 @@ export default {
     if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)
       const kv = store(env); let pr = {};
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
+      if (!pr.auto) for (const k of ["hour", "base", "clean"]) delete pr[k]; // 자동견적 금액을 끈 동안에는 그 단가를 밖에 내보내지 않는다
       return J({ ...pr, ship: ownShip(pr) }, "public, max-age=300");
     }
     if (url.pathname === "/api/p3/from") { // 소재 페이지 예상 가격 예시 (30mm 정육면체 1개, 매주 자동 갱신)
