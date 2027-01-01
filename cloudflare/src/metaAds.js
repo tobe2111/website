@@ -87,9 +87,12 @@ export const settingsOut = (a) => ({ margin: Number(a.margin), marginConfirmed: 
 export const META_FOUND_KEY = "meta_found";
 export const META_BIZ_KEY = "meta_business";
 export async function saveFound(db, list, now = Date.now()) {
+  // 이번에 '광고 중'인지 못 읽은 계정은 지난번에 안 값을 그대로 둔다 (지우면 광고 중인 계정 알림이 사라짐)
+  const was = new Map();
+  try { for (const a of (JSON.parse((await D.getSetting(db, META_FOUND_KEY)) || "null") || {}).accounts || []) if (a && typeof a.active === "boolean") was.set(a.id, a.active); } catch {}
   const accounts = (Array.isArray(list) ? list : []).slice(0, 100).map((a) => ({ id: digits(a && a.id), name: str(a && a.name).slice(0, 60),
     status: Number(a && a.status) || 0, currency: str(a && a.currency).slice(0, 5),
-    ...(a && typeof a.active === "boolean" ? { active: a.active } : {}) })).filter((a) => ACCOUNT_RE.test(a.id));
+    ...(a && typeof a.active === "boolean" ? { active: a.active } : was.has(digits(a && a.id)) ? { active: was.get(digits(a.id)) } : {}) })).filter((a) => ACCOUNT_RE.test(a.id));
   await D.setSetting(db, META_FOUND_KEY, JSON.stringify({ at: new Date(now).toISOString(), accounts }));
   return accounts;
 }
@@ -104,6 +107,18 @@ export async function foundAccounts(db, have) {
   for (const a of (biz && Array.isArray(biz.accounts) && biz.accounts) || []) if (a && !seen.has(a.id)) { seen.add(a.id); list.push(a); }
   return list.filter((a) => a && ACCOUNT_RE.test(str(a.id)) && a.status === 1 && !have.has(a.id))
     .sort((a, b) => (b.active === true) - (a.active === true));                 // 광고 중인 계정부터
+}
+
+// 새로 보이기 시작한 계정 (고객이 권한을 넘겨준 것): 처음 본 날을 적어 두고 사흘 동안 알린다. 처음 적을 때 이미 있던 계정은 말하지 않음
+const SEEN_KEY = "meta_found_seen";
+export async function newAccounts(db, unregistered, now = Date.now()) {
+  let seen = null;
+  try { seen = JSON.parse((await D.getSetting(db, SEEN_KEY)) || "null"); } catch {}
+  const first = !seen || typeof seen !== "object" || Array.isArray(seen), at = first ? {} : seen;
+  let changed = first;
+  for (const a of await foundAccounts(db, new Set())) if (!(a.id in at)) { at[a.id] = first ? "" : new Date(now).toISOString(); changed = true; }
+  if (changed) await D.setSetting(db, SEEN_KEY, JSON.stringify(at));
+  return unregistered.filter((a) => at[a.id] && now - Date.parse(at[a.id]) < 3 * 24 * 3600 * 1000);
 }
 
 // ---------- 월간 보고서 (계정 · 달마다 한 벌) ----------
@@ -226,10 +241,14 @@ export function expiryWarning(x, now = Date.now()) {
 export async function discoverAccounts(env, opts = {}) {
   if (missingKeys(env).length) return { error: "메타 토큰이 없습니다. 운영사 콘솔의 키와 연결에 넣어 주세요." };
   let j;
-  try { j = await graph(env, "GET", "me/adaccounts", { fields: "account_id,name,account_status,currency", limit: "100" }, opts); }
+  const ask = (more) => graph(env, "GET", "me/adaccounts", { fields: `account_id,name,account_status,currency${more}`, limit: "100" }, opts);
+  // 최근 28일에 광고비를 썼는지도 함께. 성과를 못 읽는 계정이 섞이면 목록만 받는다
+  try { j = await ask(",insights.date_preset(last_28d){spend}").catch((e) => { if (Number(e && e.code) === 190) throw e; return ask("").then((r) => ({ ...r, bare: true })); }); }
   catch (e) { return { error: hintOf(e) }; }
   const accounts = (Array.isArray(j.data) ? j.data : []).map((a) => ({ id: digits(a.account_id || a.id), name: str(a.name).slice(0, 100),
-    status: Number(a.account_status) || 0, currency: str(a.currency).slice(0, 5) })).filter((a) => a.id);
+    status: Number(a.account_status) || 0, currency: str(a.currency).slice(0, 5),
+    ...(j.bare ? {} : { active: ((a.insights && a.insights.data) || []).some((x) => Number(x && x.spend) > 0) }) })).filter((a) => a.id)
+    .sort((a, b) => (b.active === true) - (a.active === true));
   return { accounts, more: !!(j.paging && j.paging.next) };
 }
 // 연결 확인: 열쇠를 넣은 뒤 어디서 막혔는지 한 줄씩 (읽기만, 바꾸는 요청 없음)
@@ -616,7 +635,8 @@ export async function watchNews(db, accounts, since, now = Date.now()) {
   // 등록하지 않아 아무도 보지 않는 계정에서 광고비가 나가는 것 (목록에서 뺀 곳은 말하지 않음)
   const { splitFound } = await import("./adsFound.js");
   const have = new Set((await listAccounts(db)).map((a) => a.account_id));
-  const run = (await splitFound(db, "m", await foundAccounts(db, have))).found.filter((a) => a.active === true);
+  const left = (await splitFound(db, "m", await foundAccounts(db, have))).found, run = left.filter((a) => a.active === true);
+  for (const a of (await newAccounts(db, left)).filter((x) => x.active !== true).slice(0, 5)) todo.push(`새 광고 계정이 보입니다: ${a.name || "이름 없는 계정"}. 고객이 권한을 넘겨준 것이면 메타 광고 화면의 '아직 추가하지 않은 광고 계정'에서 추가해 주세요.`);
   if (run.length) todo.unshift(`등록하지 않은 광고 계정 ${run.length}곳에서 광고비가 나가고 있는데 분석도 감시도 하지 않고 있습니다: ${run.slice(0, 5).map((a) => a.name || "이름 없는 계정").join(", ")}${run.length > 5 ? " 외" : ""}. 우리 고객이면 메타 광고 화면에서 추가하고, 아니면 목록에서 빼 주세요.`);
   return { did, todo: todo.slice(0, 30) };
 }
