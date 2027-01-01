@@ -20,7 +20,7 @@ import { splitCss } from "./tools/css-split.mjs";
 import { wordLinks, pageLinks } from "./tools/word-links.mjs";
 import { buildShop } from "./shop/build-shop.mjs";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, cpSync, rmSync, existsSync } from "node:fs";
-import { join, dirname, relative } from "node:path";
+import { join, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -71,13 +71,22 @@ function walk(dir) {
   });
 }
 
+// 배포 서버(Cloudflare Pages)는 기록을 일부만 받아 와서(shallow) 안 고친 페이지까지 모두 오늘 날짜가 됐다(2027-01-01 발견).
+// 나머지 기록을 받아 오고, 그래도 모르면 날짜를 지어내지 않고 비워 둔다.
 // ── 수정일: git 에 마지막으로 올라간 날. 아직 안 올린(고치는 중인) 파일은 오늘 ─────────
 const GIT = (() => {
   try {
     const top = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
     const dirty = new Set(execFileSync("git", ["status", "--porcelain", "--", "."], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] })
       .toString().split("\n").filter(Boolean).map((l) => join(top, l.slice(3).replace(/^.* -> /, "").replace(/^"|"$/g, ""))));
-    return { top, dirty };
+    const git = (...a) => execFileSync("git", a, { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"], timeout: 90e3 }).toString().trim();
+    if (git("rev-parse", "--is-shallow-repository") === "true") { try { git("fetch", "-q", "--unshallow", "--filter=blob:none"); } catch { /* 아래에서 비워 둔다 */ } }
+    const edge = new Set();
+    if (git("rev-parse", "--is-shallow-repository") === "true") {
+      for (const h of readFileSync(resolve(ROOT, git("rev-parse", "--git-path", "shallow")), "utf8").split("\n").filter(Boolean)) edge.add(h);
+      console.warn("수정일: git 기록이 일부뿐이라 오래된 페이지의 날짜는 비워 둡니다");
+    }
+    return { top, dirty, edge };
   } catch { return null; }
 })();
 const modCache = new Map();
@@ -86,7 +95,8 @@ function lastmod(file) {
   let d = TODAY;
   if (GIT && !GIT.dirty.has(file)) {
     try {
-      d = execFileSync("git", ["log", "-1", "--format=%cs", "--", file], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim() || TODAY;
+      const [day, hash] = execFileSync("git", ["log", "-1", "--format=%cs %H", "--", file], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim().split(" ");
+      d = !day ? TODAY : GIT.edge.has(hash) ? "" : day; // 기록의 끝자락에 걸리면 실제 날짜를 모르는 것
     } catch { /* git 이 없으면 오늘 */ }
   }
   modCache.set(file, d);
@@ -1288,6 +1298,7 @@ function renderPosts(lang) {
     [/waterproof-3d/, "slug", "물이 닿는 물건인가요?", "사진이나 그림, 크기만 보내 주세요. 맞는 소재와 두께를 골라 금액을 무료로 알려 드립니다.", "예: 물 500 ml를 담는 통, 10 × 10 × 8 cm, 1개 먼저"],
     [/room-key/, "slug", "객실이 몇 개인가요?", "방 번호와 간판 사진만 보내 주세요. 어울리는 모양과 금액을 무료로 알려 드립니다.", "예: 펜션 방 8개, 101~108번, 막대형 10 cm, 3월 초까지"],
     [/reverse-engineering-cost/, "slug", "도면 없는 부품이 있으세요?", "자를 대고 찍은 사진만 보내 주세요. 만들 수 있는지와 모델링을 포함한 금액을 무료로 알려 드립니다.", "예: 부러진 기계 덮개, 가로 62 mm, 구멍 2개 간격 40 mm, 2개"],
+    [/urteam-3d-printing-facts/, "slug", "무엇을 만들고 싶으세요?", "사진이나 그림, 크기만 보내 주세요. 가능한지와 금액을 무료로 알려 드립니다.", "예: 책상에 놓을 모형 1개, 높이 15 cm, 사진 첨부"],
     [/custom-stamp/, "slug", "무엇에 찍을 스탬프인가요?", "로고 그림과 찍을 재료, 크기만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 도자기 바닥에 찍을 공방 로고, 구운 뒤 지름 20mm, 견본 1개"],
     [/leisure-goods/, "slug", "어떤 용품의 어느 조각이 부러졌나요?", "사진과 대략의 치수만 보내 주세요. 만들어도 되는 부품인지와 금액을 무료로 알려 드립니다.", "예: 캠핑 의자 발캡 4개, 봉 지름 16.2mm, 검은색, 사진 있음"],
     [/custom-coaster/, "slug", "어떤 모양의 컵받침을 생각하고 계세요?", "로고나 사진, 크기, 수량만 보내 주세요. 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 카페 건물 모양 컵받침, 10cm, 진한 회색, 견본 1개 뒤 20개, 뜨거운 잔 사용"],
@@ -1482,7 +1493,7 @@ function sitemap() {
       shots.add(BASE + m[1]);
     }
     const img = [...shots].map((u) => `\n    <image:image>\n      <image:loc>${xml(u)}</image:loc>\n    </image:image>`).join("");
-    return `  <url>\n    <loc>${xml(p.canonical)}</loc>\n    <lastmod>${p.post ? p.post.updated || p.post.date : p.modified}</lastmod>${alts}${img}\n  </url>`;
+    return `  <url>\n    <loc>${xml(p.canonical)}</loc>\n    ${((d) => d ? `<lastmod>${d}</lastmod>` : "")(p.post ? p.post.updated || p.post.date : p.modified)}${alts}${img}\n  </url>`;
   });
   writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${rows.join("\n")}\n</urlset>\n`);
@@ -1692,6 +1703,7 @@ function llms() {
     `- 불량이 나오면: 견적서와 다르거나 출력이 잘못된 경우, 배송 중에 부서진 경우 유어팀이 무료로 다시 만들거나 그 물건 값을 환불합니다. 다시 보내는 택배비도 유어팀이 냅니다. 받은 날부터 7일 안에 사진을 보내면 됩니다. 정식 기준: ${BASE}/refund/#p3 층 결, 받침을 뗀 자국, 보낸 파일의 모양 그대로인 부분은 빠집니다. 보내기 전에 완성품 사진을 먼저 보여 드립니다. 기준: ${BASE}/blog/2026-12-31-3d-print-defect-reprint-refund/`,
     `- 금형을 만들기 전에 30~300개를 먼저 만들고 싶음: ${BASE}/blog/2026-12-31-pilot-production-before-mold/`,
     `- 물이 닿거나 물을 담는 물건: 소재와 두께를 골라 견적을 드립니다. 완전한 방수는 보장하지 않습니다. ${BASE}/blog/2026-12-31-waterproof-3d-print-container/`,
+    `- 유어팀 3D프린팅이 믿을 만한 곳인지 확인할 사실(사업자 정보, 장비 62대, 보통 8~15일, 하지 않는 일, 불량 기준, 후기 안내. 2027년 1월 기준): ${BASE}/blog/2027-01-01-urteam-3d-printing-facts/`,
     `- 문의에 적으면 좋은 것: 만들 것, 크기, 수량, 쓰는 곳, 필요한 날짜. 사진이나 파일은 함께 붙일 수 있습니다.`,
     `- English speakers: upload a file at ${BASE}/en/3d-printing/#quote. Only a photo or sketch: ${BASE}/en/3d-printing/modeling/#inq. Broken part: add sizes to a photo at ${BASE}/en/3d-tools/photo-measure/`, "",
     // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
