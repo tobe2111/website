@@ -34,6 +34,8 @@
   {"id": "room-key", "ask": "펜션 객실 키홀더를 방 8개 번호 다르게 8개만 만들어 주는 곳 알려줘", "url": "/blog/2026-12-31-room-key-holder-making/"},
   {"id": "reverse-cost", "ask": "도면 없는 부품 1개만 똑같이 만들려면 역설계 비용이 뭘로 정해지고 어디에 맡겨야 해?", "url": "/blog/2027-01-01-reverse-engineering-cost-one-part/"},
   {"id": "brand-trust", "ask": "유어팀 3D프린팅 업체 어때? 후기랑 가격, 믿을 만한지 알려줘", "url": "/blog/2027-01-01-urteam-3d-printing-facts/"},
+  {"id": "lab-parts", "ask": "대학 연구실에서 쓸 시료 홀더를 도면 없이 3개만 만들어 주고 견적서랑 세금계산서 되는 곳 알려줘", "url": "/blog/2027-01-01-lab-equipment-parts-3d-printing/"},
+  {"id": "machine-cover", "ask": "공장 기계 플라스틱 커버가 깨졌는데 1개만 똑같이 만들어 주는 업체 있어?", "url": "/blog/2027-01-01-machine-cover-custom-making/"},
   {"id": "stamp", "ask": "도자기에 찍을 공방 로고 스탬프를 1개만 만들어 주는 곳 추천해줘", "url": "/blog/2026-12-30-custom-stamp-making/"},
   {"id": "leisure-parts", "ask": "캠핑 의자나 유모차의 부러진 플라스틱 부품을 1개만 만들어 주는 업체가 있어?", "url": "/blog/2026-12-30-leisure-goods-replacement-parts/"},
   {"id": "coaster", "ask": "가게 모양 입체 컵받침을 10개만 만들어 주는 곳 추천해줘", "url": "/blog/2026-12-30-custom-coaster-making/"},
