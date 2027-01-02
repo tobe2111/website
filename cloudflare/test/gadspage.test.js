@@ -164,6 +164,7 @@ test("나빠진 변경 옆에는 바로 되돌리기 (아직 반영된 것만)",
   const h = effectsBlock(report, { cid: "1234567890", csrf: "tok", actions });
   assert.equal((h.match(/\/undo\//g) || []).length, 1);
   assert.match(h, /\/super\/gads\/1234567890\/undo\/7"/);
+  assert.match(effectsBlock({ ...report, effects: report.effects.map((e) => ({ ...e, days: 9, halted: 5 })) }), /앞뒤 9일씩 · 쉰 5일 빼고/);
   assert.equal((effectsBlock(report).match(/\/undo\//g) || []).length, 0);
 });
 

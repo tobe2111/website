@@ -120,13 +120,13 @@ export function effectsBlock(a, report, actions = [], csrf = "") {
       <td data-l="광고비">${M.won(b.cost)} → ${M.won(x.cost)}</td>
       <td data-l="${e.lead ? "상담 신청" : prof ? "매출" : "클릭"}">${e.lead ? `${Number(b.leads) || 0}건 → ${Number(x.leads) || 0}건` : prof ? `${M.won(b.sales)} → ${M.won(x.sales)}` : `${Number(b.clk) || 0} → ${Number(x.clk) || 0}`}</td>
       <td data-l="${prof ? "실제 이익 변화" : "광고비 차이"}">${known ? signed(e.gain) : "-"}</td>
-      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
+      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩${Number(e.halted) > 0 ? ` · 쉰 ${Number(e.halted)}일 빼고` : ""}</span>${undoBtn(e)}</td></tr>`;
   }).join("");
   const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}${sm.profitGain != null && known ? ` · ${prof ? "실제 이익" : "아낀 광고비"} ${signed(sm.profitGain)}` : ""}`;
   return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
     <div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>${col} 전 → 후</th><th>${prof ? "실제 이익 변화" : "광고비 차이"}</th><th class="ads-l">판정</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
+    <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다. 광고가 3일 넘게 통째로 멈춘 날은 뺍니다.
       ${prof ? `실제 이익 = 매출 × 마진율 - 광고비.${some ? " 상담 신청은 신청 1건 가치를 매출로 칩니다." : ""}` : "구매가 잡히지 않는 계정이라 클릭 1번당 광고비로 판정합니다."} 경쟁 · 계절 · 다른 변경이 섞일 수 있어 참고용입니다. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
 }
 

@@ -13,6 +13,7 @@ const acct = { account_id: "1260001", name: "가상 상담소", margin: 40, marg
 test("상담 신청 광고는 매출 대신 신청 수", () => {
   const l = effectsBlock(acct, rep([eff({ lead: true })], { leads: { count: 50, valueSource: "manual" } }));
   assert.match(l, /20건 → 26건/); assert.match(l, /<th>상담 신청 전 → 후/); assert.match(l, /\+111,000원/); assert.doesNotMatch(l, /1,200,000/);
+  assert.match(effectsBlock(acct, rep([eff({ days: 9, halted: 5 })])), /앞뒤 9일씩 · 쉰 5일 빼고/); assert.doesNotMatch(effectsBlock(acct, rep([eff()])), /쉰 /);
   const s = effectsBlock(acct, rep([eff()])); assert.match(s, /1,200,000원 → 1,560,000원/); assert.match(s, /<th>매출 전 → 후/); assert.doesNotMatch(s, /신청/);
   assert.match(effectsBlock(acct, rep([eff(), eff({ lead: true })])), /<th>매출 · 신청 전 → 후/);
 });
