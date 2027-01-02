@@ -1424,7 +1424,7 @@ function is3dLead(L) {
   if (!L) return false;
   if (L.ext) return true;
   if (L.cat) return L.cat === "3d"; // 관리자에서 직접 고른 종류
-  if (L.file && /\.(stl|step|stp|iges|igs|3mf|obj|glb|gltf|ply|amf|zip)$/i.test(L.file.name || "")) return true;
+  if (L.file && /\.(stl|step|stp|iges|igs|3mf|obj|glb|gltf|ply|amf|zip|skp|3dm|max|blend|fbx|f3d|sldprt)$/i.test(L.file.name || "")) return true;
   return /\/3d-|3D ?프린팅|3D ?출력|3D ?모델링|STL|STEP|IGES|필라멘트|레진/i.test((L.page || "") + " " + (L.message || ""));
 }
 const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang", "ab", "country", "addr1", "addr2", "city", "state", "zip"]; // country 부터는 쇼핑몰 출시 알림(해외 손님 포함)
