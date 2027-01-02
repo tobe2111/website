@@ -782,6 +782,9 @@
     new IntersectionObserver((es) => { seen = es[0].isIntersecting; if (seen) { if (!L) pick("m"); last = performance.now(); kick(); } }, { rootMargin: "200px" }).observe(box);
   });
   // ── 휴대폰에서 접어 둔 목록 펼치기(보이기만 바꾸고, 글은 늘 HTML 에 있다)
+  // 접어 둔 칸(<details id>)을 가리키는 주소로 들어오면 그 칸을 펼쳐 준다 (예: /3d-printing/#machines)
+  const openAt = () => { const t = /^#[\w-]+$/.test(location.hash) && d.getElementById(location.hash.slice(1)); if (t && t.matches("details:not([open])")) t.open = true; };
+  openAt(); addEventListener("hashchange", openAt);
   d.querySelectorAll("[data-mfold-btn]").forEach((b) => {
     const box = b.closest("[data-mfold]") || (b.previousElementSibling.matches("[data-mfold]") ? b.previousElementSibling : b.previousElementSibling.querySelector("[data-mfold]")), more = b.textContent;
     if (!box) return;
