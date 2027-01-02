@@ -18,6 +18,7 @@ import * as M from "./metaAds.js";
 import { contactList, contactPanel, restPanel } from "./contactPlan.js";
 import { publicOrigin } from "./adsPages.js";
 import { monthRows, monthBox } from "./monthBox.js";
+import { holidayRows, holidayBox, mediaPlanTodo } from "./holidayAsk.js";
 import { plain, linkKey, linkOks, setLinkOk, siteKeys, linkDoubt, DOUBT } from "./linkCheck.js";
 
 const NOSTORE = { "cache-control": "no-store" };
@@ -304,6 +305,7 @@ export async function superChannels(ctx) {
   const [rows, allClients] = await Promise.all([channelRows(db), A.listClients(db)]);
   const clients = allClients.slice(0, 300);
   const [contacts, origin, months, more, cuts, fails] = await Promise.all([contactList(db, clients, Date.now(), rows).catch(() => []), ctx.url ? publicOrigin(ctx).catch(() => "") : "", monthRows(db, clients).catch(() => ({ rows: [] })), foundTodo(db).catch(() => ""), linkTodo(db).catch(() => []), failList(db, allClients).catch(() => [])]);
+  const [holiday, rests] = await Promise.all([holidayRows(db, rows).catch(() => null), mediaPlanTodo(db, rows).catch(() => [])]);
   const failed = new Set(fails.map((x) => String(x.c.customer_id)));      // 까닭을 아는 곳은 '분석이 멈춤' 줄에 또 적지 않는다
   const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
@@ -336,8 +338,9 @@ export async function superChannels(ctx) {
         <div class="kpi"><span class="kpi-k">광고 수익률${trackedN ? ` · 매출이 잡히는 ${trackedN}곳` : ""}</span><b class="kpi-v">${tCost ? pct(tSales / tCost) : "-"}</b></div>
         <div class="kpi"><span class="kpi-k">연락할 광고주 (멈춤 · 충전)</span><b class="kpi-v">${counts[0]}곳</b></div>
       </div></section>
-      ${(() => { const t = [failTodo(fails), ...cuts, ...todoItems(rows.map((r) => (r.stale && failed.has(String(r.client || "")) ? { ...r, stale: false } : r))), more].filter(Boolean); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
+      ${(() => { const t = [failTodo(fails), ...rests, ...cuts, ...todoItems(rows.map((r) => (r.stale && failed.has(String(r.client || "")) ? { ...r, stale: false } : r))), more].filter(Boolean); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
         : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 멈춘 광고 · 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
+      ${holidayBox(holiday, csrf)}
       ${monthBox(months, origin, csrf)}
       <section class="panel">${table}
         ${quiet.length ? `<p class="ads-small ads-muted">최근 광고비가 없는 광고주 ${quiet.length}곳: ${quiet.map((r) => `<a href="${esc(firstLink(r))}">${esc(r.name)}</a>`).join(", ")}</p>` : ""}

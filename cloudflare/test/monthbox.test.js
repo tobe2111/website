@@ -222,6 +222,47 @@ test("네이버에 묶인 구글 · 메타: 네이버 리포트에서 지금 성
   await D.run(d, "UPDATE gads_accounts SET managed=1"); await D.run(d, "UPDATE ads_clients SET google_customer_id=''"); assert.equal((await f(`/ads/r/${T}/google`))[0], 404, "묶음을 풀면 닫힘");
 });
 
+test("연휴 전에 쉬는지 묻기: 3주 전부터 · 답을 적으면 쉬는 기간으로 이어지고, 구글 · 메타도 끌 때와 켤 때를 알린다", async () => {
+  const H = await import("../src/holidayAsk.js"), R = await import("../src/adsRest.js"), d = makeEnv().DB; await ensureSchema(d);
+  const at = (s) => Date.parse(`${s}:00+09:00`), daily = (c, end) => Array.from({ length: 14 }, (_, i) => [new Date(Date.parse(end) - (13 - i) * 864e5).toISOString().slice(0, 10), c]);
+  const rows = (end, g = 5000) => [{ name: "쉬는<b>분식", client: "55", naver: { cost: 1, daily: daily(10000, end) }, google: { cost: 1, ai: true, link: "/super/gads#g-1", daily: daily(g, end) } },
+    { name: "메타만", naver: null, google: null, meta: { ai: true, link: "/m", daily: daily(3000, end) }, unlinked: { kind: "meta", id: "777777", pub: "메타가게" } },
+    { name: "쉬는중", client: "56", naver: { resting: "n56", daily: daily(9000, end) } }, { name: "안씀", client: "57", naver: { daily: daily(0, end) } }];
+  assert.equal(await H.holidayRows(d, rows("2027-01-14"), at("2027-01-15T10:00")), null);
+  assert.equal(await H.holidayRows(d, rows("2027-02-09"), at("2027-02-10T10:00")), null);
+  let x = await H.holidayRows(d, rows("2027-01-15"), at("2027-01-16T00:10"));
+  assert.deepEqual(x.rows.map((r) => [r.key, Math.round(r.day)]), [["n55", 15000], ["m777777", 3000]]);
+  let h = H.holidayBox(x, "c");
+  assert.match(h, /설 연휴에 쉬는지 물어보기/); assert.match(h, /답 안 받은 곳 2곳/); assert.match(h, /연휴 4일 동안 약 60,000원/); assert.ok(!h.includes("쉬는<b>"));
+  const t = H.holidayText(x.rows[1], x.h);
+  assert.match(t, /메타가게 사장님, 곧 설 연휴입니다 \(2월 6일 토요일부터 2월 9일 화요일까지\)/); assert.match(t, /2월 10일 아침 9시에 다시/); assert.match(t, /pf\.kakao\.com/); assert.doesNotMatch(h + t, /\u2014/);
+  for (const k of ["n55", "m777777"]) await R.setRestPlan(d, k, { from: "2027-02-06", to: "2027-02-10T08:30" }, at("2027-01-16T10:00"));
+  x = await H.holidayRows(d, rows("2027-01-15"), at("2027-01-16T10:00")); h = H.holidayBox(x, "c");
+  assert.match(h, /모두 답 받음/); assert.match(h, /2월 6일부터 쉬고 2월 10일 08:30에 다시 켜기/);
+  const todo = async (end, when, g) => (await H.mediaPlanTodo(d, rows(end, g), at(when))).map((s) => s.replace(/<[^>]+>/g, ""));
+  assert.deepEqual(await todo("2027-02-03", "2027-02-04T10:00"), []);
+  const off = await todo("2027-02-04", "2027-02-05T10:00"); assert.equal(off.length, 2); assert.match(off[0], /쉬는<b>분식|구글 광고: 오늘 밤 12시 전에/); assert.doesNotMatch(off.join(""), /네이버/);
+  assert.deepEqual(await todo("2027-02-05", "2027-02-06T10:00"), [], "전날까지 나간 것은 정상");
+  assert.match((await todo("2027-02-06", "2027-02-07T10:00"))[0], /쉬기로 한 날인데/);
+  const on = await todo("2027-02-05", "2027-02-10T09:00"); assert.match(on[1], /메타 광고: 광고를 다시 켜기로 한 때가 지났습니다.*캠페인만 켜 주세요\./);
+  assert.deepEqual(await todo("2027-02-10", "2027-02-11T09:00"), [], "다시 나가면 사라짐");
+});
+
+test("연휴 묻기 단추: 물어봄 · 그대로 · 쉬는 날짜 · 지우기, 없는 고객과 엉뚱한 날짜는 받지 않는다", async (t) => {
+  const { superHoliday } = await import("../src/holidayAsk.js"), R = await import("../src/adsRest.js"), d = makeEnv().DB; await ensureSchema(d);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-20T03:00:00Z") });
+  await D.run(d, "INSERT INTO ads_clients (customer_id, name, added_at, token) VALUES ('55','분식','2026-12-01','tok')");
+  const go = async (o) => decodeURIComponent((await superHoliday({ db: d, form: new URLSearchParams(o) })).headers.get("location")).replace(/\+/g, " ");
+  const note = async () => JSON.parse((await D.getSetting(d, "ads_holiday:2027-02-06")) || "{}");
+  assert.match(await go({ key: "n99", op: "open" }), /찾지 못했습니다/); assert.match(await go({ key: "n55", op: "x" }), /알 수 없습니다/);
+  await go({ key: "n55", op: "sent" }); assert.deepEqual(await note(), { n55: { sent: "2027-01-20" } });
+  await go({ key: "n55", op: "open" }); assert.equal((await note()).n55.open, 1);
+  assert.match(await go({ key: "n55", op: "rest", from: "2027-03-01", to: "2027-03-02", time: "08:30" }), /겹치지 않는/);
+  assert.match(await go({ key: "n55", op: "rest", from: "2027-02-06", to: "2027-02-10", time: "08:30" }), /저장했습니다/);
+  assert.equal((await note()).n55.open, undefined); assert.equal((await R.restPlans(d)).n55.to, "2027-02-10T08:30");
+  await go({ key: "n55", op: "undo" }); assert.deepEqual(await R.restPlans(d), {}); assert.equal((await note()).n55.sent, "2027-01-20");
+});
+
 test("남은 돈의 변화: 손해인데 좋아진 것처럼 % 로 말하지 않는다", async () => {
   const { profitDelta: d } = await import("../src/adsPages.js"), t = (a, b) => d(a, b).replace(/<[^>]+>/g, "");
   assert.equal(t(120, 100), "▲ 20%"); assert.equal(t(80, 100), "▼ 20%"); assert.equal(t(100, 0), "");
