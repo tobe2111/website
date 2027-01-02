@@ -41,6 +41,11 @@
 .rm-menu tbody th{color:#fff;font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em}
 .rm-menu td b{color:#fff;font-weight:600;font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em}
 .rm-menu td b+i{display:block;font-style:normal;margin-top:4px}
+.rm-shots h3{font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em;line-height:1.35;margin:0 0 14px}
+.rm-shots ol{margin:0;padding:0;list-style:none}
+.rm-shots li{display:grid;grid-template-columns:7.4em minmax(0,1fr);gap:14px;padding:9px 0;line-height:1.6;color:var(--ink-2)}
+.rm-shots b{font-weight:600;color:var(--ink)}
+.rm-shots p{margin-top:12px}
 .rm-months{list-style:none;margin:0;padding:0;display:grid;gap:30px}
 .rm-months b{display:block;font-size:clamp(23px,2.2vw,31px);line-height:1.25;letter-spacing:-.035em}
 .rm-months b span{display:block;font-size:16px;letter-spacing:-.01em;color:var(--accent);margin-bottom:5px}
@@ -65,7 +70,12 @@
 .rm-case .tbl td:first-of-type::before{color:var(--accent)}
 .rm .rm-menu .tbl tr{border-color:#2b313a}
 .rm .rm-menu .tbl td[data-l]::before{color:#8d96a3}
-.rm .rm-menu .tbl td[data-p]{display:block;padding:0 0 8px}
+.rm .rm-menu .tbl tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:baseline}
+.rm .rm-menu .tbl tbody th{width:auto;margin:0}
+.rm .rm-menu .tbl td[data-p]{display:contents}
+.rm .rm-menu .tbl td[data-p] b{text-align:right}
+.rm .rm-menu .tbl td[data-p] i{grid-column:1/-1;margin:6px 0 8px;color:var(--on-dark-2);line-height:1.6}
+.rm .rm-menu .tbl td[data-l]{grid-column:1/-1}
 }
 @media (min-width:760px){
 .rm-hero__row{grid-template-columns:minmax(0,1fr) minmax(320px,440px);gap:clamp(40px,7vw,120px);align-items:end}
@@ -144,7 +154,17 @@
         </ul>
         <p style="margin-top:18px">여기까지는 사장님이 직접 하셔도 되고 돈이 들지 않습니다. 사진 순서는 <a href="/blog/2022-03-15-place-photos-what-to-shoot/">플레이스 사진, 먼저 올릴 것</a>, 새로 등록할 때는 <a href="/blog/2025-03-31-naver-smartplace-setup-checklist/">처음 등록할 때 채울 항목</a>에 정리했습니다.</p>
       </div>
-      <figure class="pblock__media shot"><img src="/assets/img/blog/place-photos-what-to-shoot-fig1.webp" alt="플레이스 사진을 외관과 입구, 안쪽 전경, 대표 메뉴, 가격표, 편의 정보 순서로 찍는 점검표" width="1200" height="873" loading="lazy"><figcaption>손님이 궁금해하는 순서대로 사진을 채웁니다</figcaption></figure>
+      <div class="rm-shots">
+        <h3>사진은 손님이 궁금해하는 순서대로 찍습니다</h3>
+        <ol>
+          <li><b>외관과 입구</b><span>간판이 보이게, 길에서 바라본 모습</span></li>
+          <li><b>안쪽 전경</b><span>자리 배치와 넓이가 보이게 대각선으로</span></li>
+          <li><b>대표 메뉴</b><span>가장 많이 팔리는 것 두세 가지, 실제 모습 그대로</span></li>
+          <li><b>가격표</b><span>글자가 휴대폰에서 읽히게 정면으로</span></li>
+          <li><b>편의 정보</b><span>주차, 아이 의자, 대기 공간</span></li>
+        </ol>
+        <p>같은 내용의 사진은 가장 잘 나온 한 장만 남깁니다.</p>
+      </div>
     </div>
   </div>
 </section>
