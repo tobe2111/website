@@ -154,6 +154,16 @@ export async function saveReport(db, id, report) {
     ON CONFLICT(account_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, digits(id), JSON.stringify(report));
   await D.run(db, "DELETE FROM settings WHERE key=?", idleKey(id));        // 다시 광고를 시작함
 }
+// 이 리포트의 결과: 구매 수 · 신청 수 · 신청만 받는 계정인지. 매일 리포트는 leads 가 {count, cost, cpl}, 월간은 totals 안의 숫자
+// 신청만 받는 계정에 '매출 0원 · 수익률 0%'를 보이면 광고가 헛돈 것처럼 읽혀, 그 자리에 신청 수와 1건 비용을 보인다
+export function resultsOf(r) {
+  const t = (r && r.totals) || {}, l = r && r.leads && typeof r.leads === "object" ? r.leads : null, cost = Number(t.cost) || 0;
+  const leads = Math.round(Number(l ? l.count : t.leads) || 0), leadCost = Number(l ? l.cost : t.leadCost) || 0;
+  const conv = Math.round(t.conv != null ? Number(t.conv) || 0 : ((r && r.adsets) || []).reduce((n, a) => n + (a && !a.isLead ? Number(a.conv) || 0 : 0), 0));
+  return { leads, conv, cpl: leads ? Number(l ? l.cpl : t.cpl) || 0 : 0, leadOnly: cost > 0 && !Number(t.sales) && !Number(t.metaSales) && leadCost >= cost / 2, valued: !!l && l.valueSource === "manual" };
+}
+// 원이 아닌 돈으로 결제하는 계정: 화면 글의 '1,191원'을 '1,191 USD'로 (달러를 원으로 읽지 않게)
+export const inCurrency = (html, cur) => (/^[A-Z]{3}$/.test(String(cur || "")) && cur !== "KRW" ? String(html).replace(/(\d[\d,]*)원/g, `$1 ${cur}`) : html);
 const budgetOf = (v) => (v && typeof v === "object" && Number.isInteger(Number(v.daily_budget)) && Number(v.daily_budget) > 0 ? Number(v.daily_budget) : null);
 export function checkReport(v) {
   if (!v || typeof v !== "object" || v.channel !== "meta") return { error: "메타 리포트가 아닙니다." };
@@ -753,7 +763,7 @@ const mpct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR"
 export async function weeklyMail(db, account, report, now = Date.now()) {
   const { mailShell } = await import("./email.js");
   const name = clientName(account, `act_${account.account_id}`);
-  const t = report.totals || {}, prof = report.mode === "profit";
+  const t = report.totals || {}, rs = resultsOf(report), prof = report.mode === "profit" && !rs.leadOnly;
   const known = Number(account.margin_confirmed) === 1;      // 마진율을 모르면 남은 돈을 말하지 않음
   const since = new Date(now - 7 * DAY).toISOString();
   const acts = await D.all(db, "SELECT * FROM meta_actions WHERE account_id=? AND undone_at='' AND done_at > ? ORDER BY id DESC LIMIT 20", digits(account.account_id), since);
@@ -765,6 +775,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
     ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, won(t.cost))}
     ${prof ? row("광고로 생긴 매출", won(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", won(t.profit)) : ""}
+    ${!dt && (rs.leads || rs.leadOnly) ? row("상담 신청 (메타가 센 것)", `${rs.leads.toLocaleString("ko-KR")}건`) + (rs.cpl ? row("신청 1건에 든 광고비", won(rs.cpl)) : "") : ""}${!prof && !rs.leadOnly && Number(t.clk) ? row("광고를 누른 횟수", `${Number(t.clk).toLocaleString("ko-KR")}번`) : ""}
     ${dt ? row("홈페이지 상담 신청", `${dt.n28}건`) + row("그중 지금까지 계약", `${dt.contract28}건`) + (dt.contract28 ? row("계약 1건에 든 광고비", won(dt.cost / dt.contract28)) : "") : ""}</table>
     ${dt && dt.wait ? `<p style="margin:10px 0;padding:8px 12px;background:#fff8e6;border-left:3px solid #b25000"><b>이틀 넘게 연락을 기다리는 신청이 ${dt.wait}건 있습니다.</b> 빨리 연락할수록 계약이 잘 됩니다. 이미 연락하셨다면 상담 DB 에서 상태를 바꿔 주세요.</p>` : ""}`;
   const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
@@ -779,7 +790,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
     ${effLine ? `<h2 style="font-size:16px;margin:18px 0 6px">바꾼 것의 효과</h2>${effLine}` : ""}
     ${pending ? `<p style="margin:14px 0 0;color:#6e6e73">담당자가 검토 중인 개선 제안이 ${pending}건 더 있습니다.${Number(account.auto_level) ? "" : " 확인한 것만 반영합니다."}</p>` : ""}
     <p style="margin:14px 0 0;font-size:12px;color:#86868b">AI 가 매일 분석해 제안하고, ${Number(account.auto_level) ? "정해 둔 안전 기준 안에서 자동으로 반영하거나 담당자가 확인해 반영합니다. 바꾼 것은 모두 기록하고 되돌릴 수 있습니다." : "담당자가 하나씩 확인한 것만 메타 광고에 반영합니다."} 궁금한 점은 이 메일에 답장해 주세요.</p>`;
-  return { subject: `[${name}] 메타 광고 주간 요약`, html: mailShell("메타 광고 주간 요약", inner, "유어팀 광고 리포트") };
+  return { subject: `[${name}] 메타 광고 주간 요약`, html: mailShell("메타 광고 주간 요약", inCurrency(inner, report.account && report.account.currency), "유어팀 광고 리포트") };
 }
 export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
   const db = env.DB;
@@ -816,7 +827,7 @@ export async function alertMail(account, report) {
     ${al.map((a) => `<div style="border-left:3px solid #d70015;padding:8px 12px;margin:10px 0;background:#fff5f5">
       <b style="display:block;font-size:15px">${mesc(a.title)}</b><p style="margin:4px 0 0">${mesc(a.detail)}</p></div>`).join("")}
     <p style="margin:14px 0 0;color:#6e6e73">담당자도 같은 내용을 보고 원인을 확인하고 있습니다. 직접 바꾸신 것이 있으면 이 메일에 답장으로 알려 주세요.</p>`;
-  return { subject: `[${name}] 메타 광고 확인 필요: ${al[0] ? al[0].title : "이상 신호"}`, html: mailShell("메타 광고 이상 신호", inner, "유어팀 광고 리포트") };
+  return { subject: `[${name}] 메타 광고 확인 필요: ${al[0] ? al[0].title : "이상 신호"}`, html: mailShell("메타 광고 이상 신호", inCurrency(inner, report.account && report.account.currency), "유어팀 광고 리포트") };
 }
 // 새로 추가한 계정의 첫 분석이 끝나면 운영사에게 한 번: 무엇부터 볼지. 화면을 열어 놓고 기다리지 않게
 export function firstMail(account, report) {
@@ -835,7 +846,7 @@ export async function sendFirstMail(env, db, account, report, send = null) {
   const { mailShell } = await import("./email.js"), { subject, inner } = firstMail(account, report);
   let n = 0;
   for (const u of (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).slice(0, 3)) {
-    const r = await sender({ to: u.email, subject, html: mailShell("첫 분석이 끝났습니다", inner, "유어팀 광고 리포트") }).catch(() => null);
+    const r = await sender({ to: u.email, subject, html: mailShell("첫 분석이 끝났습니다", inCurrency(inner, report.account && report.account.currency), "유어팀 광고 리포트") }).catch(() => null);
     if (r && r.sent) n++;
   }
   return n;
