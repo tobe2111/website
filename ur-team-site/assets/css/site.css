@@ -3730,6 +3730,8 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 
 /* 사업부 색 */
 .z-p3, .gw-door--p3 { --accent: #111315; --accent-ink: #3d434b; }
+/* 3D 쪽 구분 색이 먹색이라, 어두운 바탕 위의 큰 단추는 흰색으로 뒤집는다 (안 그러면 단추가 바탕에 묻혀 안 보인다) */
+.z-p3 :is(.ask-bar, .cta, .sp-cta, .p3-cart) .btn--blue { --accent: #fff; --accent-ink: #dfe3e8; color: #111315; }
 
 /* 머리말: 사업부 이름표 · 윗선 */
 .z-mk .hd, .z-p3 .hd { box-shadow: inset 0 2px 0 var(--accent); }
