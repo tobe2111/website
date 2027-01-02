@@ -2003,6 +2003,30 @@ test("그림자 운영: 자동 운영 꺼진 고객은 '했을 조치'만 기록
   assert.equal((await A.shadowRun(db, "78001", { ...r1, mode: "efficiency" }, "2027-01-20")).recorded, 2);
 });
 
+test("그림자 채점: 사람이 그사이 바꾼 키워드 · 4주 안에 이미 채점한 키워드 · 너무 늦은 기록은 채점하지 않음 (01-02)", async () => {
+  const db = makeEnv().DB;
+  await A.syncClients(db, ["1", "2", "3", "4"].map((k) => ({ id: "7830" + k, name: "가상" + k })));
+  const o = { id: "nkw-9", name: "z", verdict: "유지", cost: 50000, clk: 100, imp: 5000, bid: 500 };
+  const eff = (cost, bid) => ({ mode: "efficiency", items: [{ id: "nkw-1", name: "a", verdict: "감액", cost, clk: 20, imp: 900, bid }, o] });
+  const day = (n) => new Date(Date.UTC(2026, 11, 6) + n * 864e5).toISOString().slice(0, 10);
+  const ops = async (id) => { const x = (await A.shadowSummary(db)).by.get(id).ops.eff_down; return [x.judged, x.ok]; };
+  // 입찰가를 말대로 낮춰 싸짐: '틀림'이 아니라 채점 안 함
+  await A.shadowRun(db, "78301", eff(40000, 2000), day(0)); await A.shadowRun(db, "78301", eff(9000, 450), day(28));
+  assert.deepEqual(await ops("78301"), [0, 0]);
+  // 입찰가는 그대로인데 화면에서 조치를 누른 기록이 있음
+  await A.shadowRun(db, "78302", eff(40000, 2000), day(0));
+  await D.run(db, "INSERT INTO ads_actions (customer_id, item_id, action, done_at) VALUES ('78302','nkw-1','기타',?)", day(5) + "T01:00:00.000Z");
+  await A.shadowRun(db, "78302", eff(9000, 2000), day(28));
+  assert.deepEqual(await ops("78302"), [0, 0]);
+  // 매일 돌아 매주 기록돼도 4주에 한 번만 채점 (8주 뒤 두 번)
+  for (let i = 0; i <= 56; i++) await A.shadowRun(db, "78303", eff(40000, 2000), day(i));
+  assert.deepEqual(await ops("78303"), [2, 2]);
+  // 리포트가 오래 멈췄다 돌아오면 '바로 다음 4주'가 아님: 채점하지 않고 닫음
+  await A.shadowRun(db, "78304", eff(40000, 2000), day(0));
+  assert.equal((await A.shadowRun(db, "78304", eff(40000, 2000), day(60))).scored, 1);
+  assert.deepEqual(await ops("78304"), [0, 0]);
+});
+
 test("GitHub 실행 키: 응답 머리의 만료일을 기억 → 2주 안이면 · 거절되면 경고 · 운영사 메일은 하루 한 번", async () => {
   const { kickAds, tokenWarning, watchToken, KICK_KEY } = await import("../src/adsKick.js");
   const db = makeEnv().DB;
