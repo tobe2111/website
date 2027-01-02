@@ -20,7 +20,7 @@ import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as F from "./mediaFail.js";
 import * as M from "./metaAds.js";
-import { publicOrigin, svgDaily, delta, profitDelta, settleLine, REPORT_CSS, PRODUCT } from "./adsPages.js";
+import { publicOrigin, svgDaily, delta, profitDelta, settleLine, ranLine, REPORT_CSS, PRODUCT } from "./adsPages.js";
 import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
 import { prepList, prepBadge, classicSide } from "./adsNav.js";
 
@@ -722,7 +722,7 @@ function monthHtml(a, m, acts, title, pub = null) {
     ${pub && pub.others && pub.others.length ? `<p class="ads-noprint ads-print-bar"><span class="ads-small">같은 달 다른 광고 결산</span> ${pub.others.map(([u, l]) => `<a class="btn btn-ghost btn-sm" href="${esc(u)}">${esc(l)} 광고</a>`).join(" ")}</p>` : ""}
     <section class="ads-print-cover"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h1">${esc(clientName(a, `act_${a.account_id}`))} 님</h1>
       <p class="ads-print-title">${esc(title)}</p><p class="ads-muted">${esc(periodKo((m.period || {}).since, (m.period || {}).until))} · 인스타그램 · 페이스북</p></section>
-    <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${Number(p.days) !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}${settleLine(m)}</section>
+    <section class="ads-print-sec"><div class="ads-kpis">${kpis.join("")}</div>${p && p.cost ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${Number(String(p.month).slice(5))}월)과 견준 변화입니다${Number(p.days) !== days ? " (두 달 일수가 달라 하루 평균으로 견줌)" : ""}.</p>` : ""}${p && p.cost ? ranLine(m) : ""}${settleLine(m)}</section>
     ${list(m.gaps).length ? `<p class="flash flash-warn">${esc(M.gapNote(m.gaps))}${list(m.good).length || list(m.weak).length ? " 아래 소재별 숫자는 그 날들을 빼고 셌습니다." : ""}</p>` : ""}
     ${sec("한 달 요약", m.aiComment || (m.summary || []).length ? `<div class="ads-summary">${esc(m.aiComment || (m.summary || []).join("\n"))}</div>` : "")}
     ${m.aiComment ? sec("지난달과 달라진 이유", cause) : ""}

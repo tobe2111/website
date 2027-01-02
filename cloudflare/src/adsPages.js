@@ -1005,6 +1005,12 @@ export function nextTodos(list, autopilot) {
     ${x.why ? `<span class="ads-sub2">${esc(x.why)}</span>` : ""}<span class="ads-sub2">${[x.effect ? esc(x.effect) : "", x.how === "auto" && autopilot ? "자동 운영이 알아서 합니다" : "담당자와 상의해 진행합니다"].filter(Boolean).join(" · ")}</span></li>`).join("")}</ol></section>`;
 }
 // 월말 며칠의 구매는 늦게 잡힘: 언제 다시 맞추는지, 맞췄으면 언제 맞췄는지
+// 많이 쉰 달이 끼면 ▲▼ 아래에 나간 날 수를 밝힌다: 쉬어서 준 숫자가 광고가 나빠진 것으로 읽히지 않게 (구글 · 메타, revate idle_days)
+export function ranLine(m) {
+  const r = m.run || {}, p = (m.prevMonth || {}).run || {}, n = (v) => Math.round(Number(v) || 0);
+  if (!n(r.ran) || !(r.rested || p.rested)) return "";
+  return `<p class="ads-muted ads-small">광고가 나간 날은 이번 달 ${n(r.ran)}일${n(p.ran) ? `, 지난달 ${n(p.ran)}일` : ""}입니다. ${r.rested ? "쉰 날이 있어 지난달보다 숫자가 작을 수 있습니다." : "지난달에 쉰 날이 있어 지난달 숫자가 작을 수 있습니다."}</p>`;
+}
 export function settleLine(m) {
   const d = (v) => { const x = /^\d{4}-(\d\d)-(\d\d)$/.exec(String(v || "")); return x ? `${Number(x[1])}월 ${Number(x[2])}일` : ""; };
   const on = d(m && m.settleOn), done = d(m && m.settledOn);
