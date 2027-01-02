@@ -65,3 +65,32 @@ test("멈춘 계정의 준비표는 '돌고 있다'고 하지 않음 · 신청 �
   assert.equal(M.autoReady(a, { report: rep([]) })[0].ok, true);
   assert.match(M.autoStop(a, rep([], { tracking: { suspect: true, lead: true } })), /상담 신청이 갑자기/);
 });
+
+test("캠페인 예산: 마지막으로 켜진 광고세트를 끄면 캠페인 예산만큼이 아낀 돈, 다시 켜지면 쓰지 않음", async () => {
+  const make = async (others) => {
+    const db = makeEnv().DB, writes = [], camp = { on: ["80001", ...others] }, st = { 80001: "ACTIVE" }, other = { b: 50000 };
+    const g = (f) => (k) => f[k] ?? null;
+    await M.saveAccount(db, M.normalizeAccount(g({ account_id: ID, name: "가상 가게", margin: "40", managed: "1", vat: "1", auto_level: "2" })).value);
+    await D.run(db, "UPDATE meta_accounts SET auto_on_at='2026-01-01T00:00:00.000Z'");
+    const fetchImpl = async (u, init = {}) => {
+      const url = new URL(String(u)), p = url.pathname.split("/").slice(2).join("/");
+      if (init.method === "GET") return Response.json(p === "90001/adsets" ? { data: camp.on.map((id) => ({ id })) } : p.endsWith("/adsets") ? { data: [{ id: "80001" }, { id: "70002" }] }
+        : p === "90001" ? { id: p, status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "60000" }
+        : p === "80001" ? { id: p, status: st[80001], effective_status: st[80001], campaign_id: "90001" }
+        : p === "70002" ? { id: p, status: "ACTIVE", effective_status: "ACTIVE", daily_budget: String(other.b) } : { data: [] });
+      const b = Object.fromEntries(new URLSearchParams(init.body)); writes.push([p, b]);
+      if (b.status) { st[p] = b.status; camp.on = camp.on.filter((x) => x !== p); } if (b.daily_budget) other.b = Number(b.daily_budget);
+      return Response.json({ success: true });
+    };
+    const go = async (plan) => { writes.length = 0; return M.autoApply(keys, db, await M.getAccount(db, ID), rep(plan), { fetchImpl }); };
+    await go([off("80001")]); assert.deepEqual(writes, [["80001", { status: "PAUSED" }]]);
+    return { go, writes, camp };
+  };
+  let t = await make([]);
+  const r = await t.go([bud("70002", 50000, 111000)]); assert.deepEqual(t.writes, []); assert.match(r.held[0].why, /자동으로 줄인 금액보다/);
+  await t.go([bud("70002", 50000, 60000)]); assert.equal(t.writes.length, 1);
+  t = await make([]); t.camp.on = ["80009"];                 // 사람이 그 캠페인의 다른 세트를 켬
+  await t.go([bud("70002", 50000, 60000)]); assert.deepEqual(t.writes, []);
+  t = await make(["80002"]);                                 // 다른 세트가 켜져 있었음: 메타가 그쪽으로 돌려 씀
+  await t.go([bud("70002", 50000, 60000)]); assert.deepEqual(t.writes, []);
+});
