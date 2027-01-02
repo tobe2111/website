@@ -55,6 +55,16 @@ test("새 일은 한 번만 메일로, 밤에는 쉬고, 읽기만 함", async (
   assert.equal(await pulseState(db, at(20) + 15 * 3600000), null, "오래된 결과는 화면에 두지 않음");
 });
 
+test("낮에 끄고 '쉬는 중'으로 표시한 계정은 멈춤 메일을 보내지 않고, 다시 켠 뒤의 멈춤은 알림", async () => {
+  const { setRest } = await import("../src/adsRest.js"), stop = [...past(), ...rowsOf(DATE, (h) => (h < 9 ? 1000 : 0))], n = sent.length;
+  await setRest(db, "m7771111", true, at(11));
+  const r = await pulseMeta(env, at(14), send, api({}, stop)); assert.deepEqual([r.items, sent.length], [0, n]);
+  await setRest(db, "m7771111", true, at(11) - 5 * 86400000);
+  await M.saveReport(db, "7771111", { generatedAt: new Date(at(8)).toISOString(), daily: [{ date: "2026-12-14", cost: 24000 }] });
+  assert.equal((await pulseMeta(env, at(16), send, api({}, stop))).mailed, 1, "표시한 뒤 다시 나가던 광고가 멈춤");
+  await setRest(db, "m7771111", false); await db.prepare("DELETE FROM meta_reports WHERE account_id='7771111'").run().catch(() => {});
+});
+
 test("메일이 실패하면 다음에 다시, 못 읽은 계정은 지난 결과 그대로, 토큰이 끊기면 한 줄만", async () => {
   const stop = [...past(), ...rowsOf(DATE, (h) => (h < 7 ? 1000 : 0))];
   await pulseMeta(env, at(12), async () => ({ sent: false }), api({}, stop));

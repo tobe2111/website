@@ -1,15 +1,15 @@
 // '쉬는 중' 표시: 고객이 일부러 멈춘 광고라고 답하면 멈춤 · 충전 알림을 거둔다 (안 그러면 날마다 같은 경고가 떠 진짜 사고가 묻힌다).
-// 광고비가 다시 나간 날이 있으면 저절로 풀린 것으로 본다. 열쇠: n네이버번호 · g구글번호 · m메타번호 → 표시한 시각
+// 표시한 날 뒤로 광고비가 나간 날이 있으면 저절로 풀린 것으로 본다. 열쇠: n네이버번호 · g구글번호 · m메타번호 → 표시한 시각
 import * as D from "./db.js";
 import { esc } from "./util.js";
 
 const REST_KEY = "ads_rest";
 export const kstDay = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
 const readMap = async (db, k) => { try { const v = JSON.parse((await D.getSetting(db, k)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; } };
-// 날짜를 정해 둔 쉬는 기간도 그 기간 안에서는 '쉬는 중'으로 본다. 시각은 오늘 0시: 어제 조금 샌 돈 때문에 쉬는 날이 풀리지 않게
+// 날짜를 정해 둔 쉬는 기간도 그 기간 안에서는 '쉬는 중'으로 본다. 시각은 오늘 0시 바로 앞: 어제까지 샌 돈으로는 풀리지 않고, 오늘 돈이 나가면 풀리게
 export async function restMap(db, now = Date.now()) {
   const v = await readMap(db, REST_KEY), plans = await restPlans(db), today = kstDay(now);
-  for (const [k, p] of Object.entries(plans)) if (p.from <= today && today <= p.to.slice(0, 10)) v[k] = new Date(Date.parse(`${today}T00:00:00+09:00`)).toISOString();
+  for (const [k, p] of Object.entries(plans)) if (p.from <= today && today <= p.to.slice(0, 10)) v[k] = new Date(Date.parse(`${today}T00:00:00+09:00`) - 1).toISOString();
   return v;
 }
 export async function setRest(db, key, on, now = Date.now()) {
@@ -57,13 +57,14 @@ export function planStep(p, { spent = "", live = null, off = false } = {}, now =
   const how = "네이버 광고 화면에서 쉬기 전에 켜져 있던 캠페인만 켜고, 충전금이 남았는지 봐 주세요. 광고비가 나가기 시작하면 이 알림은 사라집니다.";
   return t >= p.to ? { label: "다시 켤 때 지남", title: `광고를 다시 켜기로 한 때가 지났습니다 (${md(back)} ${at})`, how } : { label: "오늘 다시 켜기", title: `오늘 ${at}에 광고를 다시 켜 주세요`, how };
 }
-// daily: [{date, cost}] · live: 네이버 1시간 점검 {at, cost}. 표시한 날(한국 날짜)부터 나간 돈이 있으면 쉬는 것이 아님
+// daily: [{date, cost}] · live: 네이버 1시간 점검 {at, cost}. 표시한 날(한국 날짜)보다 뒤에 나간 돈이 있으면 쉬는 것이 아님.
+// 표시한 그날의 돈은 보지 않는다: 낮에 광고를 끄고 바로 표시하면 아침에 쓴 돈 때문에 표시가 곧바로 풀려, 며칠 뒤 멈춤 알림이 다시 나왔다 (2027-01-02)
 export function restingOf(map, key, daily = [], live = null) {
   const at = Date.parse((map && map[key]) || "");
   if (!Number.isFinite(at)) return false;
-  if (live && Number(live.cost) > 0 && Date.parse(live.at) > at) return false;
   const day = kstDay(at);
-  return !(Array.isArray(daily) ? daily : []).some((d) => d && Number(d.cost) > 0 && String(d.date || "") >= day);
+  if (live && Number(live.cost) > 0 && Date.parse(live.at) > at && kstDay(Date.parse(live.at)) > day) return false;
+  return !(Array.isArray(daily) ? daily : []).some((d) => d && Number(d.cost) > 0 && String(d.date || "") > day);
 }
 // 구글 · 메타 리포트에서 멈춤 알림과 그 할 일만 뺀 것
 export function quietReport(map, key, report) {

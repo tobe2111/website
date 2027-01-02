@@ -5,6 +5,7 @@ import * as D from "./db.js";
 import { readChanges, changesState, causeText } from "./metaChanges.js";
 import { LOOK, startedOn, firstWeek } from "./metaStart.js";
 import { getBudget, pace, paceItem, savePace } from "./metaPace.js";
+import { restMap, restingOf } from "./adsRest.js";
 import { graph, listAccounts, idleAt, getReport, missingKeys, digits, ACCT_STATUS, META_WATCH_KEY } from "./metaAds.js";
 
 export const PULSE_KEY = "meta_pulse";
@@ -115,7 +116,7 @@ export async function pulseMeta(env, now = Date.now(), send = null, opts = {}) {
   const { withStoredKeys } = await import("./keys.js");
   const env2 = await withStoredKeys(env, db, db).catch(() => env);
   if (missingKeys(env2).length) { await save([], {}); return { skipped: "keys" }; }      // 토큰이 없는 것은 아침 점검이 알림
-  const items = [], known = new Set();
+  const items = [], known = new Set(), rests = await restMap(db, now);
   for (const a of accounts) {
     const id = digits(a.account_id), name = a.name || `act_${id}`;
     const idle = !!(await idleAt(db, id, now));                       // 쉬는 계정도 본다: 오늘 막 켰을 수 있음
@@ -126,6 +127,8 @@ export async function pulseMeta(env, now = Date.now(), send = null, opts = {}) {
       items.push(...old.filter((x) => x.id === id));               // 잠깐 못 읽은 계정은 지난 결과를 그대로
       continue;
     }
+    // 콘솔에 '쉬는 중'으로 표시했거나 쉬는 기간으로 정한 계정은 일부러 끈 것이라 멈춤 메일을 보내지 않음
+    if (rests[`m${id}`] && found.some((x) => x.type === "stopped") && restingOf(rests, `m${id}`, ((await getReport(db, id)) || {}).daily)) found = found.filter((x) => x.type !== "stopped");
     // 아침 메일에 이미 실린 계정 상태 · 지출 한도는 화면에만 두고 메일은 다시 보내지 않음
     const rep = found.some((x) => x.type === "status" || x.type === "cap") ? await getReport(db, id) : null;
     const morning = rep && now - Date.parse(rep.generatedAt || "") < 24 * 3600 * 1000 && rep.diagnosis && Array.isArray(rep.diagnosis.todo)
