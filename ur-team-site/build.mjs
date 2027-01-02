@@ -736,7 +736,17 @@ const p3PageAskEn = (html, name) => {
   return html.replace(re, (_, title, text, pre) => p3AskEn({ id: "inq", title, text, hint: P3_HINT_EN(pre), from: esc(name) }))
     .replaceAll('href="/en/3d-printing/#quote" data-prefill=', 'href="#inq" data-prefill=');
 };
+// 도구 종류: 그 도구의 맨 바깥 <section> 에 적힌 표시만 본다. 뷰어 안에도 data-scale> 칸이 있어 글자만 찾으면 모든 도구가 축척 계산기로 읽힌다 (12-30 ~ 01-02 에 86쪽이 그랬다)
+const toolKind = (html, path) => { const m = html.match(/data-more="(box|gear|dxf)"|<section[^>]* data-(photo|scale|sample|auto)>/); if (m) return m[1] || m[2];
+  return (/\/(stl-repair|stl-check|wall-thickness)\//.test(path) && "fix") || (/\/(stl-reduce|split-zip)\//.test(path) && "big") || (/\/stl-split\//.test(path) && "large") || (/\/(print-weight|print-time|filament-calculator)\//.test(path) && "cost")
+    || (/\/(keychain-maker|qr-keychain|logo-to-3d|lithophane)\//.test(path) && "goods") || (/\/3d-converter\/./.test(path) && "conv") || ""; };
 const P3_TOOL_ASK_EN = {
+  fix: { title: "Send us the file as it is", text: "A file with holes or thin walls is fine. We check what needs fixing first, then tell you the price for free, including the repair if it needs one.", hint: "e.g. this file shows open edges, 10 cm tall, 1 piece" },
+  big: { title: "File too big to send?", text: "If it does not attach, just paste a download link. We open it, check it, and send you the price for free.", hint: "e.g. Google Drive link, 15 cm tall, 1 piece, white" },
+  large: { title: "Too big for your printer? We print it", text: "Attach the file and tell us the finished height. We suggest where to split it, or whether it can be one piece, with the price for free.", hint: "e.g. 50 cm tall display model, 1 piece, needed by a date" },
+  cost: { title: "Compare with having it printed", text: "Attach the same file with the size and quantity. We send you the price for free, so you can choose between printing it yourself and ordering.", hint: "e.g. this file, 12 cm tall, 5 pieces, strong material" },
+  goods: { title: "Want the real thing made?", text: "Tell us the size and how many you need. Attach your logo or picture too, and we check the thin lines first, then send the price.", hint: "e.g. logo keychains, 4 cm, 30 pieces, two colors" },
+  conv: { title: "Want the converted file printed?", text: "You can attach the original or the converted file. We check size and holes first, then tell you the price for free.", hint: "e.g. this part, 80 mm long, 3 pieces. If you are outside Korea, tell us the country" },
   box: { title: "Want this box made for real?", text: "The box you made is attached. Tell us what goes inside and how many you need. We check openings and clearance first, then send the price.", hint: "e.g. 5 boxes for a sensor board, with a USB opening" },
   gear: { title: "We make single gears too", text: "The gear you made is attached. Tell us where it runs and how many you need. Add a photo of the broken gear if you have one, and we suggest a material with the price.", hint: "e.g. 2 gears that run all day in an office machine, 5 mm shaft" },
   dxf: { title: "Want this drawing made for real?", text: "Attach a DXF, DWG, PDF or hand sketch. We tell you for free whether it needs modeling and what it costs.", hint: "e.g. 10 brackets, 5 mm thick, with holes for M4 screws" },
@@ -744,10 +754,10 @@ const P3_TOOL_ASK_EN = {
   scale: { title: "Want a model at this size?", text: "The scale and size you chose are filled in. Attach a photo or drawing, and we tell you for free what can be kept at that size and what it costs.", hint: "e.g. my car at 1:24, about 20 cm long, 1 piece" },
   photo: { title: "Get a quote from a photo and sizes", text: "No 3D file or drawing needed. The photo with your dimensions is attached. We tell you for free whether it can be made and what it costs.", hint: "e.g. broken washing machine knob, 1 piece, white" },
 };
-const p3ToolAskEn = (html, name) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/en\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
-  `<section class="sec sec--light"><div class="wrap">` + p3AskEn({ id: "inq", ...(P3_TOOL_ASK_EN[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample|auto)>/) || []).slice(1).find(Boolean)] || { title: "Want this model made for real?", text: "Tell us the size and quantity. If you attach the file, we check whether it can be printed and what needs fixing, then send you the price.",
+const p3ToolAskEn = (html, name, path) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/en\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
+  `<section class="sec sec--light"><div class="wrap">` + p3AskEn({ id: "inq", ...(P3_TOOL_ASK_EN[toolKind(html, path)] || { title: "Want this model made for real?", text: "Tell us the size and quantity. If you attach the file, we check whether it can be printed and what needs fixing, then send you the price.",
     hint: "e.g. the file I just opened, 10 cm tall, 2 pieces, white. If you are outside Korea, tell us the country" }), from: esc(name) }) + `</div></section>
-<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : /data-photo>/.test(html) ? "section.ph" : /data-scale>/.test(html) ? "section.est" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-photo>/.test(html) ? "A photo is enough to get it made" : /data-scale>/.test(html) ? "Want a model at this size?" : "Want this model made for real?"}</b></p><a class="btn btn--blue" href="#inq">Get a quote</a><button type="button" class="ask-bar__x" data-ask-x aria-label="Close">×</button></div>`);
+<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : /data-photo>/.test(html) ? "section.ph" : /data-scale>/.test(html) ? "section.est" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-photo>/.test(html) ? "A photo is enough to get it made" : toolKind(html, path) === "scale" ? "Want a model at this size?" : "Want this model made for real?"}</b></p><a class="btn btn--blue" href="#inq">Get a quote</a><button type="button" class="ask-bar__x" data-ask-x aria-label="Close">×</button></div>`);
 
 // 소재 · 용도별 페이지(/3d-printing/<이름>/): 끝에 있던 '견적 요청' 상자를 그 문구 그대로 짧은 문의 칸으로 바꾸고, 첫 화면 견적 단추도 그 칸으로 보낸다
 const P3_HINT = (pre) => { const m = pre.match(/\(([^)]*)\)/), ks = m ? m[1].split(",").map((x) => x.split(":")[0].trim()).filter(Boolean) : [];
@@ -772,6 +782,12 @@ const p3PageAsk = (html, name, askTop) => {
 };
 // 무료 3D 도구(뷰어 · 변환기 · 도구): 끝에 있던 '견적 받기' 단추 상자를 그 자리에서 바로 적는 짧은 문의 칸으로 바꾼다
 const P3_TOOL_ASK = { // 도구마다 손님 사정이 달라 묻는 말도 다르게
+  fix: { title: "고칠 곳이 있는 파일도 그대로 보내 주세요", text: "구멍이나 얇은 벽이 있어도 괜찮습니다. 어디를 고쳐야 하는지 먼저 확인하고, 고치는 비용까지 나눠 무료로 견적해 드립니다.", hint: "예: 열린 모서리가 있다고 나와요. 높이 10cm, 1개" },
+  big: { title: "파일이 너무 커서 못 보내고 계신가요?", text: "붙지 않으면 구글 드라이브 같은 받기 주소만 적어 주세요. 저희가 열어 확인하고 금액을 무료로 알려 드립니다.", hint: "예: 드라이브 주소, 높이 15cm로 1개, 흰색" },
+  large: { title: "프린터에 안 들어가는 큰 모델도 만들어 드려요", text: "파일과 완성 높이를 알려 주세요. 어디서 나눌지, 한 덩어리로 되는지와 금액을 무료로 알려 드립니다.", hint: "예: 높이 50cm 전시용 1개, 필요한 날짜" },
+  cost: { title: "직접 뽑을 때와 맡길 때, 비교해 보세요", text: "같은 파일과 크기, 개수를 보내 주세요. 맡기면 얼마인지 무료로 알려 드리니 비교해 보고 정하시면 됩니다.", hint: "예: 이 파일을 높이 12cm로 5개, 튼튼한 소재로" },
+  goods: { title: "실제 물건으로 만들어 드릴까요?", text: "크기와 필요한 개수를 적어 주세요. 로고나 그림을 함께 붙이시면 가는 선이 살아나는지 먼저 보고 금액을 알려 드립니다.", hint: "예: 로고 키링 4cm, 30개, 두 가지 색" },
+  conv: { title: "변환한 파일, 실물로 만들어 드릴까요?", text: "원래 파일이든 변환한 파일이든 붙여 주세요. 크기와 구멍을 먼저 확인하고 금액을 무료로 알려 드립니다.", hint: "예: 이 부품 길이 80mm로 3개, 검정" },
   box: { title: "이 상자, 실물로 만들어 드릴까요?", text: "만든 상자가 함께 붙습니다. 안에 넣을 물건과 개수를 적어 주시면 구멍 자리와 여유를 먼저 확인하고 금액을 알려 드립니다.", hint: "예: 센서 기판을 넣을 상자 5개, USB 자리도 뚫어 주세요" },
   gear: { title: "기어 1개도 만들어 드려요", text: "만든 기어가 함께 붙습니다. 어디에 쓰는지와 개수를 적어 주세요. 부러진 기어 사진이 있으면 붙여 주시고, 소재를 골라 금액을 알려 드립니다.", hint: "예: 사무기기 안에서 계속 도는 기어 2개, 축 지름 5mm" },
   dxf: { title: "이 도면대로 만들어 드릴까요?", text: "DXF, DWG, PDF, 손그림 모두 붙이실 수 있습니다. 치수를 보고 모델링이 필요한지, 얼마인지 무료로 알려 드립니다.", hint: "예: 두께 5mm 브라켓 10개, 나사 M4가 지나가야 해요" },
@@ -780,12 +796,12 @@ const P3_TOOL_ASK = { // 도구마다 손님 사정이 달라 묻는 말도 다�
   auto: { title: "3D 파일이 없어도 견적을 받을 수 있어요", text: "사진이나 스케치, 치수만 붙여 주세요. 3D 모델링부터 출력까지 나눠 무료로 견적해 드립니다.", hint: "예: 부러진 손잡이 사진이 있어요. 8 × 3 × 2 cm, 2개" },
   photo: { title: "사진과 치수만으로 견적을 받아 보세요", text: "3D 파일도 도면도 없어도 됩니다. 치수를 적은 사진이 함께 붙습니다. 만들 수 있는지와 금액을 무료로 알려 드립니다.", hint: "예: 세탁기 손잡이가 부러졌어요. 1개, 흰색이면 좋겠어요" },
 };
-const p3ToolAsk = (html, name) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
-  `<section class="sec sec--light"><div class="wrap">` + p3Ask({ id: "inq", ...(P3_TOOL_ASK[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample|auto)>/) || []).slice(1).find(Boolean)] ? P3_TOOL_ASK[(html.match(/data-more="(box|gear|dxf)"|data-(photo|scale|sample|auto)>/) || []).slice(1).find(Boolean)] : /data-est>/.test(html) // 크기만 넣는 견적 계산기: 파일이 아니라 사진 · 스케치로 묻는 손님
+const p3ToolAsk = (html, name, path) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
+  `<section class="sec sec--light"><div class="wrap">` + p3Ask({ id: "inq", ...(P3_TOOL_ASK[toolKind(html, path)] ? P3_TOOL_ASK[toolKind(html, path)] : /data-est>/.test(html) // 크기만 넣는 견적 계산기: 파일이 아니라 사진 · 스케치로 묻는 손님
     ? { title: "사진이나 스케치로 정확한 견적을 받아 보세요", text: "만들고 싶은 물건의 사진이나 손그림을 붙여 주세요. 실제 모양을 보고 3D 모델링부터 출력까지 금액을 나눠 알려 드립니다.", hint: "예: 서랍 손잡이가 부러졌어요. 8 × 3 × 2 cm, 2개" }
     : { title: "이 모델, 실물로 만들어 드릴까요?", text: "크기와 개수만 적어 주세요. 파일을 함께 올리시면 만들 수 있는지, 고칠 곳이 있는지 먼저 확인하고 금액을 알려 드립니다.", hint: "예: 지금 연 파일을 높이 10cm로 2개, 흰색으로. 책상 위에 둘 거예요" }),
      from: esc(name), fromKey: "보고 온 페이지" }) + `</div></section>
-<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : /data-est>/.test(html) ? "section.est" : /data-photo>/.test(html) ? "section.ph" : /data-scale>/.test(html) ? "section.est" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-photo>/.test(html) ? "사진만 있어도 만들어 드려요" : /data-scale>/.test(html) ? "이 크기로 모형을 만들어 드릴까요?" : /data-p3tool/.test(html) ? "3D 모델, 실물로 만들어 드릴까요?" : "만들고 싶은 물건이 있으세요?"}</b></p><a class="btn btn--blue" href="#inq">견적 문의하기</a><button type="button" class="ask-bar__x" data-ask-x aria-label="닫기">×</button></div>`);
+<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : /data-est>/.test(html) ? "section.est" : /data-photo>/.test(html) ? "section.ph" : /data-scale>/.test(html) ? "section.est" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-photo>/.test(html) ? "사진만 있어도 만들어 드려요" : toolKind(html, path) === "scale" ? "이 크기로 모형을 만들어 드릴까요?" : /data-p3tool/.test(html) ? "3D 모델, 실물로 만들어 드릴까요?" : "만들고 싶은 물건이 있으세요?"}</b></p><a class="btn btn--blue" href="#inq">견적 문의하기</a><button type="button" class="ask-bar__x" data-ask-x aria-label="닫기">×</button></div>`);
 
 function renderRaw(raw, file, route, lang, post, hub) {
   const { meta, body: rawBody } = metaOf(raw, file);
@@ -811,9 +827,9 @@ function renderRaw(raw, file, route, lang, post, hub) {
   let body = (post ? rawBody : withTopic(rawBody))
     .replace(/<!--@\s*([\w-]+)\s*-->/g, (_, n) => partial(lang, n === "cta" && sec ? "cta-" + sec : n));
   if (sec === "p3" && !post) body = p3PageAsk(body, meta.name || meta.title, meta.askTop);
-  if (lang === "ko" && !post && /^\/3d-(viewer|converter|tools)\//.test(route.path)) body = p3ToolAsk(body, meta.name || meta.title);
+  if (lang === "ko" && !post && /^\/3d-(viewer|converter|tools)\//.test(route.path)) body = p3ToolAsk(body, meta.name || meta.title, route.path);
   if (lang === "en" && !post && /^\/3d-printing\/./.test(route.path)) body = p3PageAskEn(body, meta.name || meta.title);
-  if (lang === "en" && !post && /^\/3d-(viewer|converter|tools)\//.test(route.path)) body = p3ToolAskEn(body, meta.name || meta.title);
+  if (lang === "en" && !post && /^\/3d-(viewer|converter|tools)\//.test(route.path)) body = p3ToolAskEn(body, meta.name || meta.title, route.path);
   const inq = body.includes('id="inq"');
   if (sec && !post) body += sec === "mk"
     ? `\n<nav class="rf-mbar" aria-label="빠른 상담"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}">네이버 광고 무료 점검</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`
@@ -1310,6 +1326,12 @@ function renderPosts(lang) {
     [/home-appliance/, "slug", "어떤 부품이 부러졌나요?", "부러진 조각을 자와 함께 찍어 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 무선 청소기 먼지통 걸쇠, 길이 42 mm, 끼우는 폭 9 mm, 2개"],
     [/game-controller/, "slug", "어떤 부품을 바꾸고 싶으세요?", "지금 부품 사진과 끼우는 곳 치수만 보내 주세요. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 스틱 캡, 기둥 굵기 4 mm, 지금보다 3 mm 높게, 검정 2개"],
     [/export-stl-sketchup/, "slug", "내보내기가 막히셨나요?", "원본 파일을 그대로 붙여 주세요. 출력할 수 있는지, 고칠 곳이 있는지와 금액을 무료로 알려 드립니다.", "예: 스케치업 주택 모델, 1:100, 가로 180 mm, 흰색 1개"],
+    [/free-3d-model-sites-for-printing/, "slug", "내려받은 파일, 대신 뽑아 드릴까요?", "프린터가 없어도 됩니다. 파일을 붙이거나 모델 주소만 적어 주세요. 출력할 수 있는지와 금액을 무료로 알려 드립니다.", "예: 모델 주소, 높이 12cm, 1개, 회색"],
+    [/makerspace-3d-printer-guide/, "slug", "직접 가기 어려우면 맡기셔도 됩니다", "교육이나 예약 없이 파일이나 사진만 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드리고 택배로 보내 드립니다.", "예: 3D 파일 있어요. 길이 15cm, 2개"],
+    [/polygon-count-file-size|3d-print-units-scale-mistakes/, "slug", "이 파일, 저희가 먼저 봐 드릴까요?", "크기나 용량이 이상한 파일도 그대로 붙여 주세요. 확인해서 바로잡고 출력 금액을 무료로 알려 드립니다.", "예: 파일이 10배 크게 열려요. 실제로는 높이 8cm, 1개"],
+    [/3d-printing-minimum-wall-thickness/, "slug", "얇은 곳이 걱정되는 파일이 있으세요?", "파일을 붙여 주시면 어디가 너무 얇은지 먼저 보고, 고칠 곳과 금액을 무료로 알려 드립니다.", "예: 벽이 1mm인 케이스, 길이 90mm, 3개"],
+    [/3d-modeling-copyright-file-ownership/, "slug", "만든 3D 파일은 손님께 드립니다", "유어팀에 맡긴 모델은 파일과 권리가 손님 것입니다. 사진이나 스케치를 보내 주시면 모델링과 출력 금액을 무료로 알려 드립니다.", "예: 제품 스케치가 있어요. 길이 10cm, 시제품 2개"],
+    [/3d-printed-food-safe-heat/, "slug", "쓰려는 곳에 맞는지부터 봐 드려요", "닿는 온도와 음식, 물을 적어 주세요. 되는 소재가 있는지, 없으면 없다고 먼저 알려 드립니다. 견적은 무료입니다.", "예: 60도 물이 닿는 받침, 지름 9cm, 4개"],
     [/custom-stamp/, "slug", "무엇에 찍을 스탬프인가요?", "로고 그림과 찍을 재료, 크기만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 도자기 바닥에 찍을 공방 로고, 구운 뒤 지름 20mm, 견본 1개"],
     [/leisure-goods/, "slug", "어떤 용품의 어느 조각이 부러졌나요?", "사진과 대략의 치수만 보내 주세요. 만들어도 되는 부품인지와 금액을 무료로 알려 드립니다.", "예: 캠핑 의자 발캡 4개, 봉 지름 16.2mm, 검은색, 사진 있음"],
     [/custom-coaster/, "slug", "어떤 모양의 컵받침을 생각하고 계세요?", "로고나 사진, 크기, 수량만 보내 주세요. 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 카페 건물 모양 컵받침, 10cm, 진한 회색, 견본 1개 뒤 20개, 뜨거운 잔 사용"],
