@@ -2180,7 +2180,7 @@ async function p3Instant(req, env, url) {
       const jp = await jlcPrice(env, x.fid, x.mat, x.color, x.qty, x.fast);
       if (!jp.ok) return J({ ok: false, message: `'${x.item.slice(0, 30)}' 가격을 다시 확인하지 못했어요. 상담으로 문의해 주세요.` });
       x.krw = custKrw(cfg, jp, fx.rate);
-    } else if (x.krw < Math.max(1000, +pr.min || 0) || x.krw > 5e6) return J({ ok: false, message: `'${x.item.slice(0, 30)}' 금액은 바로 결제할 수 없어요. 상담으로 문의해 주세요.` });
+    } else return J({ ok: false, ask: 1, message: "직접 출력은 금액을 확인한 뒤 안내해 드려요. 견적 요청으로 접수할게요." }); // 서버가 다시 계산할 수 없는 금액이라 주문서를 만들지 않는다
     lines.push(x);
   }
   const shipW = lines.some((x) => x.kind === "own") ? ownShip(pr) : 0; // 유어팀 직접 출력 줄이 있으면 국내 택배비 한 번 (제휴 생산은 국제 배송비가 이미 들어 있음)
@@ -3674,6 +3674,11 @@ async function venRenewAll(env, now) {
       if (!(k.metadata && k.metadata.d && k.metadata.d <= today)) continue;
       const a = await tgLoad(env, k.name.slice(5)), s = a && a.vsub;
       if (!s || !s.key) continue;
+      if (a.ven && a.ven.status === "off") { // 멈춘 출력소는 결제하지 않고 날짜만 민다(다시 켜면 그다음 결제일부터)
+        if (!s.next || (s.status !== "active" && s.status !== "past_due")) continue;
+        while (s.next <= today) s.next = tgNextMonth(s.next, s.day);
+        Object.assign(s, { status: "active", tries: 0, retryOn: "", lastError: "" }); await venSave(env, a); out.paused = (out.paused || 0) + 1; continue;
+      }
       const due = s.status === "active" ? s.next <= today : s.status === "past_due" && s.retryOn && s.retryOn <= today;
       if (!due) { await venSave(env, a); continue; }
       out[await venRenewOne(env, a, now).catch(() => "unknown")]++;
