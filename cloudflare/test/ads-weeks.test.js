@@ -121,7 +121,7 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
       let dry = 0; while (dry < 28 && !total.at(-1 - dry).conv) dry++;
       const was = total.slice(-62, total.length - dry), usual = sum(was, "conv") / sum(was, "clk") * sum(total.slice(total.length - dry), "clk");
       const dryAlert = dry >= 3 && usual >= 4.6 ? [{ level: mode === "profit" ? "높음" : "주의", title: `최근 ${dry}일 전환 0건` }] : [];
-      return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : [...dryAlert, ...extraAlerts],
+      return { generatedAt: new Date().toISOString(), mode, ...(mode === "efficiency" ? { effReason: "fewConv" } : {}), settings: { step: 0.2 }, alerts: gap >= 3 ? [{ type: "stopped", level: "높음", days: gap }] : [...dryAlert, ...(typeof extraAlerts === "function" ? extraAlerts(day0(Date.now())) : extraAlerts)],
         period: { since: l[0].date, until: l.at(-1).date, days: 28 }, totals: { cost: sum(l, "cost"), clk: sum(l, "clk"), conv: sum(l, "conv"), sales: sum(l, "sales"), profit: 0 },
         daily: total.slice(-62), items, ...(camps ? { campBudgets: { ...budget } } : {}), adTests: slots ? ads.filter((a) => !a.userLock && day0(Date.now()) - a.at >= 21).map((a) => ({ adgroupId: "grp-1", loserAdId: a.nccAdId, loser: "진 문구", campaign: "c" })) : [],
         campaigns: camps ? [{ id: "cmp-win", name: "cmp-win", campaignId: "cmp-win", cost: 1, verdict: "유지" }, { id: "cmp-loss", name: "cmp-loss", campaignId: "cmp-loss", cost: 1, verdict: "감액" }] : [],
@@ -477,11 +477,18 @@ test("여러 상황을 섞은 12주 (네이버 장애 · 충전금 · 추적 끊
     if (ch(0.3)) o.missing = Array.from({ length: int(1, 10) }, () => int(0, 84));
     for (const [k, v] of [["camps", true], ["groupBid", true], ["twice", true], ["junk", int(1, 8)], ["spike", [int(3, 40), int(40, 80)]], ["slots", 3]]) if (ch(0.35)) o[k] = v;
     if (n === 1036) Object.assign(o, { seed: 32123, mode: "profit", flaky: 0.2, copy: true, groupBid: true, spike: [21, 55], start: Date.parse("2027-04-05T23:10:00Z"), halt: undefined, broken: undefined, missing: undefined, camps: undefined, twice: undefined, junk: undefined, slots: undefined });
+    // 우리 추적 코드가 빠진 동안 · 판단 기준이 도중에 바뀜 · 답이 비어 옴 · 검수 반려 (2027-01-02, 다른 조합 355개도 한 번 돌려 봄)
+    if (n !== 1036) {
+      if (ch(0.35)) { const a = int(3, 60), b = a + int(2, 25); o.gone = [a, b]; o.extraAlerts = (d) => (d >= a && d < b ? [{ level: "높음", title: "문의 추적 신호가 5일째 없음" }] : []); }
+      if (ch(0.35)) { const a = int(3, 80), m = o.mode; o.sw = a; o.mode = (d) => (d < a) === (m === "profit") ? "profit" : "efficiency"; }
+      if (ch(0.3)) o.garble = true;
+      if (ch(0.3)) o.reject = /후보[135]$/;
+    }
     const r = await runWeeks(o), tag = `조합 ${n} ${JSON.stringify(o)}`;
     if (!o.flaky) for (const d of r.log) for (const [t, v] of Object.entries(d.out)) assert.ok(!v.error && !v.fault, `${tag} ${d.d}일째 ${t}: ${v.error}`);
     assert.deepEqual(await mismatches(r, o.start + 80 * DAY), [], tag);
     assert.equal(new Set([...r.kw.values()].map((k) => k.name)).size, r.kw.size, `${tag}: 같은 키워드를 두 번 등록`);
-    const before = r.total.slice(0, 60).reduce((a, v) => a + v.cost, 0) / 60, roof = o.mode === "profit" ? 1.45 : 1.1;
+    const before = r.total.slice(0, 60).reduce((a, v) => a + v.cost, 0) / 60, roof = o.mode === "profit" || o.sw ? 1.45 : 1.1;
     for (let w = 0; w < 12; w++) assert.ok(r.total.slice(60 + w * 7, 67 + w * 7).reduce((a, v) => a + v.cost, 0) / 7 <= before * roof, `${tag} ${w + 1}주째 광고비`);
     for (const d of r.log) for (const v of Object.values(d.out).flatMap((y) => y.done || [])) if (["trial_off", "off"].includes(v.op)) {
       const k = [...r.kw.values()].find((y) => v.name.endsWith(y.name)), at = o.start + d.d * DAY;
