@@ -1045,6 +1045,41 @@
     });
   })();
 
+  // '파일 올리고 견적' 단추: 다른 페이지로 옮겨 가서 또 누르게 하지 않고, 누른 자리에서 바로 파일 창을 연다.
+  // 고른 파일은 이 브라우저 안 저장소(IndexedDB)로만 넘기고, 3D프린팅 첫 화면(price-hero.js)이 받아 금액을 보여 준 뒤 지운다.
+  // 창을 그냥 닫으면 예전처럼 그 페이지로 간다(사진 보내기 · 크기로 견적이 거기 있다). 저장소가 막힌 브라우저도 마찬가지.
+  (() => {
+    const TO = "/3d-printing/#compare";
+    if (EN || !window.indexedDB) return;
+    let busy = false;
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest?.(`a.btn[href="${TO}"]`);
+      if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const own = document.getElementById("pq-file"); // 3D프린팅 첫 화면: 파일이 없으면 그 자리의 파일 창, 있으면 견적 칸으로 내려간다
+      if (own) { if (!document.getElementById("compare")?.classList.contains("is-on")) { e.preventDefault(); own.click(); } return; }
+      const tool = document.querySelector("[data-p3tool]"), mine = tool?.querySelector("input[type=file]"); // 도구에서 이미 파일을 열었으면 그 파일로 견적 창을 연다
+      if (tool?.p3 && mine?.files?.length && tool.p3.parts().length && !tool.p3.isDemo()) { e.preventDefault(); tool.p3.quote(); return; }
+      e.preventDefault(); if (busy) return;
+      const go = () => { location.href = TO; }, pick = document.createElement("input");
+      pick.type = "file"; pick.multiple = true; pick.hidden = true; pick.dataset.jump = "";
+      pick.accept = ".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.skp,.3dm,.max,.blend,.fbx,.f3d,.sldprt,.zip,.png,.jpg,.jpeg,.webp";
+      document.querySelector("[data-jump]")?.remove(); document.body.appendChild(pick);
+      pick.addEventListener("cancel", go);
+      pick.addEventListener("change", () => {
+        const files = [...pick.files]; if (!files.length) return go();
+        busy = true; const text = a.textContent; a.textContent = "여는 중…"; a.setAttribute("aria-busy", "true");
+        const end = () => { go(); setTimeout(() => { busy = false; a.textContent = text; a.removeAttribute("aria-busy"); }, 4000); }; // 뒤로 돌아왔을 때 단추가 멈춰 있지 않게
+        try { window.gtag && gtag("event", "p3_jump_file", { lead_page: location.pathname }); } catch (e2) {}
+        try {
+          const r = indexedDB.open("ut-p3", 1);
+          r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onerror = end;
+          r.onsuccess = () => { try { const t = r.result.transaction("kv", "readwrite"); t.objectStore("kv").put({ files, at: Date.now() }, "open"); t.oncomplete = t.onerror = t.onabort = () => { r.result.close(); end(); }; } catch (e3) { end(); } };
+        } catch (e4) { end(); }
+      });
+      pick.click();
+    });
+  })();
+
   // 아래 띠 상담 안내(글 · 도구): 글 중간 상담 상자나 도구를 지나 내려가면 보이고, 상담 칸과 꼬리말(연락처가 있음)이 화면에 있는 동안만 숨긴다.
   // 문의를 보냈으면 지운다(위 접수 코드). 상담 칸을 지나친 뒤에는 다시 보인다.
   // 닫으면 이번 방문 동안은 다시 띄우지 않는다. 띠가 보이는 동안 오른쪽 아래 떠 있는 버튼은 잠시 숨긴다.
