@@ -21,7 +21,7 @@
 //       GOOGLE_ADS_LOGIN_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
 import * as D from "./db.js";
 import * as F from "./mediaFail.js";
-import { cap, leadConv, stoppedNote, clientName } from "./util.js";
+import { cap, dropHoles, leadConv, stoppedNote, clientName } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
 import { mailShell } from "./email.js";
@@ -493,6 +493,7 @@ export function checkReport(v) {
   return { value: v };
 }
 export async function saveReport(db, cid, report, text) {
+  if (dropHoles(report)) text = "";
   await D.run(db, `INSERT INTO gads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
     ON CONFLICT(customer_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, digits(cid), text || JSON.stringify(report));
 }

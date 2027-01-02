@@ -2591,3 +2591,15 @@ test("고객 삭제: 기록까지 지우고, 대행사 목록에 있어도 저�
   await A.syncClients(db, [{ id: "661001", name: "가나상점" }]);
   assert.match(await del("661002"), /삭제했습니다/, "분석 전 고객은 이름 없이");
 });
+
+test("리포트 목록에 빈 줄이 섞여 와도 빼고 저장 (고객 화면이 '불러오는 중'에서 멈추지 않게), 숫자 목록의 빈 값은 그대로", async () => {
+  const { dropHoles } = await import("../src/util.js");
+  const r = { campaigns: [null, { name: "가" }, null], rankTable: [{ rows: [{ r: 1 }, null] }], spark: [1, null, 3], empty: [null], gone: null };
+  assert.equal(dropHoles(r), 3);
+  assert.deepEqual(r, { campaigns: [{ name: "가" }], rankTable: [{ rows: [{ r: 1 }] }], spark: [1, null, 3], empty: [null], gone: null });
+  const env = makeEnv();
+  await A.syncClients(env.DB, [{ id: "1", name: "지어낸 가게" }]);
+  const bad = { generatedAt: new Date().toISOString(), totals: {}, items: [null, { id: "nkw-1", name: "나" }] };
+  await A.saveReport(env.DB, "1", bad, JSON.stringify(bad));
+  assert.equal((await A.getReport(env.DB, "1")).items.length, 1);
+});

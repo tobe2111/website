@@ -12,7 +12,7 @@
 // ⚠️ 로그(console.*)에 고객사 이름 · 번호 · 금액을 남기지 않는다. 자동 실행 기록이 공개 저장소에 남는 것과 같은 원칙이다.
 import { sha256Hex, timingSafeEqual, b64uFromBytes } from "./crypto.js";
 import { json, back } from "./http.js";
-import { cap, EMAIL_RE } from "./util.js";
+import { cap, dropHoles, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { getLive, liveAlerts, saveLive } from "./adsLive.js";
 import { restMap, dropRest, restPlans, setRestPlan, checkPlan, planWords } from "./adsRest.js";
@@ -557,6 +557,7 @@ export function keepPlanSeen(prevJson, report) {
   return seen.length > 0;
 }
 export async function saveReport(db, id, report, text) {
+  if (dropHoles(report)) text = JSON.stringify(report);
   const prevRow = report ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
   const carried = carryPlan(prevRow && prevRow.json, report);
   const lost = trackLost(prevRow && prevRow.json, report);
