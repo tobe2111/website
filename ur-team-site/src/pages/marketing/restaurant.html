@@ -1,50 +1,137 @@
 <!-- {"title": "음식점 마케팅 대행 · 식당 · 카페 광고 순서와 비용", "name": "음식점 마케팅", "description": "음식점 마케팅 대행: 식당 · 카페 사장님이 네이버 플레이스, 리뷰, 당근, 체험단, 검색광고 가운데 무엇부터 할지 가게 상황별 순서와 광고비 기준을 정리했습니다. 네이버 검색광고는 대행비 0원, 순위는 보장하지 않습니다.", "nav": "marketing", "image": "/assets/img/blog/place-photos-what-to-shoot-cover.webp", "keywords": ["음식점 마케팅", "식당 마케팅", "카페 마케팅", "음식점 광고"]} -->
-<div class="ph" style="--pc:#1747e6">
-<section class="phero phero--prod">
-  <div class="wrap phero__grid">
-   <div class="phero__main">
-    <p class="ph__badge" data-reveal><i aria-hidden="true"></i>식당 · 카페 · 배달 음식점</p>
-    <h1 class="h1" data-reveal style="--i:1">유어팀 <em>음식점 마케팅</em> 대행</h1>
-    <p class="lead" data-reveal style="--i:2">손님이 ‘동네 이름 + 메뉴’로 검색했을 때 우리 가게가 보이고, 사진과 리뷰를 보고 올 마음이 들게 만드는 일부터 합니다.</p>
-    <div class="chips-row" data-reveal style="--i:3"><span>네이버 플레이스</span><span>영수증 리뷰</span><span>당근마켓</span><span>체험단</span><span>검색광고</span></div>
-    <div class="btns" data-reveal style="--i:4"><a class="btn btn--blue" href="/contact/?topic=일반%20마케팅">무료 상담 신청 <span class="arr" aria-hidden="true">→</span></a><a class="btn btn--ghost" href="{{kakao}}" target="_blank" rel="noopener">카카오톡 문의</a></div>
-   </div>
-   <aside class="glance" data-reveal="right" style="--i:2"><p>한눈에 보기</p><ul><li><b>대행비 0원</b><span>네이버 검색광고(파워링크 · 쇼핑 검색) 운영</span></li><li><b>매주</b><span>플레이스 순위 보고</span></li><li><b>3개월</b><span>계약 뒤 연장, 시작 전에 견적서</span></li></ul></aside>
+<style>
+.rm{--rm-gap:clamp(56px,7vw,104px)}
+.rm .sec{padding:var(--rm-gap) 0;border-top:0}
+.rm .head{max-width:none;margin-bottom:clamp(26px,3.4vw,44px)}
+.rm .h2{max-width:none;font-size:clamp(29px,3.5vw,48px);line-height:1.22;letter-spacing:-.04em}
+.rm .lead{color:var(--ink-2)}
+.rm-hero{padding:calc(var(--hd) + clamp(40px,7vw,104px)) 0 clamp(44px,6vw,88px)}
+.rm-hero .h1{font-size:clamp(46px,13.6vw,112px);line-height:1.04;letter-spacing:-.06em;font-weight:700}
+.rm-hero .h1 span{display:block;margin-bottom:.42em;font-size:max(18px,.27em);line-height:1.2;letter-spacing:-.03em;font-weight:600}
+.rm-hero__row{display:grid;gap:34px;margin-top:clamp(26px,3.6vw,52px)}
+.rm-hero .lead{font-size:clamp(17px,1.5vw,21px);line-height:1.62;color:var(--ink);max-width:27em}
+.rm-hero__for{margin-top:12px;color:var(--muted)}
+.rm-hero .btns{margin-top:26px}
+.rm-lines{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.rm-lines li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:18px}
+.rm-lines b{grid-column:2;grid-row:1;font-size:clamp(21px,1.9vw,27px);line-height:1.2;letter-spacing:-.03em;white-space:nowrap}
+.rm-lines span{color:var(--ink-2);line-height:1.5}
+.rm .rm-sum{padding-top:0}
+.rm-sum .lead{max-width:38em;font-size:clamp(16px,1.25vw,18px)}
+.rm-sum .lead+.lead{margin-top:14px;color:var(--muted)}
+.rm-facts{display:grid;gap:26px}
+.rm-facts dt{font-weight:600;font-size:17px;letter-spacing:-.02em;margin-bottom:6px}
+.rm-facts dd{color:var(--ink-2);line-height:1.75}
+.rm-facts a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.rm-facts dd>a{display:inline-block;padding:3px 0;margin-right:14px}
+.rm .tbl-wrap{overflow:visible;border-top:0}
+.rm .tbl{min-width:0}
+.rm .tbl caption{max-width:62em}
+.rm-case tbody th{font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em}
+.rm-check{list-style:none;margin:24px 0 0;padding:0}
+.rm-check label{display:grid;grid-template-columns:26px minmax(0,1fr);gap:14px;align-items:start;padding:11px 0;cursor:pointer;font-size:17px;line-height:1.55}
+.rm-check input{width:24px;height:24px;margin:1px 0 0;accent-color:var(--ink);cursor:pointer}
+.rm-check input:checked+span{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+.rm .rm-menu{background:var(--dark);color:var(--on-dark)}
+.rm-menu .h2{color:#fff}
+.rm-menu .lead,.rm-menu .tbl td,.rm-menu .tbl caption{color:var(--on-dark-2)}
+.rm-menu .tbl caption a{color:#fff}
+.rm-menu .tbl th,.rm-menu .tbl td{border-color:#2b313a}
+.rm-menu .tbl thead th{color:var(--on-dark-2)}
+.rm-menu tbody th{color:#fff;font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em}
+.rm-menu td b{color:#fff;font-weight:600;font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em}
+.rm-menu td b+i{display:block;font-style:normal;margin-top:4px}
+.rm-shots h3{font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em;line-height:1.35;margin:0 0 14px}
+.rm-shots ol{margin:0;padding:0;list-style:none}
+.rm-shots li{display:grid;grid-template-columns:7.4em minmax(0,1fr);gap:14px;padding:9px 0;line-height:1.6;color:var(--ink-2)}
+.rm-shots b{font-weight:600;color:var(--ink)}
+.rm-shots p{margin-top:12px}
+.rm-months{list-style:none;margin:0;padding:0;display:grid;gap:30px}
+.rm-months b{display:block;font-size:clamp(23px,2.2vw,31px);line-height:1.25;letter-spacing:-.035em}
+.rm-months b span{display:block;font-size:16px;letter-spacing:-.01em;color:var(--accent);margin-bottom:5px}
+.rm-months p{margin-top:8px;color:var(--ink-2)}
+.rm-months+p{margin-top:34px;color:var(--ink-2)}
+.rm-rules{margin:0;display:grid;gap:34px}
+.rm-rules dt{font-size:clamp(20px,1.7vw,24px);font-weight:600;letter-spacing:-.03em;margin-bottom:10px}
+.rm-rules dd{display:grid;grid-template-columns:6.6em minmax(0,1fr);gap:12px;padding:5px 0;line-height:1.6}
+.rm-rules dd span{color:var(--muted)}
+.rm-rules .ok{font-weight:600}
+.rm-rules .ok span{color:var(--accent)}
+@media (max-width:759px){
+.rm .tbl,.rm .tbl tbody,.rm .tbl tr,.rm .tbl td,.rm .tbl tbody th,.rm .tbl caption{display:block;width:100%}
+.rm .tbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.rm .tbl tr{padding:22px 0;border-bottom:1px solid var(--line)}
+.rm .tbl tr:first-child{padding-top:0}
+.rm .tbl th,.rm .tbl td{padding:0;border:0}
+.rm .tbl tbody th{white-space:normal;margin-bottom:10px}
+.rm .tbl td[data-l]{display:grid;grid-template-columns:5.4em minmax(0,1fr);gap:12px;padding:4px 0;line-height:1.6}
+.rm .tbl td[data-l]::before{content:attr(data-l);color:var(--muted)}
+.rm-case .tbl td:first-of-type{font-weight:600}
+.rm-case .tbl td:first-of-type::before{color:var(--accent)}
+.rm .rm-menu .tbl tr{border-color:#2b313a}
+.rm .rm-menu .tbl td[data-l]::before{color:#8d96a3}
+.rm .rm-menu .tbl tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:baseline}
+.rm .rm-menu .tbl tbody th{width:auto;margin:0}
+.rm .rm-menu .tbl td[data-p]{display:contents}
+.rm .rm-menu .tbl td[data-p] b{text-align:right}
+.rm .rm-menu .tbl td[data-p] i{grid-column:1/-1;margin:6px 0 8px;color:var(--on-dark-2);line-height:1.6}
+.rm .rm-menu .tbl td[data-l]{grid-column:1/-1}
+}
+@media (min-width:760px){
+.rm-hero__row{grid-template-columns:minmax(0,1fr) minmax(320px,440px);gap:clamp(40px,7vw,120px);align-items:end}
+.rm-facts{grid-template-columns:1fr 1fr;gap:34px clamp(32px,6vw,96px)}
+.rm-months{grid-template-columns:1.25fr 1fr 1fr;gap:clamp(28px,4vw,64px)}
+.rm-rules>div{display:grid;grid-template-columns:minmax(150px,1fr) 3fr;column-gap:32px}
+.rm-rules dt{grid-row:1/3;margin:0}
+.rm .tbl td b+i{max-width:24em}
+}
+</style>
+<div class="ph rm" style="--pc:#1747e6">
+<section class="rm-hero">
+  <div class="wrap">
+    <h1 class="h1"><span>유어팀</span> 음식점 마케팅 대행</h1>
+    <div class="rm-hero__row">
+      <div>
+        <p class="lead">손님이 ‘동네 이름 + 메뉴’로 검색했을 때 우리 가게가 보이고, 사진과 리뷰를 보고 올 마음이 들게 만드는 일부터 합니다.</p>
+        <p class="rm-hero__for">식당 · 카페 · 배달 음식점</p>
+        <div class="btns"><a class="btn btn--blue" href="/contact/?topic=일반%20마케팅">무료 상담 신청</a><a class="btn btn--ghost" href="{{kakao}}" target="_blank" rel="noopener">카카오톡 문의</a></div>
+      </div>
+      <ul class="rm-lines"><li><b>대행비 0원</b><span>네이버 검색광고(파워링크 · 쇼핑 검색) 운영</span></li><li><b>매주</b><span>플레이스 순위 보고</span></li><li><b>3개월</b><span>계약 뒤 연장, 시작 전에 견적서</span></li></ul>
+    </div>
   </div>
 </section>
 
-<section class="sec sec--tight" id="summary">
+<section class="sec rm-sum" id="summary">
   <div class="wrap">
     <div class="head">
-      <p class="eyebrow" data-reveal>한눈에 보기</p>
-      <h2 class="h2" data-reveal style="--i:1">음식점 마케팅, 무엇부터 하나요?</h2>
-      <p class="lead" data-reveal style="--i:2">음식점 마케팅은 네이버 플레이스의 메뉴 · 가격 · 사진 · 영업시간을 먼저 정확히 채우고, 실제 손님의 리뷰를 쌓은 다음, 당근 · 체험단 · 검색광고로 모르는 손님을 데려오는 순서로 합니다. 정보와 리뷰가 비어 있는 가게는 광고를 눌러 본 손님이 확인할 것이 없어 그냥 나가기 쉽습니다. 식당 마케팅과 카페 마케팅 모두 이 순서는 같습니다. 유어팀은 가게의 위치, 메뉴, 예산을 보고 이 가운데 필요한 것만 골라 맡습니다.</p>
+      <h2 class="h2">음식점 마케팅, 무엇부터 하나요?</h2>
+      <p class="lead">음식점 마케팅은 네이버 플레이스의 메뉴 · 가격 · 사진 · 영업시간을 먼저 정확히 채우고, 실제 손님의 리뷰를 쌓은 다음, 당근 · 체험단 · 검색광고로 모르는 손님을 데려오는 순서로 합니다.</p>
+      <p class="lead">정보와 리뷰가 비어 있는 가게는 광고를 눌러 본 손님이 확인할 것이 없어 그냥 나가기 쉽습니다. 식당 마케팅과 카페 마케팅 모두 이 순서는 같습니다. 유어팀은 가게의 위치, 메뉴, 예산을 보고 이 가운데 필요한 것만 골라 맡습니다.</p>
     </div>
-    <ul class="mkv-tiles" data-stagger>
-      <li class="mkv-tile"><div class="mkv-tile__hd"><span class="mkv-ic"><svg class="mkv-i" viewBox="0 0 24 24"><path d="M14 6l4 4-9 9H5v-4z"/><path d="M12 8l4 4"/></svg></span><b>무엇을</b></div><ul class="mkv-pills"><li><a href="/marketing/place/">네이버 플레이스 · 리뷰</a></li><li><a href="/marketing/daangn/">당근마켓 광고</a></li><li><a href="/marketing/experience/">체험단</a></li><li><a href="/marketing/naver/">네이버 검색광고</a></li><li><a href="/marketing/meta/">인스타그램 광고</a></li></ul></li>
-      <li class="mkv-tile"><div class="mkv-tile__hd"><span class="mkv-ic"><svg class="mkv-i" viewBox="0 0 24 24"><path d="M4 10l1-6h14l1 6"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg></span><b>누구에게</b></div><ul class="mkv-pills"><li><span>식당</span></li><li><span>카페 · 디저트</span></li><li><span>술집</span></li><li><span>반찬 가게</span></li><li><span>새로 연 가게</span></li></ul><p>손님이 지도와 검색으로 갈 곳을 고르는 가게</p></li>
-      <li class="mkv-tile"><div class="mkv-tile__hd"><span class="mkv-ic"><svg class="mkv-i" viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg></span><b>비용 기준</b></div><p>상담은 무료이고, 시작 전에 모든 비용이 적힌 견적서를 드립니다. 광고비 기준은 아래 <a href="#price">비용 표</a>에 있습니다.</p></li>
-      <li class="mkv-tile mkv-tile--dark"><div class="mkv-tile__hd"><span class="mkv-ic"><svg class="mkv-i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span><b>하지 않는 것</b></div><p>방문하지 않은 사람의 리뷰, 별점이나 칭찬을 조건으로 건 혜택, 순위나 리뷰 건수 약속</p></li>
-    </ul>
+    <dl class="rm-facts">
+      <div><dt>무엇을</dt><dd><a href="/marketing/place/">네이버 플레이스 · 리뷰</a> <a href="/marketing/daangn/">당근마켓 광고</a> <a href="/marketing/experience/">체험단</a> <a href="/marketing/naver/">네이버 검색광고</a> <a href="/marketing/meta/">인스타그램 광고</a></dd></div>
+      <div><dt>누구에게</dt><dd>식당, 카페 · 디저트, 술집, 반찬 가게, 새로 연 가게. 손님이 지도와 검색으로 갈 곳을 고르는 가게</dd></div>
+      <div><dt>비용 기준</dt><dd>상담은 무료이고, 시작 전에 모든 비용이 적힌 견적서를 드립니다. 광고비 기준은 아래 <a href="#price" style="display:inline;padding:0;margin:0">비용 표</a>에 있습니다.</dd></div>
+      <div><dt>하지 않는 것</dt><dd>방문하지 않은 사람의 리뷰, 별점이나 칭찬을 조건으로 건 혜택, 순위나 리뷰 건수 약속</dd></div>
+    </dl>
   </div>
 </section>
 
-<section class="sec sec--light" id="by-situation">
+<section class="sec sec--soft rm-case" id="by-situation">
   <div class="wrap">
     <div class="head">
-      <p class="eyebrow" data-reveal>가게 상황별 순서</p>
-      <h2 class="h2" data-reveal style="--i:1">같은 음식점이라도<br>먼저 할 일이 다릅니다</h2>
-      <p class="lead" data-reveal style="--i:2">우리 가게에 가장 가까운 줄을 찾아 왼쪽부터 하나씩 하시면 됩니다. 한꺼번에 시작하면 손님이 늘어도 무엇 덕분인지 알 수 없습니다.</p>
+      <h2 class="h2">같은 음식점이라도<br>먼저 할 일이 다릅니다</h2>
+      <p class="lead">우리 가게에 가장 가까운 것을 찾아 차례대로 하나씩 하시면 됩니다. 한꺼번에 시작하면 손님이 늘어도 무엇 덕분인지 알 수 없습니다.</p>
     </div>
-    <div class="tbl-wrap" data-reveal>
-      <table class="tbl">
-        <thead><tr><th>우리 가게는</th><th>먼저</th><th>그다음</th><th>볼 숫자</th></tr></thead>
-        <tbody>
-          <tr><th>새로 연 가게</th><td>플레이스 등록, 메뉴와 가격, 외관 사진</td><td>첫 손님 리뷰 부탁, 당근에 가게 소식</td><td>가게 이름을 검색했을 때 정보가 다 나오는지</td></tr>
-          <tr><th>검색에 안 보임</th><td>업종 분류, 대표 키워드, 소개글을 ‘동네 이름 + 메뉴’에 맞추기</td><td>플레이스광고로 찾는 손님 먼저 잡기</td><td>전화 · 길찾기 · 예약을 누른 수</td></tr>
-          <tr><th>보고도 안 옴</th><td>메뉴판 전체와 최신 가격, 대표 메뉴 사진, 오래된 사진 정리</td><td>최근 리뷰 부탁과 답글</td><td>가게를 본 수 가운데 전화 · 길찾기를 누른 비율</td></tr>
-          <tr><th>동네 손님 위주</th><td>당근 비즈프로필과 가게 소식</td><td>가까운 동네만 고른 당근 피드 광고</td><td>단골을 맺은 이웃 수, ‘어떻게 알고 오셨어요’ 답</td></tr>
-          <tr><th>단체 예약 위주</th><td>네이버 예약 연결, 인원 · 시간 · 취소 규칙 적기</td><td>‘동네 이름 + 단체 모임’ 같은 말로 검색광고</td><td>예약 수, 예약 한 건당 광고비</td></tr>
+    <div class="tbl-wrap">
+      <table class="tbl" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">우리 가게는</th><th scope="col" role="columnheader">먼저</th><th scope="col" role="columnheader">그다음</th><th scope="col" role="columnheader">볼 숫자</th></tr></thead>
+        <tbody role="rowgroup">
+          <tr role="row"><th scope="row" role="rowheader">새로 연 가게</th><td role="cell" data-l="먼저">플레이스 등록, 메뉴와 가격, 외관 사진</td><td role="cell" data-l="그다음">첫 손님 리뷰 부탁, 당근에 가게 소식</td><td role="cell" data-l="볼 숫자">가게 이름을 검색했을 때 정보가 다 나오는지</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">검색에 안 보임</th><td role="cell" data-l="먼저">업종 분류, 대표 키워드, 소개글을 ‘동네 이름 + 메뉴’에 맞추기</td><td role="cell" data-l="그다음">플레이스광고로 찾는 손님 먼저 잡기</td><td role="cell" data-l="볼 숫자">전화 · 길찾기 · 예약을 누른 수</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">보고도 안 옴</th><td role="cell" data-l="먼저">메뉴판 전체와 최신 가격, 대표 메뉴 사진, 오래된 사진 정리</td><td role="cell" data-l="그다음">최근 리뷰 부탁과 답글</td><td role="cell" data-l="볼 숫자">가게를 본 수 가운데 전화 · 길찾기를 누른 비율</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">동네 손님 위주</th><td role="cell" data-l="먼저">당근 비즈프로필과 가게 소식</td><td role="cell" data-l="그다음">가까운 동네만 고른 당근 피드 광고</td><td role="cell" data-l="볼 숫자">단골을 맺은 이웃 수, ‘어떻게 알고 오셨어요’ 답</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">단체 예약 위주</th><td role="cell" data-l="먼저">네이버 예약 연결, 인원 · 시간 · 취소 규칙 적기</td><td role="cell" data-l="그다음">‘동네 이름 + 단체 모임’ 같은 말로 검색광고</td><td role="cell" data-l="볼 숫자">예약 수, 예약 한 건당 광고비</td></tr>
         </tbody>
         <caption>일반적인 출발점이며 성과를 약속하는 표가 아닙니다. 실제 순서는 가게의 지금 플레이스와 주변 가게를 본 뒤 정합니다. 플레이스와 당근 가운데 고민이라면 <a href="/blog/2026-01-27-daangn-vs-naver-place/">당근과 네이버 플레이스, 어디부터 할까요</a>를 보세요.</caption>
       </table>
@@ -55,41 +142,49 @@
 <section class="sec" id="place-check">
   <div class="wrap">
     <div class="pblock">
-      <div data-reveal="left">
-        <p class="eyebrow">광고보다 먼저</p>
+      <div>
         <h2 class="h2">플레이스에서<br>오늘 확인할 여섯 가지</h2>
-        <ul class="ticks" data-stagger style="margin-top:22px">
-          <li>메뉴판 전체와 지금 받는 가격이 같은지</li>
-          <li>브레이크타임 · 마지막 주문 시간 · 휴무일이 맞는지</li>
-          <li>간판이 보이는 외관, 안쪽 자리, 대표 메뉴 사진이 있는지</li>
-          <li>주차, 아이 의자, 포장처럼 자주 묻는 것이 적혀 있는지</li>
-          <li>지도 핀이 실제 입구에 찍혀 있는지</li>
-          <li>지금은 팔지 않는 메뉴 사진이 맨 앞에 있지 않은지</li>
+        <ul class="rm-check">
+          <li><label><input type="checkbox"><span>메뉴판 전체와 지금 받는 가격이 같은지</span></label></li>
+          <li><label><input type="checkbox"><span>브레이크타임 · 마지막 주문 시간 · 휴무일이 맞는지</span></label></li>
+          <li><label><input type="checkbox"><span>간판이 보이는 외관, 안쪽 자리, 대표 메뉴 사진이 있는지</span></label></li>
+          <li><label><input type="checkbox"><span>주차, 아이 의자, 포장처럼 자주 묻는 것이 적혀 있는지</span></label></li>
+          <li><label><input type="checkbox"><span>지도 핀이 실제 입구에 찍혀 있는지</span></label></li>
+          <li><label><input type="checkbox"><span>지금은 팔지 않는 메뉴 사진이 맨 앞에 있지 않은지</span></label></li>
         </ul>
         <p style="margin-top:18px">여기까지는 사장님이 직접 하셔도 되고 돈이 들지 않습니다. 사진 순서는 <a href="/blog/2022-03-15-place-photos-what-to-shoot/">플레이스 사진, 먼저 올릴 것</a>, 새로 등록할 때는 <a href="/blog/2025-03-31-naver-smartplace-setup-checklist/">처음 등록할 때 채울 항목</a>에 정리했습니다.</p>
       </div>
-      <figure class="pblock__media shot" data-wipe><img src="/assets/img/blog/place-photos-what-to-shoot-fig1.webp" alt="플레이스 사진을 외관과 입구, 안쪽 전경, 대표 메뉴, 가격표, 편의 정보 순서로 찍는 점검표" width="1200" height="873" loading="lazy"><figcaption>손님이 궁금해하는 순서대로 사진을 채웁니다</figcaption></figure>
+      <div class="rm-shots">
+        <h3>사진은 손님이 궁금해하는 순서대로 찍습니다</h3>
+        <ol>
+          <li><b>외관과 입구</b><span>간판이 보이게, 길에서 바라본 모습</span></li>
+          <li><b>안쪽 전경</b><span>자리 배치와 넓이가 보이게 대각선으로</span></li>
+          <li><b>대표 메뉴</b><span>가장 많이 팔리는 것 두세 가지, 실제 모습 그대로</span></li>
+          <li><b>가격표</b><span>글자가 휴대폰에서 읽히게 정면으로</span></li>
+          <li><b>편의 정보</b><span>주차, 아이 의자, 대기 공간</span></li>
+        </ol>
+        <p>같은 내용의 사진은 가장 잘 나온 한 장만 남깁니다.</p>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="sec sec--light" id="price">
+<section class="sec rm-menu" id="price">
   <div class="wrap">
     <div class="head">
-      <p class="eyebrow" data-reveal>음식점 마케팅 비용</p>
-      <h2 class="h2" data-reveal style="--i:1">돈은 언제, 얼마나 나가나요?</h2>
-      <p class="lead" data-reveal style="--i:2">음식점 광고에 드는 돈은 두 가지입니다. 광고비는 네이버나 당근에 내는 돈이고, 대행 비용은 유어팀에 내는 돈입니다. 견적서에는 둘을 나눠 적습니다.</p>
+      <h2 class="h2">음식점 마케팅 비용,<br>돈은 언제, 얼마나 나가나요?</h2>
+      <p class="lead">음식점 광고에 드는 돈은 두 가지입니다. 광고비는 네이버나 당근에 내는 돈이고, 대행 비용은 유어팀에 내는 돈입니다. 견적서에는 둘을 나눠 적습니다.</p>
     </div>
-    <div class="tbl-wrap" data-reveal>
-      <table class="tbl">
-        <thead><tr><th>채널</th><th>돈이 나가는 때</th><th>기준</th><th>맞는 가게</th></tr></thead>
-        <tbody>
-          <tr><th>네이버 플레이스 등록</th><td>없음</td><td>등록과 정보 수정은 무료. 관리를 맡기시면 견적서로 안내</td><td>모든 음식점</td></tr>
-          <tr><th>플레이스광고</th><td>손님이 눌렀을 때</td><td>클릭당 과금. 하루 예산은 상담에서 정함</td><td>‘동네 이름 + 메뉴’ 검색이 많은 곳</td></tr>
-          <tr><th>파워링크</th><td>손님이 눌렀을 때</td><td>키워드마다 입찰가 70원 ~ 10만 원, 유어팀 대행비 0원</td><td>단체 모임 · 케이터링 · 창업 문의를 받는 곳</td></tr>
-          <tr><th>당근마켓 광고</th><td>이웃이 눌렀을 때</td><td>간편모드 하루 5,000원부터, 당근은 10,000원 이상을 권장</td><td>걸어서 오는 손님이 많은 곳, 새로 연 곳</td></tr>
-          <tr><th>체험단</th><td>진행할 때마다</td><td>인원과 채널에 따라 견적서로 안내. 제공하는 식사 값은 따로</td><td>사진이 잘 나오는 메뉴가 있는 곳</td></tr>
-          <tr><th>유어딜 이용권</th><td>손님이 가게에 온 뒤</td><td>가입비 · 월 이용료 없음, 손님이 온 뒤에만 수수료 10%</td><td>비는 시간대에 손님을 더 받고 싶은 곳</td></tr>
+    <div class="tbl-wrap">
+      <table class="tbl" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">채널</th><th scope="col" role="columnheader">기준</th><th scope="col" role="columnheader">돈이 나가는 때</th><th scope="col" role="columnheader">맞는 가게</th></tr></thead>
+        <tbody role="rowgroup">
+          <tr role="row"><th scope="row" role="rowheader">네이버 플레이스 등록</th><td role="cell" data-p><b>무료</b> <i>등록과 정보 수정은 무료. 관리를 맡기시면 견적서로 안내</i></td><td role="cell" data-l="나가는 때">없음</td><td role="cell" data-l="맞는 가게">모든 음식점</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">플레이스광고</th><td role="cell" data-p><b>클릭당 과금</b> <i>하루 예산은 상담에서 정함</i></td><td role="cell" data-l="나가는 때">손님이 눌렀을 때</td><td role="cell" data-l="맞는 가게">‘동네 이름 + 메뉴’ 검색이 많은 곳</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">파워링크</th><td role="cell" data-p><b>70원 ~ 10만 원</b> <i>키워드마다 입찰가. 유어팀 대행비 0원</i></td><td role="cell" data-l="나가는 때">손님이 눌렀을 때</td><td role="cell" data-l="맞는 가게">단체 모임 · 케이터링 · 창업 문의를 받는 곳</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">당근마켓 광고</th><td role="cell" data-p><b>하루 5,000원부터</b> <i>간편모드 기준. 당근은 10,000원 이상을 권장</i></td><td role="cell" data-l="나가는 때">이웃이 눌렀을 때</td><td role="cell" data-l="맞는 가게">걸어서 오는 손님이 많은 곳, 새로 연 곳</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">체험단</th><td role="cell" data-p><b>견적서로 안내</b> <i>인원과 채널에 따라 다름. 제공하는 식사 값은 따로</i></td><td role="cell" data-l="나가는 때">진행할 때마다</td><td role="cell" data-l="맞는 가게">사진이 잘 나오는 메뉴가 있는 곳</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">유어딜 이용권</th><td role="cell" data-p><b>수수료 10%</b> <i>손님이 온 뒤에만. 가입비 · 월 이용료 없음</i></td><td role="cell" data-l="나가는 때">손님이 가게에 온 뒤</td><td role="cell" data-l="맞는 가게">비는 시간대에 손님을 더 받고 싶은 곳</td></tr>
         </tbody>
         <caption>2026년 12월에 확인한 기준입니다. 네이버 · 당근의 광고비 기준은 바뀔 수 있어 진행할 때 다시 확인합니다. <a href="{{urdeal}}" target="_blank" rel="noopener">유어딜</a>은 유어팀이 운영하는 동네 가게 이용권 서비스이며, 쓰지 않으셔도 마케팅 상담과 대행은 똑같이 받으실 수 있습니다.</caption>
       </table>
@@ -100,30 +195,29 @@
 <section class="sec" id="three-months">
   <div class="wrap">
     <div class="head">
-      <p class="eyebrow" data-reveal>처음 3개월</p>
-      <h2 class="h2" data-reveal style="--i:1">한 달에 목표 하나씩</h2>
+      <h2 class="h2">처음 3개월,<br>한 달에 목표 하나씩</h2>
     </div>
-    <ol class="mkv-band" data-reveal style="--n:3">
-      <li style="--k:0"><i><svg class="mkv-i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></i><b>첫째 달 · 찾아지는 가게</b><span>플레이스 정보 · 사진 · 메뉴 정리, 리뷰 부탁 시작</span></li>
-      <li style="--k:1"><i><svg class="mkv-i" viewBox="0 0 24 24"><path d="M3 10v4h4l8 5V5L7 10z"/><path d="M19 9a4 4 0 0 1 0 6"/></svg></i><b>둘째 달 · 모르던 손님</b><span>당근 · 체험단 · 플레이스광고 가운데 하나부터</span></li>
-      <li style="--k:2"><i><svg class="mkv-i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5M4 12a8 8 0 0 1 14-5"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></i><b>셋째 달 · 다시 오는 손님</b><span>통한 것만 남기고, 단골 혜택과 소식으로</span></li>
+    <ol class="rm-months">
+      <li><b><span>첫째 달</span> 찾아지는 가게</b><p>플레이스 정보 · 사진 · 메뉴 정리, 리뷰 부탁 시작</p></li>
+      <li><b><span>둘째 달</span> 모르던 손님</b><p>당근 · 체험단 · 플레이스광고 가운데 하나부터</p></li>
+      <li><b><span>셋째 달</span> 다시 오는 손님</b><p>통한 것만 남기고, 단골 혜택과 소식으로</p></li>
     </ol>
-    <p data-reveal style="margin-top:22px">새로 여는 가게라면 오픈 한 달 전부터의 순서를 <a href="/blog/2026-06-19-new-store-opening-marketing/">오픈 전후 3개월, 가게 마케팅 순서</a>에서 보실 수 있습니다.</p>
+    <p style="margin-top:22px">새로 여는 가게라면 오픈 한 달 전부터의 순서를 <a href="/blog/2026-06-19-new-store-opening-marketing/">오픈 전후 3개월, 가게 마케팅 순서</a>에서 보실 수 있습니다.</p>
   </div>
 </section>
 
-<section class="sec sec--soft" id="rules">
+<section class="sec rm-rulesec" id="rules">
   <div class="wrap">
     <div class="head">
-      <p class="eyebrow" data-reveal>리뷰와 체험단, 이것만은 지킵니다</p>
-      <h2 class="h2" data-reveal style="--i:1">가게에 불이익이 돌아올 방법은<br>쓰지 않습니다</h2>
+      <h2 class="h2">가게에 불이익이 돌아올 방법은<br>쓰지 않습니다</h2>
+      <p class="lead">리뷰와 체험단, 이것만은 지킵니다.</p>
     </div>
-    <ul class="mkv-rules" data-stagger>
-      <li><b>영수증 리뷰</b><p class="no"><span class="sr-only">하지 않는 것: </span>방문하지 않은 사람의 리뷰, 영수증 주고받기</p><p class="ok"><span class="sr-only">대신 하는 것: </span>실제로 드신 손님께 계산할 때 부탁</p></li>
-      <li><b>리뷰 혜택</b><p class="no"><span class="sr-only">하지 않는 것: </span>별점 만점이나 칭찬 문구를 조건으로 건 혜택</p><p class="ok"><span class="sr-only">대신 하는 것: </span>작성까지만 조건으로, 혜택을 받았다는 사실도 밝히게 안내</p></li>
-      <li><b>체험단</b><p class="no"><span class="sr-only">하지 않는 것: </span>식사를 제공하고도 내 돈으로 먹은 것처럼 쓴 글</p><p class="ok"><span class="sr-only">대신 하는 것: </span>‘광고’ 표시 문구와 위치를 가이드에 넣고 발행 뒤 확인</p></li>
-    </ul>
-    <p class="note" data-reveal style="margin-top:14px">일반적인 안내이며 플랫폼 기준은 바뀔 수 있습니다. 자세한 기준은 <a href="/blog/2025-04-08-receipt-review-event-rules/">영수증 리뷰 이벤트, 해도 되는 것과 안 되는 것</a>, <a href="/blog/2025-07-03-experience-group-ad-disclosure/">체험단 후기의 광고 표시</a>에 있습니다.</p>
+    <dl class="rm-rules">
+      <div><dt>영수증 리뷰</dt><dd><span>하지 않는 것</span>방문하지 않은 사람의 리뷰, 영수증 주고받기</dd><dd class="ok"><span>대신 하는 것</span>실제로 드신 손님께 계산할 때 부탁</dd></div>
+      <div><dt>리뷰 혜택</dt><dd><span>하지 않는 것</span>별점 만점이나 칭찬 문구를 조건으로 건 혜택</dd><dd class="ok"><span>대신 하는 것</span>작성까지만 조건으로, 혜택을 받았다는 사실도 밝히게 안내</dd></div>
+      <div><dt>체험단</dt><dd><span>하지 않는 것</span>식사를 제공하고도 내 돈으로 먹은 것처럼 쓴 글</dd><dd class="ok"><span>대신 하는 것</span>‘광고’ 표시 문구와 위치를 가이드에 넣고 발행 뒤 확인</dd></div>
+    </dl>
+    <p class="note" style="margin-top:14px">일반적인 안내이며 플랫폼 기준은 바뀔 수 있습니다. 자세한 기준은 <a href="/blog/2025-04-08-receipt-review-event-rules/">영수증 리뷰 이벤트, 해도 되는 것과 안 되는 것</a>, <a href="/blog/2025-07-03-experience-group-ad-disclosure/">체험단 후기의 광고 표시</a>에 있습니다.</p>
   </div>
 </section>
 </div>
