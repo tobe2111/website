@@ -1166,6 +1166,21 @@ export function loginForm(ctx) {
   return html(layout({ title: "로그인", assoc: ctx.assoc, base: ctx.base, body, csrf, scripts: turnstileScript(env), authScreen: true, noIndex: true }));
 }
 
+// 카카오로 들어왔는데 2단계 인증을 켠 계정일 때, 6자리 코드만 묻는 화면
+export function loginCodeForm(ctx) {
+  const { query, csrf, assoc, base = "" } = ctx;
+  const body = `<section class="section page-top"><div class="container auth-wrap"><div class="auth-card">
+    ${authHead("2단계 인증", "카카오 확인이 끝났습니다. 인증 앱의 6자리 코드를 넣어 주세요.", assoc)}
+    ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
+    <form method="post" action="${base}/login/code" class="stack-form">
+      <label>인증 앱의 6자리 코드<input type="text" name="totp" required autofocus inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" /></label>
+      <button class="btn btn-primary btn-block">확인하고 들어가기</button>
+    </form>
+    <p class="auth-note"><a href="${base}/login">다른 방법으로 로그인</a></p>
+    </div></div></section>`;
+  return html(layout({ title: "2단계 인증", assoc: ctx.assoc, base: ctx.base, body, csrf, authScreen: true, noIndex: true }));
+}
+
 const flashOf = (q) => flash(q.get("msg") || "", q.get("err") ? "err" : "ok");
 // '2026.09.21 (월)', 티켓 카드 머리띠의 날짜 표기 (레퍼런스와 같은 꼴)
 const DOW = "일월화수목금토";
