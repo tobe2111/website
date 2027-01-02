@@ -432,6 +432,14 @@ async function body(request) {
   try { const j = await request.json(); return j && typeof j === "object" ? j : {}; } catch { return {}; }
 }
 
+// 손님이 머리글을 지어내 횟수 상한을 피하지 못하게, 실어 보낸 주소는 서버(워커)끼리 온 요청일 때만 믿는다.
+// 워커에서 온 요청은 Cloudflare 가 정해진 주소로 바꿔 보내고, 같은 도메인 안이면 손님 주소를 그대로 준다(그때는 ip 가 이미 손님 주소다).
+export const BRIDGE_IP = "2a06:98c0:3600::103";
+export const visitorIp = (request, ip) => {
+  const v = (request.headers.get("x-chat-visitor") || "").trim();
+  return ip === BRIDGE_IP && /^[0-9a-f:.]{3,45}$/i.test(v) ? v : ip;
+};
+
 export async function handle({ env, db, url, request, ip }) {
   const p = url.pathname;
   const m = request.method;

@@ -45,6 +45,14 @@ test("확인된 입장권 → 광고 콘솔로 바로 들어가고, 같은 입�
   } finally { restore(); }
 });
 
+test("같은 입장권이 동시에 두 번 와도 하나만 들어간다", async () => {
+  const { env, restore } = await setup({ ok: true, id: "tobe2111" });
+  try {
+    const t = tok(), rs = await Promise.all([go(env, t), go(env, t), go(env, t)]);
+    assert.deepEqual(rs.map((r) => r.status).sort(), [303, 403, 403]);
+  } finally { restore(); }
+});
+
 test("ur-team.com 이 아니라고 하거나, 다른 아이디거나, 만료 · 모양이 틀리면 거절", async () => {
   for (const ans of [{ ok: false }, { ok: true, id: "mechanic" }]) {
     const { env, restore } = await setup(ans);
