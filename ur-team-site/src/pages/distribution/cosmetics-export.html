@@ -38,6 +38,7 @@
 .ce-prod .tbl caption a{color:#fff}
 .ce-prod .tbl th,.ce-prod .tbl td{border-color:#2b313a}
 .ce-prod .tbl thead th{color:var(--on-dark-2)}
+.ce-prod td b{color:#fff;font-weight:600}
 .ce-prod tbody th{color:#fff;font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em}
 .ce .tbl td .more{display:inline-block;padding:3px 0;margin-top:4px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:var(--ink)}
 .ce-land .tbl th[scope=row]{width:7em}
@@ -57,8 +58,7 @@
 .ce .tbl tbody th{white-space:normal;margin-bottom:10px}
 .ce .tbl td[data-l]{display:grid;grid-template-columns:5.4em minmax(0,1fr);gap:12px;padding:4px 0;line-height:1.6}
 .ce .tbl td[data-l]::before{content:attr(data-l);color:var(--muted)}
-.ce-land .tbl td:first-of-type{font-weight:600}
-.ce-land .tbl td:first-of-type::before{color:var(--accent)}
+.ce-land .tbl td:last-of-type::before{color:var(--accent)}
 .ce .tbl td .more{margin:2px 0 0;padding:6px 0}
 .ce .ce-prod .tbl tr{border-color:#2b313a}
 .ce .ce-prod .tbl td[data-l]::before{color:#8d96a3}
@@ -80,7 +80,7 @@
         <p class="ce-hero__for">K-뷰티 수출을 처음 준비하는 브랜드 · 책임판매업자 · 제조사</p>
         <div class="btns"><a class="btn btn--blue" href="/contact/?topic=해외%20수출">수출 가능성 무료 검토</a><a class="btn btn--ghost" href="{{kakao}}" target="_blank" rel="noopener">카카오톡 문의</a></div>
       </div>
-      <ul class="ce-lines"><li><b>7개 권역</b><span>미국 · 유럽 · 일본 · 중국 · 동남아 · 인도 · 중동</span></li><li><b>성공 기반</b><span>미국 · 인도 수출 수수료</span></li><li><b>바우처</b><span>미국 진출 · 중동 바이어 매칭에 연계 가능</span></li></ul>
+      <ul class="ce-lines"><li><b>7개 권역</b><span>미국 · 유럽 · 일본 · 중국 · 동남아 · 인도 · 중동</span></li><li><b>성공 기반</b><span>미국 · 인도 수출 수수료</span></li><li><b>수출바우처</b><span>미국 진출 · 중동 바이어 매칭에 연계 가능</span></li></ul>
     </div>
   </div>
 </section>
@@ -111,10 +111,10 @@
       <table class="tbl" role="table">
         <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">제품</th><th scope="col" role="columnheader">미국</th><th scope="col" role="columnheader">일본</th><th scope="col" role="columnheader">중국</th></tr></thead>
         <tbody role="rowgroup">
-          <tr role="row"><th scope="row" role="rowheader">기초 · 색조</th><td role="cell" data-l="미국">화장품</td><td role="cell" data-l="일본">화장품</td><td role="cell" data-l="중국">일반 화장품. 수입 전에 신고</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">자외선 차단제</th><td role="cell" data-l="미국"><b>일반의약품</b> 기준을 따름</td><td role="cell" data-l="일본">‘햇볕에 타는 것을 막는다’는 표현까지는 화장품</td><td role="cell" data-l="중국"><b>특수 화장품</b>. 등록을 마쳐야 수입</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">미백 제품</th><td role="cell" data-l="미국">미백 효능을 내세우면 의약품으로 읽힘</td><td role="cell" data-l="일본">내세우는 효능에 따라 <b>의약부외품</b></td><td role="cell" data-l="중국"><b>특수 화장품</b>. 등록을 마쳐야 수입</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">염색약</th><td role="cell" data-l="미국">화장품. 색소 규정을 따로 확인</td><td role="cell" data-l="일본"><b>의약부외품</b></td><td role="cell" data-l="중국"><b>특수 화장품</b>. 등록을 마쳐야 수입</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">기초 · 색조</th><td role="cell" data-l="미국"><div>화장품</div></td><td role="cell" data-l="일본"><div>화장품</div></td><td role="cell" data-l="중국"><div>일반 화장품. 수입 전에 신고</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">자외선 차단제</th><td role="cell" data-l="미국"><div><b>일반의약품</b> 기준을 따름</div></td><td role="cell" data-l="일본"><div>‘햇볕에 타는 것을 막는다’는 표현까지는 화장품</div></td><td role="cell" data-l="중국"><div><b>특수 화장품</b>. 등록을 마쳐야 수입</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">미백 제품</th><td role="cell" data-l="미국"><div>미백 효능을 내세우면 의약품으로 읽힘</div></td><td role="cell" data-l="일본"><div>내세우는 효능에 따라 <b>의약부외품</b></div></td><td role="cell" data-l="중국"><div><b>특수 화장품</b>. 등록을 마쳐야 수입</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">염색약</th><td role="cell" data-l="미국"><div>화장품. 색소 규정을 따로 확인</div></td><td role="cell" data-l="일본"><div><b>의약부외품</b></div></td><td role="cell" data-l="중국"><div><b>특수 화장품</b>. 등록을 마쳐야 수입</div></td></tr>
         </tbody>
         <caption>큰 구분만 적은 표입니다. 같은 제품도 성분과 상세페이지 문구에 따라 분류가 달라지므로 실제 제품으로 다시 확인해야 합니다. 국내 문구를 번역하기 전에 <a href="/blog/2025-12-31-us-export-cosmetics-food-rules/">미국 수출 규정</a>부터 보시길 권합니다.</caption>
       </table>
@@ -130,15 +130,15 @@
     </div>
     <div class="tbl-wrap">
       <table class="tbl" role="table">
-        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">나라</th><th scope="col" role="columnheader">팔기 전에</th><th scope="col" role="columnheader">현지에서 맡는 곳</th><th scope="col" role="columnheader">유어팀의 방식</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">나라</th><th scope="col" role="columnheader">팔기 전에</th><th scope="col" role="columnheader">현지 담당</th><th scope="col" role="columnheader">유어팀의 방식</th></tr></thead>
         <tbody role="rowgroup">
-          <tr role="row"><th scope="row" role="rowheader">미국</th><td role="cell" data-l="팔기 전에">제조 시설을 FDA에 등록하고 제품 목록을 제출. 시설 등록은 2년마다, 제품 목록은 해마다 갱신<br><a class="more" href="/blog/2025-12-31-us-export-cosmetics-food-rules/">미국 화장품 규정 자세히</a></td><td role="cell" data-l="현지에서 맡는 곳">해외 시설은 미국 안의 대리인을 함께 신고</td><td role="cell" data-l="유어팀의 방식">미국 현지 B2B 스페셜리스트가 바이어 발굴부터 계약, 현지 실무까지</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">유럽</th><td role="cell" data-l="팔기 전에">안전성 평가 보고서를 갖추고 CPNP에 통보. 한 번 통보하면 EU 나라마다 다시 하지 않음. 영국은 따로 통보<br><a class="more" href="/blog/2026-02-02-eu-cosmetics-cpnp-basics/">유럽 CPNP 자세히</a><br><a class="more" href="/blog/2026-12-22-uk-cosmetics-responsible-person-scpn/">영국 통보 자세히</a></td><td role="cell" data-l="현지에서 맡는 곳">EU 안에 주소를 둔 책임자(RP)</td><td role="cell" data-l="유어팀의 방식">스페인 현지 유통 파트너와 약국 · 더마 화장품 채널부터</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">일본</th><td role="cell" data-l="팔기 전에">일본의 화장품 기준에 성분을 맞추고 전체 성분을 일본어로 표시<br><a class="more" href="/blog/2026-03-05-japan-entry-rakuten-qoo10/">일본 진출 순서 자세히</a></td><td role="cell" data-l="현지에서 맡는 곳">화장품 제조판매업 허가를 가진 일본 회사</td><td role="cell" data-l="유어팀의 방식">라쿠텐 · 큐텐 입점과 드럭스토어 바이어 찾기를 함께</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">중국</th><td role="cell" data-l="팔기 전에">일반 화장품은 수입 전 신고, 특수 화장품은 등록. 중국어 라벨<br><a class="more" href="/blog/2024-07-09-china-export-b2b-vs-cross-border/">일반 수출과 직구 방식 비교</a></td><td role="cell" data-l="현지에서 맡는 곳">신고와 등록을 맡을 중국 법인</td><td role="cell" data-l="유어팀의 방식">B2B 도매를 먼저 타진하고, 직구(콰징)와 왕홍 라이브로 확장</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">동남아</th><td role="cell" data-l="팔기 전에">나라마다 판매 전에 제품을 통지. 인도네시아의 화장품 할랄 인증 의무는 2028년 10월로 미뤄짐<br><a class="more" href="/blog/2026-04-06-southeast-asia-marketplaces/">동남아 온라인몰 자세히</a></td><td role="cell" data-l="현지에서 맡는 곳">그 나라에서 통지를 맡을 회사</td><td role="cell" data-l="유어팀의 방식">쇼피 · 라자다 · 틱톡샵 운영 대행과 현지 인플루언서</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">인도</th><td role="cell" data-l="팔기 전에">수입 전에 인도 규제 기관(CDSCO)에 제품을 등록<br><a class="more" href="/blog/2026-05-08-india-market-entry-basics/">인도 진출 자세히</a></td><td role="cell" data-l="현지에서 맡는 곳">제조사의 위임을 받은 대리인, 인도 자회사, 수입자</td><td role="cell" data-l="유어팀의 방식">영어 · 한국어 · 힌디어를 하는 인도인 파트너가 인증 안내와 바이어 발굴</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">중동</th><td role="cell" data-l="팔기 전에">두바이는 수입 전 제품 등록, 사우디아라비아는 화물마다 적합성 인증서<br><a class="more" href="/blog/2026-06-09-middle-east-gcc-export-basics/">중동 수출 자세히</a></td><td role="cell" data-l="현지에서 맡는 곳">두바이는 현지 영업 허가가 있는 회사</td><td role="cell" data-l="유어팀의 방식">수출바우처와 연계해 현지 총판과 연결</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">미국</th><td role="cell" data-l="팔기 전에"><div>제조 시설을 FDA에 등록하고 제품 목록을 제출. 시설 등록은 2년마다, 제품 목록은 해마다 갱신<br><a class="more" href="/blog/2025-12-31-us-export-cosmetics-food-rules/">미국 화장품 규정 자세히</a></div></td><td role="cell" data-l="현지 담당"><div>해외 시설은 미국 안의 대리인을 함께 신고</div></td><td role="cell" data-l="유어팀의 방식"><div>미국 현지 B2B 스페셜리스트가 바이어 발굴부터 계약, 현지 실무까지</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">유럽</th><td role="cell" data-l="팔기 전에"><div>안전성 평가 보고서를 갖추고 CPNP에 통보. 한 번 통보하면 EU 나라마다 다시 하지 않음. 영국은 따로 통보<br><a class="more" href="/blog/2026-02-02-eu-cosmetics-cpnp-basics/">유럽 CPNP 자세히</a><br><a class="more" href="/blog/2026-12-22-uk-cosmetics-responsible-person-scpn/">영국 통보 자세히</a></div></td><td role="cell" data-l="현지 담당"><div>EU 안에 주소를 둔 책임자(RP)</div></td><td role="cell" data-l="유어팀의 방식"><div>스페인 현지 유통 파트너와 약국 · 더마 화장품 채널부터</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">일본</th><td role="cell" data-l="팔기 전에"><div>일본의 화장품 기준에 성분을 맞추고 전체 성분을 일본어로 표시<br><a class="more" href="/blog/2026-03-05-japan-entry-rakuten-qoo10/">일본 진출 순서 자세히</a></div></td><td role="cell" data-l="현지 담당"><div>화장품 제조판매업 허가를 가진 일본 회사</div></td><td role="cell" data-l="유어팀의 방식"><div>라쿠텐 · 큐텐 입점과 드럭스토어 바이어 찾기를 함께</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">중국</th><td role="cell" data-l="팔기 전에"><div>일반 화장품은 수입 전 신고, 특수 화장품은 등록. 중국어 라벨<br><a class="more" href="/blog/2024-07-09-china-export-b2b-vs-cross-border/">일반 수출과 직구 방식 비교</a></div></td><td role="cell" data-l="현지 담당"><div>신고와 등록을 맡을 중국 법인</div></td><td role="cell" data-l="유어팀의 방식"><div>B2B 도매를 먼저 타진하고, 직구(콰징)와 왕홍 라이브로 확장</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">동남아</th><td role="cell" data-l="팔기 전에"><div>나라마다 판매 전에 제품을 통지. 인도네시아의 화장품 할랄 인증 의무는 2028년 10월로 미뤄짐<br><a class="more" href="/blog/2026-04-06-southeast-asia-marketplaces/">동남아 온라인몰 자세히</a></div></td><td role="cell" data-l="현지 담당"><div>그 나라에서 통지를 맡을 회사</div></td><td role="cell" data-l="유어팀의 방식"><div>쇼피 · 라자다 · 틱톡샵 운영 대행과 현지 인플루언서</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">인도</th><td role="cell" data-l="팔기 전에"><div>인도 규제 기관(CDSCO)에 제품을 먼저 등록한 뒤 수입<br><a class="more" href="/blog/2026-05-08-india-market-entry-basics/">인도 진출 자세히</a></div></td><td role="cell" data-l="현지 담당"><div>제조사의 위임을 받은 대리인, 인도 자회사, 수입자</div></td><td role="cell" data-l="유어팀의 방식"><div>영어 · 한국어 · 힌디어를 하는 인도인 파트너가 인증 안내와 바이어 발굴</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">중동</th><td role="cell" data-l="팔기 전에"><div>두바이는 수입 전 제품 등록, 사우디아라비아는 화물마다 적합성 인증서<br><a class="more" href="/blog/2026-06-09-middle-east-gcc-export-basics/">중동 수출 자세히</a></div></td><td role="cell" data-l="현지 담당"><div>두바이는 현지 영업 허가가 있는 회사</div></td><td role="cell" data-l="유어팀의 방식"><div>수출바우처와 연계해 현지 총판과 연결</div></td></tr>
         </tbody>
         <caption>2027년 1월에 각 나라 기관의 안내와 공개 자료로 확인한 일반적인 내용입니다. 기준은 바뀔 수 있어 진행할 때 관계 기관이나 전문가에게 다시 확인합니다.</caption>
       </table>
@@ -155,12 +155,12 @@
       <table class="tbl" role="table">
         <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">단계</th><th scope="col" role="columnheader">브랜드가 준비</th><th scope="col" role="columnheader">유어팀이 진행</th></tr></thead>
         <tbody role="rowgroup">
-          <tr role="row"><th scope="row" role="rowheader">1. 나라와 제품</th><td role="cell" data-l="브랜드가 준비">잘 팔리는 제품과 국내 판매 자료</td><td role="cell" data-l="유어팀이 진행">나라별 수요, 가격대, 경쟁 제품 조사</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">2. 규정 확인</th><td role="cell" data-l="브랜드가 준비">전성분표와 지금 쓰는 상세페이지</td><td role="cell" data-l="유어팀이 진행">제품 분류, 필요한 등록과 라벨 확인</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">3. 수출 가격표</th><td role="cell" data-l="브랜드가 준비">공급가, 최소 주문 수량, 납기</td><td role="cell" data-l="유어팀이 진행">현지 가격대와 견주어 함께 검토</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">4. 바이어와 채널</th><td role="cell" data-l="브랜드가 준비">샘플과 회사 소개 자료</td><td role="cell" data-l="유어팀이 진행">바이어 발굴, 온라인몰 입점</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">5. 계약과 선적</th><td role="cell" data-l="브랜드가 준비">수량과 단가 확정, 생산</td><td role="cell" data-l="유어팀이 진행">계약 · 물류 · 결제 진행</td></tr>
-          <tr role="row"><th scope="row" role="rowheader">6. 현지 판매</th><td role="cell" data-l="브랜드가 준비">다음 생산 계획</td><td role="cell" data-l="유어팀이 진행">현지어 콘텐츠, 인플루언서, 정산 보고</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">1. 나라와 제품</th><td role="cell" data-l="브랜드가 준비"><div>잘 팔리는 제품과 국내 판매 자료</div></td><td role="cell" data-l="유어팀이 진행"><div>나라별 수요, 가격대, 경쟁 제품 조사</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">2. 규정 확인</th><td role="cell" data-l="브랜드가 준비"><div>전성분표와 지금 쓰는 상세페이지</div></td><td role="cell" data-l="유어팀이 진행"><div>제품 분류, 필요한 등록과 라벨 확인</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">3. 수출 가격표</th><td role="cell" data-l="브랜드가 준비"><div>공급가, 최소 주문 수량, 납기</div></td><td role="cell" data-l="유어팀이 진행"><div>현지 가격대와 견주어 함께 검토</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">4. 바이어와 채널</th><td role="cell" data-l="브랜드가 준비"><div>샘플과 회사 소개 자료</div></td><td role="cell" data-l="유어팀이 진행"><div>바이어 발굴, 온라인몰 입점</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">5. 계약과 선적</th><td role="cell" data-l="브랜드가 준비"><div>수량과 단가 확정, 생산</div></td><td role="cell" data-l="유어팀이 진행"><div>계약 · 물류 · 결제 진행</div></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">6. 현지 판매</th><td role="cell" data-l="브랜드가 준비"><div>다음 생산 계획</div></td><td role="cell" data-l="유어팀이 진행"><div>현지어 콘텐츠, 인플루언서, 정산 보고</div></td></tr>
         </tbody>
         <caption>나라와 제품에 따라 순서와 맡는 범위는 달라질 수 있습니다. 가격을 정하는 법은 <a href="/blog/2026-11-02-export-price-calculation/">수출 가격 계산</a>, 거래 조건은 <a href="/blog/2024-10-24-export-quote-incoterms/">인코텀즈 비교</a>에 있습니다.</caption>
       </table>
