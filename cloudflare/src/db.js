@@ -1689,7 +1689,7 @@ export async function documentCounts(db, aid, q = "", { assoc = null, user = nul
 // 서명 시작 전 문서 수정, 오타 하나 때문에 계약을 새로 만드는 일이 없도록.
 // 본문이 바뀌면 해시도 다시 계산해야 한다(호출부에서 넘긴다).
 export const updateDocument = (db, id, { title, body, contentHash, dueDate, ordered }) =>
-  run(db, "UPDATE documents SET title=?, body=?, content_hash=?, due_date=?, ordered=? WHERE id=?",
+  run(db, "UPDATE documents SET title=?, body=?, content_hash=?, due_date=?, ordered=? WHERE id=? AND NOT EXISTS (SELECT 1 FROM signatures g WHERE g.document_id=documents.id)",
     title, body, contentHash, dueDate || "", ordered ? 1 : 0, id);
 // 본문이 짧아져 쪽수가 줄면 마지막 쪽 밖으로 나간 필드를 끌어온다(자리를 잃지 않게)
 export const clampFieldPages = (db, documentId, lastPage) =>

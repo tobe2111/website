@@ -18,7 +18,8 @@ const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers
 // 관리자에서 넘어온 로그인(scope=ads)으로 되는 일. 광고 화면과 상담, 홈페이지 고객사 돌보기(신청 · 고객사 설정 · 충전 확인).
 // 열쇠 · 가입과 결제 방식 · 비밀번호 바꾸기 · 고객사 지우기는 콘솔에 직접 로그인해야 한다.
 const ADS_AREA = /^\/super\/(ads|channels|gads|meta|track|chat|powerlink)(\/|$)/;
-export const scopeOk = (method, path) => ADS_AREA.test(path)
+// 자동 실행 연동 키를 새로 만드는 일도 직접 로그인해야 한다. 그 키로 고객들의 광고 키를 받아 갈 수 있기 때문 (2027-01-02)
+export const scopeOk = (method, path) => (ADS_AREA.test(path) && !/^\/super\/ads\/sync-token(\/|$)/.test(path))
   || (method === "GET" && (/^\/super\/?$/.test(path) || path === "/super/find" || /^\/super\/org\/\d+$/.test(path)))
   || (method === "POST" && (path === "/super/prospect" || path === "/super/association" || path === "/super/association/clone" || /^\/super\/application\/\d+\/(stage|note|approve|reject)$/.test(path)
     || /^\/super\/credit\/\d+$/.test(path) || /^\/super\/association\/\d+\/(?!delete(\/|$))[a-z/-]+$/.test(path)));

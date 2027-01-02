@@ -255,7 +255,8 @@ export function fieldBox(f, { mode = "view", val = null, mine = false, assigneeN
   } else if (filled) {
     inner = f.kind === "file"
       // 첨부는 그림이 아니다, 파일 이름과 받는 길을 보여 준다(PDF 도 들어온다)
-      ? `<a class="pf-file" href="${esc(val.imageUrl || "#")}" target="_blank" rel="noopener">📎 ${esc(val.value || "첨부")}</a>`
+      ? val.imageUrl ? `<a class="pf-file" href="${esc(val.imageUrl)}" target="_blank" rel="noopener">📎 ${esc(val.value || "첨부")}</a>`
+        : `<span class="pf-file">📎 첨부됨</span>`
       : val.imageUrl ? `<img src="${esc(val.imageUrl)}" alt="${esc(k.label)}" />`
       : f.kind === "check" ? `<span class="pf-check">✔</span>` : `<span class="pf-val">${esc(val.value)}</span>`;
   } else if (f.kind === "stamp") {
