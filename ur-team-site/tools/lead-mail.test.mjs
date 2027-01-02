@@ -1,5 +1,6 @@
 // 메일 문의 자동 등록 · 24시간 미답변 알림 시험. 실제 Gmail · 알림 없이, 구글 스크립트(static/admin/mail/inbox.txt)를
 // 흉내 낸 Gmail 위에서 그대로 돌리고 서버(_worker.js)까지 이어서 확인한다.   실행: node --test ur-team-site/tools/lead-mail.test.mjs
+import { adminKey } from "./admin-key.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
@@ -158,7 +159,7 @@ test("열쇠가 틀리면 막고, 하루 넘게 신호가 없으면 한 번 알�
   await g.run("scan"); assert.equal(JSON.parse(w.m.get("mailead:cfg")).down, undefined);
 });
 async function admin(w, body) { // 로그인한 사장님으로 문의 고치기
-  const V = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c", exp = String(T + 1e7), sig = createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp).digest("base64url");
+  const exp = String(T + 1e7), sig = createHmac("sha256", adminKey("s".repeat(32))).update("admin|" + exp).digest("base64url");
   return (await worker.fetch(new Request("https://ur-team.com/api/admin/leads", { method: "PUT", headers: { cookie: `ut_admin=${exp}.${sig}`, "content-type": "application/json" }, body: JSON.stringify(body) }), w.env, {})).json();
 }
 test("문의함에서 메일 보내기: 한 번만 나가고, 손님 메일에 이어 답장하며, 답장함이 된다", async () => {
@@ -172,7 +173,7 @@ test("문의함에서 메일 보내기: 한 번만 나가고, 손님 메일에 �
 });
 test("바로 보내기: 누르면 곧바로 한 번만 나가고, 구글이 답하지 않으면 1분마다 도는 쪽이 보내며, 아무나 불러도 아무것도 나가지 않는다", async () => {
   const w = setup(), g = gmail(w); g.mk("thread-51", [cust({})]); await g.run("setup"); const id = w.leads()[0].id, URL1 = "https://script.google.com/a/macros/ur-team.com/s/AKfycb_" + "x".repeat(40) + "/exec";
-  const V = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c", exp = String(T + 1e8), sig = createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp).digest("base64url");
+  const exp = String(T + 1e8), sig = createHmac("sha256", adminKey("s".repeat(32))).update("admin|" + exp).digest("base64url");
   const ml = async (b) => (await worker.fetch(new Request("https://ur-team.com/api/admin/mailleads", { method: b ? "POST" : "GET", headers: { cookie: `ut_admin=${exp}.${sig}` }, ...(b ? { body: JSON.stringify(b) } : {}) }), w.env, {})).json();
   let up = false, asked = []; const was = globalThis.fetch; globalThis.fetch = async (u, i) => { if (!String(u).startsWith("https://script.google.com/")) return was(u, i); asked.push(String(u)); return up ? new Response(await g.post(i.body)) : new Response("<html>로그인</html>"); };
   for (const u of ["https://evil.example/macros/s/" + "x".repeat(40) + "/exec", "https://script.google.com/macros/s/" + "x".repeat(40) + "/dev", "https://script.google.com.evil.kr/macros/s/" + "x".repeat(40) + "/exec"]) assert.equal((await ml({ op: "go", url: u })).error, "url"); assert.equal(asked.length, 0);
@@ -193,7 +194,7 @@ test("메일 보내기: 홈페이지 문의는 새 메일로, 실패하면 알�
   assert.ok((await admin(w, { id, mail: { body: "안녕하세요 3", again: w.leads()[0].mail.out } })).ok); T += 25 * 3600e3; await g.run("outbox"); assert.equal(g.out.length, 1); assert.equal(w.leads()[0].mails[2].st, "fail");
 });
 const mine = (w, id) => own(w, "GET", "/api/admin/leads?q=" + id).then((r) => r.json());
-const upload = (w, id, name, n) => { const V = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c", exp = String(T + 1e7), sig = createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp).digest("base64url");
+const upload = (w, id, name, n) => { const exp = String(T + 1e7), sig = createHmac("sha256", adminKey("s".repeat(32))).update("admin|" + exp).digest("base64url");
   return worker.fetch(new Request(`https://ur-team.com/api/admin/leadmailfile?id=${id}&name=${encodeURIComponent(name)}`, { method: "POST", headers: { cookie: `ut_admin=${exp}.${sig}` }, body: new Uint8Array(n) }), w.env, {}).then((r) => r.json()); };
 const ME = "jiwon@ur-team.com";
 test("Gmail 초안: 같은 대화 · 받는 주소로만 맞추고, 헷갈리거나 옛것이면 글을 주지 않으며, 문의가 아닌 초안의 글은 서버에 오지 않는다", async () => {
@@ -331,7 +332,7 @@ test("옛 스크립트가 붙어 있으면 파일 · 초안 보내기를 막고,
   assert.ok((await admin(w, { id, mail: { body: "안녕하세요" } })).ok); assert.equal((await (await w.call("/api/lead/mail", { op: "outbox" }, H)).json()).items.length, 1);
   for (const op of ["mfile", "drafts", "draftput"]) assert.equal((await w.call("/api/lead/mail", { op }, { authorization: "Bearer " + "z".repeat(40) })).status, 401);
 });
-const own = (w, method, path, body, cookie = true) => { const V = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c", exp = String(T + 1e7), sig = createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp).digest("base64url");
+const own = (w, method, path, body, cookie = true) => { const exp = String(T + 1e7), sig = createHmac("sha256", adminKey("s".repeat(32))).update("admin|" + exp).digest("base64url");
   return worker.fetch(new Request("https://ur-team.com" + path, { method, headers: { ...(cookie ? { cookie: `ut_admin=${exp}.${sig}` } : {}), "content-type": "application/json" }, body: body && JSON.stringify(body) }), w.env, {}); };
 const ML = "/api/admin/mailleads";
 test("연결: 스크립트에 비밀값이 없고, 사장님이 같은 번호를 허용해야만 켜지며, 열쇠는 어디에도 남지 않는다", async () => {

@@ -105,7 +105,15 @@ async function creds(env) {
   return { salt: ADMIN_SALT, verify: ADMIN_VERIFY };
 }
 // 쿠키 = 서명 열쇠(비밀번호에서 나온 값의 해시) 로 만든 서명. 비밀번호가 바뀌면 이전 쿠키는 모두 무효가 된다.
-async function sessKey(env) { const c = await creds(env); return unhex(c.verify); }
+// 서명 열쇠 = 서버에만 있는 비밀값 + 비밀번호 확인 값. 확인 값만으로는 로그인 표시를 만들 수 없다.
+// 서버 비밀값이 하나도 없으면 KV 에 저장된(= 저장소에 없는) 확인 값만 쓰고, 그것도 없으면 아무도 통과시키지 않는다.
+async function sessKey(env) {
+  if (env.adminSignKey) return env.adminSignKey; // 점검용 열쇠로 볼 때: 비밀값은 못 보게 하고, 여기서 만든 서명 열쇠만 건넨다 (adminLook)
+  const c = await creds(env), secret = env.SESSION_SECRET || env.TOSS_SECRET_KEY || "";
+  if (secret) return unb64u(await hmac(enc.encode("ut-admin-sign|" + secret), c.verify));
+  if (c.verify === ADMIN_VERIFY) throw new Error("admin sign key missing");
+  return unhex(c.verify);
+}
 // 추가 관리자 계정 (KV admin:users). 계정마다 쓸 수 있는 메뉴(perms)를 사장님 계정이 정한다.
 // 서버가 주소마다 권한을 확인하므로, 화면에서 메뉴를 숨기는 것만으로 끝나지 않는다.
 // 사장님 계정만: 관리자 계정 · 모델 보관함(온등 · 아득 원본) · JLC 연결 시험. perms 가 없는 계정은 DEFAULT_PERMS.
@@ -127,7 +135,7 @@ async function authed(req, env) {
   const parts = m[1].split(".");
   const [exp] = parts, sig = parts[parts.length - 1], uid = parts.length === 3 ? parts[1] : "";
   if (!exp || !sig || !(Number(exp) > Date.now()) || parts.length > 3) return false;
-  if (!same(sig, await hmac(await sessKey(env), "admin|" + exp + (uid ? "|" + uid : "")))) return false;
+  try { if (!same(sig, await hmac(await sessKey(env), "admin|" + exp + (uid ? "|" + uid : "")))) return false; } catch { return false; }
   if (!uid) return ADMIN_ID;
   return (await adminUsers(env)).some((u) => u.id === uid) ? uid : false; // 지운 계정은 바로 막힌다
 }
@@ -180,7 +188,7 @@ p{color:#a32020;font-size:14px;margin:0 0 12px}</style></head><body><form method
 // KV admin:look 에는 열쇠 자체가 아니라 서명만 둔다. 비밀번호를 바꾸거나 '끄기'를 누르면 못 쓴다. 새 주소를 목록에 넣을 때는 보기만 하는지 꼭 확인할 것.
 const LOOK_DAYS = 7, LOOK_KEY = /^utlook_[0-9a-f]{48}$/;
 const LOOK_GET = new Set(["/api/admin/me", "/api/admin/users", "/api/admin/look", "/api/admin/data", "/api/admin/leads", "/api/admin/stats", "/api/admin/flow", "/api/admin/price", "/api/admin/p3reviews", "/api/admin/qdocs", "/api/admin/bank", "/api/admin/quote", "/api/admin/quotes", "/api/admin/qdigest", "/api/admin/subs", "/api/admin/products", "/api/admin/vault", "/api/admin/brands", "/api/admin/shop", "/api/admin/shop/partners", "/api/admin/shop/settle", "/api/admin/vendors", "/api/admin/mk", "/api/admin/models", "/api/admin/ai3d", "/api/admin/mailleads", "/api/admin/leadkakao", "/api/admin/alert", "/api/admin/backup", "/api/admin/eng", "/api/admin/tosskey", "/api/admin/jlc/balance", "/api/admin/jlcorder"]);
-const lookSig = async (env, key) => hmac(await sessKey(env), "look|" + key);
+const lookSig = async (env, key) => hmac(unhex((await creds(env)).verify), "look|" + key); // 여기만 확인 값으로 서명한다: KV 에 적힌 서명과 맞아야 해서 이 값만 알아서는 열쇠를 못 만들고, 이미 만들어 둔 열쇠도 그대로 쓴다
 async function lookOk(req, env) {
   const key = req.headers.get("x-check-token") || "", kv = store(env); if (!kv || !LOOK_KEY.test(key)) return false;
   const c = await kv.get("admin:look", "json").catch(() => null); if (!c || !c.h || !(c.exp > Date.now()) || !same(c.h, await lookSig(env, key))) return false;
@@ -198,7 +206,7 @@ const lookMask = (v, k) => (typeof v === "string" ? (v && k && LOOK_HIDE.test(k)
 async function adminLook(req, env, url) {
   const p = url.pathname, no = () => new Response('{"error":"look"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   if (req.method !== "GET" || !(p === "/admin/" || LOOK_GET.has(p))) return no();
-  const r = await admin(new Request(url, { headers: { accept: req.headers.get("accept") || "*/*" } }), lookEnv(env), url, true); if (p === "/admin/") return r;
+  const r = await admin(new Request(url, { headers: { accept: req.headers.get("accept") || "*/*" } }), { ...lookEnv(env), adminSignKey: await sessKey(env).catch(() => null) }, url, true); if (p === "/admin/") return r;
   if (r.headers.get("content-disposition") || !/json/.test(r.headers.get("content-type") || "")) return no();
   const j = await r.json().catch(() => null); return new Response(JSON.stringify(lookMask(j)), { status: r.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }
@@ -224,7 +232,7 @@ async function admin(req, env, url, look) {
     }
     tries.delete(ip);
     const exp = String(now + 12 * 3600e3);
-    const sig = await hmac(unhex(c.verify), "admin|" + exp + (uid ? "|" + uid : ""));
+    const sig = await hmac(await sessKey(env), "admin|" + exp + (uid ? "|" + uid : ""));
     const h = new Headers({ location: ADM_NEXT.test(next) ? next : "/admin/", "cache-control": "no-store" });
     h.append("set-cookie", `ut_admin=${exp}.${uid ? uid + "." : ""}${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`);
     h.append("set-cookie", await ownerPassCookie(env, url, true, uid)); // 관리자 계정(사장님 · 추가 계정): 이 기기 3D 도구 무제한

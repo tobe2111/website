@@ -1,4 +1,5 @@
 // 점검용 열쇠: 보기만 되고, 저장 · 바깥 연결 · 연락처가 새지 않는지.   실행: node --test ur-team-site/tools/admin-look.test.mjs
+import { adminKey } from "./admin-key.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -8,7 +9,7 @@ import { join } from "node:path";
 const dir = mkdtempSync(join(tmpdir(), "w-")), SRC = new URL("../static/_worker.js", import.meta.url);
 copyFileSync(SRC, join(dir, "w.mjs"));
 const worker = (await import(join(dir, "w.mjs"))).default;
-const V = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c", exp = String(Date.now() + 1e8), cookie = `ut_admin=${exp}.${createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp).digest("base64url")}`;
+const exp = String(Date.now() + 1e8), cookie = `ut_admin=${exp}.${createHmac("sha256", adminKey("s")).update("admin|" + exp).digest("base64url")}`;
 function box() {
   const m = new Map(), asked = [], writes = [];
   const kv = { async get(k, t) { const v = m.get(k); return v == null ? null : (t === "json" || t?.type === "json") ? JSON.parse(v) : v; }, async getWithMetadata(k, t) { return { value: await kv.get(k, t), metadata: null }; }, async put(k, v) { writes.push(k); m.set(k, String(v)); }, async delete(k) { writes.push(k); m.delete(k); },

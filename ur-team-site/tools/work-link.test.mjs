@@ -1,4 +1,5 @@
 // 맡기는 곳 작업 요청서 (/w/<문의>-<열쇠>): 맡기면 링크가 생기고, 손님 이름 · 연락처 · 금액은 안 나가고, 고른 파일만 열리고, 누른 것이 업무 화면에 온다
+import { adminKey } from "./admin-key.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, copyFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { createHmac } from "node:crypto";
 const st = new URL("../static/", import.meta.url), dir = mkdtempSync(join(tmpdir(), "w-"));
 copyFileSync(new URL("_worker.js", st), join(dir, "w.mjs"));
 const worker = (await import(join(dir, "w.mjs"))).default;
-const V = "ab".repeat(32), exp = String(Date.now() + 1e8), boss = `ut_admin=${exp}.${createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp).digest("base64url")}`;
+const V = "ab".repeat(32), exp = String(Date.now() + 1e8), boss = `ut_admin=${exp}.${createHmac("sha256", adminKey("s".repeat(32), V)).update("admin|" + exp).digest("base64url")}`;
 
 function setup() {
   const m = new Map(), meta = new Map(), tg = [];
