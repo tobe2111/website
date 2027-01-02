@@ -5747,13 +5747,15 @@ export async function adminBulkRun(ctx) {
   const srcFields = await D.listFields(db, src.id);
   const srcParties = await D.listDocParties(db, src.id);
   const srcPages = await D.listDocPages(db, src.id);
-  let stopped = "";
+  let stopped = "", ran = 0;
   for (const row of rows) {
     // 잔액이 바닥나면 **여기서 멈춘다.** 남은 사람은 pending 그대로라, 충전하고 다시 누르면 이어진다.
     if (perDoc && price > 0 && (await D.getBalance(db, assoc.id)) < price) {
       stopped = "크레딧 잔액이 부족해 여기서 멈췄습니다. 충전하시면 남은 사람부터 이어서 보냅니다.";
       break;
     }
+    if (!(await D.claimBatchRow(db, row.id))) continue; // 다른 창이 먼저 집은 줄
+    ran++;
     try {
       const out = await sendBatchRow(ctx, { batch: b, src, row, srcFields, srcParties, srcPages, origin, perDoc });
       await D.setBatchRow(db, row.id, { status: "sent", documentId: out.docId, note: out.note });
@@ -5763,13 +5765,13 @@ export async function adminBulkRun(ctx) {
   }
   const c = await D.batchCounts(db, b.id);
   // 다 끝나면 알림 **한 줄**. 100건이면 알림도 100개가 되는 것이 가장 흔한 사고다.
-  if (rows.length && !c.pending) {
+  if (ran && !c.pending && !c.sending) {
     await D.createNotification(db, { associationId: assoc.id, kind: "document",
       message: `대량 발송 '${b.title}' 을 마쳤습니다, 보냄 ${c.sent}건${c.failed ? ` · 실패 ${c.failed}건` : ""}`,
       link: `${base}/admin/bulk/${b.id}` });
     await audit(ctx, "대량발송완료", `${b.title} · 보냄 ${c.sent} · 실패 ${c.failed}`);
   }
-  return jsonOut({ ok: true, ran: rows.length, total: c.total, sent: c.sent, failed: c.failed, pending: c.pending, stopped });
+  return jsonOut({ ok: true, ran, total: c.total, sent: c.sent, failed: c.failed, pending: c.pending, stopped });
 }
 
 export async function adminBulkDelete(ctx) {

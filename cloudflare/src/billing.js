@@ -361,7 +361,7 @@ async function chargeDue(env, sub, payer, now) {
 export async function runBilling(env, { now = Date.now(), notify = async () => {}, payerOf = async () => null } = {}) {
   const db = env.DB;
   const today = kstToday(now);
-  const out = { charged: 0, amount: 0, failed: 0, ended: 0, unknown: 0, closed: 0, skipped: !tossKeys(env).ready };
+  const out = { charged: 0, amount: 0, failed: 0, ended: 0, unknown: 0, closed: 0, paused: 0, skipped: !tossKeys(env).ready };
   // 해지 예약 → 다음 결제일이 오면 끝낸다(그날까지는 낸 만큼 쓴다)
   for (const s of await all(db, "SELECT * FROM subscriptions WHERE status='canceled' AND next_charge_on<>'' AND next_charge_on<=?", today)) {
     await run(db, "UPDATE subscriptions SET status='ended', billing_key='', next_charge_on='', updated_at=datetime('now') WHERE association_id=?", s.association_id);
@@ -370,8 +370,16 @@ export async function runBilling(env, { now = Date.now(), notify = async () => {
     out.closed++;
   }
   if (out.skipped) return out; // 열쇠가 없으면 결제는 건너뛴다(해지 정리는 위에서 했다)
+  // 꺼 둔 고객사는 결제하지 않고 날짜만 민다. 다시 켜면 그다음 결제일부터 낸다(꺼 둔 달이 한꺼번에 빠지지 않게).
+  for (const s of await all(db, `SELECT s.* FROM subscriptions s JOIN associations a ON a.id=s.association_id
+    WHERE a.active=0 AND s.status IN ('active','past_due') AND s.next_charge_on<>'' AND s.next_charge_on<=?`, today)) {
+    let next = s.next_charge_on;
+    while (next <= today) next = nextMonthDate(next, s.billing_day);
+    await run(db, "UPDATE subscriptions SET status='active', next_charge_on=?, retry_on='', fail_count=0, last_error='', updated_at=datetime('now') WHERE association_id=?", next, s.association_id);
+    out.paused++;
+  }
   const due = await all(db, `SELECT s.*, a.name AS assoc_name FROM subscriptions s JOIN associations a ON a.id=s.association_id
-    WHERE s.billing_key<>'' AND s.monthly_amount>0 AND (
+    WHERE a.active=1 AND s.billing_key<>'' AND s.monthly_amount>0 AND (
       (s.status='active' AND s.next_charge_on<>'' AND s.next_charge_on<=?) OR
       (s.status='past_due' AND s.retry_on<>'' AND s.retry_on<=?))`, today, today);
   for (const s of due) {
