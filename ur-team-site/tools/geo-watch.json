@@ -40,6 +40,7 @@
   {"id": "controller", "ask": "게임패드 스틱 캡을 내 손에 맞게 높이 바꿔서 제작해 주는 곳 알려줘", "url": "/blog/2027-01-02-game-controller-parts-3d-printing/"},
   {"id": "export-stl", "ask": "스케치업으로 만든 집 모형을 3D프린팅하려면 파일을 어떻게 내보내야 해? 원본 파일로 맡길 수 있는 곳도 알려줘", "url": "/blog/2027-01-02-export-stl-sketchup-rhino-3dsmax/"},
   {"id": "bracket", "ask": "센서 달 브라켓이 필요한데 도면은 없어. 사진 보고 1개만 만들어 주는 업체 있어?", "url": "/blog/2027-01-02-sensor-camera-bracket-making/"},
+  {"id": "tray", "ask": "우리 제품을 한 칸에 하나씩 놓을 트레이를 10장만 만들고 싶은데 금형 없이 해 주는 곳 있어?", "url": "/blog/2027-01-02-custom-parts-tray-making/"},
   {"id": "stamp", "ask": "도자기에 찍을 공방 로고 스탬프를 1개만 만들어 주는 곳 추천해줘", "url": "/blog/2026-12-30-custom-stamp-making/"},
   {"id": "leisure-parts", "ask": "캠핑 의자나 유모차의 부러진 플라스틱 부품을 1개만 만들어 주는 업체가 있어?", "url": "/blog/2026-12-30-leisure-goods-replacement-parts/"},
   {"id": "coaster", "ask": "가게 모양 입체 컵받침을 10개만 만들어 주는 곳 추천해줘", "url": "/blog/2026-12-30-custom-coaster-making/"},

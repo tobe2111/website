@@ -1582,6 +1582,8 @@ a.prod:hover b { color: var(--accent); }
 .post__cta-tx b { display: block; font-size: clamp(25px, 3vw, 36px); font-weight: 650; line-height: 1.3; letter-spacing: -.035em; text-wrap: balance; }
 .post__cta-tx p { margin-top: 12px; font-size: 16px; line-height: 1.65; color: var(--ink-2); }
 .post__cta-tx .qform__file { font-size: 15px; color: var(--muted); }
+/* 보던 모델이 이미 붙었으면 '3D 파일이 있다면 / 없다면' 안내는 감춘다 */
+.post__cta:has(.p3-attached) .post__cta-tx > b + p + .qform__file { display: none; }
 .post__cta a:not(.btn, .kdone a) { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .qform { display: grid; gap: 24px; }
 .qform__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px; }
