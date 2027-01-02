@@ -19,6 +19,7 @@ import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
 import * as gadsMonth from "./gadsMonth.js";
 import { superMonthSent } from "./monthBox.js";
+import { superRestSwitch, superRestSwitchPost } from "./restSwitch.js";
 import { superHoliday, adsClientHoliday } from "./holidayAsk.js";
 import { mediaHome, linkedHome, mediaShareMonth, superShare, superPubName } from "./mediaShare.js";
 import * as metaPages from "./metaPages.js";
@@ -193,6 +194,8 @@ export const GLOBAL = [
   ["POST", "/super/ads/client/:id/tuning/reset", ads.superAdsTuningReset, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/managed", ads.superAdsManaged, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/restplan", ads.superAdsRestPlan, "SUPERADMIN"],
+  ["GET", "/super/ads/client/:id/switch", superRestSwitch, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/switch", superRestSwitchPost, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/name", ads.superAdsRename, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/delete", ads.superAdsDelete, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/asked", ads.superAdsAsked, "SUPERADMIN"],

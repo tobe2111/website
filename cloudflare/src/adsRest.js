@@ -47,11 +47,11 @@ export async function setRestPlan(db, key, plan, now = Date.now()) {
 const md = (d) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
 export const planWords = (p) => `${md(p.from)}부터 쉬고 ${md(p.to)} ${p.to.slice(11)}에 다시 켜기`;
 // 지금 할 일. spent = 마지막으로 돈이 나간 날, live = 1시간 점검 {at, cost}
-export function planStep(p, { spent = "", live = null } = {}, now = Date.now()) {
+export function planStep(p, { spent = "", live = null, off = false } = {}, now = Date.now()) {
   if (!p) return null;
   const t = kstMin(now), today = t.slice(0, 10), back = p.to.slice(0, 10), at = p.to.slice(11);
   const ran = String(spent || "") >= today || (!!live && Number(live.cost) > 0 && kstDay(Date.parse(live.at)) === today);
-  if (today === addDays(p.from, -1)) return { label: "오늘 밤 끄기", title: "오늘 밤 12시 전에 광고를 꺼 주세요", how: `${planWords(p)}로 정해 두었습니다. 지금 켜져 있는 캠페인을 적어 둔 뒤 끄면, 나중에 같은 것만 다시 켤 수 있습니다.` };
+  if (today === addDays(p.from, -1)) return off ? null : { label: "오늘 밤 끄기", title: "오늘 밤 12시 전에 광고를 꺼 주세요", how: `${planWords(p)}로 정해 두었습니다. 지금 켜져 있는 캠페인을 적어 둔 뒤 끄면, 나중에 같은 것만 다시 켤 수 있습니다.` };
   if (p.from <= today && today < back) return ran ? { label: "쉬는 날 광고 나감", title: "쉬기로 한 날인데 광고비가 나가고 있습니다", how: "네이버 광고 화면에서 켜져 있는 캠페인이 남았는지 확인해 주세요." } : null;
   if (today < back || today > addDays(back, PLAN_AFTER) || ran || String(spent || "") >= back) return null;
   const how = "네이버 광고 화면에서 쉬기 전에 켜져 있던 캠페인만 켜고, 충전금이 남았는지 봐 주세요. 광고비가 나가기 시작하면 이 알림은 사라집니다.";

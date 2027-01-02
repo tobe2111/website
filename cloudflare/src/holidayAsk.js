@@ -72,7 +72,7 @@ export function holidayBox(data, csrf, origin = "") {
         <label>쉬는 첫날<input type="date" name="from" value="${h.from}" required /></label><label>다시 켤 날<input type="date" name="to" value="${next(h.to)}" required /></label><label>다시 켤 시각<input type="time" name="time" value="08:30" required /></label>
         <div class="ads-client-toggles"><button class="btn btn-primary btn-xs">저장</button></div></form></details>`}</li>`;
   return `<section class="panel" id="holiday"><details class="ads-diag"${left ? " open" : ""}><summary><b>${h.name} 연휴에 쉬는지 물어보기</b> <span class="badge badge-muted">${left ? `답 안 받은 곳 ${left}곳` : "모두 답 받음"}</span></summary>
-    <p class="panel-hint">${esc(mdw(h.from))}부터 ${esc(mdw(h.to))}까지입니다. 문구를 복사해 카톡으로 보내 주세요. 주소가 든 문구는 고객이 눌러 답하면 여기에 저절로 적히고, 카톡으로 답이 오면 직접 눌러 주세요. 쉰다고 한 곳은 끄기 전날과 다시 켤 날에 알려 드립니다. <b>광고를 끄고 켜는 것은 광고 화면에서 직접 하셔야 합니다.</b></p>
+    <p class="panel-hint">${esc(mdw(h.from))}부터 ${esc(mdw(h.to))}까지입니다. 문구를 복사해 카톡으로 보내 주세요. 주소가 든 문구는 고객이 눌러 답하면 여기에 저절로 적히고, 카톡으로 답이 오면 직접 눌러 주세요. 쉰다고 한 곳은 끄기 전날과 다시 켤 날에 알려 드립니다. <b>저절로 끄고 켜지는 않습니다. 네이버는 고객 카드의 '캠페인 끄기 · 켜기'에서 한 번에, 구글 · 메타는 광고 화면에서 직접 하셔야 합니다.</b></p>
     <ul class="ads-todo">${rows.map(li).join("")}</ul></details></section>`;
 }
 
@@ -115,7 +115,7 @@ export async function superHoliday(ctx) {
     if (!overlaps(p.value, h)) return back(to, `${who}: 연휴와 겹치지 않는 날짜입니다. 다시 봐 주세요.`, true);
     await setRestPlan(db, key, p.value);
     if (v[key]) { delete v[key].open; delete v[key].by; }
-    msg = `${who}: ${planWords(p.value)}로 저장했습니다. 때가 되면 알려 드립니다. 광고를 끄고 켜는 것은 광고 화면에서 직접 해 주세요.`;
+    msg = `${who}: ${planWords(p.value)}로 저장했습니다. 때가 되면 알려 드립니다. 저절로 끄고 켜지는 않습니다. 네이버는 고객 카드의 '캠페인 끄기 · 켜기'에서 한 번에, 구글 · 메타는 광고 화면에서 직접 해 주세요.`;
   } else return back(to, "무엇을 할지 알 수 없습니다.", true);
   await D.setSetting(db, noteKey(h), JSON.stringify(v));
   await fresh(db);
