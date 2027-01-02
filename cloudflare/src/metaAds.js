@@ -162,6 +162,8 @@ export function resultsOf(r) {
   const conv = Math.round(t.conv != null ? Number(t.conv) || 0 : ((r && r.adsets) || []).reduce((n, a) => n + (a && !a.isLead ? Number(a.conv) || 0 : 0), 0));
   return { leads, conv, cpl: leads ? Number(l ? l.cpl : t.cpl) || 0 : 0, leadOnly: cost > 0 && !Number(t.sales) && !Number(t.metaSales) && leadCost >= cost / 2, valued: !!l && l.valueSource === "manual" };
 }
+// 바꾼 뒤 이익이 얼마 늘었는지 금액으로 말해도 되는지: 마진율을 받았고, 상담 계정이면 신청 1건 가치도 받은 곳만 (가정한 값으로 낸 이익을 말하지 않게)
+export const gainKnown = (a, r) => r.mode !== "profit" || (Number(a.margin_confirmed) === 1 && !(r.leads && r.leads.valueSource !== "manual"));
 // 원이 아닌 돈으로 결제하는 계정: 화면 글의 '1,191원'을 '1,191 USD'로 (달러를 원으로 읽지 않게)
 export const inCurrency = (html, cur) => (/^[A-Z]{3}$/.test(String(cur || "")) && cur !== "KRW" ? String(html).replace(/(\d[\d,]*)원/g, `$1 ${cur}`) : html);
 const budgetOf = (v) => (v && typeof v === "object" && Number.isInteger(Number(v.daily_budget)) && Number(v.daily_budget) > 0 ? Number(v.daily_budget) : null);
@@ -826,7 +828,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
     `<li style="margin:3px 0">${mesc(LEVELS[x.level] || "")} ${mesc(KINDS[x.kind] || x.kind)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${mesc(showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))})</span></li>`).join("")}</ul>`
     : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. ${stop ? "광고가 멈춰 있어 새로 판단할 자료가 없습니다." : "데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다."}</p>`;
   const effLine = eff.length ? `<p style="margin:6px 0">그동안 바꾼 것 ${Number(sm.measured) || eff.length}건을 바꾸기 전과 비교했더니 <b>${Number(sm.better) || 0}건이 좋아졌습니다</b>.`
-    + (Number(sm.profitGain) > 0 ? ` ${prof ? "남는 돈이" : "광고비를"} 바꾸기 전보다 <b>${won(sm.profitGain)}</b> ${prof ? "늘었습니다" : "아꼈습니다"}.` : "") + `</p>`
+    + (Number(sm.profitGain) > 0 && gainKnown(account, report) ? ` ${report.mode === "profit" ? "남는 돈이" : "광고비를"} 바꾸기 전보다 <b>${won(sm.profitGain)}</b> ${report.mode === "profit" ? "늘었습니다" : "아꼈습니다"}.` : "") + `</p>`
     + `<p style="margin:6px 0;font-size:12px;color:#86868b">바꾼 날 앞뒤를 같은 날수로 견준 값이라 계절 · 경쟁 영향도 섞여 있습니다.</p>` : "";
   const inner = `<p style="margin:0 0 12px">${mesc(name)} 메타(페이스북 · 인스타그램) 광고의 지난주 운영 요약입니다.</p>${stop}
     <h2 style="font-size:16px;margin:18px 0 6px">성과</h2>${kpi}
