@@ -6108,6 +6108,7 @@ export async function extSignForm(ctx) {
     return shellPage(`<div class="flash flash-warn">이 계약의 서명을 거절하셨습니다.<br /><small>사유: ${esc(signer.decline_reason || "")}</small></div>`, d.title);
   if (d.closed) return shellPage(`<div class="flash flash-warn">마감된 문서입니다.</div>`, d.title);
   if (D.isPastDue(d)) return shellPage(`<div class="flash flash-warn">서명 기한(${esc(d.due_date)})이 지났습니다. 요청하신 분께 문의해 주세요.</div>`, d.title);
+  const scans = await D.listDocPages(db, d.id);   // 올린 양식이면 이 그림들이 지면이다
   if (!(await D.canSignNowAny(db, d, { externalId: signer.id })))
     return shellPage(`<div class="flash flash-warn">순차 서명 문서입니다. 앞 순번의 서명이 끝나면 다시 이 링크로 들어와 주세요.</div>
       <div class="paper-wrap">${renderPaper(d.body, { scans, mediaUrl, fieldsFor: () => "" })}</div>`, d.title);
@@ -6126,7 +6127,6 @@ export async function extSignForm(ctx) {
           <button class="btn btn-primary btn-sm">확인</button></form></div>`
       : `<div class="flash flash-warn">연락처가 등록되어 있지 않아 본인확인을 할 수 없습니다. 요청하신 분께 문의해 주세요.</div>`}</section>`;
 
-  const scans = await D.listDocPages(db, d.id);   // 올린 양식이면 이 그림들이 지면이다
   const fields = await D.listFieldsWithValues(db, d.id);
   const reqs = await D.listRequestStatus(db, d.id);
   const exts = await D.listExternalSigners(db, d.id);
@@ -6216,6 +6216,8 @@ export async function extPaper(ctx) {
 export async function extEvidence(ctx) {
   const c = await extDocContext(ctx);
   if (!c) return notFoundResponse(ctx);
+  // 서명하기 전에는 내주지 않는다. 다른 서명자의 기록이 들어 있고, 링크는 아직 본인확인을 거치지 않았다.
+  if (!(await D.hasSignedExt(ctx.db, c.doc.id, c.signer.id))) return notFoundResponse(ctx);
   // 자기가 서명한 계약의 증거는 본인도 가져갈 수 있어야 한다 (한쪽만 증거를 쥐면 안 된다)
   const { zip, filename } = await buildEvidence(ctx.env, ctx.db, c.doc, c.assoc);
   return new Response(zip, { headers: { "content-type": "application/zip",
@@ -6234,7 +6236,9 @@ export async function documentEvidence(ctx) {
   // 서명자는 그대로다, 남의 부서 계약이어도 자기가 서명할 계약은 봐야 한다.
   const isAdmin = (user.role === "ADMIN" || user.role === "STAFF" || user.role === "SUPERADMIN")
     && D.canSeeDoc(assoc, user, d);
-  if (!isAdmin && !(await D.canReceiveSign(db, d.id, user.id, user.role))) return notFoundResponse(ctx);
+  // 묶음에는 서명한 사람 모두의 기록이 들어 있다. 회원 전체가 대상인 문서에서는 관리자만 받고,
+  // 회원은 자기 확인서(검증 페이지)로 자기 서명을 증명한다.
+  if (!isAdmin && !(await D.isNamedSigner(db, d.id, user.id))) return notFoundResponse(ctx);
   const { zip, filename } = await buildEvidence(env, db, d, assoc);
   return new Response(zip, { headers: {
     "content-type": "application/zip",
@@ -6259,6 +6263,9 @@ export const sealNote = (fields, orgName = "") => {
     상대방의 전자서명이 아니며, 어느 서명자의 봉인에도 들어가지 않습니다.
     상대방의 서명은 서명 자리에 있고, 그 진위는 확인서·증적 패키지로 검증합니다.</p>`;
 };
+
+// <script> 안에 넣는 JSON. 사람이 적은 글의 '<' 가 태그로 읽히지 않게 한다.
+const jsonIn = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
 
 function fieldsRenderer(fields, { mode, myId = 0, nameOf = () => "", parties = {} }) {
   return (page) => fields.filter((f) => f.page === page).map((f) => {
@@ -6346,8 +6353,8 @@ export async function adminDocFields(ctx) {
         <button class="btn btn-primary">배치 저장</button></form>
     </div>
     <div class="paper-wrap">${paper}</div>
-    <script type="application/json" id="fieldKinds">${JSON.stringify(FIELD_KINDS)}</script>
-    <script type="application/json" id="partyNames">${JSON.stringify(parties)}</script>` });
+    <script type="application/json" id="fieldKinds">${jsonIn(FIELD_KINDS)}</script>
+    <script type="application/json" id="partyNames">${jsonIn(parties)}</script>` });
   return html(layout({ title: "필드 배치", assoc, base, user, body, csrf, scripts: `<script src="${assetUrl("/js/paper.js")}" defer></script>` }));
 }
 
@@ -6361,7 +6368,8 @@ export async function documentPaper(ctx) {
   // 서명자는 그대로다, 남의 부서 계약이어도 자기가 서명할 계약은 봐야 한다.
   const isAdmin = (user.role === "ADMIN" || user.role === "STAFF" || user.role === "SUPERADMIN")
     && D.canSeeDoc(assoc, user, d);
-  if (!isAdmin && !(await D.canReceiveSign(db, d.id, user.id, user.role))) return notFoundResponse(ctx);
+  // 회원 전체가 대상인 문서는 서명한 사람만 완성본을 본다(그 전에는 서명 화면에서 본문을 본다).
+  if (!isAdmin && !(await D.isNamedSigner(db, d.id, user.id)) && !(await D.hasSigned(db, d.id, user.id))) return notFoundResponse(ctx);
   const scans = await D.listDocPages(db, d.id);   // 올린 양식이면 이 그림들이 지면이다
   const fields = await D.listFieldsWithValues(db, d.id);
   const reqs = await D.listRequestStatus(db, d.id);

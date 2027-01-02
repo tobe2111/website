@@ -1723,37 +1723,45 @@ const TURN_OK = `(d.ordered = 0 OR (
 // ⚠️ d.draft=0 을 빼면 안 된다. 초안은 서명 대상이 하나도 지정돼 있지 않은데,
 // 아래 '대상이 없는 문서는 회원 전체 대상' 규칙에 걸려 **조직 회원 전원에게 열린다**.
 // 쓰다 만 계약서가 서명 가능해지는 셈이다.
+// 스스로 가입해 아직 승인을 기다리는 점포주. 관리자가 직접 넣은 회원(업체 줄이 없는 사람)은 여기 들지 않는다.
+const PENDING_SQL = `EXISTS (SELECT 1 FROM businesses bp WHERE bp.owner_id=? AND bp.status<>'approved')`;
+export const isPendingMember = async (db, uid) => !!(await first(db, `SELECT 1 AS x WHERE ${PENDING_SQL}`, uid));
 const toSignSql = (openToAll) => `d.association_id=? AND d.closed=0 AND d.draft=0 AND (d.due_date='' OR d.due_date >= ${KST_DATE})
   AND NOT EXISTS (SELECT 1 FROM signatures s WHERE s.document_id=d.id AND s.user_id=?)
   AND NOT EXISTS (SELECT 1 FROM signature_requests rd WHERE rd.document_id=d.id AND rd.user_id=? AND rd.declined_at != '')
   AND (EXISTS (SELECT 1 FROM signature_requests r WHERE r.document_id=d.id AND r.user_id=?)${openToAll ? `
-       OR (NOT EXISTS (SELECT 1 FROM signature_requests r2 WHERE r2.document_id=d.id)
+       OR (NOT ${PENDING_SQL} AND NOT EXISTS (SELECT 1 FROM signature_requests r2 WHERE r2.document_id=d.id)
            AND NOT EXISTS (SELECT 1 FROM external_signers e2 WHERE e2.document_id=d.id))` : ""})
   AND ${TURN_OK}`;
 // role 기본값이 MERCHANT 인 이유: 기존 호출부의 동작을 그대로 두기 위해서다.
+const toSignArgs = (aid, uid, role) => [aid, ...Array(openToAllFor(role) ? 6 : 5).fill(uid)];
 const openToAllFor = (role) => (role || "MERCHANT") === "MERCHANT";
 export const listDocumentsToSign = (db, aid, uid, role) =>
-  all(db, `SELECT d.* FROM documents d WHERE ${toSignSql(openToAllFor(role))} ORDER BY d.created_at DESC`, aid, uid, uid, uid, uid, uid);
+  all(db, `SELECT d.* FROM documents d WHERE ${toSignSql(openToAllFor(role))} ORDER BY d.created_at DESC`, ...toSignArgs(aid, uid, role));
 export const countDocumentsToSign = async (db, aid, uid, role) =>
-  (await first(db, `SELECT COUNT(*) AS n FROM documents d WHERE ${toSignSql(openToAllFor(role))}`, aid, uid, uid, uid, uid, uid)).n;
+  (await first(db, `SELECT COUNT(*) AS n FROM documents d WHERE ${toSignSql(openToAllFor(role))}`, ...toSignArgs(aid, uid, role))).n;
 // 대상이 지정된 문서(요청 행이 존재)는 대상자만 서명 가능, 목록(TO_SIGN)과 동일한 규칙을 액션에도 강제
 export async function canReceiveSign(db, docId, uid, role) {
+  // 아직 보내지 않은 초안은 이름이 적혀 있어도 서명할 수 없다. 서명된 초안을 나중에 고치거나 지울 수 있게 되기 때문이다.
+  const draft = await first(db, "SELECT 1 AS x FROM documents WHERE id=? AND draft=1", docId);
+  if (draft) return false;
   const mine = await first(db, "SELECT 1 AS x FROM signature_requests WHERE document_id=? AND user_id=?", docId, uid);
   if (mine) return true;
   // 관리자·담당자는 명시적으로 지정됐을 때만 대상이다 (목록 규칙과 반드시 같아야 한다,
   // 어긋나면 화면에는 안 보이는데 URL 로는 서명이 되거나 그 반대가 된다)
   if (!openToAllFor(role)) return false;
+  if (await isPendingMember(db, uid)) return false;   // 승인 전에는 이름이 적힌 문서만
   // 대상이 하나도 지정되지 않은 문서만 '회원 전체 대상'이다.
   // ⚠️ 외부 서명자도 대상이다, 이걸 빠뜨리면 API·서식으로 만든 계약(서명자가 전부 외부)이
   //    signature_requests 가 비어 있다는 이유로 조직 회원 전원에게 열린다.
-  // 초안은 같은 이유로 아무에게도 열리지 않는다 (목록 규칙과 반드시 같아야 한다)
-  const draft = await first(db, "SELECT 1 AS x FROM documents WHERE id=? AND draft=1", docId);
-  if (draft) return false;
   const any = await first(db, `SELECT 1 AS x FROM documents d WHERE d.id=?1 AND (
       EXISTS (SELECT 1 FROM signature_requests r WHERE r.document_id=?1)
       OR EXISTS (SELECT 1 FROM external_signers e WHERE e.document_id=?1))`, docId);
   return !any;
 }
+// 이름이 적힌 서명자인가. '회원 전체 대상' 문서의 회원은 여기 들지 않는다.
+export const isNamedSigner = async (db, docId, uid) =>
+  !!(await first(db, "SELECT 1 AS x FROM signature_requests r JOIN documents d ON d.id=r.document_id WHERE r.document_id=? AND r.user_id=? AND d.draft=0", docId, uid));
 export const canSignNow = (db, doc, uid) => canSignNowAny(db, doc, { userId: uid });
 export function isPastDue(doc) {
   if (!doc.due_date) return false;

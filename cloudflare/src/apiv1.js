@@ -20,6 +20,8 @@ const J = (data, status = 200, extra = {}) =>
   });
 const fail = (status, code, message) => J({ error: { code, message } }, status);
 
+
+const MAX_SIGNERS = 20;   // 계약 한 건의 서명자 상한 (화면과 같다)
 export const KEY_PREFIX = "sk_live_";
 export const hashApiKey = (key) => sha256Hex(`apikey|${key}`);
 export const newApiKey = () => KEY_PREFIX + randomHex(24);
@@ -190,7 +192,7 @@ async function createDocument(ctx, key, assoc) {
 
   const signers = Array.isArray(b.signers) ? b.signers : [];
   if (!signers.length) return fail(400, "missing_signers", "signers 배열에 최소 한 명이 필요합니다.");
-  if (signers.length > 20) return fail(400, "too_many_signers", "서명자는 최대 20명입니다.");
+  if (signers.length > MAX_SIGNERS) return fail(400, "too_many_signers", `서명자는 최대 ${MAX_SIGNERS}명입니다.`);
   for (const s of signers) {
     if (!s || !String(s.name || "").trim()) return fail(400, "bad_signer", "각 서명자에게 name 이 필요합니다.");
     if (s.email && !EMAIL_RE.test(String(s.email))) return fail(400, "bad_email", `이메일 형식 오류: ${s.email}`);
@@ -270,6 +272,7 @@ async function addSigner(ctx, key, assoc, docId) {
   const phone = String((b && b.phone) || "");
   if (email && !EMAIL_RE.test(email)) return fail(400, "bad_email", "이메일 형식 오류");
   if (!email && !phone) return fail(400, "no_contact", "email 또는 phone 이 필요합니다.");
+  if ((await D.listExternalSigners(db, d.id)).length >= MAX_SIGNERS) return fail(409, "too_many_signers", `서명자는 최대 ${MAX_SIGNERS}명입니다.`);
   const signOrder = await D.nextSignOrder(db, d.id);
   const rec = await D.addExternalSigner(db, { documentId: d.id, name, email, phone,
     org: cap(String((b && b.org) || "").trim(), 80), signOrder });
@@ -287,12 +290,16 @@ async function remind(ctx, key, assoc, docId) {
   if (d.closed) return fail(409, "closed", "마감된 문서입니다.");
   const exts = (await D.listExternalSigners(db, d.id)).filter((e) => !e.signed && !e.declined_at);
   if (!exts.length) return J({ reminded: 0, message: "미서명자가 없습니다." });
+  // 화면의 [다시 알리기] 와 같은 간격을 지킨다. 받는 분에게 같은 안내가 쏟아지지 않게 한다.
+  if (d.last_remind_at && Date.now() - Date.parse(d.last_remind_at.replace(" ", "T") + "Z") < 6 * 3600 * 1000)
+    return fail(429, "too_soon", "다시 알리기는 6시간에 한 번만 보낼 수 있습니다.");
   const sent = [];
   for (const e of exts) {
     if (d.ordered && !(await D.canSignNowAny(db, d, { externalId: e.id }))) continue;
     const via = await notifySigner(ctx, assoc, d, e);
     if (via) sent.push({ id: e.id, via });
   }
+  if (sent.length) await D.markReminded(db, d.id);
   await D.logDocEvent(db, { documentId: d.id, actorName: `API(${key.prefix})`, kind: "reminded",
     detail: `대상 ${sent.length}명`, ip: ctx.ip || "" });
   return J({ reminded: sent.length, details: sent });
