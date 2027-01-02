@@ -1321,3 +1321,53 @@ document.addEventListener("click", (e) => {
   if (!f || !("IntersectionObserver" in window)) return;
   new IntersectionObserver((es) => bar.classList.toggle("is-off", es[es.length - 1].isIntersecting), { rootMargin: "-35% 0px -20% 0px" }).observe(f);
 })();
+
+// 3D 페이지 사진: 누르면 그 자리에서 크게 펼쳐지고, '이런 모양으로 문의하기'를 누르면 문의 칸에 사진 이름이 적힌다
+(() => {
+  const d = document, EN = d.documentElement.lang === "en", box = "showModal" in HTMLDialogElement.prototype && d.getElementById("main"); if (!box) return;
+  const imgs = [...box.querySelectorAll(".hm-pg .p3x-gal__img > img, .hm-pg .p3x-stage__ph > img, :is(.hm, .hm-pg) .hm-wide > img, .hm .hm-g figure > img")];
+  if (!imgs.length) return;
+  const form = d.querySelector("#inq textarea, #quote [data-msg-part='만들 물건']");
+  let dlg, from, back;
+  const move = (fn) => { // 작은 사진과 큰 사진이 이어져 보이게. 지원하지 않거나 움직임 줄이기면 바로 바뀐다
+    if (!d.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return void fn();
+    const big = dlg.querySelector("img"), a = dlg.open ? big : from, b = dlg.open ? from : big;
+    a.style.viewTransitionName = "hm-ph";
+    const t = d.startViewTransition(() => { a.style.viewTransitionName = ""; fn(); b.style.viewTransitionName = "hm-ph"; });
+    t.finished.catch(() => {}).finally(() => { a.style.viewTransitionName = b.style.viewTransitionName = ""; });
+    t.ready.catch(() => {});
+  };
+  const shut = (then) => move(() => { dlg.close(); d.documentElement.classList.remove("pop-open"); if (then) then(); else back.focus({ preventScroll: true }); });
+  const show = async (img, btn) => {
+    if (!dlg) {
+      dlg = d.createElement("dialog"); dlg.className = "hm-zd"; dlg.setAttribute("aria-label", EN ? "Photo" : "사진 크게 보기");
+      dlg.innerHTML = `<button type="button" class="hm-zd__x">${EN ? "Close" : "닫기"}</button><img class="hm-zd__im" alt=""><div class="hm-zd__f"><p></p>${form ? `<button type="button" class="btn btn--blue btn--lg">${EN ? "Ask about one like this" : "이런 모양으로 문의하기"}</button>` : ""}</div>`;
+      d.body.appendChild(dlg);
+      dlg.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
+      dlg.addEventListener("click", (e) => {
+        if (!e.target.closest("button")) { if (!e.target.closest("p")) shut(); return; }
+        if (e.target.closest(".hm-zd__x")) return shut();
+        const name = dlg.dataset.name, more = form.closest("details");
+        if (!form.value.trim()) form.value = EN ? `Something like this photo: ${name}. ` : `이런 모양으로 만들고 싶어요: ${name}. `;
+        if (more) more.open = true;
+        try { window.gtag && gtag("event", "p3_photo_ask", { lead_page: location.pathname }); } catch (x) {}
+        shut(() => { form.scrollIntoView({ block: "center", behavior: "instant" }); form.focus({ preventScroll: true }); form.setSelectionRange && form.setSelectionRange(form.value.length, form.value.length); form.classList.add("hm-hit"); form.dispatchEvent(new Event("input", { bubbles: true })); });
+      });
+    }
+    from = img; back = btn;
+    const big = dlg.querySelector("img"), cap = img.closest("figure") && img.closest("figure").querySelector("figcaption"), b = cap && cap.querySelector("b");
+    big.width = img.getAttribute("width") || img.naturalWidth; big.height = img.getAttribute("height") || img.naturalHeight;
+    big.src = img.src; big.alt = img.alt;
+    dlg.querySelector("p").innerHTML = cap ? cap.innerHTML : ""; if (!cap) dlg.querySelector("p").textContent = img.alt;
+    dlg.dataset.name = img.alt.replace(/\s*(?:예시 그림|3D 시안|렌더|3D 모델)$/, "");
+    // 설명 그림 · 작업실 사진 · 자체 브랜드 상품처럼 '이런 모양으로' 만들 것이 아닌 사진에는 문의 단추를 두지 않는다
+    const ask = dlg.querySelector(".btn"); if (ask) ask.hidden = (b && b.textContent === "그림") || /작업실|프린터|장비|필라멘트|택배|온등|화석|순서|표$|단면도/.test(img.alt);
+    btn.disabled = true; try { await Promise.race([big.decode(), new Promise((r) => setTimeout(r, 900))]); } catch (e) {} btn.disabled = false;
+    move(() => { d.documentElement.classList.add("pop-open"); dlg.showModal(); });
+  };
+  imgs.forEach((img) => {
+    const holder = img.parentElement, btn = d.createElement("button"); btn.type = "button"; btn.className = "hm-zb"; btn.setAttribute("aria-label", (EN ? "Enlarge: " : "사진 크게 보기: ") + img.alt);
+    if (holder.matches("figure")) { const s = d.createElement("div"); img.before(s); s.append(img, btn); s.className = "hm-zf hm-zc"; } else { holder.classList.add("hm-zf", "hm-zc"); holder.append(btn); }
+    btn.addEventListener("click", () => show(img, btn));
+  });
+})();

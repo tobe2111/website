@@ -6020,3 +6020,41 @@ body.is-tlnear .float { display: none; }
   .hm-pg .spec > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } .hm-pg .acc summary { font-size: 17px; } .hm-pg .acc .acc__body { padding-right: 0; }
   .hm-pg .hm-wide img { height: 260px; } .hm-pg .p3x-gal { display: grid; gap: 28px; }
 }
+
+/* hm 움직임 (대표님 요청 2027-01-02): 처음 열 때 한 번, 그리고 손님이 누르거나 올렸을 때만. 되풀이하지 않는다
+   1) 첫 사진은 3D프린터가 쌓듯 아래에서 위로 한 층씩 드러난다. 사진은 처음부터 그려져 있고 흰 덮개만 올라가므로 첫 화면이 늦어지지 않는다 */
+.hm-pg .p3x-stage__ph::after { content: ""; position: absolute; inset: 0; background: #fff; border-bottom: 2px solid var(--ink); animation: hm-lay 1.5s .2s steps(30) both; pointer-events: none; }
+.hm-pg .p3x-stage.is-paused .p3x-stage__ph::after { animation-play-state: paused; }
+@keyframes hm-lay { to { transform: translateY(-101%); } }
+/* 2) 사진을 누르면 그 자리에서 크게 펼쳐진다 */
+.hm-zf { position: relative; }
+.hm-zb { position: absolute; z-index: 1; inset: 0; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.hm-zb::after { content: ""; position: absolute; right: 12px; bottom: 12px; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(#111315, #111315) center / 15px 1.5px no-repeat, linear-gradient(#111315, #111315) center / 1.5px 15px no-repeat, rgba(255, 255, 255, .94); transition: transform .28s var(--ease); }
+.hm-zb:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+.hm-zd { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 20px clamp(16px, 4vw, 56px) 24px; border: 0; background: #fff; color: var(--ink); }
+.hm-zd[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 16px; }
+.hm-zd::backdrop { background: #fff; }
+.hm-zd__x { justify-self: end; min-height: 44px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.hm-zd__im { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; margin: auto; min-height: 0; object-fit: contain; }
+.hm-zd__f { display: flex; justify-content: space-between; align-items: center; gap: 16px 32px; max-width: 1080px; width: 100%; margin: 0 auto; }
+.hm-zd__f p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--ink-2); word-break: keep-all; } .hm-zd__f p b { display: block; color: var(--ink); }
+.hm-zd__f .btn { flex: none; --accent: #111315; } .hm-zd__f .btn[hidden] { display: none; }
+::view-transition-group(hm-ph) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+::view-transition-old(hm-ph), ::view-transition-new(hm-ph) { width: 100%; height: 100%; object-fit: cover; }
+/* 3) 문의 칸에 사진 이름이 적히면 그 칸이 한 번 밝아져 어디에 적혔는지 알려 준다 */
+.hm-hit { animation: hm-hit 1.6s ease-out both; }
+@keyframes hm-hit { from { background-color: #e6e8ec; } }
+@supports (interpolate-size: allow-keywords) {
+  .hm-acc > details { interpolate-size: allow-keywords; }
+  .hm-acc > details::details-content { height: 0; overflow: clip; transition: height .34s var(--ease), content-visibility .34s allow-discrete; }
+  .hm-acc > details[open]::details-content { height: auto; }
+}
+@media (hover: hover) {
+  .hm-zf img { transition: transform .6s var(--ease); } .hm-zc { overflow: hidden; }
+  .hm-zf:hover .hm-zb::after { transform: rotate(90deg); } .hm-zc:hover img { transform: scale(1.025); }
+}
+@media (max-width: 760px) { .hm-zd { padding: 8px 16px 20px; } .hm-zd__f { flex-direction: column; align-items: stretch; } .hm-zd__f .btn { width: 100%; } .hm-zb::after { width: 36px; height: 36px; right: 8px; bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .hm-pg .p3x-stage__ph::after { display: none; } .hm-hit { animation: none; }
+  .hm-zf img, .hm-zb::after, .hm-acc > details::details-content { transition: none; }
+}
