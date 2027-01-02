@@ -463,6 +463,9 @@ export async function runCron(cron, env, now = Date.now()) {
       // 메타 광고: 낮 시간 두 시간마다, 광고가 멈추거나 광고비가 급히 나가면 그날 바로 운영사에게 (metaPulse.js · 읽기만)
       const { pulseMeta } = await import("./metaPulse.js");
       await pulseMeta(env, now).catch((e) => console.log("meta pulse error", String((e && e.message) || e).slice(0, 200)));
+      // 구글 · 메타: 쉬는 기간을 정해 둔 광고를 끌 때 · 켤 때 운영사에게 메일 (restMail.js · 읽기만)
+      const { mailMediaPlans } = await import("./restMail.js");
+      await mailMediaPlans(env, now).catch((e) => console.log("rest plan mail error", String((e && e.message) || e).slice(0, 200)));
       // 메타 광고: 고객사가 비즈니스로 넘겨준 광고 계정을 하루 한 번 읽어 와 '아직 추가하지 않은 광고 계정'에 보인다 (metaAssets.js)
       const { syncBusiness } = await import("./metaAssets.js");
       await syncBusiness(env, now).catch((e) => console.log("meta business error", String((e && e.message) || e).slice(0, 200)));

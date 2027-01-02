@@ -13,6 +13,7 @@ const ASK_DAYS = 21;       // 연휴 3주 전부터 (영업 여부를 정하고,
 const MEDIA = { naver: "네이버", google: "구글", meta: "메타" }, HERE = "/super/channels";
 const noteKey = (h) => `ads_holiday:${h.from}`;
 const next = (d) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+const weekBefore = (d) => new Date(Date.parse(`${d}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
 const md = (d) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
 const mdw = (d) => `${md(d)} ${"일월화수목금토"[new Date(`${d}T00:00:00Z`).getUTCDay()]}요일`;
 const span = (h) => Math.round((Date.parse(h.to) - Date.parse(h.from)) / 86400000) + 1;
@@ -78,7 +79,7 @@ export function holidayBox(data, csrf, origin = "") {
 
 // 쉬는 기간을 적어 둔 구글 · 메타: 끌 때와 켤 때를 '오늘 할 일'에 (네이버는 고객 카드와 운영사 메일이 알림).
 // 네이버 고객에 묶인 구글 · 메타도 여기서 함께 알린다: 네이버만 끄고 잊기 쉬움
-export async function mediaPlanTodo(db, rows, now = Date.now()) {
+export async function mediaPlanItems(db, rows, now = Date.now()) {
   const plans = await restPlans(db), today = kstDay(now), out = [];
   for (const r of rows) {
     const p = plans[rowKey(r)];
@@ -87,13 +88,15 @@ export async function mediaPlanTodo(db, rows, now = Date.now()) {
       const c = r[k];
       if (!c || !c.ai) continue;
       const ran = (c.daily || []).filter((x) => Number(x[1]) > 0).map((x) => String(x[0])), last = ran[ran.length - 1] || "";
+      if (!ran.some((d) => d >= weekBefore(p.from))) continue;      // 쉬기 전에도 나가지 않던 광고는 끄고 켤 것이 없음
       // 구글 · 메타는 하루에 한 번만 읽어 오늘 나간 돈을 모름: 쉬는 첫날 뒤로 나간 날이 있으면 아직 켜져 있는 것으로 봄
       const st = planStep(p, { spent: last >= p.from && today < p.to.slice(0, 10) ? today : last }, now);
-      if (st) out.push(`<b>${esc(r.name)} ${MEDIA[k]} 광고: ${esc(st.title)}</b>. ${esc(st.how.replace("네이버 광고 화면", `${MEDIA[k]} 광고 화면`).replace("켜고, 충전금이 남았는지 봐 주세요", "켜 주세요"))} <a href="${esc(c.link)}">${MEDIA[k]} 화면</a>`);
+      if (st) out.push({ key: rowKey(r), media: k, label: MEDIA[k], name: r.name, from: p.from, title: st.title, link: c.link, how: st.how.replace("네이버 광고 화면", `${MEDIA[k]} 광고 화면`).replace("켜고, 충전금이 남았는지 봐 주세요", "켜 주세요") });
     }
   }
   return out;
 }
+export const mediaPlanTodo = async (db, rows, now = Date.now()) => (await mediaPlanItems(db, rows, now)).map((x) => `<b>${esc(x.name)} ${x.label} 광고: ${esc(x.title)}</b>. ${esc(x.how)} <a href="${esc(x.link)}">${x.label} 화면</a>`);
 
 export async function superHoliday(ctx) {
   const f = ctx.form || new URLSearchParams(), db = ctx.db, op = String(f.get("op") || ""), to = `${HERE}#holiday`;
