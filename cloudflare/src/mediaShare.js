@@ -111,12 +111,14 @@ async function homeOf(ctx, x) {
   const sm = (r && r.effectsSummary) || {}, seen = Number(sm.measured) || (Array.isArray(r && r.effects) ? r.effects.length : 0), better = Number(sm.better) || 0;
   const stale = r && staleNote(r) ? staleNote(r, await staleWhy(ctx.db, x).catch(() => "")) : "";
   const stop = r && !stale && (Array.isArray(r.alerts) ? r.alerts : []).some((v) => v && v.type === "stopped");
+  const gap = meta && r.tracking ? M.gapNote(r.tracking.gaps, stale ? null : r.tracking) : "";
   const title = `${x.label} 광고 리포트`;
   return page(`${clientName(x.a, "광고")} ${title}`, `<div class="ads"><section class="section"><div class="container narrow">
     ${x.back ? `<p style="margin-bottom:18px"><a class="btn btn-ghost btn-sm" href="${esc(x.back)}">← 네이버 광고 리포트로</a></p>` : ""}
     <h1 class="ads-h2">${esc(clientName(x.a, "고객"))} 님 ${esc(title)}</h1>
     ${stop ? `<p class="flash flash-err">지금 광고가 나가지 않고 있습니다. 담당자가 확인하고 있으며, 궁금하시면 아래 카카오톡으로 물어봐 주세요.</p>` : ""}
     ${stale ? `<p class="flash flash-warn">${esc(stale)}</p>` : ""}
+    ${gap ? `<p class="flash flash-warn">${esc(gap)}</p>` : ""}
     ${r ? `<h2 class="ads-h3">${stale ? "그때까지" : "최근"} ${Number((r.period || {}).days) || 28}일 성과</h2><div class="ads-kpis">${kpis.join("")}</div>
       ${day && !stale ? `<p class="ads-muted ads-small" style="margin-top:10px">${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일에 정리한 숫자입니다. 매일 아침 새로 바뀝니다.</p>` : ""}` : `<p class="ads-muted">아직 정리된 성과가 없습니다. 분석이 끝나면 여기에 보입니다.</p>`}
     ${daily.some((d) => d.cost > 0) ? `<h2 class="ads-h3" style="margin-top:28px">날짜별 광고비</h2>${svgDaily(daily, true)}` : ""}
