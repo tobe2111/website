@@ -59,6 +59,8 @@ export const HUBS = [
   { kw: "체험단 마케팅 대행", need: ["title", "h1"], also: [], url: "/marketing/experience/", div: "mk", agency: true },
   { kw: "플레이스 마케팅 대행", need: ["title", "h1"], also: [], url: "/marketing/place/", div: "mk", agency: true },
   { kw: "기사 송출 대행", need: ["title"], also: [], url: "/marketing/press/", div: "mk", agency: true },
+  // ── 유통 · 수출
+  { kw: "화장품 수출 대행", need: ["title", "h1"], also: ["화장품 첫 수출", "K-뷰티 수출"], url: "/distribution/cosmetics-export/", div: "dist", agency: true },
 ];
 const MK_CATS = new Set(["네이버 광고", "마케팅 전략 · 성과", "블로그 · 콘텐츠", "당근 · 지역 마케팅", "병원 마케팅", "구글 · 인스타그램 광고"]);
 
