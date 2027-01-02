@@ -766,7 +766,17 @@ const P3_HINT = (pre) => { const m = pre.match(/\(([^)]*)\)/), ks = m ? m[1].spl
 // hm: 카드 · 아이콘 · 번호 · 머리표 · 회색 띠 없는 모양 (대표님 확인 2027-01-02, 3D 첫 페이지와 같은 디자인). 문장은 건드리지 않고 겉모양만 바꾼다
 const hmPage = (html) => html.replace(/<section class="sec(?: sec--(?:light|soft|tight|blue))*/g, '<section class="sec hm-pg')
   .replace(/\s*<p class="eyebrow"[^>]*>[\s\S]*?<\/p>/g, "").replace(/<span class="l">Q\d+<\/span>/g, "").replace(/ data-(?:reveal|stagger)(?=[ >])/g, "")
+  // 첫 화면 숫자 칸은 단추 아래 글 한 줄로
+  .replace(/(<\/div>)(\s*<\/div>\s*<figure class="p3x-stage[\s\S]*?<\/figure>\s*<\/div>)\s*<dl class="p3x-facts"[^>]*>([\s\S]*?)<\/dl>/, (_, x, y, dl) => `${x}\n        <p class="hm-sm">${[...dl.matchAll(/<dt>([\s\S]*?)<\/dt><dd>([\s\S]*?)<\/dd>/g)].map((m) =>
+    `${m[1].replace(", ", " ")} ${m[2].replace(/<small>(파일 없어도 됨)/g, " ($1)").replace(/<small>(?=·|사진|작업|견적|나일론|zip)/g, " ").replace(/<[^>]+>/g, "").replace(/^즉시$/, "바로 확인")}`).join(", ")}</p>${y}`)
   .replace(/\s*<dl class="p3x-facts"[\s\S]*?<\/dl>/g, "")
+  // 아이콘 카드 · 움직이는 설명 그림은 같은 문장의 표로
+  .replace(/<(ul|ol) class="(?:p3x-uses|p3x-proc|p3v-band[^"]*)"[^>]*>([\s\S]*?)<\/\1>(\s*<p class="p3x-note">[^<]*그림[^<]*<\/p>)?/g, (_, t, li) => `<dl class="spec">${li.replace(/<li[^>]*>(?:<i>)?\s*<svg[\s\S]*?<\/svg>(?:<\/i>)?\s*(?:<div>)?\s*<b>([\s\S]*?)<\/b>\s*<span>([\s\S]*?)<\/span>\s*(?:<\/div>)?\s*<\/li>/g, "<div><dt>$1</dt><dd>$2</dd></div>")}</dl>`)
+  .replace(/<div class="p3x-pick"[^>]*>([\s\S]*?)<\/article>\s*<\/div>/g, (_, s) => `<dl class="spec">${(s + "</article>").replace(/<article[^>]*>[\s\S]*?<h3>([\s\S]*?)<\/h3>[\s\S]*?<dl>([\s\S]*?)<\/dl>\s*<\/article>/g, (_, h, d) =>
+    `<div><dt>${h}</dt><dd>${[...d.matchAll(/<dt>([\s\S]*?)<\/dt><dd>([\s\S]*?)<\/dd>/g)].filter((m) => m[2].trim()).map((m) => `${m[1]}: ${m[2]}`).join("<br>")}</dd></div>`)}</dl>`)
+  .replace(/<div class="p3x-vs"[^>]*>([\s\S]*?)\s*<p class="p3x-vs__note">[^<]*<\/p>/g, (_, s) => `<div class="sp-pc">${s.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<div><div><h3>([\s\S]*?)<small>([\s\S]*?)<\/small><\/h3>/g, '<div><div><h3 class="h3">$1, $2</h3>')}`)
+  // 사진은 자르지 않고 제 비율대로 나란히
+  .replace(/<figure(?: class="p3x-gal__big")?>(?=<div class="p3x-gal__img"><img[^>]* width="(\d+)" height="(\d+)")/g, (_, w, h) => `<figure style="flex-grow:${(w / h).toFixed(2)}">`)
   .replace(/<ol class="p3x-steps"[^>]*>([\s\S]*?)<\/ol>/g, (_, li) => `<dl class="spec">${li.replace(/<li><b>([\s\S]*?)<\/b>\s*([\s\S]*?)<\/li>/g, "<div><dt>$1</dt><dd>$2</dd></div>")}</dl>`);
 // askTop: 문의 칸을 첫 화면 바로 아래(핵심 요약 앞)로 올린다. 끝에는 칸을 되풀이하지 않고 단추 하나만 (사용자 결정 2026-12-30 시안 A)
 const p3PageAsk = (html, name, askTop) => {
