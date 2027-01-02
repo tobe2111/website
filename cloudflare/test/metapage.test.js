@@ -435,7 +435,7 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
   const bud = (id, name, b, c) => ({ kind: "budget", level: "adset", id, name, why: "", before: { daily_budget: b }, after: { daily_budget: c }, skip: null });
   const off = (id, name, level = "adset") => ({ kind: "pause", level, id, name, why: "", before: { status: "ACTIVE" }, after: { status: "PAUSED" }, skip: null });
   let n = 0;
-  const rep = (plan, more = {}) => ({ ...REPORT(), generatedAt: new Date(Date.now() - ++n).toISOString(), plan, ...more });
+  const rep = (plan, more = {}) => ({ ...REPORT(), generatedAt: new Date(Date.now() - ++n * 1000).toISOString(), plan, ...more });
   let writes = [], budgets = {}, active = ["70001", "70002", "70009"];
   let fetchImpl = async (u, init = {}) => {
     const url = new URL(String(u)), last = url.pathname.split("/").pop();
@@ -764,7 +764,7 @@ test("자동 운영: 스스로 늘린 예산이 손해면 되돌리고, 줄인 �
     const v = Object.fromEntries(new URLSearchParams(init.body)); writes.push([id, v]); budgets[id] = Number(v.daily_budget); return Response.json({ success: true });
   };
   let n = 0;
-  const go = async (effects, plan = []) => { writes = []; return M.autoApply(keys, db, await M.getAccount(db, ID), { ...REPORT(), generatedAt: new Date(Date.now() - ++n).toISOString(), plan, effects }, { fetchImpl }); };
+  const go = async (effects, plan = []) => { writes = []; return M.autoApply(keys, db, await M.getAccount(db, ID), { ...REPORT(), generatedAt: new Date(Date.now() - ++n * 1000).toISOString(), plan, effects }, { fetchImpl }); };
   const up = await add("90001", 10000, 12000), down = await add("90002", 10000, 8000), human = await add("90003", 10000, 12000, "운영자"), good = await add("90004", 10000, 12000);
   const old = await add("90005", 10000, 12000, M.AUTO_BY, 20); await add("90005", 12000, 14400, M.AUTO_BY, 9);
   let r = await go([bad(up), bad(down), bad(human), bad(good, 9, "좋아짐"), bad(old)]);
