@@ -431,6 +431,18 @@ test("충전금이 늘 하루치 아래인 업체(조금씩 자주 충전): 광�
   assert.equal(count(out), 0); assert.match(String(out.log[0].out.bids.skipped), /이상 신호.*충전금/);
 });
 
+test("우리 문의 추적 코드가 빠졌을 때: 클릭 값으로 판단하는 계정은 입찰가를 계속 맞추고 시험 키워드만 쉼 · 이익으로 판단하는 계정은 모두 쉼", async () => {
+  const gone = { level: "높음", title: "문의 추적 신호가 5일째 없음" }, ops = (l) => l.log.flatMap((d) => Object.values(d.out).flatMap((o) => o.done || [])).map((x) => x.op);
+  const plain = await runWeeks({ days: 42, mode: "efficiency" }), eff = await runWeeks({ days: 42, mode: "efficiency", extraAlerts: [gone] }), profit = await runWeeks({ days: 14, mode: "profit", extraAlerts: [gone] });
+  for (const day of eff.log) for (const [task, o] of Object.entries(day.out)) assert.ok(!o.error && !o.fault, `${day.d}일째 ${task}: ${o.error}`);
+  assert.ok(ops(plain).some((o) => o === "add_keyword"));                      // 견줄 것: 평소엔 새 키워드도 시험함
+  assert.ok(ops(eff).some((o) => /^bid_/.test(o)), JSON.stringify(ops(eff)));
+  assert.equal(ops(eff).filter((o) => o === "add_keyword" || o === "trial_off").length, 0);
+  assert.equal(ops(profit).length, 0);
+  const both = await runWeeks({ days: 7, mode: "efficiency", extraAlerts: [gone, { level: "높음", title: "어제 광고비가 평소의 3.1배" }] });
+  assert.equal(ops(both).length, 0);                                           // 다른 이상 신호가 함께 있으면 그대로 쉼
+});
+
 test("'이상 신호'로 쉬는 날: 하루짜리는 멈춤으로 안 세고, 사람이 답하거나 고쳐야 풀리는 신호는 사흘째부터 알림", async () => {
   const env = makeEnv(); await ensureSchema(env.DB);
   const go = async (id, skipped) => { let r; for (const d of ["2027-04-05", "2027-04-06", "2027-04-07", "2027-04-08"]) r = await A.noteTaskState(env.DB, id, "bids", { ok: true, skipped, done: [] }, d); return !!r.stuck; };
