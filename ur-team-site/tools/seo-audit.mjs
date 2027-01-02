@@ -54,6 +54,7 @@ export const HUBS = [
   { kw: "구글 광고 대행", need: ["title", "h1"], also: ["구글 애즈 대행"], url: "/marketing/google/", div: "mk", agency: true },
   { kw: "인스타그램 광고 대행", need: ["title", "h1"], also: ["메타 광고 대행"], url: "/marketing/meta/", div: "mk", agency: true },
   { kw: "병원 마케팅 대행", need: ["title", "h1"], also: ["병원 광고 대행"], url: "/marketing/hospital/", div: "mk", agency: true },
+  { kw: "음식점 마케팅 대행", need: ["title", "h1"], also: ["식당 마케팅", "음식점 광고"], url: "/marketing/restaurant/", div: "mk", agency: true },
   { kw: "당근마켓 광고 대행", need: ["title", "h1"], also: [], url: "/marketing/daangn/", div: "mk", agency: true },
   { kw: "체험단 마케팅 대행", need: ["title", "h1"], also: [], url: "/marketing/experience/", div: "mk", agency: true },
   { kw: "플레이스 마케팅 대행", need: ["title", "h1"], also: [], url: "/marketing/place/", div: "mk", agency: true },
