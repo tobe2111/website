@@ -64,7 +64,7 @@ export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_monthly WHERE account_id=?", digits(id));
   await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
-  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?,?,?,?)", todoKey(id), readyKey(id), changesKey(id), autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
+  await D.run(db, "DELETE FROM settings WHERE key IN (?,?,?,?,?,?,?,?,?,?,?)", poolKey(id), todoKey(id), readyKey(id), changesKey(id), autoKey(id), idleKey(id), startKey(id), backKey(id), linksKey(id), budgetKey(id), paceKey(id));
 }
 // 광고를 쉬는 계정: 분석은 돌았지만 최근 28일 광고가 없어 리포트가 없음. '분석이 안 됨'과 구분하려고 자동 실행이 알려 준 시각을 남김
 // (DB 시각 모양 그대로 저장: adsKick.js 가 리포트 시각과 같은 방식으로 견줌)
@@ -276,10 +276,10 @@ async function grantedPerms(env, opts) {
 }
 // 자동 관리 준비 상태: 스스로 바꾸려면 무엇이 더 필요한지. ok 가 null 이면 아직 알 수 없음
 export function autoReady(account, { idle = "", report = null, write = null, paused = false } = {}) {
-  const real = report && !(report.account && report.account.demo) ? report : null, live = !!real && !idle;
+  const real = report && !(report.account && report.account.demo) ? report : null, live = !!real && !idle, halt = live && (real.alerts || []).some((x) => x && x.type === "stopped");
   const out = [
-    { ok: live, title: live ? "광고가 돌고 있고 매일 분석합니다" : idle ? "광고를 쉬고 있습니다" : "아직 분석이 없습니다",
-      how: live ? "" : idle ? "나가는 광고가 없어 관리할 것이 없습니다. 메타 광고 관리자에서 광고를 켜면 다음 아침부터 분석합니다." : "다음 아침 분석을 기다리거나 '지금 분석'을 눌러 주세요." },
+    { ok: live && !halt, title: halt ? "광고가 멈춰 있습니다" : live ? "광고가 돌고 있고 매일 분석합니다" : idle ? "광고를 쉬고 있습니다" : "아직 분석이 없습니다",
+      how: halt ? "위의 멈춤 알림부터 풀어 주세요. 광고가 나가야 관리할 것이 생깁니다." : live ? "" : idle ? "나가는 광고가 없어 관리할 것이 없습니다. 메타 광고 관리자에서 광고를 켜면 다음 아침부터 분석합니다." : "다음 아침 분석을 기다리거나 '지금 분석'을 눌러 주세요." },
     { ok: write ? write.ok : null, title: !write ? "광고를 바꿀 권한은 아직 확인하지 못했습니다" : write.ok ? "광고를 바꿀 권한이 있습니다" : "광고를 바꿀 권한이 없습니다",
       how: !write ? "위의 '연결 확인'을 누르면 바로 알 수 있습니다." : write.ok ? "" : "메타 앱 심사에서 광고 관리 권한(ads_management)을 받은 뒤, 그 권한을 넣은 토큰으로 바꿔 주세요. 그 전까지는 분석과 제안만 합니다. 이미 바꿨다면 '연결 확인'을 눌러 주세요." },
     { ok: Number(account.margin_confirmed) === 1, title: Number(account.margin_confirmed) === 1 ? "마진율을 넣었습니다" : "마진율이 없습니다",
@@ -372,10 +372,10 @@ export async function applyItem(env, db, account, report, { id, preview, expecte
   try {
     await graph(env, "POST", x.id, x.kind === "pause" ? { status: "PAUSED" } : { daily_budget: String(after) }, opts);
   } catch (e) { return { error: hintOf(e) }; }
-  await D.run(db, `INSERT INTO meta_actions (account_id, proposal_id, obj_id, level, kind, name, before_v, after_v, by_name, done_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+  const ins = await D.run(db, `INSERT INTO meta_actions (account_id, proposal_id, obj_id, level, kind, name, before_v, after_v, by_name, done_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
     digits(account.account_id), proposalId, x.id, x.level, x.kind, str(x.name).slice(0, 200), String(before), String(after), str(by).slice(0, 40), new Date().toISOString());
   await D.run(db, "DELETE FROM settings WHERE key='ads_todo_cache'").catch(() => {});   // 운영사 첫 화면 '할 일' 숫자를 다시 세게
-  return { ok: true, label };
+  return { ok: true, label, actionId: Number(ins && ins.meta && ins.meta.last_row_id) || 0 };
 }
 // 되돌리기: 끈 것은 다시 켜고, 예산은 이전 값으로. 메타 값이 우리가 바꾼 그대로일 때만
 export async function undoAction(env, db, account, actionId, by, opts = {}) {
@@ -399,7 +399,7 @@ export async function undoAction(env, db, account, actionId, by, opts = {}) {
 // ---------- 자동 운영 (계정마다 켜야 동작, 기본 꺼짐) ----------
 // 아침 분석이 리포트를 올린 직후, 사람이 누르는 것과 똑같이 미리보기(지금 값 확인) → 적용. 기록에 '자동 운영'으로 남아 되돌릴 수 있다.
 //   1 손해 줄이기만: 손해 나는 광고세트 · 소재 끄기, 하루 예산 내리기
-//   2 예산 옮기기까지: 그날 자동으로 줄인 금액 안에서만 잘 되는 광고세트 · 캠페인의 예산을 올림 (하루 예산 총액은 늘지 않음)
+//   2 예산 옮기기까지: 최근 30일 자동으로 줄인 금액 안에서만 잘 되는 광고세트 · 캠페인의 예산을 올림 (하루 예산 총액은 처음보다 늘지 않음)
 export const AUTO_BY = "자동 운영";
 export const AUTO_LEVELS = ["꺼짐", "손해 줄이기만", "예산 옮기기까지"];
 export const AUTO_MAX_PER_DAY = 5, AUTO_MAX_PAUSE = 2, AUTO_WARM_DAYS = 7, AUTO_GAP_DAYS = 7;
@@ -417,7 +417,7 @@ export function autoStop(account, report) {
   if (report.mode !== "profit") return "구매 · 상담이 잡히지 않아 이익으로 판단할 수 없음";
   if (Number(account.margin_confirmed) !== 1) return "마진율을 아직 넣지 않음";
   if (report.leads && report.leads.valueSource !== "manual") return "상담 1건 가치를 아직 넣지 않음";
-  if (report.tracking && report.tracking.suspect) return "구매 추적 고장이 의심됨";
+  if (report.tracking && report.tracking.suspect) return report.tracking.lead ? "상담 신청이 갑자기 안 잡혀 신청서 · 추적 고장이 의심됨" : "구매 추적 고장이 의심됨";
   if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && a.level === "높음")) return "급한 이상 신호가 있어 사람이 먼저 확인";
   return "";
 }
@@ -426,6 +426,30 @@ async function othersOn(env, account, x, opts) {
   const parent = x.level === "adset" ? `act_${digits(account.account_id)}/adsets` : `${str((await graph(env, "GET", x.id, { fields: "adset_id" }, opts)).adset_id)}/ads`;
   const j = await graph(env, "GET", parent, { fields: "id", effective_status: JSON.stringify(["ACTIVE"]), limit: "50" }, opts);
   return (Array.isArray(j.data) ? j.data : []).some((o) => o && str(o.id) !== str(x.id));
+}
+// 옮길 수 있는 돈: 최근 30일 자동 운영이 줄인 하루 예산에서 이미 올린 것을 뺀 나머지.
+// 그날 줄인 돈만 옮길 수 있게 하면, 끈 다음 날부터 잘되는 광고도 영영 늘리지 못해 예산이 줄기만 한다.
+// 줄인 것이 지금도 그대로일 때만 셈한다 (사람이 되돌렸거나 메타에서 다시 켜고 올렸으면 그 돈은 이미 쓰고 있음).
+export const poolKey = (id) => `meta_auto_pool:${digits(id)}`;
+async function poolOf(env, db, account, recent, now, opts) {
+  let list = [];
+  try { const v = JSON.parse((await D.getSetting(db, poolKey(account.account_id))) || "[]"); list = Array.isArray(v) ? v : []; } catch {}
+  list = list.filter((x) => x && Number.isFinite(Number(x.v)) && now - Date.parse(x.at) < UNDO_DAYS * DAY);
+  const old = list.slice();       // 방금 줄인 것은 메타에 다시 묻지 않음 (반영이 몇 초 늦게 보일 수 있음)
+  return { free: async () => {
+    let sum = 0;
+    const now2 = new Map();
+    for (const x of old) {
+      const v = Number(x.v);
+      if (v < 0) { sum += v; continue; }
+      const r = recent.find((a) => Number(a.id) === Number(x.id));
+      if (r && r.undone_at) continue;
+      if (!now2.has(x.obj)) now2.set(x.obj, await live(env, x.obj, opts).catch(() => null));
+      const o = now2.get(x.obj);
+      if (o && (x.kind === "pause" ? o.status !== "ACTIVE" : o.status !== "ACTIVE" || Number(o.daily_budget) <= Number(x.to))) sum += v;
+    }
+    return sum;
+  }, add: async (x) => { list.push({ at: new Date(now).toISOString(), ...x }); await D.setSetting(db, poolKey(account.account_id), JSON.stringify(list.slice(-200))); } };
 }
 export async function autoApply(env, db, account, report, opts = {}) {
   const level = Number(account && account.auto_level) || 0;
@@ -442,7 +466,8 @@ export async function autoApply(env, db, account, report, opts = {}) {
   const today = recent.filter((r) => r.by_name === AUTO_BY && r.done_at > iso(20 / 24));
   const backs = await backIds(db, account.account_id);
   let left = AUTO_MAX_PER_DAY - today.length - recent.filter((r) => backs.includes(Number(r.id)) && r.undone_at > iso(20 / 24)).length, pauses = AUTO_MAX_PAUSE - today.filter((r) => r.kind === "pause").length;
-  let freed = 0, errors = 0;
+  const pool = await poolOf(env, db, account, recent, now, opts);
+  let freed = 0, saved = null, errors = 0;       // freed: 이번에 줄인 돈. saved: 전에 줄여 남은 돈, 처음 늘리려 할 때 한 번 셈
   const sm = report.effectsSummary || {}, onAt = Date.parse(account.auto_on_at || "");
   const noUp = level < 2 ? "자동 운영이 '손해 줄이기만'" : !Number.isFinite(onAt) || now - onAt < AUTO_WARM_DAYS * DAY ? "켠 뒤 첫 주는 손해 줄이기만"
     : Number(sm.worse) > Number(sm.better || 0) ? "그동안 바꾼 것 중 나빠진 것이 더 많아 늘리기는 쉼" : "";
@@ -481,11 +506,16 @@ export async function autoApply(env, db, account, report, opts = {}) {
     if (mine.some((r) => r.done_at > iso(AUTO_GAP_DAYS))) { hold(`바꾼 지 ${AUTO_GAP_DAYS}일이 안 됨`); continue; }
     const hand = ch && touchedByHand(ch.items, x.id);
     if (hand && now - Date.parse(hand.at) < AUTO_GAP_DAYS * DAY) { hold(`메타에서 사람이 직접 바꾼 지 ${AUTO_GAP_DAYS}일이 안 됨 (${hand.text})`); continue; }
+    // 지난번에 늘린 것이 이익이었는지 잰 뒤에만 또 늘린다 (재는 데 8일, 간격은 7일이라 재기 전에 한 번 더 늘리던 것)
+    const last = diff > 0 && mine.filter((r) => r.kind === "budget" && !r.undone_at && Number(r.after_v) > Number(r.before_v)).sort((a, b) => b.done_at.localeCompare(a.done_at))[0];
+    const seen = last && (Array.isArray(report.effects) ? report.effects : []).find((e) => e && Number(e.actionId) === Number(last.id));
+    if (last && !(seen && seen.verdict === "좋아짐")) { hold(seen ? `지난번에 늘린 뒤 이익이 늘지 않아 더 늘리지 않음 (${seen.verdict})` : "지난번에 늘린 결과를 아직 재는 중"); continue; }
     if (diff && noUp) { hold(noUp); continue; }
     if (diff > 0 && tight) { hold("이번 달 예산을 넘길 속도라 늘리지 않음"); continue; }
     const deal = contractHold(deals, x, up(x));
     if (deal) { hold(deal); continue; }
-    if (diff > freed) { hold("오늘 줄인 금액보다 많이 올리게 됨"); continue; }
+    if (diff > 0 && saved === null) saved = await pool.free();
+    if (diff > 0 && diff > freed + saved) { hold("자동으로 줄인 금액보다 많이 올리게 됨"); continue; }
     if (x.kind === "pause" && rest.tail) { hold(`${rest.tail} 뒤 4주는 끄기를 쉼 (손님이 빠진 연휴가 판단 기간에 남아 있음)`); continue; }
     if (x.kind === "pause" && pauses <= 0) { hold(`끄기는 하루 ${AUTO_MAX_PAUSE}건까지`); continue; }
     if (x.kind === "pause") {
@@ -496,8 +526,10 @@ export async function autoApply(env, db, account, report, opts = {}) {
     const r = pv.error ? pv : await applyItem(env, db, account, report, { id: pid(x), expected: pv.after, by: AUTO_BY }, opts);
     if (r.error) { if (/메타가 거절|토큰|한도|권한/.test(r.error)) errors++; hold(r.error); continue; }
     left--;
-    if (x.kind === "pause") { pauses--; if (x.level === "adset") freed += pv.budget; }
-    else freed += pv.before - pv.after;      // 내리면 +, 올리면 -
+    const v = x.kind === "pause" ? (x.level === "adset" ? pv.budget : 0) : pv.before - pv.after;      // 내리면 +, 올리면 -
+    if (x.kind === "pause") pauses--;
+    freed += v;
+    if (v) await pool.add({ v, obj: str(x.id), kind: x.kind, to: x.kind === "pause" ? 0 : pv.after, id: r.actionId });
     out.done.push(r.label);
   }
   out.held = out.held.slice(0, 30);
