@@ -7,7 +7,7 @@ import { back, redirect } from "./http.js";
 import * as storage from "./storage.js";
 import { countable, countHomeGoal } from "./traffic.js";
 import { parseEmbed } from "./embed.js";
-import { cap, sniffImage, EMAIL_RE, MAX_IMAGE_BYTES, slugify, esc, safeNext, composeHours, normalizeHours, normalizeDomain, prettyDomain } from "./util.js";
+import { cap, sniffImage, EMAIL_RE, MAX_IMAGE_BYTES, slugify, esc, safeNext, composeHours, normalizeHours, normalizeDomain, prettyDomain, parseCookies } from "./util.js";
 import { contentHash, docVersion, sealRecord, newVerifyCode, SEAL_VER, fieldsHashOf, keyStorage, verifyChain } from "./esign.js";
 import { isFieldKind, round4, FIELD_KINDS, pageCount, remapFields } from "./paper.js";
 import { parseTable, toCsv, decodeUtf8, headerRole } from "./csv.js";
@@ -17,6 +17,7 @@ import { resolveExtToken, makeExtToken, extSignUrl, sendSignLink, remindExternal
 import { kakaoReady, kakaoRedirectUri, kakaoAuthUrl, kakaoExchange, kakaoMe, makeState, readState, resolveKakaoUser } from "./kakao.js";
 import { enqueueDocEvent, newApiKey, hashApiKey, KEY_PREFIX, checkWebhookUrl } from "./apiv1.js";
 import { turnstileVerify } from "./turnstile.js";
+import * as LG from "./loginGuard.js";
 import { planOf, PLANS, PLAN_KEYS, planPriceKey } from "./plans.js";
 import * as B from "./billing.js";
 import { seedDemo } from "./demoContent.js";
@@ -135,6 +136,8 @@ async function findLoginUser(db, who, password) {
   return ok(await D.getUserByEmail(db, who.toLowerCase()));
 }
 
+const cookiesOf = (ctx) => { try { return parseCookies(ctx.request.headers.get("cookie") || ""); } catch { return {}; } };
+
 export async function login(ctx) {
   const { db, form, env, addCookie, isProd, ip, assoc } = ctx;
   // 실패해도 들어온 문 앞에 세운다. 공용 /login 으로 되돌리면 방배카페골목에서 비밀번호를
@@ -145,6 +148,13 @@ export async function login(ctx) {
   // 칸 이름은 login 이지만, 예전 폼·자동완성이 email 로 보내는 경우도 받아 준다.
   const who = (form.get("login") || form.get("email") || "").trim();
   const password = form.get("password") || "";
+  // 같은 계정은 15분에 10번까지. 이 계정으로 들어온 적이 있는 브라우저는 따로 세어, 남이 틀려도 본인은 들어온다.
+  const name = LG.whoKey(who), jar = cookiesOf(ctx);
+  const seen = await LG.knownUid(jar[LG.KNOWN_COOKIE], env.SESSION_SECRET);
+  const mine = seen ? await D.getUserById(db, seen) : null;
+  const own = !!mine && !!name && (String(mine.email || "").toLowerCase() === name || D.normalizePhone(mine.phone || "") === name);
+  const bucket = own ? `${name}|${seen}` : name;
+  if (name && !(await LG.takeTry(db, bucket))) return back(at + "/login", LG.LOCKED_MSG, true);
   const user = await findLoginUser(db, who, password);
   if (!user) {
     recordFail(ip);
@@ -157,8 +167,10 @@ export async function login(ctx) {
       return back(at + "/login", "2단계 인증 코드가 올바르지 않습니다.", true);
     }
   }
+  await LG.clearTries(db, bucket);
   const token = await sessionTokenForUser(user, env.SESSION_SECRET);
   addCookie(sessionCookie(token, isProd));
+  addCookie(await LG.knownCookie(user.id, env.SESSION_SECRET, isProd));
   // 서명 링크를 눌렀다가 로그인하러 온 사람은 그 문서로 돌려보낸다.
   // (safeNext 가 같은 사이트 경로만 통과시킨다, 열린 리다이렉트 차단)
   return redirect(safeNext(form.get("next")) || (await postLoginPath(db, user, assoc)));
@@ -205,10 +217,16 @@ export async function kakaoCallback(ctx) {
   const land = async (u, flash) => {
     const token = await sessionTokenForUser(u, env.SESSION_SECRET);
     addCookie(sessionCookie(token, isProd));
+    addCookie(await LG.knownCookie(u.id, env.SESSION_SECRET, isProd));
     const to = st.next || (await postLoginPath(db, u, assoc));
     return redirect(flash ? `${to}${to.includes("?") ? "&" : "?"}msg=${encodeURIComponent(flash)}` : to);
   };
 
+  // 2단계 인증을 켠 계정은 카카오로 들어와도 6자리 코드를 넣어야 끝난다. 이미 로그인한 채 '연결' 만 누른 사람에게는 다시 묻지 않는다.
+  if ((r.kind === "login" || r.kind === "link") && r.user.totp_enabled && !(ctx.user && ctx.user.id === r.user.id)) {
+    addCookie(await LG.pendingCookie({ uid: r.user.id, sv: r.user.session_version, link: r.kind === "link" ? kk.id : "", next: st.next }, env.SESSION_SECRET, isProd));
+    return redirect(at + "/login/code");
+  }
   if (r.kind === "login") return land(r.user);
   if (r.kind === "link") {
     await D.setUserKakao(db, r.user.id, kk.id);
@@ -232,6 +250,32 @@ export async function kakaoCallback(ctx) {
     return back(at + "/login", `${D.maskPhone(r.phone)} 번호로 등록된 회원이 없습니다. 회원 신청을 먼저 해 주시거나, 상인회 관리자에게 번호 등록을 요청해 주세요.`, true);
   // nophone -- 카카오가 번호를 주지 않았다(비즈니스 앱 전환 전이거나 동의하지 않음).
   return back(at + "/login", "카카오에서 휴대폰 번호를 받지 못해 회원을 찾을 수 없습니다. 먼저 휴대폰 번호와 비밀번호로 로그인하신 뒤, 계정 설정에서 카카오를 연결해 주세요.", true);
+}
+
+// 카카오로 들어온 사람의 6자리 코드 확인 (화면은 pages.loginCodeForm)
+export async function loginCode(ctx) {
+  const { db, env, form, addCookie, isProd, assoc } = ctx;
+  const at = ctx.base || "";
+  const p = await LG.readPending(cookiesOf(ctx)[LG.PENDING_COOKIE], env.SESSION_SECRET);
+  const user = p ? await D.getUserById(db, p.uid) : null;
+  const gone = (msg) => { addCookie(LG.clearPending(isProd)); return back(at + "/login", msg, true); };
+  if (!user || user.session_version !== p.sv || !user.totp_enabled) return gone("확인 시간이 지났습니다. 카카오로 다시 로그인해 주세요.");
+  if (!(await LG.takeTry(db, `2fa|${user.id}`))) return gone(LG.LOCKED_MSG);
+  const { totpVerify } = await import("./totp.js");
+  if (!(await totpVerify(user.totp_secret, form.get("totp")))) return back(at + "/login/code", "2단계 인증 코드가 올바르지 않습니다.", true);
+  await LG.clearTries(db, `2fa|${user.id}`);
+  let flash = "";
+  if (p.k) { // 번호가 같아 처음 이어지는 카카오. 코드까지 맞은 지금에야 잇는다
+    if (user.kakao_id || (await D.getUserByKakaoId(db, p.k))) return gone("이 계정에는 이미 다른 카카오가 연결돼 있습니다. 비밀번호로 로그인해 주세요.");
+    await D.setUserKakao(db, user.id, p.k);
+    await D.setUserVerified(db, user.id, "kakao");
+    flash = "카카오 계정을 연결했습니다. 본인확인도 함께 끝났습니다.";
+  }
+  addCookie(LG.clearPending(isProd));
+  addCookie(sessionCookie(await sessionTokenForUser(user, env.SESSION_SECRET), isProd));
+  addCookie(await LG.knownCookie(user.id, env.SESSION_SECRET, isProd));
+  const to = safeNext(p.n) || (await postLoginPath(db, user, assoc));
+  return redirect(flash ? `${to}${to.includes("?") ? "&" : "?"}msg=${encodeURIComponent(flash)}` : to);
 }
 
 export async function kakaoUnlink(ctx) {
@@ -4604,6 +4648,7 @@ export async function resetPassword(ctx) {
   if (!user) return back("/forgot", "계정을 찾을 수 없습니다.", true);
   const h = await hashPassword(pw);
   await D.updateUserPassword(db, user.id, h.hash, h.salt);
+  for (const n of [LG.whoKey(user.email), D.normalizePhone(user.phone || "")]) if (n) await LG.clearTries(db, n, `${n}|${user.id}`); // 새로 정했으니 틀린 횟수도 지운다
   return redirect("/login?msg=" + encodeURIComponent("비밀번호가 변경되었습니다. 새 비밀번호로 로그인하세요."));
 }
 

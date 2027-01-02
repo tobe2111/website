@@ -79,6 +79,8 @@ export const GLOBAL = [
   ["POST", "/service/order", api.serviceOrder],
   ["GET", "/login", pages.loginForm],
   ["POST", "/login", api.login],
+  ["GET", "/login/code", pages.loginCodeForm],   // 카카오로 들어온 뒤 2단계 인증 코드
+  ["POST", "/login/code", api.loginCode],
   ["POST", "/logout", api.logout, "USER"],
   // 카카오 로그인, 시작(GET)·되돌아오기(GET)·연결 해제(POST).
   // 되돌아오는 주소는 카카오 콘솔에 도메인마다 한 줄씩 등록해 둔다: https://<도메인>/auth/kakao/callback
