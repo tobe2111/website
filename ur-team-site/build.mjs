@@ -322,6 +322,7 @@ const SERVICE = /^\/(ax|distribution|export|marketing|3d-printing|homepage)\/([\
 const LINES = ["/marketing/", "/3d-printing/", "/3d-tools/", "/distribution/"]; // 2026-12: AI 마케팅 · 3D프린팅을 앞에. 홈페이지 제작 · AX 컨설팅은 가림(페이지는 noindex 로 남김)
 const AREA = {
   "/distribution/": { ko: ["대한민국", "미국", "인도", "중국", "동남아시아", "중동", "일본", "유럽"], en: ["South Korea", "United States", "India", "China", "Southeast Asia", "Middle East", "Japan", "Europe"] },
+  "/distribution/cosmetics-export/": { ko: ["미국", "유럽", "일본", "중국", "동남아시아", "인도", "중동"] },
   "/marketing/global-patients/": { ko: ["대한민국", "중국"], en: ["South Korea", "China"] },
 };
 // 날짜만 적힌 글은 한국 시간 오전 9시로 알린다 (시간대가 없으면 Google 이 경고한다)
@@ -935,6 +936,7 @@ const PAGE_TOPIC = {
   "/3d-printing/": ["3D프린팅", (p) => p.category === "3D프린팅"],
   "/marketing/hospital/": ["병원 마케팅", (p) => p.category === "병원 마케팅" && !/global-patient|foreign-patient|xiaohongshu/.test(p.slug)],
   "/marketing/global-patients/": ["병원 마케팅", (p) => /global-patient|foreign-patient|xiaohongshu|douyin|wanghong/.test(p.slug)],
+  "/distribution/cosmetics-export/": ["해외 수출", (p) => /cosmetics/.test(p.slug) && p.category === "해외 수출"],
   "/distribution/": [["국내 유통", (p) => p.category === "국내 유통"], ["해외 수출", (p) => p.category === "해외 수출"]],
 };
 function topicPosts(path, lang) {
