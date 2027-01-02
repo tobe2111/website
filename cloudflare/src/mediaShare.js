@@ -108,7 +108,7 @@ async function homeOf(ctx, x) {
   const daily = (Array.isArray(r && r.daily) ? r.daily : []).filter((d) => d && d.date).map((d) => ({ date: String(d.date), cost: Number(d.cost) || 0, profit: 0 }));
   // 우리가 바꿔 드린 것: 최근 28일, 되돌린 것은 뺌
   const from = Date.now() - 28 * 864e5, did = acts.filter((v) => (v.status == null || v.status === "applied") && !v.undone_at && Date.parse(v.done_at) > from);
-  const sm = (r && r.effectsSummary) || {}, seen = Number(sm.measured) || (Array.isArray(r && r.effects) ? r.effects.length : 0), better = Number(sm.better) || 0;
+  const ec = M.effectCount(r), seen = ec.measured, better = ec.better;
   const stale = r && staleNote(r) ? staleNote(r, await staleWhy(ctx.db, x).catch(() => "")) : "";
   const stop = r && !stale && (Array.isArray(r.alerts) ? r.alerts : []).some((v) => v && v.type === "stopped");
   const gap = meta && r.tracking ? M.gapNote(r.tracking.gaps, stale ? null : r.tracking) : "";
@@ -125,7 +125,7 @@ async function homeOf(ctx, x) {
     ${r ? `<h2 class="ads-h3" style="margin-top:28px">최근 28일 동안 바꿔 드린 것${did.length ? ` ${did.length}건` : ""}</h2>
       ${did.length ? `<div style="overflow-x:auto"><table class="ads-table ads-left" style="min-width:0;white-space:normal"><thead><tr><th>날짜</th><th>대상</th><th class="ads-l">바꾼 내용</th></tr></thead><tbody>${words.changeRows(did.slice(0, 10))}</tbody></table></div>${did.length > 10 ? `<p class="ads-muted ads-small">최근 10건만 보입니다. 나머지는 월간 결산에 있습니다.</p>` : ""}`
         : `<p class="ads-muted">이 기간에는 바꾼 것이 없습니다. 매일 아침 살펴보고, 바꿀 까닭이 있을 때만 바꿉니다.</p>`}
-      ${seen && better ? `<p class="ads-small" style="margin-top:10px">그동안 바꾼 것 ${n(seen)}건을 앞뒤 같은 날수로 견줬더니 <b>${n(better)}건이 좋아졌습니다</b>. 계절 · 경쟁 영향도 섞여 있습니다.</p>` : ""}` : ""}
+      ${seen && better ? `<p class="ads-small" style="margin-top:10px">그동안 바꾼 것 ${n(seen)}건을 앞뒤 같은 날수로 견줬더니 <b>${n(better)}건이 좋아졌습니다</b>.${ec.luck ? ` ${n(ec.luck)}건은 차이가 작아 우연일 수 있어 넣지 않았습니다.` : ""} 계절 · 경쟁 영향도 섞여 있습니다.</p>` : ""}` : ""}
     <h2 class="ads-h3" style="margin-top:28px">월간 결산</h2>
     ${months.length ? `<p class="ads-months">${months.map((ym) => `<a class="btn btn-ghost btn-sm" href="${esc(x.month(ym))}">${ko(ym)}</a>`).join(" ")}</p>` : `<p class="ads-muted">한 달이 지나면 첫 결산이 여기에 생깁니다.</p>`}
     <p style="margin-top:28px"><a class="btn btn-primary btn-sm" href="${KAKAO_CHAT}" target="_blank" rel="noopener noreferrer">카카오톡으로 물어보기</a></p>

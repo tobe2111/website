@@ -44,8 +44,8 @@ function cellOf(rep, link, known = true, now = Date.now(), noSales = "매출 기
     at: rep.generatedAt || "", days: Number((rep.period || {}).days) || 0, link,
     // 날짜별 광고비 (운영사 첫 화면의 '날마다 쓴 돈'). 리포트에 있는 매체만
     daily: (Array.isArray(rep.daily) ? rep.daily : []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || ""))).slice(-28).map((d) => [d.date, Number(d.cost) || 0]),
-    // 승인해 바꾼 뒤 나빠진 변경 (되돌린 것은 다음 리포트에서 빠진다)
-    worse: (Array.isArray(rep.effects) ? rep.effects : []).filter((e) => e && e.verdict === "나빠짐").length };
+    // 승인해 바꾼 뒤 나빠진 변경 (되돌린 것은 다음 리포트에서 빠지고, 차이가 작아 우연일 수 있는 것은 세지 않는다)
+    worse: (Array.isArray(rep.effects) ? rep.effects : []).filter((e) => e && e.verdict === "나빠짐" && !e.luck).length };
 }
 
 // 광고주별 줄 만들기 (테스트에서도 부른다)
