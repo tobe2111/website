@@ -145,6 +145,20 @@
     if (o.z2) { const d = (o.m * (o.z + o.z2)) / 2; let b = one(o.z2, o.bore2 || o.bore, -1); b = b.rotate([0, 0, S.phase(o.z, o.z2)]).translate([d, 0, 0]); parts.push(part("pair", b)); }
     return parts;
   });
+  // ── 호스 어댑터 ── 지름이 다른 두 관을 잇는 통. 넓은 쪽을 바닥에 두어 받침 없이 선다
+  // 한쪽 = { d 잰 지름, how: "in" 호스 안으로 끼움(d = 호스 안지름) | "over" 관 바깥을 감쌈(d = 관 바깥지름), len 끼우는 길이 }
+  S.hoseInfo = (o) => {
+    const side = (e) => { let ro = e.how === "in" ? e.d / 2 - o.gap / 2 : e.d / 2 + o.gap / 2 + o.wall, ri = ro - o.wall; if (ri < 1) { ri = Math.max(0.5, ro * 0.5); } return { ...e, ro, ri }; };
+    let a = side(o.a), b = side(o.b); const flip = b.ro > a.ro; if (flip) [a, b] = [b, a];
+    const cone = Math.max(4, o.mid || 0, Math.max(a.ro - b.ro, Math.abs(a.ri - b.ri)) * 1.3); // 벽이 얇아지지 않고 받침 없이 서는 기울기
+    return { a, b, flip, cone, len: a.len + cone + b.len, min: 2 * Math.min(a.ri, b.ri) };
+  };
+  S.hose = (M, o) => S.run(M, () => {
+    const { a, b, cone, len } = S.hoseInfo(o), z1 = a.len, z2 = a.len + cone, c = (e) => Math.min(0.8, (e.ro - e.ri) * 0.35), P = [];
+    const rib = (e, z, dir) => (!o.rib || e.how !== "in" || e.len < 12 ? [] : [4, 7.2, 10.4].map((v) => z + dir * v).sort((m, n) => m - n).flatMap((y) => [[e.ro, y - 1.1], [e.ro + Math.min(0.5, o.gap / 2 + 0.3), y], [e.ro, y + 1.1]])); // 빠지지 않게 잡는 턱 세 줄
+    P.push([a.ri, 0], [a.ro - c(a), 0], [a.ro, c(a)], ...rib(a, 0, 1), [a.ro, z1], [b.ro, z2], ...rib(b, len, -1), [b.ro, len - c(b)], [b.ro - c(b), len], [b.ri, len], [b.ri, z2], [a.ri, z1]);
+    return [part("hose", F(M).revolve(new M.CrossSection([P], "NonZero"), Math.max(72, Math.min(240, seg(a.ro)))))];
+  });
   // 첫 기어는 0도 자리에 이가 오게(잰 바깥지름과 화면 치수가 같게), 짝 기어는 180도 자리에 골이 오게 돌린다
   S.phase = (z, z2) => 180 % (360 / z2);
   S.gearInfo = (m, z) => ({ pitch: m * z, tip: m * (z + 2), root: m * (z - 2.5) });

@@ -133,6 +133,8 @@
    "kw": "3d 상자 만들기",
    "url": "/3d-tools/box-maker/"
   },
+  {"kw": "호스 어댑터 제작", "url": "/blog/2027-01-02-hose-adapter-making/"},
+  {"kw": "호스 연결 어댑터", "url": "/3d-tools/hose-adapter/"},
   {
    "kw": "사진에 치수 표시",
    "url": "/3d-tools/photo-measure/"

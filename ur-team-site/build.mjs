@@ -505,7 +505,7 @@ function jsonld(ctx) {
     const vat = (price, extra = {}) => ({ "@type": "UnitPriceSpecification", price, priceCurrency: "KRW", valueAddedTaxIncluded: true, ...extra });
     const app = { "@type": "WebApplication", "@id": canonical + "#app", name: meta.name || meta.title, url: canonical, description: meta.description,
       applicationCategory: /^\/3d-(viewer|converter)\//.test(path) ? "MultimediaApplication"
-        : /\/(keychain-maker|lithophane|stl-resize|stl-repair|box-maker|gear-maker|dxf-to-3d)\/$/.test(path) ? "DesignApplication" : "UtilitiesApplication",
+        : /\/(keychain-maker|lithophane|stl-resize|stl-repair|box-maker|gear-maker|hose-adapter|dxf-to-3d)\/$/.test(path) ? "DesignApplication" : "UtilitiesApplication",
       operatingSystem: "Web browser",
       browserRequirements: /filament-calculator|photo-measure|scale-calculator/.test(path) ? "Requires JavaScript" : "Requires JavaScript and WebGL 2",
       image,
@@ -737,7 +737,7 @@ const p3PageAskEn = (html, name) => {
     .replaceAll('href="/en/3d-printing/#quote" data-prefill=', 'href="#inq" data-prefill=');
 };
 // 도구 종류: 그 도구의 맨 바깥 <section> 에 적힌 표시만 본다. 뷰어 안에도 data-scale> 칸이 있어 글자만 찾으면 모든 도구가 축척 계산기로 읽힌다 (12-30 ~ 01-02 에 86쪽이 그랬다)
-const toolKind = (html, path) => { const m = html.match(/data-more="(box|gear|dxf)"|<section[^>]* data-(photo|scale|sample|auto)>/); if (m) return m[1] || m[2];
+const toolKind = (html, path) => { const m = html.match(/data-more="(box|gear|dxf|hose)"|<section[^>]* data-(photo|scale|sample|auto)>/); if (m) return m[1] || m[2];
   return (/\/(stl-repair|stl-check|wall-thickness)\//.test(path) && "fix") || (/\/(stl-reduce|split-zip)\//.test(path) && "big") || (/\/stl-split\//.test(path) && "large") || (/\/(print-weight|print-time|filament-calculator)\//.test(path) && "cost")
     || (/\/(keychain-maker|qr-keychain|logo-to-3d|lithophane)\//.test(path) && "goods") || (/\/3d-converter\/./.test(path) && "conv") || ""; };
 const P3_TOOL_ASK_EN = {
@@ -748,6 +748,7 @@ const P3_TOOL_ASK_EN = {
   goods: { title: "Want the real thing made?", text: "Tell us the size and how many you need. Attach your logo or picture too, and we check the thin lines first, then send the price.", hint: "e.g. logo keychains, 4 cm, 30 pieces, two colors" },
   conv: { title: "Want the converted file printed?", text: "You can attach the original or the converted file. We check size and holes first, then tell you the price for free.", hint: "e.g. this part, 80 mm long, 3 pieces. If you are outside Korea, tell us the country" },
   box: { title: "Want this box made for real?", text: "The box you made is attached. Tell us what goes inside and how many you need. We check openings and clearance first, then send the price.", hint: "e.g. 5 boxes for a sensor board, with a USB opening" },
+  hose: { title: "Need this adapter printed?", text: "The adapter you made is attached. Tell us what it joins and where it runs. A photo of both ends helps us check the fit before we quote.", hint: "e.g. 1 adapter, 38 mm vacuum hose to a 32 mm sander port" },
   gear: { title: "We make single gears too", text: "The gear you made is attached. Tell us where it runs and how many you need. Add a photo of the broken gear if you have one, and we suggest a material with the price.", hint: "e.g. 2 gears that run all day in an office machine, 5 mm shaft" },
   dxf: { title: "Want this drawing made for real?", text: "Attach a DXF, DWG, PDF or hand sketch. We tell you for free whether it needs modeling and what it costs.", hint: "e.g. 10 brackets, 5 mm thick, with holes for M4 screws" },
   sample: { title: "Need a part like this?", text: "Attach a photo or list the sizes to change. No 3D file is needed. We tell you for free whether it needs modeling and what it costs.", hint: "e.g. this bracket, 80 mm wide with M5 holes, 4 pieces" },
@@ -804,6 +805,7 @@ const P3_TOOL_ASK = { // 도구마다 손님 사정이 달라 묻는 말도 다�
   goods: { title: "실제 물건으로 만들어 드릴까요?", text: "크기와 필요한 개수를 적어 주세요. 로고나 그림을 함께 붙이시면 가는 선이 살아나는지 먼저 보고 금액을 알려 드립니다.", hint: "예: 로고 키링 4cm, 30개, 두 가지 색" },
   conv: { title: "변환한 파일, 실물로 만들어 드릴까요?", text: "원래 파일이든 변환한 파일이든 붙여 주세요. 크기와 구멍을 먼저 확인하고 금액을 무료로 알려 드립니다.", hint: "예: 이 부품 길이 80mm로 3개, 검정" },
   box: { title: "이 상자, 실물로 만들어 드릴까요?", text: "만든 상자가 함께 붙습니다. 안에 넣을 물건과 개수를 적어 주시면 구멍 자리와 여유를 먼저 확인하고 금액을 알려 드립니다.", hint: "예: 센서 기판을 넣을 상자 5개, USB 자리도 뚫어 주세요" },
+  hose: { title: "이 어댑터, 1개도 만들어 드려요", text: "만든 어댑터가 함께 붙습니다. 무엇과 무엇을 잇는지 적어 주세요. 양쪽 끝 사진이 있으면 잘 맞을지 먼저 확인하고 금액을 알려 드립니다.", hint: "예: 청소기 호스 안지름 38mm와 샌더 배출구 32mm 연결, 1개" },
   gear: { title: "기어 1개도 만들어 드려요", text: "만든 기어가 함께 붙습니다. 어디에 쓰는지와 개수를 적어 주세요. 부러진 기어 사진이 있으면 붙여 주시고, 소재를 골라 금액을 알려 드립니다.", hint: "예: 사무기기 안에서 계속 도는 기어 2개, 축 지름 5mm" },
   dxf: { title: "이 도면대로 만들어 드릴까요?", text: "DXF, DWG, PDF, 손그림 모두 붙이실 수 있습니다. 치수를 보고 모델링이 필요한지, 얼마인지 무료로 알려 드립니다.", hint: "예: 두께 5mm 브라켓 10개, 나사 M4가 지나가야 해요" },
   sample: { title: "이런 부품이 필요하신가요?", text: "바꿀 치수나 사진을 붙여 주세요. 파일이 없어도 됩니다. 모델링부터 필요한지, 얼마인지 무료로 알려 드립니다.", hint: "예: 이 브라켓을 폭 80mm로, 구멍은 M5로 바꿔서 4개" },
@@ -977,7 +979,7 @@ const TOOL_TOPIC = [
   [/wall-thickness/, /wall-thickness|wall-count|벽 두께|modeling-guide/i],
   [/stl-repair|stl-check/, /repair|error|check|오류/i], [/stl-resize/, /resize|scale|크기/i], [/stl-split/, /split|large|분할/i],
   [/keychain|qr/, /keychain|키링|name|명판/i], [/lithophane/, /lithophane|리토판/i], [/fit-tolerance/, /tolerance|fit|공차/i],
-  [/box-maker/, /enclosure|case|케이스|하우징/i], [/gear-maker/, /mechanical|gear|기어|부품|parts/i], [/dxf-to-3d/, /modeling|step|cad|도면/i], [/scale-calculator/, /scale|model-car|miniature|diorama|축척|모형|미니어처/i], [/photo-measure/, /parts|broken|부품|단종|손잡이|modeling-(?:quote|cost)|스케치/i],
+  [/box-maker/, /enclosure|case|케이스|하우징/i], [/gear-maker/, /mechanical|gear|기어|부품|parts/i], [/hose-adapter/, /hose|호스|adapter|부품|parts|마개|cap/i], [/dxf-to-3d/, /modeling|step|cad|도면/i], [/scale-calculator/, /scale|model-car|miniature|diorama|축척|모형|미니어처/i], [/photo-measure/, /parts|broken|부품|단종|손잡이|modeling-(?:quote|cost)|스케치/i],
   [/logo-to-3d/, /logo|로고|sign|간판/i], [/image-to-3d/, /scan|figure|피규어|ai/i], [/3d-viewer/, /viewer|뷰어|stl-file|file-format/i],
 ];
 const TOOL_SVC = {
@@ -1026,6 +1028,7 @@ const POST_TOP = {
   "2027-01-02-game-controller-parts-3d-printing": ["/3d-tools/fit-tolerance/", "기둥과 구멍 사이 틈, 바로 계산해 보세요", "끼움 여유 계산기 열기"],
   "2027-01-02-export-stl-sketchup-rhino-3dsmax": ["/3d-viewer/stl/", "내보낸 파일, 크기와 구멍을 바로 확인해 보세요", "STL 뷰어 열기"],
   "2027-01-02-sensor-camera-bracket-making": ["/3d-tools/photo-measure/", "다는 자리 사진에 치수를 바로 적어 보세요", "사진에 치수 적기"],
+  "2027-01-02-hose-adapter-making": ["/3d-tools/hose-adapter/", "양쪽 지름을 넣으면 어댑터가 바로 나옵니다", "호스 어댑터 만들기"],
   "2025-04-03-stl-file-viewer-online": ["/3d-viewer/stl/", "STL 파일, 지금 바로 열어 보세요", "STL 뷰어 열기"],
   "2026-12-20-how-to-open-step-file": ["/3d-viewer/step/", "STEP 파일, 지금 바로 열어 보세요", "STEP 뷰어 열기"],
   "2026-12-29-stl-to-step-conversion": ["/3d-viewer/stl/", "STL 파일부터 열어 크기와 모양을 확인해 보세요", "STL 파일 열어 보기"],
@@ -1123,7 +1126,7 @@ function toolGuide(path, lang) {
     .filter((c) => `/3d-converter/${c}/` !== p).map((c) => `<li><a href="/en/3d-converter/${c}/">${c.toUpperCase().replace(/-TO-/, " to ").replace("GLTF", "glTF")}</a></li>`).join("") +
     ["stl", "step", "3mf", "obj", "glb", "ply"].filter((c) => `/3d-viewer/${c}/` !== p).map((c) => `<li><a href="/en/3d-viewer/${c}/">${c.toUpperCase()} viewer</a></li>`).join("") + `</ul>` : "";
   // 영문 새 도구는 옛 도구 화면에서 이어지지 않아 따로 잇는다 (2026-12-31)
-  const nt = EN && /^\/3d-tools\//.test(p) ? [["scale-calculator", "Scale calculator"], ["photo-measure", "Add dimensions to a photo"], ["box-maker", "Custom box maker"], ["gear-maker", "Gear generator"], ["dxf-to-3d", "DXF to STL"], ["sample-files", "Sample 3D files"]]
+  const nt = EN && /^\/3d-tools\//.test(p) ? [["scale-calculator", "Scale calculator"], ["photo-measure", "Add dimensions to a photo"], ["box-maker", "Custom box maker"], ["gear-maker", "Gear generator"], ["hose-adapter", "Hose adapter maker"], ["dxf-to-3d", "DXF to STL"], ["sample-files", "Sample 3D files"]]
     .filter(([c]) => `/3d-tools/${c}/` !== p).map(([c, n]) => `<li><a href="/en/3d-tools/${c}/">${n}</a></li>`).join("") : "";
   // 뷰어 · 변환기에서 그 형식의 예제 파일로 (2026-12-31)
   const sf = (p.match(/^\/3d-(?:viewer|converter)\/(stl|step|iges|3mf|obj|glb|gltf|ply|amf|off)\b/) || [])[1], SF = sf && sf.toUpperCase().replace("GLTF", "glTF");
@@ -1274,6 +1277,7 @@ function renderPosts(lang) {
     <p class="post__share"><span>이 글 공유</span><button type="button" class="btn btn--ghost" data-share>공유하기</button><button type="button" class="btn btn--ghost" data-copy data-done="주소를 복사했습니다">주소 복사</button></p>`;
   // 3D프린팅 글 끝: 글 주제에 맞는 무료 3D 도구로 이어 준다 (도구에서 견적 문의로 이어진다)
   const P3T = [
+    [/hose|호스/, "/3d-tools/hose-adapter/", "호스 어댑터 만들기", "양쪽 지름만 넣으면 두 관을 잇는 어댑터 모델이 나옵니다"],
     [/gear|mechanical|기어/, "/3d-tools/gear-maker/", "기어 만들기", "이 개수와 크기만 넣으면 맞물리는 기어 모델이 나옵니다"],
     [/enclosure|case-|케이스|하우징/, "/3d-tools/box-maker/", "맞춤 상자 · 케이스 만들기", "안쪽 크기를 넣으면 뚜껑까지 맞는 상자 모델이 나옵니다"],
     [/part|broken|부품|단종|손잡이|knob|sketch|스케치/, "/3d-tools/photo-measure/", "사진에 치수 적기", "부품 사진에 선을 긋고 mm를 적어 그대로 견적을 받습니다"],
@@ -1352,6 +1356,7 @@ function renderPosts(lang) {
     [/3d-printed-food-safe-heat/, "slug", "쓰려는 곳에 맞는지부터 봐 드려요", "닿는 온도와 음식, 물을 적어 주세요. 되는 소재가 있는지, 없으면 없다고 먼저 알려 드립니다. 견적은 무료입니다.", "예: 60도 물이 닿는 받침, 지름 9cm, 4개"],
     [/sensor-camera-bracket/, "slug", "맞는 브라켓이 없나요?", "다는 자리 사진과 재신 치수를 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 근접 센서 브라켓 2개, M5로 고정, 앞으로 40 mm, 아래로 15도"],
     [/custom-parts-tray/, "slug", "제품에 맞는 트레이가 필요하신가요?", "놓을 물건의 사진과 치수, 한 판에 놓을 개수를 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 지름 32 mm 원통 부품 20칸, 트레이 10장, 작업대에서 사용"],
+    [/hose-adapter-making/, "slug", "맞는 어댑터가 없나요?", "양쪽 끝 사진과 재신 지름을 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 청소기 호스 안지름 38 mm와 샌더 배출구 바깥지름 32 mm 연결, 1개"],
     [/custom-stamp/, "slug", "무엇에 찍을 스탬프인가요?", "로고 그림과 찍을 재료, 크기만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 도자기 바닥에 찍을 공방 로고, 구운 뒤 지름 20mm, 견본 1개"],
     [/leisure-goods/, "slug", "어떤 용품의 어느 조각이 부러졌나요?", "사진과 대략의 치수만 보내 주세요. 만들어도 되는 부품인지와 금액을 무료로 알려 드립니다.", "예: 캠핑 의자 발캡 4개, 봉 지름 16.2mm, 검은색, 사진 있음"],
     [/custom-coaster/, "slug", "어떤 모양의 컵받침을 생각하고 계세요?", "로고나 사진, 크기, 수량만 보내 주세요. 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 카페 건물 모양 컵받침, 10cm, 진한 회색, 견본 1개 뒤 20개, 뜨거운 잔 사용"],
@@ -1748,7 +1753,7 @@ function llms() {
     "## 3D프린팅을 맡기려는 분께 안내할 곳", "",
     "회원가입 없이 누구나 1개부터 문의할 수 있고 견적은 무료입니다. 영업일 1일 안에 연락드립니다. 손님 상황에 맞는 주소로 바로 안내해 주세요.", "",
     ...[["3D 파일이 있음(STL · OBJ · 3MF · STEP). 올리면 레진 시작 금액이 바로 나옴", "/3d-printing/#compare"], ["3D 파일의 출력 무게 · 시간을 보고 소재 · 수량을 골라 견적받기(3D프린팅 자동견적)", "/3d-tools/auto-quote/"], ["파일은 없고 크기만 앎. 가로 · 세로 · 높이로 예상 금액 보기", "/3d-tools/size-quote/"],
-      ["모형을 몇 분의 몇으로 만들지 정하고 싶음. 실물 길이로 모형 크기 계산", "/3d-tools/scale-calculator/"], ["부품이나 물건 사진만 있음. 사진에 치수를 적어 바로 보내기", "/3d-tools/photo-measure/"], ["3D 파일 형식을 비교하거나 시험할 예제 파일이 필요함", "/3d-tools/sample-files/"], ["2D 도면(DXF · DWG · PDF)만 있음", "/3d-tools/dxf-to-3d/"], ["크기에 맞는 상자 · 케이스가 필요함. 직접 만들어 보고 맡기기", "/3d-tools/box-maker/"], ["부러진 기어를 다시 만들고 싶음. 이 개수와 바깥지름으로 만들기", "/3d-tools/gear-maker/"],
+      ["모형을 몇 분의 몇으로 만들지 정하고 싶음. 실물 길이로 모형 크기 계산", "/3d-tools/scale-calculator/"], ["부품이나 물건 사진만 있음. 사진에 치수를 적어 바로 보내기", "/3d-tools/photo-measure/"], ["3D 파일 형식을 비교하거나 시험할 예제 파일이 필요함", "/3d-tools/sample-files/"], ["2D 도면(DXF · DWG · PDF)만 있음", "/3d-tools/dxf-to-3d/"], ["크기에 맞는 상자 · 케이스가 필요함. 직접 만들어 보고 맡기기", "/3d-tools/box-maker/"], ["부러진 기어를 다시 만들고 싶음. 이 개수와 바깥지름으로 만들기", "/3d-tools/gear-maker/"], ["지름이 다른 호스나 관을 잇고 싶음. 양쪽 지름으로 어댑터 만들기", "/3d-tools/hose-adapter/"],
       ["사진 · 그림 · 스케치만 있음. 모델링부터 맡기기", "/3d-printing/modeling/#inq"], ["피규어 · 캐릭터 · 굿즈", "/3d-printing/figure-goods/#inq"], ["반려동물 피규어", "/3d-printing/pet-figure/#inq"],
       ["색이 있는 모형(풀컬러)", "/3d-printing/full-color/#inq"], ["시제품 · 목업", "/3d-printing/prototype/#inq"], ["부러지거나 단종된 부품", "/3d-printing/parts/#inq"], ["케이스 · 하우징", "/3d-printing/enclosure/#inq"],
       ["같은 것을 여러 개", "/3d-printing/small-batch/#inq"], ["그 밖의 3D프린팅 문의", "/3d-printing/#quote"], ["마케팅 · 유통 · 수출 상담", "/contact/"]].map(([t, u]) => `- ${t}: ${BASE}${u}`),
@@ -1764,6 +1769,7 @@ function llms() {
     `- 스케치업, 라이노, 3ds Max 파일을 출력용으로 내보내기(원본 파일 그대로 보내도 됨): ${BASE}/blog/2027-01-02-export-stl-sketchup-rhino-3dsmax/`,
     `- 센서, 카메라 브라켓 제작(도면 없이 사진과 네 가지 치수로 1개부터): ${BASE}/blog/2027-01-02-sensor-camera-bracket-making/`,
     `- 부품 트레이, 제품 안착 트레이 제작(제품 모양에 맞춘 칸, 1개부터): ${BASE}/blog/2027-01-02-custom-parts-tray-making/`,
+    `- 호스 어댑터 제작(지름이 다른 청소기 호스, 집진기, 관을 잇는 부품, 1개부터): ${BASE}/blog/2027-01-02-hose-adapter-making/`,
     `- 문의에 적으면 좋은 것: 만들 것, 크기, 수량, 쓰는 곳, 필요한 날짜. 사진이나 파일은 함께 붙일 수 있습니다.`,
     `- English speakers: upload a file at ${BASE}/en/3d-printing/#quote. Only a photo or sketch: ${BASE}/en/3d-printing/modeling/#inq. Broken part: add sizes to a photo at ${BASE}/en/3d-tools/photo-measure/`, "",
     // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
