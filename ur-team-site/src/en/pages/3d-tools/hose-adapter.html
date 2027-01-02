@@ -1,0 +1,134 @@
+<!-- {"title": "Hose Adapter STL Generator · vacuum and dust ports (free)", "name": "Free hose adapter maker", "description": "Free hose adapter STL generator. Enter both diameters and get a vacuum hose or dust collection adapter that prints without supports. STL or 3MF, no sign-up.", "nav": "print3d", "image": "/assets/img/p3/tools/hose-adapter.webp", "app": true, "keywords": ["hose adapter STL generator", "vacuum hose adapter", "dust collection adapter", "3D printed hose adapter", "hose reducer STL"], "features": ["Adapter from two measured diameters", "Inside or over fit on each end", "Lengths, wall and grip ribs", "STL, 3MF and OBJ export"]} -->
+<section class="tl-top" id="top">
+  <div class="wrap">
+    <h1 class="h1">Hose adapter STL generator: two diameters, one part</h1>
+    <p class="lead">Enter the diameters you measured and get a hose reducer STL for a vacuum hose, sander port or duct. Use it as a vacuum hose adapter or a dust collection adapter. Download the 3D printed hose adapter file, or have us print it.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="hose">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.x3d,.dae,.step,.stp,.iges,.igs,.zip">
+          <b>Drop a 3D file here or tap to choose</b>
+          <span>STL · OBJ · 3MF · STEP</span>
+        </label>
+        <form class="tl__gen" data-make>
+          <div class="tl__sets"><button type="button" data-set="ad=38&bd=32">Vacuum hose to tool</button><button type="button" data-set="ad=101.6&ahow=over&bd=38&bhow=in&alen=40&blen=40&wall=3">4 in duct to vacuum</button><button type="button" data-set="ad=50&ahow=over&bd=40&bhow=over">Two pipes</button><button type="button" data-set="ad=32&bd=25&bhow=in&rib=1">Two hoses</button></div>
+          <label>First end, measured diameter (mm)<input name="ad" type="number" value="38" min="6" max="300" step="0.1" inputmode="decimal"></label>
+          <label>First end fits<select name="ahow"><option value="in">Goes inside</option><option value="over">Goes over</option></select></label>
+          <label>Second end, measured diameter (mm)<input name="bd" type="number" value="32" min="6" max="300" step="0.1" inputmode="decimal"></label>
+          <label>Second end fits<select name="bhow"><option value="in">Goes inside</option><option value="over" selected>Goes over</option></select></label>
+          <label>Wall (mm)<input name="wall" type="number" value="2.4" min="1.2" max="8" step="0.2" inputmode="decimal"></label>
+          <label>Fit<select name="gap"><option value="0.3">Normal (filament)</option><option value="0.1">Tight (resin, rubber hose)</option><option value="0.6">Loose (with tape)</option></select></label>
+          <details class="tl__gen-more"><summary>Lengths and grip ribs</summary><div>
+          <label>First end length (mm)<input name="alen" type="number" value="30" min="8" max="120" inputmode="decimal"></label>
+          <label>Second end length (mm)<input name="blen" type="number" value="30" min="8" max="120" inputmode="decimal"></label>
+          <label>Middle length (mm, 0 = automatic)<input name="mid" type="number" value="0" min="0" max="200" inputmode="decimal"></label>
+          <label class="tl__gen-chk"><input name="rib" type="checkbox" value="1"> Add three grip ribs on ends that go into a hose</label>
+          </div></details>
+        </form>
+        <div class="tl__view"><canvas data-view aria-label="3D view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll or pinch to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Change a value and the model redraws right away. Nothing is uploaded.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when the model is made</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Format<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="Shown when a model opens"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <div class="tl__next">
+          <b>We can print this adapter for you</b>
+          <p>From one piece. Send a photo of both ends and we will check the fit first.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a free print quote</a>
+          <p style="margin:10px 0 0"><a href="/en/3d-printing/parts/">Replacement parts service</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-solid.js"></script>
+<script defer src="/assets/js/p3-make.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">Measure the inside of a hose and the outside of a pipe</h2>
+    <p class="lead">If the adapter goes into the hose, measure the inside diameter. If it goes over a port or pipe, measure the outside diameter. The tool works out the rest.</p>
+    <div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">What you are joining</th><th scope="col">Measure</th><th scope="col">Choose</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Flexible vacuum hose</th><td>Inside diameter</td><td>Goes inside</td></tr>
+        <tr><th scope="row">Dust port on a power tool</th><td>Outside diameter</td><td>Goes over</td></tr>
+        <tr><th scope="row">Plugging into a port</th><td>Inside diameter of the port</td><td>Goes inside</td></tr>
+        <tr><th scope="row">PVC pipe or duct</th><td>Outside diameter</td><td>Goes over</td></tr>
+      </tbody></table></div></div>
+    <h3 class="tl__h3">Steps</h3>
+    <ol class="tl__steps">
+      <li>Measure both diameters. If the hose is oval, measure twice and use the average.</li>
+      <li>Choose for each end whether the adapter goes inside or over it.</li>
+      <li>Open the extra options for longer ends or grip ribs.</li>
+      <li>Download STL or 3MF, or ask us to print it. The model is attached to your message.</li>
+    </ol>
+  </div>
+</section>
+<section class="sec sec--soft" id="spec">
+  <div class="wrap">
+    <h2 class="h2">Wall thickness and material</h2>
+<div class="p3-cmp p3-cmp--fit"><div class="p3-cmp__scroll"><table>
+      <thead><tr><th scope="col">Use</th><th scope="col">Wall</th><th scope="col">Material</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Shop vacuum, indoors</th><td>2–2.4 mm</td><td>PETG, PLA</td></tr>
+        <tr><th scope="row">Sanders and saws that vibrate</th><td>3 mm</td><td>PETG, nylon</td></tr>
+        <tr><th scope="row">Plugged in and out often</th><td>2–3 mm</td><td>Nylon, TPU</td></tr>
+        <tr><th scope="row">Outdoors in the sun</th><td>2.4 mm or more</td><td>ASA</td></tr>
+        <tr><th scope="row">100 mm (4 in) and larger</th><td>3 mm or more</td><td>PETG, ABS</td></tr>
+      </tbody></table></div></div>
+    <ul class="tl__notes">
+      <li>This shape is for air. Do not use it for pressurised water, gas, drinking water or boiler flues.</li>
+      <li>Fine metal, flour or other dust that can ignite needs a grounded part made for that job, because of static.</li>
+      <li>Not sure about the fit? Print a thin ring first with the <a href="/en/3d-tools/fit-tolerance/">fit tolerance calculator</a>.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>How do I measure the diameter without calipers?</summary><div class="acc__body"><p>Wrap a strip of paper once around the pipe, measure its length and divide by 3.14. That gives the outside diameter.</p></div></details>
+      <details><summary><span class="l">Q2</span>Does it print without supports?</summary><div class="acc__body"><p>Yes. The wide end sits on the bed and the slope in the middle is steep enough to print on its own.</p></div></details>
+      <details><summary><span class="l">Q3</span>Is a 4 inch hose really 4 inches?</summary><div class="acc__body"><p>Not always. Nominal sizes differ between brands, so measure the real hose and port before printing.</p></div></details>
+      <details><summary><span class="l">Q4</span>Can I use it for water?</summary><div class="acc__body"><p>Not for pressurised water. Water can seep between the layers. It is meant for vacuum and dust collection.</p></div></details>
+      <details><summary><span class="l">Q5</span>Can you make an angled or square adapter?</summary><div class="acc__body"><p>Yes, as a modeling job. Send a photo of both ends with the sizes and we will model and quote it.</p></div></details>
+      <details><summary><span class="l">Q6</span>Is it free for commercial use?</summary><div class="acc__body"><p>Yes. No sign-up, no limit, and you can use the files commercially.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/box-maker/">Custom box maker</a></li><li><a href="/en/3d-tools/gear-maker/">Gear generator</a></li><li><a href="/en/3d-tools/fit-tolerance/">Fit tolerance calculator</a></li><li><a href="/en/3d-tools/dxf-to-3d/">DXF to STL converter</a></li><li><a href="/en/3d-printing/parts/">Replacement parts</a></li><li><a href="/en/3d-tools/">All free 3D tools</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">Get this adapter printed</h2>
+    <p class="lead">Send us the model.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a></div>
+  </div>
+</section>

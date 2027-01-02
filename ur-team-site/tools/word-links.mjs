@@ -35,6 +35,7 @@ export const WORDS = [
   ["STL 내보내기", "2027-01-02-export-stl-sketchup-rhino-3dsmax"],
   ["센서 브라켓", "2027-01-02-sensor-camera-bracket-making"],
   ["안착 트레이", "2027-01-02-custom-parts-tray-making"],
+  ["호스 어댑터", "2027-01-02-hose-adapter-making"],
   ["스탬프", "2026-12-30-custom-stamp-making"],
   ["캠핑용품|유모차|스키 용품", "2026-12-30-leisure-goods-replacement-parts"],
   ["코스터|컵받침", "2026-12-30-custom-coaster-making"],

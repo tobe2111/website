@@ -1,4 +1,4 @@
-// 무료 만들기 도구 셋: 맞춤 상자(/3d-tools/box-maker/) · 기어(/3d-tools/gear-maker/) · 도면 DXF → 3D(/3d-tools/dxf-to-3d/).
+// 무료 만들기 도구 넷: 맞춤 상자(/3d-tools/box-maker/) · 기어(/3d-tools/gear-maker/) · 호스 어댑터(/3d-tools/hose-adapter/) · 도면 DXF → 3D(/3d-tools/dxf-to-3d/).
 // 모양 계산은 p3-solid.js, 보기 · 검사 · 내려받기 · 문의는 p3-tools.js 가 맡는다. 파일은 브라우저 밖으로 나가지 않는다.
 (() => {
   const d = document, root = d.querySelector("[data-p3tool]"), kind = root && root.dataset.more, form = root && root.querySelector("[data-make]"), S = window.P3S, P = root && root.p3;
@@ -8,7 +8,7 @@
   const val = (n) => (E[n] ? E[n].value : ""), num = (n, lo, hi, def = lo) => { const v = parseFloat(val(n)); return Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : def)); };
   const ga = (e) => { try { window.gtag && gtag("event", e, { lead_page: location.pathname }); } catch (x) {} };
   const mk = (t, c, x) => { const e = d.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
-  const TONE = { box: [.86, .87, .88], lid: [.2, .22, .25], gear: [.86, .87, .88], pair: [.2, .22, .25] };
+  const TONE = { box: [.86, .87, .88], lid: [.2, .22, .25], gear: [.86, .87, .88], hose: [.86, .87, .88], pair: [.2, .22, .25] };
   const res = $("[data-more-out]");
   function result(title, rows, note) {
     res.hidden = false; res.textContent = ""; res.append(mk("p", "tl__res-h", title)); const dl = mk("dl", "tl__info"); for (const [a, b] of rows) { const r = mk("div"); r.append(mk("dt", "", a), mk("dd", "", b)); dl.append(r); } res.append(dl); if (note) res.append(mk("p", "tl__res-n", note));
@@ -54,6 +54,18 @@
       if (j) rows.push([t2("두 축 사이 거리", "Centre distance"), `${fmt((m * (z + o.z2)) / 2, 2)} mm`], [t2("회전비", "Ratio"), t2(`첫 기어 1바퀴에 짝 기어 ${fmt(z / o.z2, 2)}바퀴`, `1 turn = ${fmt(z / o.z2, 2)} turns of the mate`)]);
       const n = []; if (big) n.push(t2("축 구멍이 이뿌리보다 커서 줄여 넣었습니다.", "The bore was larger than the root circle, so it was reduced.")); if (od && !STD.includes(m)) n.push(t2("이 개수를 다시 세고 바깥지름을 다시 재 보세요. 그래도 같으면 인치 규격이거나 이를 옮겨 깎은(전위) 기어일 수 있으니 사진을 보내 주세요.", "Count the teeth and measure again. If it stays the same, the gear may be an inch size or profile shifted, so send us a photo.")); if (m < 0.6) n.push(t2("모듈 0.6 보다 작은 이는 필라멘트로 뭉개지기 쉬워 레진이 맞습니다.", "Teeth below module 0.6 tend to blur in filament. Resin is a better fit."));
       result(t2("기어 치수", "Gear dimensions"), rows, n.join(" "));
+    };
+  }
+
+  // ══ 호스 어댑터 ══
+  async function hose(M) {
+    const end = (k) => ({ d: num(k + "d", 6, 300, 35), how: val(k + "how") || "in", len: num(k + "len", 8, 120, 30) }), o = { a: end("a"), b: end("b"), wall: num("wall", 1.2, 8, 2.4), gap: num("gap", 0, 2, 0.3), mid: num("mid", 0, 200, 0), rib: !!(E.rib && E.rib.checked) };
+    return () => {
+      const i = S.hoseInfo(o), [A, B] = i.flip ? [i.b, i.a] : [i.a, i.b], wide = Math.max(i.a.ri, i.b.ri) * 2, name = `${fmt(o.a.d)}-${fmt(o.b.d)}`;
+      put(S.hose(M, o), { hose: t2("호스 어댑터", "Hose adapter") }, `${t2("호스어댑터", "hose-adapter")}_${name}`, t2("어댑터를 만들었습니다. 넓은 쪽이 바닥이라 받침 없이 뽑힙니다.", "Adapter created. The wide end sits on the bed, so it prints without supports."));
+      const say = (e) => (e.how === "in" ? t2(`호스 안으로 들어가는 바깥지름 ${fmt(e.ro * 2)} mm`, `${fmt(e.ro * 2)} mm outside, goes into the hose`) : t2(`관을 감싸는 안지름 ${fmt(e.ri * 2)} mm`, `${fmt(e.ri * 2)} mm inside, goes over the pipe`));
+      const n = [], k = (i.min / wide) ** 2; if (k < 0.5) n.push(t2("좁은 쪽 단면이 넓은 쪽의 절반이 안 됩니다. 바람이 그만큼 약해질 수 있어요.", "The narrow end has less than half the area of the wide end, so expect weaker airflow.")); if (i.a.ro * 2 > 250 || i.len > 250) n.push(t2("25 cm 가 넘으면 나눠 뽑아 잇거나 큰 장비로 뽑습니다. 문의로 알려 주세요.", "Over 25 cm it is printed in pieces or on a larger machine. Ask us."));
+      result(t2("이 치수로 만들었습니다", "Your adapter"), [[t2("첫째 쪽", "First end"), say(A)], [t2("둘째 쪽", "Second end"), say(B)], [t2("전체 길이", "Total length"), `${fmt(i.len)} mm`], [t2("가장 좁은 안지름", "Narrowest bore"), `${fmt(i.min)} mm`]], n.join(" "));
     };
   }
 
@@ -103,7 +115,7 @@
     L(8, 0, 92, 0); A(92, 8, 8, 270, 360); L(100, 8, 100, 22); A(92, 22, 8, 0, 90); L(92, 30, 48, 30); A(48, 38, 8, 180, 270); L(40, 38, 40, 72); A(32, 72, 8, 0, 90); L(32, 80, 8, 80); A(8, 72, 8, 90, 180); L(0, 72, 0, 8); A(8, 8, 8, 180, 270); C(12, 68, 3); C(28, 68, 3); C(88, 15, 3); C(66, 15, 3); C(20, 26, 10); a(0, "ENDSEC", 0, "EOF"); return g.join("\n"); };
 
   // ── 실행 ──
-  const runs = { box, gear, dxf: plate }; let turn = 0, tm = 0;
+  const runs = { box, gear, hose, dxf: plate }; let turn = 0, tm = 0;
   const fail = (e) => P.say(t2("만들지 못했습니다. ", "Could not make it. ") + (e && e.message === "모양이 비어 있습니다" ? t2("남은 모양이 없습니다. 값을 바꿔 보세요.", "Nothing is left. Try other values.") : /WebAssembly|import|fetch|module/i.test(String(e && e.message)) ? t2("도구를 받지 못했습니다. 인터넷 연결을 보고 새로고침해 주세요.", "The tool could not load. Check your connection and refresh.") : window.p3Why(e)), true);
   function run(wait = 0) { clearTimeout(tm); tm = setTimeout(async () => { const me = ++turn; try { const M = await S.load(); if (me !== turn) return; const go = await runs[kind](M); if (me === turn) go(); } catch (e) { if (me === turn) fail(e); } }, wait); }
   const sync = () => form.querySelectorAll("[data-for]").forEach((x) => { const [n, v] = x.dataset.for.split("="); x.hidden = !v.split(" ").includes(val(n)); });
