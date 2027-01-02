@@ -17,7 +17,7 @@ import { checkReady, readyState, readyDue, readyKey } from "./metaReady.js";
 import { contractStats, contractHold, contractTodos, monthDeals } from "./metaContracts.js";
 
 export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET", "META_SANDBOX_TOKEN"];
-const VERSION = "v26.0";
+const VERSION = "v27.0";
 const GRAPH = "https://graph.facebook.com";
 const REPORT_MAX_BYTES = 1_900_000;
 const DAY = 86400000;
@@ -229,13 +229,15 @@ export async function graphWith(env, token, method, path, params = {}, opts = {}
   const auth = { authorization: `Bearer ${token}` };
   const r = method === "GET" ? await fx(`${url}?${p}`, { method, headers: auth })
     : await fx(url, { method, headers: { ...auth, "content-type": "application/x-www-form-urlencoded" }, body: p.toString() });
+  const note = opts.onNotice && r.headers && r.headers.get("x-ad-api-version-warning");      // 우리가 쓰는 규격이 곧 끝나거나 이미 끝났다는 메타의 알림
+  if (note) opts.onNotice(str(note));
   let j = {};
   try { j = await r.json(); } catch { j = {}; }
   if (!r.ok || j.error) throw new MetaError((j.error && j.error.code) || r.status, (j.error && (j.error.error_user_msg || j.error.message)) || `HTTP ${r.status}`, j.error && j.error.error_subcode);
   return j;
 }
 // 토큰이 언제 끝나나 (읽기만): { never } 만료 없음 · { at } 끝나는 시각 · null 알 수 없음 (앱 담당자의 토큰이 아니면 메타가 알려 주지 않음)
-// 토큰 값이 주소에 남지 않게 본문으로 보냄 (method=get 이라 메타는 읽기로 처리)
+// 토큰 값이 주소에 남지 않게 본문으로 보냄 (method=get 이라 메타는 읽기로 처리). 이 방식(method)은 v28 에서 없어진다고 함: 올릴 때 다시 볼 것
 export const TOKEN_WARN_DAYS = 7;
 export async function tokenExpiry(env, opts = {}) {
   try {
@@ -300,8 +302,10 @@ export async function checkConnection(env, db, opts = {}, now = Date.now()) {
   const fail = (text) => { steps.push({ ok: false, text }); return { ok: false, steps }; };
   if (missingKeys(env).length) return fail("메타 토큰이 없습니다. 운영사 콘솔의 키와 연결에 META_ACCESS_TOKEN 을 넣어 주세요.");
   try {
-    const me = await graph(env, "GET", "me", { fields: "id,name" }, opts);
+    let old = "";
+    const me = await graph(env, "GET", "me", { fields: "id,name" }, { ...opts, onNotice: (x) => { old = x; } });
     steps.push({ ok: true, text: `토큰 정상${me.name ? ` (${str(me.name).slice(0, 60)})` : ""}` });
+    if (old) steps.push({ ok: true, warn: true, text: `메타 연결 규격(${VERSION})이 낡아 메타가 새 규격으로 바꿔 처리하고 있습니다. 당장 멈추지는 않지만 개발 담당에게 규격을 올려 달라고 해 주세요. (메타 설명: ${old.slice(0, 160)})` });
   } catch (e) {
     // 토큰 값은 보이지 않고, 길이와 앱 시크릿 유무만 (잘려 붙여졌는지 · 서명 문제인지 가리려고)
     const info = ` 넣은 토큰 길이 ${str(env.META_ACCESS_TOKEN).length}자, 앱 시크릿 ${str(env.META_APP_SECRET) ? "있음" : "없음"}.`;
@@ -1064,6 +1068,8 @@ export async function createAd(env, db, account, d, by, opts = {}) {
   try {
     cr = await graph(env, "POST", `${act}/adcreatives`, { name: `${d.name} - creative`, object_story_spec: JSON.stringify({ page_id: d.page,
       link_data: { link: d.link, message: d.message, name: d.headline, picture: d.image, call_to_action: { type: d.cta, value: { link: d.link } } } }),
+      // v27 부터 메타가 새 소재에 카탈로그 상품 진열을 스스로 켤 수 있음. 승인받은 모습 그대로 나가도록 끔
+      degrees_of_freedom_spec: JSON.stringify({ creative_features_spec: { product_extensions: { enroll_status: "OPT_OUT", action_metadata: { type: "MANUAL" } } } }),
       ...(/[?&]utm_/.test(d.link) ? {} : { url_tags: URL_PARAMS }) }, opts);      // 어느 광고로 왔는지 알 수 있게 자동으로 붙임
   } catch (e) { return { error: `Step 1 (Page ad creative) failed. 소재 만들기에서 막힘: ${hintOf(e)}` }; }
   if (!/^\d{5,25}$/.test(str(cr.id))) return { error: "Meta did not return a creative ID. 메타가 소재 번호를 주지 않았습니다." };

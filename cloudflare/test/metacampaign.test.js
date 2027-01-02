@@ -185,6 +185,7 @@ test("꺼진 광고: 이 계정의 광고세트 · 광고할 수 있는 페이�
     assert.equal(writes[0].path, "act_1234567/adcreatives");
     const spec = JSON.parse(writes[0].body.object_story_spec);
     assert.equal(spec.page_id, "555000111");
+    assert.equal(JSON.parse(writes[0].body.degrees_of_freedom_spec).creative_features_spec.product_extensions.enroll_status, "OPT_OUT", "메타가 카탈로그 상품을 스스로 붙이지 않게");
     assert.match(writes[0].body.url_tags, /ad_id=\{\{ad\.id\}\}/, "어느 광고로 왔는지 자동으로 붙음");
     assert.equal(spec.link_data.call_to_action.type, "LEARN_MORE");
     assert.deepEqual(writes[1], { path: "act_1234567/ads", body: { name: "Winter ad", adset_id: "230001", creative: JSON.stringify({ creative_id: "880001" }), status: "PAUSED" } });
