@@ -221,14 +221,14 @@ export function effectsBlock(report, undo = null) {
       <td data-l="광고비">${won(b.cost)} → ${won(x.cost)}</td>
       <td data-l="매출">${neg ? "-" : `${won(b.sales)} → ${won(x.sales)}`}</td>
       <td data-l="실제 이익 변화">${neg ? `아낀 광고비 ${won(Math.max(0, (b.cost || 0) - (x.cost || 0)))}` : signed(e.gain != null ? e.gain : (x.profit || 0) - (b.profit || 0))}${marketNote(e)}</td>
-      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
+      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩${Number(e.halted) > 0 ? ` · 쉰 ${Number(e.halted)}일 빼고` : ""}</span>${undoBtn(e)}</td></tr>`;
   }).join("");
   const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}`
     + (sm.profitGain != null ? ` · 실제 이익 ${signed(sm.profitGain)}` : "") + (Number(sm.negSaved) ? ` · 제외 키워드로 아낀 광고비 ${won(sm.negSaved)}` : "");
   return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
     <div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>매출 전 → 후</th><th>실제 이익 변화</th><th class="ads-l">판정</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
+    <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다. 광고가 3일 넘게 통째로 멈춘 날은 뺍니다.
       같은 기간 손대지 않은 나머지 계정이 오르내린 만큼은 빼고 '실제 이익 변화'를 봅니다. 경쟁 · 다른 변경은 섞일 수 있어 참고용입니다. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
 }
 
