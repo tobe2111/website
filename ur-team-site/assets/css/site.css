@@ -414,6 +414,11 @@ body.menu-open { overflow: hidden; }
 .feature q { display: block; margin: 10px 0 18px; font-weight: 600; color: var(--ink); quotes: "“" "”"; }
 .feature p { color: var(--muted); }
 .feature p + p { margin-top: 10px; }
+/* 휴대폰에서 사진과 그 설명을 한 덩어리로 붙이고, 다음 덩어리와는 넉넉히 띄운다 */
+@media (max-width: 860px) {
+  .feature--pair { gap: 18px; }
+  .feature--pair + .feature--pair { margin-top: 68px; }
+}
 .price { display: grid; grid-template-columns: 1fr 1fr; margin: 24px 0 12px; border: 1px solid var(--line); }
 .price > div { padding: 18px 20px; }
 .price > div + div { border-left: 1px solid var(--line); }
@@ -486,6 +491,17 @@ a.prod:hover b { color: var(--accent); }
 .tbl .off { color: var(--muted); text-decoration: line-through; }
 .tbl td span { display: block; }
 .tbl caption { caption-side: bottom; padding: 14px 0; font-size: 14px; color: var(--muted); text-align: left; }
+/* 휴대폰에서 옆으로 밀지 않고 한 줄씩 쌓아 읽는 표: <table class="tbl tbl--stack" role="table">, 칸마다 data-l="이름표" */
+@media (max-width: 759px) {
+  .tbl--stack { min-width: 0; }
+  .tbl--stack, .tbl--stack tbody, .tbl--stack tr, .tbl--stack td, .tbl--stack tbody th, .tbl--stack caption { display: block; }
+  .tbl--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl--stack tr { padding: 22px 0 20px; border-bottom: 1px solid var(--line); }
+  .tbl--stack th, .tbl--stack td { padding: 0; border: 0; }
+  .tbl--stack tbody th { white-space: normal; margin-bottom: 8px; font-size: 17px; }
+  .tbl--stack td[data-l] { position: relative; padding: 4px 0 4px 6.2em; line-height: 1.6; }
+  .tbl--stack td[data-l]::before { content: attr(data-l); position: absolute; left: 0; top: 4px; color: var(--muted); }
+}
 .strat { border-top: 1px solid var(--ink); counter-reset: st; }
 .strat > div { display: grid; grid-template-columns: 72px 1fr; gap: 20px; padding: 28px 0; border-bottom: 1px solid var(--line); }
 .strat > div::before { counter-increment: st; content: counter(st, decimal-leading-zero); font-weight: 600; color: var(--accent); font-size: 15px; padding-top: 3px; }

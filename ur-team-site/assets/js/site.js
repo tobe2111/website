@@ -224,7 +224,7 @@
     const t0 = performance.now(), dur = 1600, run = (el._run = (el._run || 0) + 1);
     const tick = (t) => {
       if (run !== el._run) return; // 다시 들어와 새로 시작했으면 이전 것은 멈춘다
-      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 4);
+      const p = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - p, 4);
       el.textContent = fmt(end * e);
       if (p < 1) requestAnimationFrame(tick);
     };
