@@ -6060,3 +6060,36 @@ body.is-tlnear .float { display: none; }
   .hm-pg .p3x-stage__ph::after { display: none; } .hm-hit { animation: none; }
   .hm-zf img, .hm-zb::after, .hm-acc > details::details-content { transition: none; }
 }
+
+/* ── 휴대폰에서 쓰기 편하게 (2027-01-02) ── */
+.phero--blog { min-height: 48svh; }
+.gloss-find { margin: 0 0 18px; }
+.gloss-find input { width: 100%; max-width: 420px; min-height: 48px; padding: 0 16px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; border: 1px solid var(--ink); border-radius: var(--r); }
+.gloss-find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gloss-find p { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.gloss-find p:empty { display: none; }
+.gloss[hidden], .gloss > div[hidden], .gloss-nav[hidden] { display: none; }
+.fm__open { display: none; }
+@media (max-width: 860px) {
+  /* 계약서 양식: 분류마다 5개 먼저 · 받기 단추는 왼쪽(오른쪽은 떠 있는 상담 단추에 가린다) */
+  .fm__dl { justify-content: flex-start; }
+  .fm__grp.is-fold .fm__row:nth-child(n+6) { display: none; }
+  .fm__open { display: block; width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+}
+@media (max-width: 760px) {
+  /* 블로그 목록: 찾기 · 주제 고르기 · 글이 먼저, 주제별 모음 링크는 글 목록 아래 */
+  .phero--blog { min-height: 0; }
+  .blogl { display: flex; flex-direction: column; }
+  .blogl > * { min-width: 0; }
+  .blogl > .psearch { order: -2; margin-bottom: 16px; }
+  .blogl > .pfilter { order: -1; margin-top: 0; scroll-padding-left: 20px; }
+  .blogl > .ptopics { order: 2; flex-wrap: wrap; overflow: visible; margin: 0; padding: 20px 0; border-top: 1px solid var(--line); }
+  .blogl > .ptopics b { flex: 0 0 100%; margin: 0 0 4px; }
+}
+@media (max-width: 560px) {
+  /* 떠 있는 상담 단추: 세로로 쌓여 글을 여섯 줄이나 가리던 것을 가로 한 줄로, '맨 위로'는 올릴 때만 */
+  .float { grid-auto-flow: column; align-items: center; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .float.is-down .totop { display: none; }
+  /* 상담창 단추의 말풍선 그림이 span 안에 있어 함께 숨던 것 */
+  .float__btn .ytc-launch-ic, .float__btn .ytc-dot:not([hidden]) { display: block; }
+}
