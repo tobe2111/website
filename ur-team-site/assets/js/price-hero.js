@@ -41,6 +41,20 @@
     };
     img.addEventListener("change", () => { if (img.files.length) photo(img.files[0]); });
   }
+  // 다른 페이지의 '파일 올리고 견적' 단추로 고른 파일(site.js 가 이 브라우저 안에 잠깐 넣어 둔 것)을 받아 바로 연다. 꺼내자마자 지운다
+  const take = () => { try {
+    const r = indexedDB.open("ut-p3", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => { try {
+      const kv = r.result.transaction("kv", "readwrite").objectStore("kv"), g = kv.get("open");
+      g.onsuccess = () => {
+        const h = g.result; if (!h) return; kv.delete("open");
+        if (!h.files || !h.files.length || Date.now() - h.at > 120e3) return;
+        if (photo && h.files.every((f) => /^image\/(png|jpeg|webp)$/.test(f.type))) photo(h.files[0]); else give(h.files);
+      };
+    } catch (e) {} };
+  } catch (e) {} };
+  if (location.hash === "#compare" && window.indexedDB) { if (d.readyState === "complete") take(); else addEventListener("load", take, { once: true }); }
   // 휴대폰: 두 단추가 보이는 동안에는 아래 고정 띠를 내려 둔다
   const bar = d.querySelector(".rf-mbar"), ops = d.querySelector(".pqh__ops");
   if (bar && ops && "IntersectionObserver" in window) new IntersectionObserver((es) => bar.classList.toggle("is-top", es[es.length - 1].isIntersecting || es[es.length - 1].boundingClientRect.top > 0)).observe(ops);
