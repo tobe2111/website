@@ -448,7 +448,7 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
     return new Response(JSON.stringify({ success: true }));
   };
   const go = async (r, today) => { writes = []; return M.autoApply(today ? { ...keys, IGNORE_HOLIDAY_TODAY: "" } : keys, db, await acct(), r, { fetchImpl, today }); };
-  const reset = () => db.prepare("DELETE FROM meta_actions WHERE account_id=?").bind(ID).run();
+  const reset = async () => { await db.prepare("DELETE FROM meta_actions WHERE account_id=?").bind(ID).run(); await db.prepare("DELETE FROM settings WHERE key=?").bind(M.poolKey(ID)).run(); };
   budgets = { 70001: 10000, 70002: 20000, 70003: 30000 };
   const plan = [bud("70002", "잘됨", 20000, 24000), bud("70003", "잘됨2", 30000, 36000), off("70001", "손해")];
   // 기본 꺼짐
@@ -469,7 +469,7 @@ test("자동 운영: 기본 꺼짐 · 켜면 손해부터 줄이고, 줄인 금�
   await reset();
   r = await go(rep([...plan, bud("70004", "잘됨3", 5000, 6000)]));
   assert.deepEqual(writes, [["70001", { status: "PAUSED" }], ["70002", { daily_budget: "24000" }], ["70003", { daily_budget: "36000" }]]);
-  assert.match(r.held[0].why, /오늘 줄인 금액보다/);
+  assert.match(r.held[0].why, /자동으로 줄인 금액보다/);
   // 설 앞뒤는 통째로 쉬고, 그 뒤 4주는 끄기만 쉼 (줄이기는 계속)
   await reset();
   r = await go(rep(plan), "2027-02-07"); assert.match(r.stop, /설날 앞뒤라/); assert.equal(writes.length, 0);

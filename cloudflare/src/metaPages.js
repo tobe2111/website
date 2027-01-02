@@ -55,7 +55,7 @@ function settingsForm(a, csrf, orgs = []) {
     <label><span><input type="checkbox" name="vat" value="1"${!a || a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더함</span>
       <span><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 분석</span></label>
     <label>자동 운영 <select name="auto_level">${M.AUTO_LEVELS.map((t, i) => `<option value="${i}"${Number(a && a.auto_level) === i ? " selected" : ""}>${t}${i ? "" : " (사람이 승인)"}</option>`).join("")}</select>
-      <small>광고주 동의를 받은 뒤 켜 주세요. 하루 ${M.AUTO_MAX_PER_DAY}건까지, 켠 첫 주는 손해 줄이기만. '예산 옮기기까지'도 그날 줄인 금액 안에서만 올려 하루 예산 총액은 늘지 않습니다. 설 · 추석 앞뒤에는 쉬고, 그 뒤 4주는 끄기만 쉽니다</small></label>
+      <small>광고주 동의를 받은 뒤 켜 주세요. 하루 ${M.AUTO_MAX_PER_DAY}건까지, 켠 첫 주는 손해 줄이기만. '예산 옮기기까지'는 최근 30일 동안 자동으로 줄인 금액 안에서만 잘되는 광고에 더 써서, 하루 예산 총액이 처음보다 늘지 않습니다. 설 · 추석 앞뒤에는 쉬고, 그 뒤 4주는 끄기만 쉽니다</small></label>
     <label>메모 <input name="memo" value="${v("memo", "")}" maxlength="300" /></label>
     <label>주간 요약 받을 이메일 (광고주) <input type="email" name="report_email" value="${v("report_email", "")}" maxlength="200" placeholder="owner@example.com" autocomplete="off" />
       <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 광고비 급증 · 광고 멈춤 같은 급한 신호는 그날 바로. 비우면 보내지 않음${a ? ` · <a href="${HERE}/${esc(a.account_id)}/weekly" target="_blank" rel="noopener">이번 주 요약 메일 미리보기 ↗</a>` : ""}</small></label>
