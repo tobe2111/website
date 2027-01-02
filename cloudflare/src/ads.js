@@ -3813,7 +3813,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
       cid, base, new Date(Date.now() - WEIGHT_REST_DAYS * DAY).toISOString()))
       return { error: `이 광고그룹의 ${dev === "PC" ? "PC" : "모바일"} 가중치는 ${WEIGHT_REST_DAYS}일 안에 이미 낮췄습니다. 효과가 쌓인 뒤 새 리포트로 다시 판단합니다.` };
     // 비율은 '목표 가중치', 지금 값에 곱하지 않는다 (같은 제안을 다시 눌러 70 → 49 → … 로 계속 내려가지 않게)
-    const live = Number(obj[key]) || 100;
+    const live = obj[key] === undefined ? 100 : fieldValue(obj, "networkBidWeight", key);
+    if (!(live > 0)) return { error: UNREAD };
     const lo = Math.ceil((live * (1 - MAX_CHANGE)) / 10) * 10;
     const after = Math.max(WEIGHT_MIN, lo, pct);
     if (after >= live) return { error: `이미 목표(${pct}%) 이하입니다, 지금 ${live}%.` };
@@ -3902,17 +3903,19 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     modified = { ...obj, dailyBudget: afterValue };
     label = `'${item.name}' 하루 예산 ${live.toLocaleString("ko-KR")}원 → ${afterValue.toLocaleString("ko-KR")}원 (손해 캠페인)`;
   } else if (op === "off") {
-    if (obj.userLock === true || obj.userLock === 1) return { error: "네이버에서 이미 꺼져 있습니다." };
+    const lock = flagOf(obj.userLock);
+    if (lock === undefined) return { error: UNREAD };
+    if (lock) return { error: "네이버에서 이미 꺼져 있습니다." };
     // 진 문구를 끄기 전에, 같은 광고그룹에 지금 나가는 다른 문구가 있는지 네이버에서 확인. 이긴 문구를 그 사이 사람이 껐거나
     // 검수에서 막혔으면, 끄는 순간 그 광고그룹 광고가 통째로 멈춤 (12-28)
     if (abLoser) {
       const l = await listInGroup(env, cid, "ad", obj.nccAdgroupId || item.adgroupId, opts).catch(() => null);
       if (l && l.ok && Array.isArray(l.data)) {
-        if (!l.data.some((x) => x && x.nccAdId !== itemId && !(x.userLock === true || x.userLock === 1) && x.status !== "DELETED" && !isRejected(x)))
+        if (!l.data.some((x) => x && x.nccAdId !== itemId && flagOf(x.userLock) === 0 && x.status !== "DELETED" && !isRejected(x)))
           return { error: "이 광고그룹에서 지금 나가는 문구가 이것뿐이라 끄지 않습니다 (끄면 광고가 멈춤)." };
       } else if (opts && opts.by === "auto") return { error: "같은 광고그룹의 다른 문구가 켜져 있는지 확인하지 못해 오늘은 끄지 않습니다." };
     }
-    field = "userLock"; beforeValue = obj.userLock ? 1 : 0; afterValue = 1;
+    field = "userLock"; beforeValue = 0; afterValue = 1;
     modified = { ...obj, userLock: 1 };
     label = `'${item.name}' 광고 끄기`;
   } else {
@@ -3921,8 +3924,10 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     if (level === "ad" && !(aa && typeof aa === "object" && ("bidAmt" in aa || "useGroupBidAmt" in aa)))
       return { error: "입찰가가 따로 없는 광고(문구 광고)입니다. 끄기만 할 수 있습니다." };
     let live = Number(level === "ad" ? aa.bidAmt : obj.bidAmt) || 0;
-    const groupBid = (level === "keyword" && (obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1))
-      || (level === "ad" && (aa.useGroupBidAmt === true || aa.useGroupBidAmt === 1));
+    // 그룹 입찰가를 따르는지 모르면 쉼: 따르는 키워드의 제 입찰가는 안 쓰는 옛 값(70원)일 수 있어, 그것을 기준으로 바꾸면 광고가 거의 멈춤
+    const follow = level === "keyword" ? flagOf(obj.useGroupBidAmt) : level === "ad" ? flagOf(aa.useGroupBidAmt) : 0;
+    if (follow === undefined) return { error: UNREAD };
+    const groupBid = follow === 1;
     if (groupBid) {
       // 광고그룹 입찰가를 최근 7일 안에 바꿨으면 그 그룹 입찰가를 따르는 키워드는 쉼, 같은 날 그룹 +30% 뒤 키워드가 다시 +30%
       // (실제 +69%)가 되거나, 되돌릴 때 이미 바뀐 그룹 값에 다시 묶이는 일을 막음
@@ -3944,8 +3949,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   if (preview) return { preview: true, label, before: beforeValue, after: afterValue, note };
   if (String(expected ?? "") !== String(afterValue)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
   const r = await applyLogged(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
-    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1)
-      : level === "ad" && field === "adAttr" ? !!(obj.adAttr && (obj.adAttr.useGroupBidAmt === true || obj.adAttr.useGroupBidAmt === 1)) : false,
+    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? flagOf(obj.useGroupBidAmt) === 1
+      : level === "ad" && field === "adAttr" ? !!(obj.adAttr && flagOf(obj.adAttr.useGroupBidAmt) === 1) : false,
       beforeValue, afterValue, ...(opts && opts.tag ? { tag: String(opts.tag).slice(0, 20) } : {}), ...(opts && opts.pair ? { pair: opts.pair } : {}) } }, () => putObject(env, cid, level, modified, field, opts),
     async () => { const g = await getObject(env, cid, level, itemId, opts); return g.ok ? fieldValue(g.data, field) : undefined; });
   if (r.mismatch) return { error: r.error, mismatch: true };
@@ -3972,11 +3977,16 @@ async function logApplied(db, client, { by, itemId, name, level, campaign, op, s
 export const READBACK_OK = "ads_readback_ok_", READBACK_BAD = "ads_readback_bad_";
 export let READBACK_RETRY_MS = 1500;
 export function setReadbackRetryMs(ms) { READBACK_RETRY_MS = ms; }   // 시험용
+// 네이버가 준 켜짐 · 꺼짐 칸: 1 · 0, 빈칸이나 이상한 글자면 undefined('못 읽음'). 칸이 아예 없으면 꺼짐(0)으로 봄 (안 쓰는 종류는 칸을 안 줌)
+const UNREAD = "네이버가 지금 값을 비워 보냈습니다. 바꾸지 않았습니다. 잠시 뒤 다시 해 주세요.";
+const flagOf = (v) => (v === true || v === 1 || v === "true" ? 1 : v === false || v === 0 || v === "false" || v === undefined ? 0 : undefined);
+// 예전엔 빈칸 · 빈 목록을 0원으로, 이상한 글자를 '켜져 있음'으로 읽어, 아무도 안 바꿨는데 '사람이 바꿨다'고 적고
+// 그 키워드 · 예산을 28일 동안 손대지 않았음 (2027-01-02, 답에서 한 칸만 비운 12주 이어 돌리기에서 발견)
 export function fieldValue(obj, field, weightKey) {
   if (!obj) return undefined;
-  if (field === "userLock") return obj.userLock === true || obj.userLock === 1 ? 1 : 0;
+  if (field === "userLock") return flagOf(obj.userLock);
   const v = field === "budget" ? obj.dailyBudget : field === "networkBidWeight" ? obj[weightKey] : field === "adAttr" ? obj.adAttr && obj.adAttr.bidAmt : obj.bidAmt;
-  return v == null || !Number.isFinite(Number(v)) ? undefined : Number(v);      // 값이 빠진 답은 '못 읽음' (예전엔 NaN 이라 '다른 곳에서 바꿈'으로 보였음)
+  return (typeof v === "number" || (typeof v === "string" && v.trim())) && Number.isFinite(Number(v)) ? Number(v) : undefined;      // 값이 빠진 답은 '못 읽음' (예전엔 NaN 이라 '다른 곳에서 바꿈'으로 보였음)
 }
 // 응답을 못 받았거나(0) 네이버 서버 오류(5xx): 실제로는 됐을 수도, 안 됐을 수도 있음
 const noAnswer = (r) => !r.ok && !(Number(r.status) > 0 && Number(r.status) < 500);
@@ -4059,7 +4069,8 @@ export async function settleUncertain(env, db, client, opts = {}) {
     if (!ap.level || !ap.field || ap.afterValue == null) continue;
     const got = await getObject(env, client.customer_id, ap.level, ap.field === "networkBidWeight" ? ap.objId : a.item_id, opts).catch(() => null);
     if (!got || !got.ok || !got.data) continue;
-    const live = String(fieldValue(got.data, ap.field, ap.weightKey));
+    const now = fieldValue(got.data, ap.field, ap.weightKey), live = String(now);
+    if (now === undefined) continue;      // 칸이 비어 옴, 다음에 다시
     // 광고그룹 입찰가를 따르던 키워드가 아직도 따르고 있으면 안 바뀐 것 (이때 네이버의 bidAmt 는 쓰이지 않는 옛 값이라 견줄 수 없음)
     if (ap.groupBid && ap.field === "bidAmt" && (got.data.useGroupBidAmt === true || got.data.useGroupBidAmt === 1)) await settle(a.id, null);
     else if (live === String(ap.afterValue)) await settle(a.id, ap);
@@ -4232,7 +4243,8 @@ export async function undoAction(env, db, client, aid, opts = {}) {
     if (live === undefined) return { error: "네이버에서 지금 값을 읽지 못했습니다." };
     // 이미 원래 값: 앞서 되돌릴 때 네이버는 바뀌었는데 응답만 끊긴 것(또는 사람이 먼저 되돌림). 되돌린 것으로 적음.
     // 예전엔 '다른 곳에서 바꿈'으로 보고 기록이 실제와 어긋난 채 남아, 그 키워드를 28일 동안 손대지 않았음 (12-29, 섞어 돌리기 시험에서 발견)
-    const follows = ap.field === "adAttr" ? !!(obj.adAttr && obj.adAttr.useGroupBidAmt) : ap.level === "keyword" && ap.field === "bidAmt" && !!obj.useGroupBidAmt;
+    const fl = ap.field === "adAttr" ? flagOf(obj.adAttr && obj.adAttr.useGroupBidAmt) : ap.level === "keyword" && ap.field === "bidAmt" ? flagOf(obj.useGroupBidAmt) : 0, follows = fl === 1;
+    if (fl === undefined) return { error: "네이버에서 지금 값을 읽지 못했습니다." };
     if (String(live) !== String(ap.afterValue) && (ap.groupBid ? follows : !follows && String(live) === String(ap.beforeValue))) {
       await D.run(db, "UPDATE ads_actions SET undone_at=?, apply_json=? WHERE id=?", new Date().toISOString(), JSON.stringify({ ...ap, undoStatus: "already", ...(opts.undoBy ? { undoBy: opts.undoBy } : {}) }), a.id);
       return { ok: true, already: true };
