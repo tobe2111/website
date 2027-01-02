@@ -3048,9 +3048,9 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
   // 전환 0건 신호는 '실제로 주문이 없었음'이라는 답을 받았으면 까닭을 아는 것이라 멈추지 않음. 예전엔 0건이 이어지는 동안 자동 운영 전체가 끝없이 쉬었음 (12-28)
   const halts = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && !lowBalance(a) && (a.level === "높음" || a.type === "stopped")), isDry = (a) => /^최근 \d+일 전환 0건/.test(String(a.title || ""));
-  const why = halts.find((a) => !isDry(a));
+  const why = halts.find((a) => !isDry(a) && !leadGone(a, report));
   if (why) return { ok: true, skipped: `이상 신호가 있어 오늘은 바꾸지 않음 (${cap(String(why.title || "까닭 모름").replace(/, 잔액.*$/, ""), 60)})`, done: [] };
-  if (halts.length && !(await darkState(db, client, report, today)).dry)
+  if (halts.some(isDry) && !(await darkState(db, client, report, today)).dry)
     return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음 (전환 0건이 이어짐, 운영 콘솔에서 실제 주문이 있었는지 답해 주세요)", done: [] };
   // 같은 날 같은 일을 두 번 하지 않음 (예비 실행 · 다시 보내기가 자동 운영을 또 부르면 새 키워드 · 문구 · 되돌리기가 겹쳐 쌓임).
   // 입찰가는 하루 여러 번(15개씩 이어서) 부르므로 BIDS_CALLS_PER_DAY 까지.
@@ -3099,10 +3099,16 @@ async function unfinishedToday(db, cid, task, today) {
 // 충전금이 적게 남았을 뿐 광고는 나가고 있음: 입찰가 · 키워드 판단과는 상관없는 일이라 쉬지 않음 (충전 알림은 그대로).
 // 예전엔 하루치 아래로 내려가면 자동 운영 전체가 쉬어, 조금씩 자주 충전하는 업체는 거의 날마다 쉬었음 (12-28). 이미 멈춘 것(stoppedDays)은 그대로 쉼
 export const lowBalance = (a) => a.type === "balance" && !(Number(a.stoppedDays) > 0);
+// 우리 문의 추적 코드가 빠진 것: 클릭 값으로 판단하는 계정은 입찰가 · 문구 · 제외 키워드에 문의 수를 쓰지 않으니 계속하고,
+// '팔렸나'를 봐야 하는 일(시험 키워드 끄기 · 새 시험)만 쉼. 예전엔 코드를 다시 붙일 때까지 몇 주든 전부 쉬었음 (2027-01-02).
+// 문의 · 이익으로 판단하는 계정은 판단 재료 자체가 끊긴 것이라 지금처럼 모두 쉼
+const leadGone = (a, report) => report.mode === "efficiency" && /^문의 추적 신호가/.test(String((a && a.title) || ""));
 async function autopilotTask(env, db, client, task, opts, today, report, holTail, warm = false) {
   opts = { ...opts, verified: opts.verified || await verifiedOf(db) };
   const guard = await spendGuard(db, client, report, { warm });
-  const dark = await darkState(db, client, report, today);
+  let dark = await darkState(db, client, report, today);
+  if (!dark.hold && (report.alerts || []).some((a) => leadGone(a, report)))
+    dark = { ...dark, now: true, hold: "문의 추적 신호가 끊겨 팔렸는지 알 수 없음, 운영 콘솔의 '문의 추적'에서 코드를 다시 붙이면 이어서 판단" };
   // 이익으로 판단하는 계정은 '감액 · 끄기 · 역효과'가 모두 매출에서 나옴. 클릭 값으로 판단하는 계정은 시험 키워드가 '팔렸나'만 해당
   const holdSales = report.mode !== "efficiency" ? dark.hold : "";
   const o = { ...opts, by: "auto", guard, holdDown: holdSales };
