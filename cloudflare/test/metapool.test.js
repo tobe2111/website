@@ -10,7 +10,8 @@ const ID = "1240001", keys = { META_ACCESS_TOKEN: "EAAB" + "x".repeat(60), IGNOR
 const bud = (id, b, c) => ({ kind: "budget", level: "adset", id, name: "세트" + id, before: { daily_budget: b }, after: { daily_budget: c }, skip: null });
 const off = (id) => ({ kind: "pause", level: "adset", id, name: "세트" + id, before: { status: "ACTIVE" }, after: { status: "PAUSED" }, skip: null });
 let n = 0;
-const rep = (plan, more = {}) => ({ channel: "meta", mode: "profit", generatedAt: new Date(Date.now() - ++n).toISOString(), totals: { cost: 1 }, plan, ...more });
+// 리포트마다 1초씩 떨어뜨림: 1/1000초만 빼면 시험이 도는 사이 흐른 시간과 겹쳐 같은 리포트가 되고, 가끔 '이미 반영한 줄'로 실패했음
+const rep = (plan, more = {}) => ({ channel: "meta", mode: "profit", generatedAt: new Date(Date.now() - ++n * 1000).toISOString(), totals: { cost: 1 }, plan, ...more });
 
 async function setup() {
   const db = makeEnv().DB, meta = { 70001: { status: "ACTIVE", b: 30000 }, 70002: { status: "ACTIVE", b: 50000 }, 70003: { status: "ACTIVE", b: 40000 } }, writes = [];
