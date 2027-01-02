@@ -18,7 +18,7 @@ import * as M from "./metaAds.js";
 import { contactList, contactPanel, restPanel } from "./contactPlan.js";
 import { publicOrigin } from "./adsPages.js";
 import { monthRows, monthBox } from "./monthBox.js";
-import { holidayRows, holidayBox, mediaPlanTodo } from "./holidayAsk.js";
+import { holidayRows, holidayBox, holidayAsks, holidayKey, mediaPlanTodo } from "./holidayAsk.js";
 import { plain, linkKey, linkOks, setLinkOk, siteKeys, linkDoubt, DOUBT } from "./linkCheck.js";
 
 const NOSTORE = { "cache-control": "no-store" };
@@ -148,8 +148,9 @@ export async function channelRows(db, now = Date.now()) {
     r.worse = cells.reduce((s, c) => s + (c.worse || 0), 0);
     r.stale = cells.some((c) => c.at && now - Date.parse(c.at) > 3 * DAY);
   }
-  const sent = await sentMap(db);
+  const [sent, hol] = await Promise.all([sentMap(db), holidayAsks(db, rows, now).catch(() => new Map())]);
   for (const r of rows) {
+    r.askHoliday = hol.get(holidayKey(r)) || "";
     const keys = r.client ? [`n${r.client}`, r.linked.google && `g${r.linked.google}`, r.linked.meta && `m${r.linked.meta}`] : [`${r.unlinked.kind[0]}${r.unlinked.id}`];
     r.waits = rowWaits(Object.assign({}, ...keys.map((k) => sent[k])), r, now);
   }
@@ -256,6 +257,7 @@ export function rowState(r) {
   if (r.pending) return ["warn", `승인할 제안이 ${r.pending}건 있어요`];
   if (r.stale) return ["warn", "분석이 사흘 넘게 멈췄어요"];
   if (cells.some((c) => c.why === "마진 확인 전" && c.cost > 0)) return ["warn", "마진율을 넣어 주세요"];
+  if (r.askHoliday) return ["ok", `${r.askHoliday} 연휴에 쉬는지 물어봐 주세요`];      // 급한 일은 아니라 '볼 곳' 수에는 넣지 않음
   return ["ok", r.cost ? "지금은 따로 할 일이 없어요" : "최근 쓴 광고비가 없어요"];
 }
 export function homeSummary(rows) {
@@ -340,7 +342,7 @@ export async function superChannels(ctx) {
       </div></section>
       ${(() => { const t = [failTodo(fails), ...rests, ...cuts, ...todoItems(rows.map((r) => (r.stale && failed.has(String(r.client || "")) ? { ...r, stale: false } : r))), more].filter(Boolean); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
         : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 멈춘 광고 · 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
-      ${holidayBox(holiday, csrf)}
+      ${holidayBox(holiday, csrf, origin)}
       ${monthBox(months, origin, csrf)}
       <section class="panel">${table}
         ${quiet.length ? `<p class="ads-small ads-muted">최근 광고비가 없는 광고주 ${quiet.length}곳: ${quiet.map((r) => `<a href="${esc(firstLink(r))}">${esc(r.name)}</a>`).join(", ")}</p>` : ""}
