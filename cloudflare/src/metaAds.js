@@ -6,7 +6,7 @@
 // 반영한 것은 기록에 남고, 그 사이 메타에서 값이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import * as D from "./db.js";
 import * as F from "./mediaFail.js";
-import { stoppedNote, clientName } from "./util.js";
+import { stoppedNote, clientName, periodKo } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
 import { readChanges, changesState, changesKey, touchedByHand } from "./metaChanges.js";
@@ -651,7 +651,9 @@ export const META_WATCH_KEY = "meta_watch";
 const WATCH_AT = 9 * 60 + 30, STALE_HOURS = 30;
 // 운영사가 콘솔을 열지 않아도 알아야 할 것. did: 지난 점검 뒤 자동 운영이 바꾼 것 · 되돌린 것, todo: 사람이 풀어야 할 것(거절 · 결제, 자동 운영이 남긴 것 · 쉬는 이유)
 export async function watchNews(db, accounts, since, now = Date.now()) {
-  const did = [], todo = [], from = new Date(since).toISOString();
+  const did = [], todo = [], from = new Date(since).toISOString(), rests = await restMap(db);
+  let told = {};       // 낮 시간 감시가 이미 메일로 알린 것 (멈춤 · 급증)은 아침에 또 보내지 않음
+  try { told = (JSON.parse((await D.getSetting(db, "meta_pulse")) || "null") || {}).told || {}; } catch {}
   for (const a of accounts) {
     const name = a.name || `act_${a.account_id}`;
     const val = (x, v) => showVal(x.kind, x.kind === "pause" ? v : Number(v));
@@ -665,6 +667,15 @@ export async function watchNews(db, accounts, since, now = Date.now()) {
     const rep = await getReport(db, a.account_id), gen = Date.parse((rep && rep.generatedAt) || "");
     if (!rep || (rep.account && rep.account.demo) || !Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) continue;
     const dx = rep.diagnosis && Array.isArray(rep.diagnosis.todo) ? rep.diagnosis.todo : [];
+    // 급한 이상 신호: 고객 메일에는 '담당자도 보고 있다'고 적히므로 담당자가 먼저 알아야 한다. 날마다 바뀌는 숫자는 적지 않음 (같은 일로 매일 보내지 않게)
+    const sick = dx.some((x) => x && x.type === "health"), day = (v) => periodKo(str(v), str(v));
+    for (const x of (quietReport(rests, `m${digits(a.account_id)}`, rep).alerts || [])) {
+      if (!x || x.level !== "높음" || (x.type === "stopped" && (sick || told[`${digits(a.account_id)}:stopped`])) || (x.type === "spike" && told[`${digits(a.account_id)}:surge`])) continue;
+      const lead = rep.tracking && rep.tracking.lead;
+      todo.push(`${name}: ${x.type === "tracking" ? `${lead ? "상담 신청이" : "구매가"} 갑자기 잡히지 않습니다. 휴대폰으로 직접 ${lead ? "신청해" : "주문해"} 보고 ${lead ? "신청서 · 픽셀" : "픽셀 · 결제 완료 페이지 · 품절"}을 확인해 주세요. 고칠 때까지 광고 줄이기 · 끄기 판단은 보류합니다.`
+        : x.type === "stopped" ? `${day(x.date)}부터 광고가 나가지 않고 있습니다. 결제 수단 · 광고 거절 · 캠페인 기간을 확인해 주세요. 일부러 쉬는 것이면 콘솔에서 '쉬는 중'으로 표시해 주세요.`
+          : x.type === "spike" ? `${day(x.date)} 광고비가 평소보다 크게 늘었습니다. 예산을 일부러 올린 것이 아니면 메타 광고 관리자에서 예산을 확인해 주세요.` : str(x.title).slice(0, 150)}`);
+    }
     for (const x of dx) if (x && x.type === "health") todo.push(`${name}: ${str(x.title).slice(0, 150)}. ${str(x.how).slice(0, 300)}`);
     for (const x of agedTodos(await todoLog(db, a.account_id), now)) todo.push(`${name}: ${x}`);
     for (const x of linkTodos(await linksState(db, a.account_id), now)) todo.push(`${name}: ${x}`);
@@ -802,6 +813,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const eff = Array.isArray(report.effects) ? report.effects : [];
   const sm = report.effectsSummary || {};
   const pending = planItems(report).length, stop = stoppedNote(report, now);
+  const gap = report.tracking ? gapNote(report.tracking.gaps, report.tracking) : "";
   const deals = await contractStats(db, account, report), dt = deals && deals.total.n ? deals.total : null;
   const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
   const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
@@ -809,7 +821,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
     ${prof ? row("광고로 생긴 매출", won(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", won(t.profit)) : ""}
     ${!dt && (rs.leads || rs.leadOnly) ? row("상담 신청 (메타가 센 것)", `${rs.leads.toLocaleString("ko-KR")}건`) + (rs.cpl ? row("신청 1건에 든 광고비", won(rs.cpl)) : "") : ""}${!prof && !rs.leadOnly && Number(t.clk) ? row("광고를 누른 횟수", `${Number(t.clk).toLocaleString("ko-KR")}번`) : ""}
     ${dt ? row("홈페이지 상담 신청", `${dt.n28}건`) + row("그중 지금까지 계약", `${dt.contract28}건`) + (dt.contract28 ? row("계약 1건에 든 광고비", won(dt.cost / dt.contract28)) : "") : ""}</table>
-    ${dt && dt.wait ? `<p style="margin:10px 0;padding:8px 12px;background:#fff8e6;border-left:3px solid #b25000"><b>이틀 넘게 연락을 기다리는 신청이 ${dt.wait}건 있습니다.</b> 빨리 연락할수록 계약이 잘 됩니다. 이미 연락하셨다면 상담 DB 에서 상태를 바꿔 주세요.</p>` : ""}`;
+    ${dt && dt.wait ? `<p style="margin:10px 0;padding:8px 12px;background:#fff8e6;border-left:3px solid #b25000"><b>이틀 넘게 연락을 기다리는 신청이 ${dt.wait}건 있습니다.</b> 빨리 연락할수록 계약이 잘 됩니다. 이미 연락하셨다면 상담 DB 에서 상태를 바꿔 주세요.</p>` : ""}${gap ? `<p style="margin:10px 0;padding:8px 12px;background:#fff8e6;border-left:3px solid #b25000">${mesc(gap)}</p>` : ""}`;
   const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
     `<li style="margin:3px 0">${mesc(LEVELS[x.level] || "")} ${mesc(KINDS[x.kind] || x.kind)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${mesc(showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))})</span></li>`).join("")}</ul>`
     : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. ${stop ? "광고가 멈춰 있어 새로 판단할 자료가 없습니다." : "데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다."}</p>`;
@@ -851,6 +863,13 @@ export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
 // 분석이 '높음' 이상 신호(어제 광고비 급증 · 광고 멈춤)를 보내면, 주간 요약을 받는 광고주에게 그날 바로 한 번 알린다.
 // 같은 날 · 같은 신호는 다시 보내지 않는다(리포트를 다시 올려도). 운영사만 아는 설정은 싣지 않는다. (구글 광고와 같은 모양)
 const alertKey = (id) => `meta_alert:${digits(id)}`;
+// 고객이 보는 숫자 곁에: 구매 · 신청이 기록되지 않은 날이 있으면 실제보다 적게 나온 까닭을 밝힘 (광고가 나빠진 것으로 읽히지 않게)
+export function gapNote(gaps, open = null) {
+  const what = (g) => (g.lead ? "상담 신청이" : "구매가"), day = (v) => periodKo(v, v);
+  const out = (Array.isArray(gaps) ? gaps : []).filter((g) => g && g.since && g.until).slice(0, 3).map((g) => `${periodKo(g.since, g.until)} 광고를 누른 사람은 평소처럼 있었지만 ${what(g)} 기록되지 않았습니다.`);
+  if (open && open.suspect) out.push(`요즘 ${what(open)} ${open.ratio ? "평소보다 훨씬 적게 기록되고" : `${open.since ? `${day(open.since)}부터 ` : ""}기록되지 않고`} 있어 원인을 확인하고 있습니다.`);
+  return out.length ? `${out.join(" ")} 그래서 실제 결과는 여기 적힌 숫자보다 많았을 수 있습니다.` : "";
+}
 export async function alertMail(account, report) {
   const { mailShell } = await import("./email.js");
   const name = clientName(account, `act_${account.account_id}`);
@@ -887,9 +906,11 @@ export async function sendAlertMail(env, db, account, report, send = null) {
   if (!account || !account.managed || !emailOk(account.report_email) || !report || (report.account && report.account.demo)) return false;
   report = quietReport(await restMap(db), `m${digits(account.account_id)}`, report);      // 일부러 쉬는 광고
   const al = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && a.level === "높음");
-  if (!al.length) return false;
-  const sig = al.map((a) => `${str(a.date)}:${str(a.type)}`).sort().join(",");
-  if ((await D.getSetting(db, alertKey(account.account_id))) === sig) return false;
+  // 추적 고장은 날짜를 빼고 기억한다: 기준 날짜가 날마다 밀려 같은 메일이 매일 가지 않게. 고쳐지면 지워서 다음 고장은 다시 알림
+  const old = (await D.getSetting(db, alertKey(account.account_id))) || "";
+  if (!al.length) { if (/tracking/.test(old)) await D.setSetting(db, alertKey(account.account_id), ""); return false; }
+  const sig = al.map((a) => (a.type === "tracking" ? "tracking" : `${str(a.date)}:${str(a.type)}`)).sort().join(",");
+  if (old === sig) return false;
   let sender = send;
   if (!sender) {
     sender = await (await import("./adsOutbox.js")).adsSender(env, db, `메타 ${account.account_id}`, "alert");
