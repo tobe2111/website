@@ -434,6 +434,17 @@ async function othersOn(env, account, x, opts) {
   const j = await graph(env, "GET", parent, { fields: "id", effective_status: JSON.stringify(["ACTIVE"]), limit: "50" }, opts);
   return (Array.isArray(j.data) ? j.data : []).some((o) => o && str(o.id) !== str(x.id));
 }
+// 예산이 캠페인에 걸린 광고세트를 끌 때: 캠페인에서 마지막으로 켜진 것이면 캠페인 예산이 통째로 안 나가므로 그만큼이 아낀 돈.
+// 다른 세트가 켜져 있으면 메타가 그쪽으로 돌려 쓰므로 아낀 돈은 없다. 확인하지 못하면 0 으로 본다.
+const campOn = async (env, camp, opts) => ((await graph(env, "GET", `${camp}/adsets`, { fields: "id", effective_status: JSON.stringify(["ACTIVE"]), limit: "50" }, opts)).data || []).map((o) => str(o && o.id));
+async function campFreed(env, id, opts) {
+  try {
+    const camp = digits((await graph(env, "GET", id, { fields: "campaign_id" }, opts)).campaign_id);
+    if (!camp || (await campOn(env, camp, opts)).some((o) => o !== str(id))) return null;
+    const c = await live(env, camp, opts), v = Number(c.daily_budget) || 0;
+    return c.status === "ACTIVE" && v > 0 ? { camp, v } : null;
+  } catch { return null; }
+}
 // 옮길 수 있는 돈: 최근 30일 자동 운영이 줄인 하루 예산에서 이미 올린 것을 뺀 나머지.
 // 그날 줄인 돈만 옮길 수 있게 하면, 끈 다음 날부터 잘되는 광고도 영영 늘리지 못해 예산이 줄기만 한다.
 // 줄인 것이 지금도 그대로일 때만 셈한다 (사람이 되돌렸거나 메타에서 다시 켜고 올렸으면 그 돈은 이미 쓰고 있음).
@@ -453,6 +464,7 @@ async function poolOf(env, db, account, recent, now, opts) {
       if (r && r.undone_at) continue;
       if (!now2.has(x.obj)) now2.set(x.obj, await live(env, x.obj, opts).catch(() => null));
       const o = now2.get(x.obj);
+      if (x.camp && (await campOn(env, x.camp, opts).catch(() => ["?"])).length) continue;       // 그 캠페인에서 다른 세트가 다시 돌면 그 돈은 쓰는 중
       if (o && (x.kind === "pause" ? o.status !== "ACTIVE" : o.status !== "ACTIVE" || Number(o.daily_budget) <= Number(x.to))) sum += v;
     }
     return sum;
@@ -530,13 +542,14 @@ export async function autoApply(env, db, account, report, opts = {}) {
       catch (e) { errors++; hold(hintOf(e)); continue; }
     }
     const pv = await applyItem(env, db, account, report, { id: pid(x), preview: true, by: AUTO_BY }, opts);
+    const whole = !pv.error && x.kind === "pause" && x.level === "adset" && !pv.budget ? await campFreed(env, x.id, opts) : null;
     const r = pv.error ? pv : await applyItem(env, db, account, report, { id: pid(x), expected: pv.after, by: AUTO_BY }, opts);
     if (r.error) { if (/메타가 거절|토큰|한도|권한/.test(r.error)) errors++; hold(r.error); continue; }
     left--;
-    const v = x.kind === "pause" ? (x.level === "adset" ? pv.budget : 0) : pv.before - pv.after;      // 내리면 +, 올리면 -
+    const v = x.kind === "pause" ? (x.level === "adset" ? pv.budget || (whole ? whole.v : 0) : 0) : pv.before - pv.after;      // 내리면 +, 올리면 -
     if (x.kind === "pause") pauses--;
     freed += v;
-    if (v) await pool.add({ v, obj: str(x.id), kind: x.kind, to: x.kind === "pause" ? 0 : pv.after, id: r.actionId });
+    if (v) await pool.add({ v, obj: str(x.id), kind: x.kind, to: x.kind === "pause" ? 0 : pv.after, id: r.actionId, ...(whole ? { camp: whole.camp } : {}) });
     out.done.push(r.label);
   }
   out.held = out.held.slice(0, 30);
