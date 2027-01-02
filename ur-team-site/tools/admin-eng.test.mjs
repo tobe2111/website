@@ -1,4 +1,5 @@
 // 유어팀 관리자 ↔ 광고 서버 창구 (/api/admin/eng · /admin/ads-go): 사장님만, 입장권은 우리 확인 주소를 통과하고, 광고 서버가 안 되면 안 된다고 말한다
+import { adminKey } from "./admin-key.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, copyFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { createHmac } from "node:crypto";
 const st = new URL("../static/", import.meta.url), dir = mkdtempSync(join(tmpdir(), "w-"));
 copyFileSync(new URL("_worker.js", st), join(dir, "w.mjs"));
 const worker = (await import(join(dir, "w.mjs"))).default;
-const V = "ab".repeat(32), exp = String(Date.now() + 1e8), sign = (s) => createHmac("sha256", Buffer.from(V, "hex")).update(s).digest("base64url");
+const V = "ab".repeat(32), exp = String(Date.now() + 1e8), sign = (s) => createHmac("sha256", adminKey("s".repeat(32), V)).update(s).digest("base64url");
 const boss = `ut_admin=${exp}.${sign("admin|" + exp)}`, mech = `ut_admin=${exp}.helper.${sign("admin|" + exp + "|helper")}`;
 const kv = { async get(k, t) { const v = { "admin:cred": { salt: "00", verify: V }, "admin:users": { list: [{ id: "helper", perms: ["dash", "inbox"] }] } }[k]; return v == null ? null : t === "json" ? v : JSON.stringify(v); }, async put() {}, async list() { return { keys: [], list_complete: true }; } };
 const env = { ADMIN: kv, SESSION_SECRET: "s".repeat(32), ASSETS: { fetch: async () => new Response("") } };

@@ -1,4 +1,5 @@
 // 손님 3D 파일로 견적서 채우기(/api/admin/leadquote) 시험. 실제 JLC 없이 흉내 낸 답으로 확인한다.   실행: node --test ur-team-site/tools/lead-quote.test.mjs
+import { adminKey } from "./admin-key.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, copyFileSync } from "node:fs";
@@ -35,7 +36,7 @@ async function setup({ users, lead = {}, price = () => ({ usd: 10, ship: 20 }), 
     if (/calculate/.test(u)) { const p = price(b); jlc.push({ price: b.fileAccessId, n: b.itemCount, mat: b.materialAccessId }); return p ? R({ tdpTotalMoney: p.usd, expressDetailResults: [{ expressName: "DHL", expressDate: "3-5 days", shippingMoney: p.ship, support: true, taxIncluded: !!p.tax, taxIncludedMoney: p.tax || 0 }] }) : new Response(JSON.stringify({ code: 500, message: "no" })); }
     return new Response("{}"); };
 // 로그인한 쿠키 (lead-mail.test.mjs 와 같은 방식). uid 를 주면 직원 계정
-  const V = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c", exp = String(Date.now() + 1e7), ck = (uid) => `ut_admin=${exp}.${uid ? uid + "." : ""}${createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp + (uid ? "|" + uid : "")).digest("base64url")}`;
+  const exp = String(Date.now() + 1e7), ck = (uid) => `ut_admin=${exp}.${uid ? uid + "." : ""}${createHmac("sha256", adminKey("s".repeat(32))).update("admin|" + exp + (uid ? "|" + uid : "")).digest("base64url")}`;
   return { m, jlc, file, post: (body, uid) => worker.fetch(new Request("https://ur-team.com/api/admin/leadquote", { method: "POST", body: JSON.stringify({ id: ID, ...body }), headers: { ...(uid === null ? {} : { cookie: ck(uid) }), "content-type": "application/json", origin: "https://ur-team.com" } }), env, CTX), get: (p) => worker.fetch(new Request("https://ur-team.com" + p, { headers: { cookie: ck() } }), env, CTX) };
 }
 const J = async (r) => (await r).json();

@@ -1,4 +1,5 @@
 // 관리자 '카드 결제 받기': 문의와 상관없는 결제 링크 시험.   실행: node --test ur-team-site/tools/card-link.test.mjs
+import { adminKey } from "./admin-key.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -8,11 +9,11 @@ import { join } from "node:path";
 const dir = mkdtempSync(join(tmpdir(), "w-"));
 copyFileSync(new URL("../static/_worker.js", import.meta.url), join(dir, "w.mjs"));
 const worker = (await import(join(dir, "w.mjs"))).default;
-const V = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c", exp = String(Date.now() + 1e8), cookie = `ut_admin=${exp}.${createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp).digest("base64url")}`;
+const exp = String(Date.now() + 1e8), cookie = `ut_admin=${exp}.${createHmac("sha256", adminKey("s".repeat(32))).update("admin|" + exp).digest("base64url")}`;
 function box(toss = true, more = {}, conf = {}) {
   const m = new Map(), asked = [], kv = { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, String(v)); }, async delete(k) { m.delete(k); }, async list({ prefix }) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; } };
   globalThis.fetch = async (u, i) => { asked.push([String(u), i && i.body, i && i.headers && i.headers.authorization]); return /payments\/confirm/.test(u) ? new Response(JSON.stringify({ method: "카드", approvedAt: "2026-12-30T12:00:00+09:00", receipt: { url: "https://r.example/x" }, ...conf })) : new Response("{}"); };
-  const env = { ADMIN: kv, ASSETS: { fetch: async () => new Response("") }, TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "1", ...(toss ? { TOSS_CLIENT_KEY: "test_ck_x", TOSS_SECRET_KEY: "test_sk_x" } : {}), ...more };
+  const env = { ADMIN: kv, SESSION_SECRET: "s".repeat(32), ASSETS: { fetch: async () => new Response("") }, TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "1", ...(toss ? { TOSS_CLIENT_KEY: "test_ck_x", TOSS_SECRET_KEY: "test_sk_x" } : {}), ...more };
   const go = (path, method = "GET", body, admin = true) => worker.fetch(new Request("https://ur-team.com" + path, { method, body: body && JSON.stringify(body), redirect: "manual", headers: admin ? { cookie } : { "cf-connecting-ip": "10.1.0.1" } }), env, { waitUntil() {}, passThroughOnException() {} });
   const post = (path, body) => worker.fetch(new Request("https://ur-team.com" + path, { method: "POST", body: JSON.stringify(body), headers: { origin: "https://ur-team.com", "content-type": "application/json" } }), env, { waitUntil() {}, passThroughOnException() {} });
   return { m, asked, go, post, make: async (o) => (await go("/api/admin/qdocs", "POST", { items: [{ name: "로고 디자인", qty: 1, price: 100000 }], vatIncluded: false, validDays: 14, customer: "홍길동", pl: "mkt", ...o })).json() };
