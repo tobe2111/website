@@ -599,6 +599,7 @@ export async function saveReport(db, id, report, text) {
 // 실제 운영 고객의 판단 기준을 데이터로 다듬고, 영업 자료로 쓴다.
 // 한계: 실제로 바꾸지 않았으므로 '바꿨다면 클릭이 얼마나 변했나'는 모른다, 판단이 맞았는지만 잰다.
 export const SHADOW_SCORE_DAYS = 28;     // 리포트 판단 기간(28일)이 통째로 기록 뒤가 되도록
+const SHADOW_LATE_DAYS = 7;              // 이보다 늦게 채점하면 지금 리포트는 '기록 바로 다음 4주'가 아님
 const SHADOW_GAP_DAYS = 7;               // 같은 키워드 · 같은 조치는 7일에 한 번만 (실제 운영의 7일 잠금과 같게)
 const SHADOW_MAX_PER_DAY = 60;
 const SHADOW_MODES = ["profit", "efficiency"];
@@ -651,19 +652,33 @@ export function shadowScoreEff(op, now, all, before = null) {
   const ctr = numOr0(now.imp) > 0 ? Number(now.clk) / numOr0(now.imp) : 0;
   return { result: cpc <= avg && t.imp > 0 && ctr >= t.clk / t.imp ? "right" : "wrong", value: 0 };
 }
+// 채점해도 배울 것이 없는 기록 (01-02, 첫 채점 전에 발견)
+//  · 그사이 사람이 그 키워드를 바꿈: 말대로 낮춰서 싸진 키워드가 '비싸다더니 틀림'으로 적혀, 따를수록 AI가 틀린 것이 됐음
+//  · 같은 키워드 · 같은 판단을 4주 안에 이미 채점함: 매주 기록하므로 같은 손해가 네 번까지 더해지고, 키워드 5개로도 '20개 채점'이 찼음
+async function shadowTouched(db, id, r, before, now) {
+  const was = numOr0(before && before.bid), bid = numOr0(now && now.bid);
+  if (was > 0 && bid > 0 && was !== bid) return true;
+  if (await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND platform='naver' AND item_id=? AND done_at>=? LIMIT 1", id, r.item_id, new Date(`${r.day}T00:00:00+09:00`).toISOString())) return true;
+  const since = new Date(Date.parse(r.day + "T00:00:00Z") - SHADOW_SCORE_DAYS * DAY).toISOString().slice(0, 10);
+  return !!(await D.first(db, "SELECT id FROM ads_shadow WHERE customer_id=? AND item_id=? AND op=? AND id<>? AND day>? AND day<=? AND result IN ('right','wrong') LIMIT 1", id, r.item_id, r.op, r.id, since, r.day));
+}
 export async function shadowRun(db, id, report, today = kstToday()) {
   const client = await getClient(db, id);
   if (!client || !report || (report.mode && !SHADOW_MODES.includes(report.mode))) return { recorded: 0, scored: 0 };
   const eff = report.mode === "efficiency";
   const items = new Map((Array.isArray(report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
   // 1) 채점: 기록한 지 28일 넘은 것
-  const due = new Date(Date.parse(today + "T00:00:00Z") - SHADOW_SCORE_DAYS * DAY).toISOString().slice(0, 10);
+  const back = (day, n) => new Date(Date.parse(day + "T00:00:00Z") - n * DAY).toISOString().slice(0, 10);
+  const due = back(today, SHADOW_SCORE_DAYS), late = back(due, SHADOW_LATE_DAYS);
   let scored = 0;
-  for (const r of await D.all(db, "SELECT id, item_id, op, before_json FROM ads_shadow WHERE customer_id=? AND scored_at='' AND day<=? LIMIT 300", id, due)) {
-    if (/^eff_/.test(r.op) !== eff) continue;       // 그사이 판단 기준이 바뀐 계정은 그 기준의 숫자가 없으므로 채점하지 않음
+  for (const r of await D.all(db, "SELECT id, day, item_id, op, before_json FROM ads_shadow WHERE customer_id=? AND scored_at='' AND day<=? ORDER BY day, id LIMIT 300", id, due)) {
+    const old = String(r.day) < late;
+    if (!old && /^eff_/.test(r.op) !== eff) continue;       // 그사이 판단 기준이 바뀐 계정은 그 기준의 숫자가 없으므로 채점하지 않음
     let bf = null;
     try { bf = JSON.parse(r.before_json || "{}"); } catch {}
-    const sc = eff ? shadowScoreEff(r.op, items.get(r.item_id), [...items.values()], bf) : shadowScore(r.op, items.get(r.item_id));
+    const now = items.get(r.item_id);
+    const sc = old || (await shadowTouched(db, id, r, bf, now)) ? { result: "gone", value: 0 }
+      : eff ? shadowScoreEff(r.op, now, [...items.values()], bf) : shadowScore(r.op, now);
     await D.run(db, "UPDATE ads_shadow SET result=?, value=?, scored_at=? WHERE id=?", sc.result, sc.value, today, r.id);
     scored++;
   }
