@@ -441,6 +441,7 @@
       }
       // 방문 통계(구글 애널리틱스): 문의서 보냈다는 신호만 남긴다(이름 · 연락처는 보내지 않음)
       try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname }); } catch (e4) {}
+      document.querySelector("[data-ask-bar]")?.remove(); // 문의한 손님에게 아래 띠를 다시 띄우지 않는다
       try { localStorage.removeItem("ut-lastq"); } catch (e6) {} // 지난 견적 띠(아래)를 더 띄우지 않는다
       // 견적 창의 '추천받기'로 들어온 문의도 견적 화면 A/B 숫자에 한 번 센다 (p3-tools.js 의 abHit 과 같은 열쇠)
       try { const v = sessionStorage.getItem("ut-ab-adv"); if (v && !sessionStorage.getItem("ut-ab:lead")) { sessionStorage.setItem("ut-ab:lead", "1"); navigator.sendBeacon?.(`/api/t?e=ab&p=/lead/${v}`); } } catch (e5) {}
@@ -1044,18 +1045,20 @@
     });
   })();
 
-  // 블로그 글 아래 띠 상담 안내: 글 중간 상담 상자를 지나 내려가면 보이고, 글 끝 상담 칸이 보이면 숨긴다.
+  // 아래 띠 상담 안내(글 · 도구): 글 중간 상담 상자나 도구를 지나 내려가면 보이고, 상담 칸과 꼬리말(연락처가 있음)이 화면에 있는 동안만 숨긴다.
+  // 문의를 보냈으면 지운다(위 접수 코드). 상담 칸을 지나친 뒤에는 다시 보인다.
   // 닫으면 이번 방문 동안은 다시 띄우지 않는다. 띠가 보이는 동안 오른쪽 아래 떠 있는 버튼은 잠시 숨긴다.
   (() => {
     const bar = document.querySelector("[data-ask-bar]");
     if (!bar || sessionStorageGet("askx")) return;
     const box = document.querySelector(bar.dataset.after || ".ask-in"), end = document.querySelector(bar.dataset.end || "#ask"), fl = document.querySelector(".float");
-    let past = false, near = false, off = false;
-    const set = () => { const on = past && !near && !off; bar.hidden = !on; if (fl) fl.classList.toggle("is-ask", on); };
+    let past = false, near = false, foot = false, off = false;
+    const set = () => { const on = past && !near && !foot && !off && bar.isConnected; bar.hidden = !on; if (fl) fl.classList.toggle("is-ask", on); };
     // 화면 아래(위)를 아주 길게 잡아, 목차 · 빠른 스크롤로 상자를 건너뛰어도 '지나갔다'를 놓치지 않는다
-    const see = (el, rootMargin, fn) => new IntersectionObserver((es) => { fn(es[es.length - 1].isIntersecting); set(); }, { rootMargin }).observe(el);
+    const see = (el, rootMargin, fn) => new IntersectionObserver((es) => { fn(es[es.length - 1].isIntersecting); set(); }, { rootMargin }).observe(el), ft = document.querySelector("footer.ft, body > footer");
     if (box) see(box, "0px 0px 1000000px 0px", (v) => { past = !v; }); else past = true;
-    if (end) see(end, "1000000px 0px 0px 0px", (v) => { near = v; });
+    if (end) see(end, "0px", (v) => { near = v; });
+    if (ft) see(ft, "0px", (v) => { foot = v; });
     bar.querySelector("[data-ask-x]").addEventListener("click", () => { off = true; sessionStorageSet("askx", "1"); set(); });
   })();
 
