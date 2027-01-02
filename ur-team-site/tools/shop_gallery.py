@@ -6,7 +6,7 @@
     python3 tools/shop_gallery.py --import 작업폴더          webp 로 줄여 assets/shop/adeuk/<공룡>/lux-* 에 넣기
     python3 tools/shop_gallery.py --edges                    사진 가장자리 색 shop/photo-edges.json 다시 만들기
 
-  lux-hero(첫 화면과 목록의 큰 사진, PC), lux-phone(휴대폰), lux-tile 과 -600(목록 칸 4:5), lux-wide(두 칸), lux-1600 과 -640(상품 첫 사진 6:5), lux-c-<색>-1600(색 고르기)
+  lux-hero(첫 화면과 목록의 큰 사진, PC), lux-phone(휴대폰), lux-tile 과 -600(목록 칸 4:5), lux-wide(두 칸), lux-1600 과 -640(상품 첫 사진 6:5), lux-c-<색>-1600(색 고르기), lux-name(이름을 새긴 받침판 가까이), lux-back(반대쪽 모습)
   공룡과 받침판 전체가 box 안에 들어오게 카메라가 저절로 맞추므로 잘리지 않는다."""
 import glob, json, math, os, struct, sys, time
 import numpy as np
@@ -17,7 +17,8 @@ M = {"tr": ("t-rex-roaring", 24), "trex": ("t-rex", 30), "trice": ("triceratops"
 HERO, WIDE = ("tr", "trice"), ("diplo", "spino", "mammoth")
 # 이름: 너비, 높이, 공룡이 들어갈 자리 [왼, 위, 오른, 아래], 샘플, [저장 이름, 너비, 품질]
 SHOT = {"hero": (2400, 1084, [.43, .13, .94, .88], 48, [("lux-hero", 2400, 84)]), "phone": (1170, 1860, [.045, .36, .955, .80], 48, [("lux-phone", 1170, 84)]),
-        "tile": (1000, 1250, [.07, .13, .93, .755], 48, [("lux-tile", 1000, 84), ("lux-tile-600", 500, 82)]), "main": (1440, 1200, [.06, .13, .94, .87], 48, [("lux-1600", 1440, 85), ("lux-640", 640, 80)]), "wide": (1440, 900, [.07, .1, .93, .78], 48, [("lux-wide", 1440, 84)])}
+        "tile": (1000, 1250, [.07, .13, .93, .755], 48, [("lux-tile", 1000, 84), ("lux-tile-600", 500, 82)]), "main": (1440, 1200, [.06, .13, .94, .87], 48, [("lux-1600", 1440, 85), ("lux-640", 640, 80)]), "wide": (1440, 900, [.07, .1, .93, .78], 48, [("lux-wide", 1440, 84)]),
+        "name": (1200, 1000, [.07, .24, .93, .84], 26, [("lux-name-1600", 1200, 84), ("lux-name-640", 640, 80)]), "back": (1200, 1000, [.06, .13, .94, .87], 26, [("lux-back-1600", 1200, 84), ("lux-back-640", 640, 80)])}
 COL = {"white": (.74, .715, .665), "natural": (.74, .66, .53), "ivory": (.78, .60, .29), "grey": (.20, .20, .195), "black": (.016, .016, .017), "fossil": (.115, .064, .034)}
 
 def load(name):
@@ -88,13 +89,16 @@ def shot(j):
     cd = bpy.data.cameras.new("c"); cam = bpy.data.objects.new("c", cd); S.collection.objects.link(cam); S.camera = cam; cd.lens = j.get("lens", 85); cd.sensor_fit = "HORIZONTAL"; cd.sensor_width = 36; cd.clip_end = 500
     w, h = j["w"], j["h"]; p = math.radians(j.get("pitch", 9)); fw = Vector((0, math.cos(p), -math.sin(p))); rt = Vector((1, 0, 0)); up = rt.cross(fw)
     L, T, Rr, B = j.get("box", [.08, .12, .92, .86]); k = cd.lens / 36; D = 20.0; off = np.zeros(2); V = v; a = np.array
+    if j.get("focus"):  # 가까이 찍기: 물건 안의 상자 [왼, 오른, 아래, 위] (0~1) 만 화면에 맞춘다
+        x0, x1, z0, z1 = j["focus"]; mn = v.min(0); bb = np.ptp(v, 0); q = (v - mn) / np.where(bb > 0, bb, 1); V = v[(q[:, 0] >= x0) & (q[:, 0] <= x1) & (q[:, 2] >= z0) & (q[:, 2] <= z1)]
     for _ in range(30):
-        pos = a([0, 0, top * .5]) - a(fw) * D; q = V - pos; z = q @ a(fw); x = q @ a(rt) / z * k; y = q @ a(up) / z * k
+        pos = (V.mean(0) if j.get("focus") else a([0, 0, top * .5])) - a(fw) * D; q = V - pos; z = q @ a(fw); x = q @ a(rt) / z * k; y = q @ a(up) / z * k
         ex, ey = np.ptp(x), np.ptp(y); s = max(ex / (Rr - L), ey / ((B - T) * h / w)); D *= s
     cx = (x.min() + x.max()) / 2; cy = (y.min() + y.max()) / 2
     if j.get("foot"): cy = y.min() + ((B - T) * h / w) / 2  # 받침판 바닥을 box 아래에 맞춘다
     cam.matrix_world = Matrix((( *rt, ), ( *up, ), ( *(-fw), ))).transposed().to_4x4(); cam.location = pos
     cd.shift_x = cx - ((L + Rr) / 2 - .5); cd.shift_y = cy - ((.5 - (T + B) / 2) * h / w)
+    if j.get("fstop"): cd.dof.use_dof = True; cd.dof.focus_distance = float((V.mean(0) - pos) @ a(fw)) - .25; cd.dof.aperture_fstop = j["fstop"]
     S.render.resolution_x, S.render.resolution_y = w, h; S.render.resolution_percentage = j.get("pct", 100)
     S.render.engine = "CYCLES"; C = S.cycles; C.device = "CPU"; C.samples = j.get("samples", 96); C.use_adaptive_sampling = True; C.adaptive_threshold = .03; C.use_denoising = True; C.denoiser = "OPENIMAGEDENOISE"
     C.max_bounces = 8 if c != "clear" else 14; C.diffuse_bounces = 4; C.glossy_bounces = 4; C.transmission_bounces = 12; C.caustics_reflective = C.caustics_refractive = False
@@ -119,6 +123,7 @@ def jobs(out, only):
         if only and slug not in only: continue
         def add(n, k, **x): w, h, box, s, _ = SHOT[k]; J.append({"model": m, "out": f"{os.path.abspath(out)}/{slug}_{n}.png", "w": w, "h": h, "box": box, "samples": s, "yaw": yaw, **x})
         for k in ("hero", "phone") * (m in HERO) + ("wide",) * (m in WIDE) + ("tile", "main"): add(k, k)
+        add("name", "name", yaw=168, pitch=36, focus=[0, 1, 0, .001], fstop=2.5); add("back", "back", yaw=180 - yaw, pitch=12)
         for c in ("natural", "ivory", "grey", "black", "clear", "fossil"): add("main_" + c, "main", color=c, w=1000, h=833, samples=32)
     return J
 

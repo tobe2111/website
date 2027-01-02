@@ -268,8 +268,8 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
     return L.length ? `<section class="axw axreel" id="videos"><div class="axhead"><h2 class="axr">영상으로 보기</h2><div class="axreel__c"><button type="button" data-reel-b hidden>멈춤</button><button type="button" data-reel-p aria-label="앞 영상">‹</button><button type="button" data-reel-n aria-label="다음 영상">›</button></div></div><p class="axsec__sub">실물 촬영이 아니라 3D로 만든 연출 화면이에요.</p>
 <ul class="axreel__l" data-reel>${L.map((p) => `<li><a href="/shop${aUrl(p)}"><span class="axreel__v" data-src="${V(p, "mp4")}"><img src="${V(p, "webp")}" alt="" width="720" height="1280" loading="lazy" decoding="async"></span><b>${esc(p.name)}</b>${VIDEOS[p.slug].cg ? `<small class="axcg">3D 연출 화면</small>` : ""}</a></li>`).join("")}</ul></section>` : "";
   }
-  function lifeA() { // 대표 상품 사진 한 묶음 (목록 아래): 전시대, 책상 위, 머리
-    const tr = A.find((x) => x.slug === "t-rex-roaring"), L = tr ? ["박물관 전시", "책상 위", "머리 디테일"].map((c) => tr.photos.find((x) => x.cap === c)).filter(Boolean) : [];
+  function lifeA() { // 대표 상품 사진 한 묶음 (목록 아래): 전시대, 이름을 새긴 받침판, 머리
+    const tr = A.find((x) => x.slug === "t-rex-roaring"), L = tr ? ["박물관 전시", "책상 위", "머리 디테일"].map((c) => c === "책상 위" && dayF(tr, "lux-name-1600") ? { f: "/assets/shop/adeuk/t-rex-roaring/lux-name", w: 1200, h: 1000, cap: "이름을 새긴 받침판" } : tr.photos.find((x) => x.cap === c)).filter(Boolean) : [];
     const im = (x) => `<img src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="(max-width: 700px) 80vw, 50vw" alt="${esc(`${tr.name} 화석 골격 키트, ${x.cap}`)}" width="${x.w}" height="${x.h}" loading="lazy" decoding="async">`;
     return L.length ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
 <div class="axa-bento">${L.map((x) => `<a href="/shop${aUrl(tr)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : "";
@@ -345,13 +345,15 @@ ${kAfter}</ol>
     // 생활 사진(shop/lifestyle.json): 사진첩 뒤에 붙인다. 140% 사진은 140% 를 골랐을 때만 (data-szbox)
     const lifeOf = (x, sz) => (LIFE[x.slug] || []).map((y) => ({ ...y, sz }));
     const day0 = dayF(p, "lux-1600") ? { f: `/assets/shop/adeuk/${aBase(p).slug}/lux`, w: 1440, h: 1200, cap: "스튜디오", day: 1 } : null, m0 = day0 || main; // 첫 사진은 갤러리 조명 사진. 색을 고르면 같은 자리, 같은 조명의 그 색 사진(lux-c-<색>-1600)으로 바뀐다
+    // 같은 조명의 받침판(새긴 이름이 보이는 쪽)과 뒤쪽 모습
+    const dayX = (n, cap) => dayF(p, n + "-1600") ? { f: `/assets/shop/adeuk/${aBase(p).slug}/${n}`, w: 1200, h: 1000, cap, day: 2 } : null, dName = dayX("lux-name", "이름을 새긴 받침판"), dBack = dayX("lux-back", "반대쪽 모습");
     const edge = (x) => x.day ? "" : ` data-e="${(EDGE[x.f] || ["#0b0b0c", "#0b0b0c"]).join(",")}"`;
-    const gal = [...(day0 ? [day0] : []), ...ph.filter((x) => !day0 || !/\/[13]2$/.test(x.f)), ...(two ? [...lifeOf(two[0], 0), ...lifeOf(two[1], 140)] : lifeOf(p, 0))];
+    const gal = [...[day0, dName, dBack].filter(Boolean), ...ph.filter((x) => (!day0 || !/\/[13]2$/.test(x.f)) && (!dName || !/\/[13]4$/.test(x.f))), ...(two ? [...lifeOf(two[0], 0), ...lifeOf(two[1], 140)] : lifeOf(p, 0))];
     const altOf = (x) => x.alt || `${p.name} ${x.cap || "사진"}`; // 사진 설명글: 공룡 이름 먼저
     const len = (x) => (x.dims && x.dims[0]) || 0;
     const facts = (x) => `<ul class="axfacts">${[sizeShort(x), x.parts && `부품 ${x.parts}개`, x.glue && x.glue.startsWith("필요 없음") && "접착제 없음", ...String(x.age || "").split(", ")].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
     // 색 견본: 모든 구매 상자의 data-opt 를 함께 바꾼다 (adeuk.js). 사진은 색별 사진이 있으면 바꿔 끼운다: assets/shop/adeuk/<slug>/color-<키>-1600.webp
-    const cbase = (x) => { const b = x.f.split("/").pop(); return (x.day ? dayF(p, "lux-c-fossil-1600") : (CPH[p.slug] || []).includes(b)) ? ` data-cbase="${x.f}"` : ""; };
+    const cbase = (x) => { const b = x.f.split("/").pop(); return (x.day ? x.day === 1 && dayF(p, "lux-c-fossil-1600") : (CPH[p.slug] || []).includes(b)) ? ` data-cbase="${x.f}"` : ""; };
     const cphoto = (k) => { const f = `/assets/shop/adeuk/${p.slug}/color-${k}-1600.webp`; return existsSync(join(ROOT, f)) ? f : ""; };
     const swatches = `<fieldset class="axsw" data-swatches><legend>색상 <b data-swname>${esc(ADEUK_COLORS[0].n)}</b> <span class="axsw__mto" data-swmto hidden>주문 제작</span> <span class="axsw__st" data-swst></span></legend>
 <div class="axsw__l">${ADEUK_COLORS.map((c, i) => `<label class="axsw__o" title="${esc(c.n)}"><input type="radio" name="axc" value="${esc(c.n)}" data-k="${c.k}" data-hex="${c.hex}" data-note="${esc(p.pins === 0 ? c.note.replace(" 안쪽 금속 핀이 은은하게 비쳐요.", "") : c.note)}"${c.mto ? ' data-mto="1"' : ""}${cphoto(c.k) ? ` data-photo="${cphoto(c.k)}"` : ""}${i ? "" : " checked"}><span class="axsw__dot axsw__dot--${c.k}" style="--c:${c.hex}"></span><span class="sr">${esc(c.n)}${c.mto ? " (주문 제작)" : ""}</span>${c.mto ? '<span class="axsw__tag" aria-hidden="true">주문 제작</span>' : ""}</label>`).join("")}</div>
@@ -401,7 +403,8 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const base0 = two ? two[0] : p, vN = R ? nOf(base0) : 0, realLbl = R ? `실제 ${/^(날개|어깨)/.test(R.len) ? R.len : "몸길이 " + R.len}, 사람 170 cm` : "";
     const vsz = mdl ? `<div class="ax3dsz" role="group" aria-label="3D 보기 크기">${[[100, "100%", len(base0)], ...(two ? [[140, "140%", len(two[1])]] : [])].map(([v, t, l]) => `<button type="button" data-vsz="${v}" data-len="${l}" aria-pressed="${(p.big ? 140 : 100) === v}">${t}</button>`).join("")}${R && (vN || amM) ? `<button type="button" data-vsz="real" data-n="${vN ? vN.toFixed(2) : ""}" data-realmm="${amM * 1000}" data-lbl="${esc(realLbl)}" aria-pressed="false">실제 크기</button>` : ""}<button type="button" data-vsz="phone" aria-pressed="false">휴대폰과 비교</button></div>` : "";
     // 가까이 보기 (사진 설명 그대로), 받침판
-    const shots = ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).filter((x) => !/\/([13]4|[24][1-4])$/.test(x.f) && (!day0 || !/\/[13]2$/.test(x.f))).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
+    const head = ph.find((x) => x.cap === "머리 디테일"), shot3 = dName && dBack && head;
+    const shots = shot3 ? `<section class="axw axshots axshots--3" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${[dName, head, dBack].map((x, i) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${i ? "" : "<figcaption>이름을 새긴 받침판.</figcaption>"}</figure>`).join("")}</div></section>` : ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).filter((x) => !/\/([13]4|[24][1-4])$/.test(x.f) && (!day0 || !/\/[13]2$/.test(x.f))).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
     // 제품 영상: assets/shop/video/<상품 주소 이름>.mp4 + .webp(표지) 두 파일만 넣으면 저절로 나온다 (허브가 확인한 720×1280, 소리 없는 영상)
     //   3D 로 만든 화면이라 실물 촬영이 아니라는 말을 꼭 붙인다. 재생 · 멈춤은 adeuk.js [data-axvid]
     // videos.json 에서 "of" 가 이 상품인 줄은 제품 영상 옆에 덧붙인다 (예: 그림자 영상)
@@ -415,7 +418,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const pTip = [plMm(p.plate), /한 조각/.test(p.plateNote || "") && "한 조각"].filter(Boolean).join(", ");
     const pWt = (String(p.plateNote || "").match(/약?\s*([\d.]+)\s*g/) || [])[1];
     const plate2 = ph.find((x) => /\/[13]4$/.test(x.f));
-    const plateImg = plate2 ? { ...plate2, alt: `${p.name} ${plate2.cap}` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
+    const plateImg = dName ? { ...dName, alt: `${p.name} ${dName.cap}` } : plate2 ? { ...plate2, alt: `${p.name} ${plate2.cap}` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
     const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", standOf(p)]].filter(([, v]) => v);
     const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${plateImg.f}-1600.webp" srcset="${plateImg.f}-640.webp 640w, ${plateImg.f}-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(plateImg.alt)}" width="${plateImg.w}" height="${plateImg.h}" loading="lazy" decoding="async"></figure>
 <div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "크기" && pTip ? ` title="${esc(pTip)}"` : ""}>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
