@@ -142,8 +142,8 @@ export async function superContactAnswer(ctx) {
 }
 const restKey = (c, kind) => (c.kind ? `${kind[0]}${c.id}` : kind === "naver" ? `n${c.customer_id}` : kind === "google" ? `g${G.digits(c.google_customer_id || "")}` : `m${M.digits(c.meta_account_id || "")}`);
 // 열쇠(n · g · m + 번호)의 고객 · 계정. 없으면 null
-const ownerOf = async (db, m) => (!m ? null : m[1] === "n" ? A.getClient(db, m[2]) : m[1] === "g" ? (await G.listAccounts(db)).find((a) => G.digits(a.customer_id) === m[2]) : M.getAccount(db, m[2]));
-const KEY_RE = /^([ngm])(\d{1,20})$/;
+export const ownerOf = async (db, m) => (!m ? null : m[1] === "n" ? A.getClient(db, m[2]) : m[1] === "g" ? (await G.listAccounts(db)).find((a) => G.digits(a.customer_id) === m[2]) : M.getAccount(db, m[2]));
+export const KEY_RE = /^([ngm])(\d{1,20})$/;
 const fresh = (db) => D.run(db, "DELETE FROM settings WHERE key='ads_todo_cache'").catch(() => {});      // 콘솔 첫 화면 숫자를 다시 세게
 // [카톡 문구 복사]를 누르면: 무엇을 언제 보냈는지 적는다
 export async function superAsked(ctx) {

@@ -2514,6 +2514,11 @@ export function holidayDays(from, to = kstToday()) {
   const a0 = dayNum(from), b0 = dayNum(to);
   return BIG_HOLIDAYS.reduce((n, [, a, b]) => n + Math.max(0, Math.min(b0, dayNum(b) + 4) - Math.max(a0, dayNum(a) - 2) + 1), 0);
 }
+// 곧 올(또는 지금인) 명절 연휴 {name, from, to}: 시작 before 일 전부터 마지막 날까지
+export function upcomingHoliday(today = kstToday(), before = 21) {
+  const t = dayNum(today), h = BIG_HOLIDAYS.find(([, a, b]) => t >= dayNum(a) - before && t <= dayNum(b));
+  return h ? { name: h[0] === "설날" ? "설" : h[0], from: h[1], to: h[2] } : null;
+}
 export const HOLIDAY_TAIL_DAYS = 28;      // 리포트 판단 기간과 같은 길이
 export function holidayTail(today = kstToday()) {
   const t = dayNum(today);
