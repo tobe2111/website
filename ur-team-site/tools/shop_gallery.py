@@ -18,7 +18,7 @@ HERO, WIDE = ("tr", "trice"), ("diplo", "spino", "mammoth")
 # 이름: 너비, 높이, 공룡이 들어갈 자리 [왼, 위, 오른, 아래], 샘플, [저장 이름, 너비, 품질]
 SHOT = {"hero": (2400, 1084, [.43, .13, .94, .88], 48, [("lux-hero", 2400, 84)]), "phone": (1170, 1860, [.045, .36, .955, .80], 48, [("lux-phone", 1170, 84)]),
         "tile": (1000, 1250, [.07, .13, .93, .755], 48, [("lux-tile", 1000, 84), ("lux-tile-600", 500, 82)]), "main": (1440, 1200, [.06, .13, .94, .87], 48, [("lux-1600", 1440, 85), ("lux-640", 640, 80)]), "wide": (1440, 900, [.07, .1, .93, .78], 48, [("lux-wide", 1440, 84)]),
-        "name": (1200, 1000, [.07, .32, .93, .88], 26, [("lux-name-1600", 1200, 84), ("lux-name-640", 640, 80)]), "back": (1200, 1000, [.06, .13, .94, .87], 26, [("lux-back-1600", 1200, 84), ("lux-back-640", 640, 80)])}
+        "name": (1200, 1000, [.07, .24, .93, .84], 26, [("lux-name-1600", 1200, 84), ("lux-name-640", 640, 80)]), "back": (1200, 1000, [.06, .13, .94, .87], 26, [("lux-back-1600", 1200, 84), ("lux-back-640", 640, 80)])}
 COL = {"white": (.74, .715, .665), "natural": (.74, .66, .53), "ivory": (.78, .60, .29), "grey": (.20, .20, .195), "black": (.016, .016, .017), "fossil": (.115, .064, .034)}
 
 def load(name):
@@ -123,7 +123,7 @@ def jobs(out, only):
         if only and slug not in only: continue
         def add(n, k, **x): w, h, box, s, _ = SHOT[k]; J.append({"model": m, "out": f"{os.path.abspath(out)}/{slug}_{n}.png", "w": w, "h": h, "box": box, "samples": s, "yaw": yaw, **x})
         for k in ("hero", "phone") * (m in HERO) + ("wide",) * (m in WIDE) + ("tile", "main"): add(k, k)
-        add("name", "name", yaw=165, pitch=24, focus=[0, 1, 0, .001], fstop=1.4); add("back", "back", yaw=180 - yaw, pitch=12)
+        add("name", "name", yaw=168, pitch=36, focus=[0, 1, 0, .001], fstop=2.5); add("back", "back", yaw=180 - yaw, pitch=12)
         for c in ("natural", "ivory", "grey", "black", "clear", "fossil"): add("main_" + c, "main", color=c, w=1000, h=833, samples=32)
     return J
 
