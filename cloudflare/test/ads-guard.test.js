@@ -1603,11 +1603,14 @@ test("매출 모르는 항목의 역효과는 이익이 아니라 클릭 단가�
   const [down] = A.actionsWithEffect([row("bid_down")], rep(800, 1), null);
   assert.equal(down.effect.worse, true);
   assert.equal(down.suggestUndo, true);
-  // 하루 한 번 눌리는 키워드: 한 달을 매일 다시 재므로 1.7배는 아직 우연일 수 있음(예전엔 되돌림) · 2.5배는 확실함 (2027-01-02)
+  // 하루 한 번 눌리는 키워드: 한 달을 매일 다시 재므로 1.5배는 아직 우연일 수 있음(예전엔 되돌림) · 2.5배는 확실함 (2027-01-02)
   const few = row("bid_down");
   few.before_json = JSON.stringify({ cost: 28000, profit: -28000, days: 28, perDay: { cost: 1000, clk: 1, sales: 0, profit: -1000 } });
-  assert.equal(A.actionsWithEffect([few], rep(1700, 1), null)[0].effect.worse, false);
-  assert.equal(A.actionsWithEffect([few], rep(2500, 1), null)[0].effect.worse, true);
+  // 하루 한 번이면 10일 리포트로는 클릭이 모자라(UNDO_MIN_CLICKS) 늘 '모름'이라, 실제처럼 28일 리포트로 잼
+  const month = (cost) => ({ generatedAt: new Date().toISOString(), period: { since: new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 },
+    items: [{ id: "nkw-e1", name: "E", cost: cost * 28, clk: 28, sales: 0, profit: -cost * 28 }] });
+  assert.equal(A.actionsWithEffect([few], month(1500), null)[0].effect.worse, false);
+  assert.equal(A.actionsWithEffect([few], month(2500), null)[0].effect.worse, true);
 });
 
 test("새 문구가 네이버 검수에서 반려되면: 알아채고 끔 · 자리를 풀고 · 7일 뒤 다른 문구로 (같은 문구는 다시 쓰지 않음)", async () => {
