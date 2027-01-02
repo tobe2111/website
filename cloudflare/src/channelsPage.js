@@ -9,7 +9,7 @@ import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
 import { getLive, liveAlerts } from "./adsLive.js";
-import { restMap, restingOf, restPlans, planWords } from "./adsRest.js";
+import { restMap, restingOf, restPlans, planOn, planWords } from "./adsRest.js";
 import { foundTodo, linkTodo } from "./adsFound.js";
 import { failList, failTodo } from "./adsFail.js";
 import { sentMap, rowWaits } from "./contactSent.js";
@@ -79,10 +79,12 @@ export async function channelRows(db, now = Date.now()) {
     if (lead && lead.recent > 0) { c.counted = lead.recent; c.why = `문의 · 신청 ${lead.recent}건`; }
     return c;
   };
-  const live = await getLive(db).catch(() => ({})), rests = await restMap(db), plans = await restPlans(db);
+  const live = await getLive(db).catch(() => ({})), rests = await restMap(db, now), plans = await restPlans(db);
   // 쉬는 중으로 표시한 매체: 멈춤 · 충전 알림을 거두고 '쉬는 중'만 남긴다
-  const quiet = (cell, key, lv = null) => {
-    if (cell && restingOf(rests, key, cell.daily.map(([date, cost]) => ({ date, cost })), lv)) Object.assign(cell, { alert: null, resting: key, restAt: rests[key], restWords: plans[key] ? planWords(plans[key]) : "", askCalls: false });
+  // owner: 묶인 네이버 고객. 고객 쪽에 정한 쉬는 기간이면 그 날짜를 보이고, '표시 풀기'도 고객 쪽 기간을 푼다
+  const quiet = (cell, key, lv = null, owner = "") => {
+    const src = !plans[key] && planOn(plans[owner], now) ? owner : key;
+    if (cell && restingOf(rests, key, cell.daily.map(([date, cost]) => ({ date, cost })), lv)) Object.assign(cell, { alert: null, resting: src, restAt: rests[key], restWords: plans[src] ? planWords(plans[src]) : "", askCalls: false });
     return cell;
   };
   // 네이버 리포트의 날짜별 광고비는 14일뿐이라, 매일 쌓아 둔 기록(ads_history)으로 그 앞날을 채운다 (같은 날은 리포트 값이 먼저)
@@ -118,8 +120,8 @@ export async function channelRows(db, now = Date.now()) {
     // 며칠째 멈췄는지도 14일에서 끊기지 않게, 네이버 광고 화면과 같은 기록으로 센다
     if (naver && naver.alert && naver.alert.type === "stopped") naver.alert.days = Math.max(naver.alert.days, Number((wins.get(String(c.customer_id)) || {}).stopped) || 0);
     quiet(naver, `n${c.customer_id}`, live[String(c.customer_id)]);
-    if (gCell) quiet(gCell, `g${gid}`);
-    if (mCell) quiet(mCell, `m${mid}`);
+    if (gCell) quiet(gCell, `g${gid}`, null, `n${c.customer_id}`);
+    if (mCell) quiet(mCell, `m${mid}`, null, `n${c.customer_id}`);
     const doubt = (kind, id, a) => (a ? linkDoubt({ names: [c.name, c.naver_name], acct: a.name || "", a: siteKeys(rep && rep.tracking && rep.tracking.pages), b: (kind === "google" && gCell && gCell.sites) || [],
       owners: owners.get(kind + id) || 1, ok: Number(oks[linkKey(c.customer_id, kind, id)]) || 0 }) : "");
     return { name: c.name || c.naver_name || c.customer_id, naver, google, meta, client: c.customer_id,

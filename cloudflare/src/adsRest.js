@@ -9,9 +9,14 @@ const readMap = async (db, k) => { try { const v = JSON.parse((await D.getSettin
 // 날짜를 정해 둔 쉬는 기간도 그 기간 안에서는 '쉬는 중'으로 본다. 시각은 오늘 0시 바로 앞: 어제까지 샌 돈으로는 풀리지 않고, 오늘 돈이 나가면 풀리게
 export async function restMap(db, now = Date.now()) {
   const v = await readMap(db, REST_KEY), plans = await restPlans(db), today = kstDay(now);
-  for (const [k, p] of Object.entries(plans)) if (p.from <= today && today <= p.to.slice(0, 10)) v[k] = new Date(Date.parse(`${today}T00:00:00+09:00`) - 1).toISOString();
+  const at = new Date(Date.parse(`${today}T00:00:00+09:00`) - 1).toISOString(), ids = [];
+  for (const [k, p] of Object.entries(plans)) if (planOn(p, now)) { v[k] = at; if (k[0] === "n") ids.push(k.slice(1)); }
+  // 고객이 '쉽니다'라고 답한 기간은 그 고객에 묶인 구글 · 메타에도 적용: 쉬겠다고 한 고객에게 구글 · 메타가 멈췄다는 메일이 가지 않게 (2027-01-02)
+  if (ids.length) for (const c of await D.all(db, "SELECT customer_id, google_customer_id AS g, meta_account_id AS m FROM ads_clients WHERE COALESCE(google_customer_id,'') != '' OR COALESCE(meta_account_id,'') != ''").catch(() => []))
+    if (ids.includes(String(c.customer_id))) for (const [k, id] of [["g", c.g], ["m", c.m]]) { const n = String(id || "").replace(/\D/g, ""); if (n) v[k + n] = at; }
   return v;
 }
+export const planOn = (p, now = Date.now()) => !!p && p.from <= kstDay(now) && kstDay(now) <= p.to.slice(0, 10);
 export async function setRest(db, key, on, now = Date.now()) {
   const v = await readMap(db, REST_KEY);
   if (on) v[key] = new Date(now).toISOString(); else delete v[key];
