@@ -8,7 +8,7 @@ import { hashPassword } from "../src/crypto.js";
 import { contractPriceOf, DEFAULT_CONTRACT_PRICE } from "../src/notify.js";
 
 const BASE = "http://localhost";
-const KEYS = { TOSS_CLIENT_KEY: "test_ck_abcdefgh12345678", TOSS_SECRET_KEY: "test_sk_abcdefgh12345678" };
+const KEYS = { TOSS_CLIENT_KEY: "test_ck_abcdefgh12345678", TOSS_SECRET_KEY: "test_sk_abcdefgh12345678", TOSS_TEST_CREDIT: "1" };
 const jar = () => ({ c: {} });
 const ch = (j) => Object.entries(j.c).map(([k, v]) => `${k}=${v}`).join("; ");
 const absorb = (j, r) => { for (const s of r.headers.getSetCookie?.() || []) { const kv = s.split(";")[0]; const i = kv.indexOf("="); j.c[kv.slice(0, i)] = kv.slice(i + 1); } };
@@ -79,6 +79,35 @@ test("결제 승인 → 잔액이 그 금액만큼 늘고, 새로고침해도 �
     assert.equal(await D.getBalance(env.DB, a.id), 30000, "두 번째는 충전하지 않는다");
     assert.equal(t.calls.length, 1, "이미 충전된 주문은 토스에 다시 묻지도 않는다");
   } finally { t.restore(); }
+});
+
+test("같은 결제가 동시에 두 번 와도 한 번만 충전된다", async () => {
+  const { env, a, j } = await seed(), t = intercept();
+  try {
+    const q = `/t/sign/admin/credit/card/success?paymentKey=pk_abc&orderId=ec-${a.id}-same12345&amount=30000`;
+    await Promise.all([1, 2, 3].map(() => get(env, { c: { ...j.c } }, q)));
+    assert.equal(await D.getBalance(env.DB, a.id), 30000);
+  } finally { t.restore(); }
+});
+
+test("연습용 열쇠로는 실제 잔액이 늘지 않는다", async () => {
+  const { env, a, j } = await seed({ ...KEYS, TOSS_TEST_CREDIT: "" }), t = intercept();
+  try {
+    await get(env, j, `/t/sign/admin/credit/card/success?paymentKey=pk&orderId=ec-${a.id}-abc123xyz&amount=30000`);
+    assert.equal(t.calls.length, 0); assert.equal(await D.getBalance(env.DB, a.id), 0);
+  } finally { t.restore(); }
+});
+
+test("입금 충전 신청은 두 번 승인해도 한 번만 처리된다", async () => {
+  const { env, a } = await seed(), o = await D.createCreditOrder(env.DB, { associationId: a.id, amount: 5000, depositor: "홍" });
+  assert.equal(await D.settleCreditOrder(env.DB, o.id, "approved"), true);
+  assert.equal(await D.settleCreditOrder(env.DB, o.id, "approved"), false);
+  assert.equal(await D.settleCreditOrder(env.DB, o.id, "rejected"), false);
+});
+
+test("요금을 받지 못한 계약서는 남지 않는다", async () => {
+  const { env, a } = await seed(), d = await D.createDocument(env.DB, { associationId: a.id, title: "t", body: "b", contentHash: "h", createdBy: null, ordered: 0, dueDate: "" });
+  await D.undoDocument(env.DB, d.id, a.id); assert.equal(await D.getDocument(env.DB, d.id), null);
 });
 
 test("남의 조직 주문번호 · 범위 밖 금액 · 토스 거절은 충전하지 않는다", async () => {

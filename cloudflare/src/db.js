@@ -1521,6 +1521,9 @@ export const saveDraft = (db, id, { title, body, contentHash }) =>
 // 초안 → 계약. 이 순간부터 서명 요청·과금·발송이 붙는다.
 export const publishDraft = (db, id, { ordered = 0, dueDate = "" } = {}) =>
   run(db, "UPDATE documents SET draft=0, ordered=?, due_date=? WHERE id=?", ordered ? 1 : 0, dueDate || "", id);
+// 요금을 받지 못해 시작하지 못한 계약서를 없던 일로 한다. 서명이 하나라도 있으면 지우지 않는다.
+export const undoDocument = (db, id, aid) =>
+  run(db, "DELETE FROM documents WHERE id=? AND association_id=? AND NOT EXISTS (SELECT 1 FROM signatures s WHERE s.document_id=documents.id)", id, aid);
 export const deleteDraft = (db, id, aid) =>
   run(db, "DELETE FROM documents WHERE id=? AND association_id=? AND draft=1", id, aid);
 // 만든 사람을 함께 가져온다, 담당자가 여러 명이면 "누가 보낸 계약인가"가 가장 먼저 필요해진다.
@@ -2190,6 +2193,18 @@ export const listCreditOrders = (db, aid, limit = 20) =>
   all(db, "SELECT * FROM credit_orders WHERE association_id=? ORDER BY id DESC LIMIT ?", aid, limit);
 export const listPendingCreditOrders = (db) =>
   all(db, "SELECT o.*, a.name AS assoc_name FROM credit_orders o JOIN associations a ON a.id=o.association_id WHERE o.status='pending' ORDER BY o.id");
+// 같은 결제로 두 번 충전되지 않게, '처음 온 요청' 하나만 줄을 만든다. 확인과 저장이 한 문장이라 동시에 와도 하나만 이긴다.
+export async function claimCardCharge(db, { associationId, amount, tag }) {
+  const r = await run(db, `INSERT INTO credit_orders (association_id, amount, depositor, status)
+    SELECT ?, ?, ?, 'approved' WHERE NOT EXISTS (SELECT 1 FROM credit_orders WHERE depositor=?)`, associationId, Math.trunc(amount), tag, tag);
+  return !!(r && r.meta && r.meta.changes);
+}
+export const dropCardCharge = (db, tag) => run(db, "DELETE FROM credit_orders WHERE depositor=? AND status='approved'", tag);
+// 대기 중인 신청을 처리 상태로 바꾼다. 이미 처리됐으면 false (두 번 눌러도 한 번만 충전)
+export async function settleCreditOrder(db, id, status) {
+  const r = await run(db, "UPDATE credit_orders SET status=? WHERE id=? AND status='pending'", status, id);
+  return !!(r && r.meta && r.meta.changes);
+}
 export const setCreditOrderStatus = (db, id, status) => run(db, "UPDATE credit_orders SET status=? WHERE id=?", status, id);
 
 // ----- 발송 로그 -----

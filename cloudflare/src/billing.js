@@ -99,6 +99,17 @@ async function toss(env, path, body, idem = "") {
   } finally { clearTimeout(timer); }
 }
 
+// 결과를 모르는 결제를 주문번호로 찾아본다. 돌려주는 값: 결제 정보 · null(토스에 없음) · undefined(지금은 알 수 없음)
+async function findPayment(env, orderId) {
+  const { sk } = tossKeys(env), ac = new AbortController(), timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
+  try {
+    const r = await fetch(`${API}/v1/payments/orders/${encodeURIComponent(orderId)}`, { signal: ac.signal, headers: { Authorization: "Basic " + btoa(sk + ":") } });
+    const d = await r.json().catch(() => null);
+    if (r.ok && d) return d;
+    return d && d.code === "NOT_FOUND_PAYMENT" ? null : undefined;
+  } catch { return undefined; } finally { clearTimeout(timer); }
+}
+
 // 카드 등록창에서 돌아온 authKey 를 빌링키로 바꾼다.
 export async function issueBillingKey(env, { authKey, customerKey }) {
   const r = await toss(env, "/v1/billing/authorizations/issue", { authKey, customerKey });
@@ -247,6 +258,16 @@ async function chargeOnce(env, sub, { orderId, kind, amount, orderName, period, 
   const row = await claimPayment(db, { aid: sub.association_id, orderId, kind, amount, period, orderName });
   if (row && row.status === "done") return { ok: true, already: true, payment: row };
   if (row && row.status === "failed") return { ok: false, code: "ALREADY_FAILED", message: row.error || "이미 실패한 결제입니다." };
+  // 지난번 답을 못 받은 결제다. 다시 청구하기 전에 토스에 그 주문이 됐는지부터 묻는다.
+  if (row && row.status === "unknown") {
+    const d = await findPayment(env, orderId);
+    if (d === undefined) return { ok: false, unknown: true, code: "NETWORK", message: "지난 결제의 결과를 아직 확인하지 못했습니다." };
+    if (d && d.status === "DONE") {
+      const done = { ok: true, paymentKey: String(d.paymentKey || ""), receiptUrl: String((d.receipt && d.receipt.url) || ""), approvedAt: String(d.approvedAt || "") };
+      await finishPayment(db, orderId, done);
+      return { ...done, already: true, payment: await first(db, "SELECT * FROM billing_payments WHERE order_id=?", orderId) };
+    }
+  }
   const billingKey = await openBillingKey(env, sub.billing_key).catch(() => "");
   if (!billingKey) {
     const r = { ok: false, code: "NO_CARD", message: "등록된 카드를 열 수 없습니다. 카드를 다시 등록해 주세요." };
@@ -278,7 +299,9 @@ export async function startSubscription(env, assoc, payer, now = Date.now()) {
   if (amount > 0) {
     const orderName = setup ? `${NAME(assoc)} 제작비+이용료(${p.label})` : `${NAME(assoc)} 이용료(${p.label})`;
     // 같은 날 다시 눌러도(새로고침 등) 같은 번호 → 두 번 빠지지 않는다
-    const orderId = `${ORDER_PREFIX}s${assoc.id}-${today.replace(/-/g, "")}-${(sub.fail_count || 0) + 1}`;
+    // 결과를 모르는 첫 결제가 남아 있으면 날짜가 바뀌어도 그 번호로 묻는다. 새 번호로 청구하면 두 번 빠질 수 있다.
+    const open = await first(db, "SELECT order_id, amount FROM billing_payments WHERE association_id=? AND status='unknown' AND order_id LIKE ? ORDER BY id DESC LIMIT 1", assoc.id, `${ORDER_PREFIX}s${assoc.id}-%`);
+    const orderId = open && Number(open.amount) === amount ? open.order_id : `${ORDER_PREFIX}s${assoc.id}-${today.replace(/-/g, "")}-${(sub.fail_count || 0) + 1}`;
     const r = await chargeOnce(env, sub, { orderId, kind: setup ? "setup+monthly" : "monthly", amount, orderName, period: `${p.start}~${p.end}`, payer });
     if (!r.ok) {
       // 첫 결제가 안 됐으면 구독을 시작하지 않는다. 시도 횟수만 올려 다음 시도가 새 번호를 쓰게 한다
