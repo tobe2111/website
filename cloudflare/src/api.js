@@ -325,6 +325,8 @@ export async function adminCreditCardSuccess(ctx) {
   if (!paymentKey || !m || Number(m[1]) !== assoc.id) return back(to, "결제 정보가 맞지 않습니다. 다시 시도해 주세요.", true);
   if (!Number.isFinite(amount) || amount < CARD_CHARGE_MIN || amount > CARD_CHARGE_MAX || amount % 1000 !== 0)
     return back(to, "충전 금액이 범위를 벗어났습니다.", true);
+  // 연습용 열쇠(test_)로는 돈이 빠지지 않는다. 그 상태에서 실제 잔액을 늘리지 않는다.
+  if (B.tossKeys(env).test && env.TOSS_TEST_CREDIT !== "1") return back(to, "지금은 결제가 연습 상태라 충전되지 않습니다. 운영사에 문의해 주세요.", true);
   const tag = "card:" + orderId;
   if (await D.findCreditOrderByDepositor(db, tag)) return back(to, "이미 충전된 결제입니다.");
   const r = await B.confirmPayment(env, { paymentKey, orderId, amount });
@@ -333,9 +335,9 @@ export async function adminCreditCardSuccess(ctx) {
     return back(to, r.unknown ? "결제 결과를 아직 확인하지 못했습니다. 잠시 뒤 새로고침해 주세요, 카드에서 돈이 빠졌다면 운영사가 확인해 충전해 드립니다."
       : `카드 충전이 되지 않았습니다, ${B.friendlyError(r.code, r.message)}`, true);
   }
-  const o = await D.createCreditOrder(db, { associationId: assoc.id, amount, depositor: tag });
-  await D.setCreditOrderStatus(db, o.id, "approved");
-  await D.addCredit(db, assoc.id, amount, { memo: `카드 충전 ${orderId}${r.cardLabel ? ` (${r.cardLabel})` : ""}` });
+  if (!(await D.claimCardCharge(db, { associationId: assoc.id, amount, tag }))) return back(to, "이미 충전된 결제입니다.");
+  try { await D.addCredit(db, assoc.id, amount, { memo: `카드 충전 ${orderId}${r.cardLabel ? ` (${r.cardLabel})` : ""}` }); }
+  catch (e) { await D.dropCardCharge(db, tag).catch(() => {}); throw e; }   // 잔액을 못 늘렸으면 표시도 남기지 않아, 새로고침으로 다시 충전된다
   await audit(ctx, "카드충전", `${amount}원 ${orderId}`);
   return back(to, `${amount.toLocaleString()}원을 카드로 충전했습니다.`);
 }
@@ -351,11 +353,11 @@ export async function superCreditApprove(ctx) {
   const o = await D.getCreditOrder(db, Number(params.id));
   if (!o || o.status !== "pending") return back("/super", "이미 처리된 신청입니다.", true);
   if (form.get("action") === "reject") {
-    await D.setCreditOrderStatus(db, o.id, "rejected");
+    if (!(await D.settleCreditOrder(db, o.id, "rejected"))) return back("/super", "이미 처리된 신청입니다.", true);
     await audit(ctx, "충전반려", `#${o.id} ${o.amount}원`, null);
     return back("/super", "충전 신청을 반려했습니다.");
   }
-  await D.setCreditOrderStatus(db, o.id, "approved");
+  if (!(await D.settleCreditOrder(db, o.id, "approved"))) return back("/super", "이미 처리된 신청입니다.", true);
   await D.addCredit(db, o.association_id, o.amount, { memo: `충전 승인 #${o.id}${o.depositor ? ` (${o.depositor})` : ""}` });
   await audit(ctx, "충전승인", `#${o.id} ${o.amount}원`, null);
   return back("/super", `${o.amount.toLocaleString()}원을 충전했습니다.`);
@@ -3160,7 +3162,10 @@ export async function adminCreateDocument(ctx) {
   // 정기 작업이 쓸 절대 주소를 여기서 확보해 둔다(크론에는 요청이 없다)
   await rememberOrigin(db, new URL(ctx.request.url).origin);
   const doc = await D.createDocument(db, { associationId: assoc.id, title, body, contentHash: docHash, createdBy: user.id, ordered, dueDate, teamId: user.team_id });
-  if ((await billingMode(db, assoc)) === "per_doc") await chargeContract(db, assoc, { documentId: doc.id, title });
+  if ((await billingMode(db, assoc)) === "per_doc") {
+    const paid = await chargeContract(db, assoc, { documentId: doc.id, title });
+    if (!paid.ok) { await D.undoDocument(db, doc.id, assoc.id); return back(base + "/admin/documents", "크레딧 잔액이 부족해 계약서를 만들지 않았습니다. 충전한 뒤 다시 시도해 주세요.", true); }
+  }
   if (attKey) await D.setDocumentAttachment(db, doc.id, attKey, attName, attHash);
   if (scanFiles.length) {
     const saved = [];
@@ -5468,6 +5473,11 @@ export async function adminPublishDraft(ctx) {
     if (!signers.length) return back(to, "서명할 회원을 한 명 이상 골라 주세요.", true);
   }
 
+  // 요금은 보내기 전에 받는다. 받지 못하면 초안 그대로 남아 아무에게도 나가지 않는다.
+  if ((await billingMode(db, assoc)) === "per_doc") {
+    const paid = await chargeContract(db, assoc, { documentId: d.id, title: d.title });
+    if (!paid.ok) return back(to, "크레딧 잔액이 부족해 보내지 않았습니다. 충전한 뒤 다시 보내 주세요.", true);
+  }
   await D.publishDraft(db, d.id, { ordered, dueDate });
 
   // 외부 상대방은 계약이 된 뒤에 등록한다, 초안 단계에서 만들면 아직 쓰다 만 계약서로
@@ -5496,7 +5506,6 @@ export async function adminPublishDraft(ctx) {
   // '몇 번째 당사자' 를 실제 사람으로 확정, 여기서부터 각자 자기 자리만 채운다
   const placed = parties.length ? await D.resolveFieldSlots(db, d.id, parties) : 0;
 
-  if ((await billingMode(db, assoc)) === "per_doc") await chargeContract(db, assoc, { documentId: d.id, title: d.title });
   await rememberOrigin(db, new URL(ctx.request.url).origin);
   await audit(ctx, "계약서발송", d.title);
 

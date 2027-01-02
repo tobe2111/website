@@ -208,7 +208,10 @@ async function createDocument(ctx, key, assoc) {
   }
   const doc = await D.createDocument(db, { associationId: assoc.id, title, body,
     contentHash: await contentHash(body), createdBy: null, ordered, dueDate });
-  if ((await billingMode(db, assoc)) === "per_doc") await chargeContract(db, assoc, { documentId: doc.id, title });
+  if ((await billingMode(db, assoc)) === "per_doc") {
+    const paid = await chargeContract(db, assoc, { documentId: doc.id, title });
+    if (!paid.ok) { await D.undoDocument(db, doc.id, assoc.id); return fail(402, "insufficient_credit", `크레딧 잔액이 부족합니다. (잔액 ${paid.balance}원)`); }
+  }
 
   // 서명자 등록, API 로 만드는 계약은 상대방이 회원이 아닌 것이 보통이므로 전부 외부 서명자로 둔다
   const created = [];

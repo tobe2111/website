@@ -34,7 +34,7 @@ async function login(env, email, pass, at = "/login") {
 }
 
 // 토스로 나가는 요청을 붙잡는다. charge 의 답은 테스트마다 바꿔 끼운다.
-function intercept({ charge = () => ({ status: 200, body: { status: "DONE", paymentKey: "pk_1", approvedAt: "2026-11-18T09:00:00+09:00", receipt: { url: "https://dashboard.tosspayments.com/receipt/x" } } }) } = {}) {
+function intercept({ lookup = () => ({ status: 404, body: { code: "NOT_FOUND_PAYMENT" } }), charge = () => ({ status: 200, body: { status: "DONE", paymentKey: "pk_1", approvedAt: "2026-11-18T09:00:00+09:00", receipt: { url: "https://dashboard.tosspayments.com/receipt/x" } } }) } = {}) {
   const calls = [];
   const real = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
@@ -46,10 +46,11 @@ function intercept({ charge = () => ({ status: 200, body: { status: "DONE", paym
     if (u.endsWith("/v1/billing/authorizations/issue")) {
       return Response.json({ billingKey: "bk_secret_123", customerKey: body.customerKey, cardCompany: "신한", card: { number: "43301234****123*" } });
     }
+    if (u.includes("/v1/payments/orders/")) { const r = lookup(u.split("/").pop()); return new Response(JSON.stringify(r.body), { status: r.status }); }
     const r = charge(body, calls);
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
   };
-  return { calls, charges: () => calls.filter((c) => !c.url.endsWith("/issue")), restore: () => { globalThis.fetch = real; } };
+  return { calls, charges: () => calls.filter((c) => !c.url.endsWith("/issue") && !c.url.includes("/v1/payments/orders/")), restore: () => { globalThis.fetch = real; } };
 }
 
 async function seed(extra = {}) {
@@ -216,6 +217,19 @@ test("매달 결제: 결제일에 월 이용료만 빠지고(제작비는 다시
     // 결제일 전날에는 아무것도 하지 않는다
     const r3 = await runMonthlyBilling(env, nowOn(B.addDays(s.next_charge_on, -1)));
     assert.equal(r3.charged, 0);
+  } finally { t.restore(); }
+});
+
+test("답을 못 받은 결제가 토스에서 이미 됐으면 다시 청구하지 않고 완료로 적는다", async () => {
+  const s = await startedSub(), t = intercept({ charge: () => ({ status: 500, body: { message: "x" } }), lookup: () => ({ status: 200, body: { status: "DONE", paymentKey: "pk_late", approvedAt: "2026-12-01" } }) });
+  try {
+    const assoc = await D.getAssociationById(s.env.DB, s.a.id), now = Date.parse("2026-12-01T03:00:00Z");
+    await D.run(s.env.DB, "UPDATE subscriptions SET billing_key=?, status='pending' WHERE association_id=?", await B.sealBillingKey(s.env, "bk"), s.a.id);
+    assert.equal((await B.startSubscription(s.env, assoc, null, now)).unknown, true);
+    assert.equal((await B.startSubscription(s.env, assoc, null, now + DAY)).ok, true, "날이 바뀌어도 같은 주문으로 묻는다");
+    assert.equal(t.charges().length, 1, "청구는 처음 한 번뿐");
+    const rows = (await s.env.DB.prepare("SELECT status, payment_key FROM billing_payments WHERE association_id=?").bind(s.a.id).all()).results;
+    assert.deepEqual(rows.map((r) => [r.status, r.payment_key]), [["done", "pk_late"]]);
   } finally { t.restore(); }
 });
 
