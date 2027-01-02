@@ -7,7 +7,7 @@
   var form = $("[data-osh-form]", sec), list = $("[data-osh-list]", sec), items = $$("li.oxc", list), sort = $("[data-osh-sort]", sec);
   var cats = {}; $$('input[name="c"]', form).forEach(function (i) { cats[i.value] = i.parentNode.querySelector("span").textContent; });
   items.forEach(function (li, k) { li.setAttribute("data-i", k); }); // 추천순 = 화면에 적힌 순서
-  var P = {}, SHOW = 12, lim = SHOW, more = $("[data-osh-more]", sec); // 처음에는 12점만, 더 보기로 24점씩
+  var P = {}, SHOW = 18, lim = SHOW, more = $("[data-osh-more]", sec); // 처음에는 18점만, 더 보기로 27점씩 (아홉 점마다 한 점은 크게: 2줄짜리 벽이 딱 맞는다)
   function info(li) { var sku = (li.querySelector("[data-price]") || {}).getAttribute ? li.querySelector("[data-price]").getAttribute("data-price") : "", x = P[sku] || null;
     var sale = !!(x && x.on && x.price > 0 && (x.stock == null || x.stock > 0 || x.mto)); return { sale: sale, price: sale ? x.price : 0, h: +li.getAttribute("data-h") || 0, c: li.getAttribute("data-c"), i: +li.getAttribute("data-i") }; }
   function vals(n) { return $$('input[name="' + n + '"]:checked', form).map(function (i) { return i.value; }); }
@@ -23,7 +23,7 @@
       else if (s === "ha" || s === "hd") { if (!A.h !== !B.h) return A.h ? -1 : 1; if (A.h !== B.h) return s === "ha" ? A.h - B.h : B.h - A.h; }
       else if (A.sale !== B.sale) return A.sale ? -1 : 1; // 추천순: 지금 살 수 있는 것 먼저, 그다음 원래 순서
       return A.i - B.i; });
-    var k = 0; rows.forEach(function (r) { list.appendChild(r[0]); if (!r[0].hidden && ++k > lim) r[0].hidden = true; });
+    var k = 0; rows.forEach(function (r) { list.appendChild(r[0]); if (!r[0].hidden && ++k > lim) r[0].hidden = true; r[0].classList.toggle("oxc--big", !r[0].hidden && n > 8 && k % 9 === 3); });
     if (more) { more.hidden = n <= lim; $("button", more).textContent = "더 보기 (" + (n - lim) + ")"; }
     $$("[data-osh-cnt]", sec).forEach(function (e) { e.textContent = n; });
     $("[data-osh-empty]", sec).hidden = n > 0;
@@ -38,7 +38,7 @@
   }
   function setCats(v) { $$('input[name="c"]', form).forEach(function (i) { i.checked = v.indexOf(i.value) >= 0; }); lim = SHOW; draw(); }
   function reset() { $$("input", form).forEach(function (i) { i.checked = false; }); draw(); }
-  if (more) $("button", more).addEventListener("click", function () { var at = lim; lim += 24; draw(); var f = $$("li.oxc:not([hidden]) a", list)[at]; if (f) f.focus({ preventScroll: true }); });
+  if (more) $("button", more).addEventListener("click", function () { var at = lim; lim += 27; draw(); var f = $$("li.oxc:not([hidden]) a", list)[at]; if (f) f.focus({ preventScroll: true }); });
   form.addEventListener("change", function () { lim = SHOW; draw(); }); sort.addEventListener("change", draw);
   $$("[data-osh-reset]", sec).forEach(function (b) { b.addEventListener("click", reset); });
   $$("[data-qc]", sec).forEach(function (b) { b.addEventListener("click", function () { var v = b.getAttribute("data-qc"); setCats(v ? [v] : []); }); });

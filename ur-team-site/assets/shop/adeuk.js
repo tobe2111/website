@@ -56,6 +56,9 @@
   // 사진을 넘길 때도 미리보기 표시를 맞춘다 (사진 바꾸기는 shop.js)
   $$(".gal__thumbs button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { var n = $("[data-cnote]"), c = curColor(); if (n) n.hidden = !(c && c.k !== "w9600" && b.hasAttribute("data-cbase")); }, 0); }); });
 
+  // 사진 칸의 위아래 빈 곳을 그 사진의 가장자리 색으로 (data-e="위,아래", 밝은 첫 사진은 없음 → day.css 의 돌색)
+  $$(".gal__thumbs button").forEach(function (b) { b.addEventListener("click", function () { var f = $(".gal__main"), e = (b.getAttribute("data-e") || "").split(","); if (!f) return; ["--et", "--eb"].forEach(function (k, i) { if (e[i]) f.style.setProperty(k, e[i]); else f.style.removeProperty(k); }); }); });
+
   // ── 움직임: 숫자 세기, 장바구니 통통, 스크롤 등장(animation-timeline 을 모르는 브라우저) ──
   var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!calm && "IntersectionObserver" in window) {
