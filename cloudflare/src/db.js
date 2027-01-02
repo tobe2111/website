@@ -2022,13 +2022,17 @@ export const listBatchRows = (db, batchId) =>
 // 다음에 보낼 몇 사람. 상태로 고르므로 같은 사람을 두 번 집지 않는다.
 export const nextBatchRows = (db, batchId, limit) =>
   all(db, "SELECT * FROM doc_batch_rows WHERE batch_id=? AND status='pending' ORDER BY seq, id LIMIT ?", batchId, limit);
+// 보내기 직전에 그 줄을 집는다. 창 두 개에서 동시에 눌러도 먼저 집은 쪽만 보낸다.
+export const claimBatchRow = async (db, id) =>
+  ((await run(db, "UPDATE doc_batch_rows SET status='sending' WHERE id=? AND status='pending'", id)).meta?.changes ?? 0) > 0;
 export const setBatchRow = (db, id, { status, documentId = 0, note = "" }) =>
   run(db, "UPDATE doc_batch_rows SET status=?, document_id=?, note=? WHERE id=?", status, documentId | 0, note, id);
 export const batchCounts = (db, batchId) =>
   first(db, `SELECT COUNT(*) AS total,
       SUM(CASE WHEN status='sent' THEN 1 ELSE 0 END) AS sent,
       SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed,
-      SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending
+      SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending,
+      SUM(CASE WHEN status='sending' THEN 1 ELSE 0 END) AS sending
     FROM doc_batch_rows WHERE batch_id=?`, batchId);
 // 조사 붙이기, "임대인가 비어 있습니다" 는 우리가 쓴 글이 아니라 기계가 쓴 글로 읽힌다.
 // 마지막 글자에 받침이 있으면 이/은/을, 없으면 가/는/를.

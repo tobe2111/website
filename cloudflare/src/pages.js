@@ -7869,7 +7869,7 @@ export async function adminDocBulk(ctx) {
     scripts: `<script src="${assetUrl("/js/bulk.js")}" defer></script>` }));
 }
 
-const BULK_ROW_LABEL = { pending: "대기", sent: "보냄", failed: "실패" };
+const BULK_ROW_LABEL = { pending: "대기", sending: "보내는 중", sent: "보냄", failed: "실패" };
 // 010-1234-5678. 붙여 쓴 열한 자리는 눈으로 훑어 대조하기 어렵다.
 const phoneText = (v) => String(v || "").replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3");
 // 제목의 {{상호}} 는 사람마다 채워지는 자리다. 날것으로 두면 '고장난 화면' 으로 읽히므로
@@ -7920,7 +7920,8 @@ export async function adminBulkView(ctx) {
       ${c.pending && src ? `<button class="btn btn-primary" id="bulkGo">${started ? "이어서 보내기" : `${c.pending}명에게 보내기`}</button>
         <p class="panel-hint">한 번에 ${BULK_CHUNK}명씩 보냅니다, 창을 열어 두시면 끝까지 이어집니다.
           중간에 닫아도 <b>보낸 사람에게 다시 가지 않습니다.</b> 다시 들어와 이어서 보내세요.</p>`
-        : c.pending ? "" : `<p class="panel-hint">이 명단은 다 보냈습니다.</p>`}
+        : c.pending ? "" : c.sending ? `<p class="panel-hint">보내는 중인 줄이 ${c.sending}개 있습니다. 몇 분 뒤에도 그대로면 중간에 멈춘 것이니, 문서 목록에서 그 사람 계약서가 나갔는지 확인해 주세요.</p>`
+        : `<p class="panel-hint">이 명단은 다 보냈습니다.</p>`}
       <p class="bulk-msg" id="bulkMsg" role="status"></p>
     </section>
     <section class="panel">
