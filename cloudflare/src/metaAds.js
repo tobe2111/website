@@ -506,7 +506,7 @@ export async function autoApply(env, db, account, report, opts = {}) {
     r.undone_at = new Date().toISOString();
     backs.push(Number(r.id));
     await D.setSetting(db, backKey(account.account_id), JSON.stringify(backs.slice(-200)));
-    out.done.push(`${u.label}: 늘린 뒤 ${Number(e.days)}일 동안 이익이 줄어 ${won(r.after_v)} → ${won(r.before_v)}`);
+    out.done.push(`${u.label}: 늘린 뒤 ${Number(e.days)}일 동안 이익이 줄어${e.luck ? " (우연일 수 있지만 안전하게)" : ""} ${won(r.after_v)} → ${won(r.before_v)}`);
   }
   const deals = await contractStats(db, account, report);          // 상담 DB 의 계약: 메타가 모르는 결과로 한 번 더 거른다
   const mp = await getPace(db, account.account_id, now), tight = mp && (mp.state === "over" || mp.state === "fast");
@@ -823,6 +823,13 @@ export const WEEKLY_AT = 10 * 60;
 const weeklyKey = (id) => `meta_weekly:${digits(id)}`;
 const mesc = (x) => String(x ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
 const mpct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
+// 바꾼 것의 효과 셈: 우연히도 날 수 있는 차이(luck)는 좋아짐 · 나빠짐에도, 늘어난 돈에도 넣지 않고 따로 셈
+export function effectCount(report) {
+  const eff = (Array.isArray(report && report.effects) ? report.effects : []).filter((e) => e && typeof e === "object"), sm = (report && report.effectsSummary) || {};
+  const sure = eff.filter((e) => !e.luck), luck = eff.length - sure.length, n = (v) => sure.filter((e) => e.verdict === v).length;
+  if (!luck) return { measured: Number(sm.measured) || eff.length, better: Number(sm.better) || 0, worse: Number(sm.worse) || 0, luck: 0, gain: sm.profitGain };
+  return { measured: eff.length, better: n("좋아짐"), worse: n("나빠짐"), luck, gain: sure.length ? sure.reduce((a, e) => a + (Number(e.gain) || 0), 0) : null };
+}
 export async function weeklyMail(db, account, report, now = Date.now()) {
   const { mailShell } = await import("./email.js");
   const name = clientName(account, `act_${account.account_id}`);
@@ -831,7 +838,7 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const since = new Date(now - 7 * DAY).toISOString();
   const acts = await D.all(db, "SELECT * FROM meta_actions WHERE account_id=? AND undone_at='' AND done_at > ? ORDER BY id DESC LIMIT 20", digits(account.account_id), since);
   const eff = Array.isArray(report.effects) ? report.effects : [];
-  const sm = report.effectsSummary || {};
+  const ec = effectCount(report);
   const pending = planItems(report).length, stop = stoppedNote(report, now);
   const gap = report.tracking ? gapNote(report.tracking.gaps, report.tracking) : "";
   const deals = await contractStats(db, account, report), dt = deals && deals.total.n ? deals.total : null;
@@ -845,8 +852,8 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
     `<li style="margin:3px 0">${mesc(LEVELS[x.level] || "")} ${mesc(KINDS[x.kind] || x.kind)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${mesc(showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))})</span></li>`).join("")}</ul>`
     : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. ${stop ? "광고가 멈춰 있어 새로 판단할 자료가 없습니다." : "데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다."}</p>`;
-  const effLine = eff.length ? `<p style="margin:6px 0">그동안 바꾼 것 ${Number(sm.measured) || eff.length}건을 바꾸기 전과 비교했더니 <b>${Number(sm.better) || 0}건이 좋아졌습니다</b>.`
-    + (Number(sm.profitGain) > 0 && gainKnown(account, report) ? ` ${report.mode === "profit" ? "남는 돈이" : "광고비를"} 바꾸기 전보다 <b>${won(sm.profitGain)}</b> ${report.mode === "profit" ? "늘었습니다" : "아꼈습니다"}.` : "") + `</p>`
+  const effLine = eff.length ? `<p style="margin:6px 0">그동안 바꾼 것 ${ec.measured}건을 바꾸기 전과 비교했더니 ${ec.luck === ec.measured ? "아직 차이가 작아 좋아졌는지 말하기 이릅니다" : `<b>${ec.better}건이 좋아졌습니다</b>`}.${ec.luck && ec.luck < ec.measured ? ` ${ec.luck}건은 차이가 작아 우연일 수 있어 넣지 않았습니다.` : ""}`
+    + (Number(ec.gain) > 0 && gainKnown(account, report) ? ` ${report.mode === "profit" ? "남는 돈이" : "광고비를"} 바꾸기 전보다 <b>${won(ec.gain)}</b> ${report.mode === "profit" ? "늘었습니다" : "아꼈습니다"}.` : "") + `</p>`
     + `<p style="margin:6px 0;font-size:12px;color:#86868b">바꾼 날 앞뒤를 같은 날수로 견준 값이라 계절 · 경쟁 영향도 섞여 있습니다.</p>` : "";
   const inner = `<p style="margin:0 0 12px">${mesc(name)} 메타(페이스북 · 인스타그램) 광고의 지난주 운영 요약입니다.</p>${stop}
     <h2 style="font-size:16px;margin:18px 0 6px">성과</h2>${kpi}

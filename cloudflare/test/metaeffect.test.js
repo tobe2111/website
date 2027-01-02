@@ -27,3 +27,14 @@ test("마진율이나 신청 1건 가치를 모르면 이익 금액을 말하지
   }
   assert.match(await mail({ ...acct, margin_confirmed: 0 }, rep([eff()], { mode: "efficiency" })), /광고비를 바꾸기 전보다 <b>111,000원<\/b> 아꼈습니다/);
 });
+
+test("우연일 수 있는 차이는 좋아졌다고 말하지 않고 따로 셈 (화면 · 주간 메일 · 셈)", async () => {
+  const db = makeEnv().DB, mail = async (r) => (await M.weeklyMail(db, acct, r)).html;
+  const mix = rep([eff({ gain: 90000 }), eff({ actionId: 2, luck: true, gain: 21000 }), eff({ actionId: 3, luck: true, verdict: "나빠짐", gain: -5000 })]);
+  assert.deepEqual(M.effectCount(mix), { measured: 3, better: 1, worse: 0, luck: 2, gain: 90000 });
+  let h = await mail(mix); assert.match(h, /3건을 바꾸기 전과 비교했더니 <b>1건이 좋아졌습니다<\/b>\. 2건은 차이가 작아/); assert.match(h, /<b>90,000원<\/b> 늘었습니다/);
+  h = effectsBlock(acct, mix); assert.match(h, /좋아짐 1건 · 우연일 수 있음 2건 · 실제 이익 \+90,000원/); assert.equal((h.match(/차이가 작아 우연일 수 있음/g) || []).length, 2); assert.match(h, /v-wait">나빠짐\?/);
+  const all = rep([eff({ luck: true })]); h = await mail(all);
+  assert.match(h, /아직 차이가 작아 좋아졌는지 말하기 이릅니다/); assert.doesNotMatch(h, /좋아졌습니다|늘었습니다/); assert.doesNotMatch(effectsBlock(acct, all), /좋아짐 1건/);
+  const old = rep([eff()]); assert.deepEqual(M.effectCount(old), { measured: 1, better: 1, worse: 0, luck: 0, gain: 111000 }, "표시가 없는 리포트는 예전과 같음");
+});

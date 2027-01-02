@@ -104,7 +104,7 @@ const signed = (n) => `${n > 0 ? "+" : n < 0 ? "-" : ""}${M.won(Math.abs(Number(
 export function effectsBlock(a, report, actions = [], csrf = "") {
   const eff = Array.isArray(report && report.effects) ? report.effects : [];
   if (!eff.length) return "";
-  const sm = report.effectsSummary || {};
+  const ec = M.effectCount(report);
   const prof = report.mode === "profit", known = M.gainKnown(a, report), some = eff.some((e) => e.lead), all = eff.every((e) => e.lead);      // 마진율을 모르면 이익 변화 금액은 말하지 않음
   const col = !prof ? "클릭" : all ? "상담 신청" : some ? "매출 · 신청" : "매출";
   const undoBtn = (e) => {
@@ -120,9 +120,9 @@ export function effectsBlock(a, report, actions = [], csrf = "") {
       <td data-l="광고비">${M.won(b.cost)} → ${M.won(x.cost)}</td>
       <td data-l="${e.lead ? "상담 신청" : prof ? "매출" : "클릭"}">${e.lead ? `${Number(b.leads) || 0}건 → ${Number(x.leads) || 0}건` : prof ? `${M.won(b.sales)} → ${M.won(x.sales)}` : `${Number(b.clk) || 0} → ${Number(x.clk) || 0}`}</td>
       <td data-l="${prof ? "실제 이익 변화" : "광고비 차이"}">${known ? signed(e.gain) : "-"}</td>
-      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩${Number(e.halted) > 0 ? ` · 쉰 ${Number(e.halted)}일 빼고` : ""}</span>${undoBtn(e)}</td></tr>`;
+      <td class="ads-l"><span class="ads-v ${(!e.luck && EFF_CLASS[e.verdict]) || "v-wait"}">${esc(e.verdict || "")}${e.luck ? "?" : ""}</span><span class="ads-sub2">${e.luck ? "차이가 작아 우연일 수 있음 · " : ""}앞뒤 ${Number(e.days) || 0}일씩${Number(e.halted) > 0 ? ` · 쉰 ${Number(e.halted)}일 빼고` : ""}</span>${undoBtn(e)}</td></tr>`;
   }).join("");
-  const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}${sm.profitGain != null && known ? ` · ${prof ? "실제 이익" : "아낀 광고비"} ${signed(sm.profitGain)}` : ""}`;
+  const head = `변경 ${ec.measured}건 중 좋아짐 ${ec.better}건${ec.worse ? ` · 나빠짐 ${ec.worse}건` : ""}${ec.luck ? ` · 우연일 수 있음 ${ec.luck}건` : ""}${ec.gain != null && known ? ` · ${prof ? "실제 이익" : "아낀 광고비"} ${signed(ec.gain)}` : ""}`;
   return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
     <div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>${col} 전 → 후</th><th>${prof ? "실제 이익 변화" : "광고비 차이"}</th><th class="ads-l">판정</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
