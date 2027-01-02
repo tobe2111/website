@@ -35,12 +35,16 @@ before(async () => {
   await M.saveReport(db, "777777", { ...rep, proposals: [] });
 });
 
-test("표시한 날부터 돈이 나가면 쉬는 것이 아니다", () => {
-  const map = { g1: new Date(now).toISOString() };
+test("표시한 날 뒤로 돈이 나가면 쉬는 것이 아니다. 끄기 전 그날 아침에 쓴 돈으로는 풀리지 않는다", () => {
+  const map = { g1: new Date(now).toISOString() }, was = { g1: new Date(now - DAY).toISOString() };
   assert.equal(restingOf(map, "g1", daily(5)), true);
   assert.equal(restingOf(map, "g2", daily(5)), false);
-  assert.equal(restingOf(map, "g1", [...daily(5), { date: day(0), cost: 1 }]), false);
-  assert.equal(restingOf(map, "g1", daily(5), { at: new Date(now + 1000).toISOString(), cost: 300 }), false);
+  assert.equal(restingOf(map, "g1", [...daily(5), { date: day(0), cost: 9000 }]), true, "표시한 그날 쓴 돈");
+  assert.equal(restingOf(map, "g1", daily(5), { at: new Date(now + 1).toISOString(), cost: 300 }), true);
+  assert.equal(restingOf(was, "g1", [...daily(5), { date: day(0), cost: 1 }]), false, "다음 날 다시 나감");
+  assert.equal(restingOf(was, "g1", daily(5), { at: new Date(now).toISOString(), cost: 300 }), false);
+  const cut = new Map([["1", { spent: day(0), stopped: 0 }]]);
+  assert.equal(dropRest({ n1: map.g1 }, cut, new Map()).size, 1);
   assert.equal(restingOf(map, "g1", daily(5), { at: new Date(now - DAY).toISOString(), cost: 300 }), true);
   const r = quietReport(map, "g1", { daily: daily(5), alerts: [stop, { type: "spike" }], plan: [{ id: "stopped" }, { id: "x" }] });
   assert.deepEqual([r.alerts.length, r.plan.length, r.resting], [1, 1, true]);
