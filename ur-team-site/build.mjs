@@ -762,6 +762,11 @@ const p3ToolAskEn = (html, name, path) => html.replace(/<section class="cta">\s*
 // 소재 · 용도별 페이지(/3d-printing/<이름>/): 끝에 있던 '견적 요청' 상자를 그 문구 그대로 짧은 문의 칸으로 바꾸고, 첫 화면 견적 단추도 그 칸으로 보낸다
 const P3_HINT = (pre) => { const m = pre.match(/\(([^)]*)\)/), ks = m ? m[1].split(",").map((x) => x.split(":")[0].trim()).filter(Boolean) : [];
   return ks.length > 1 ? `적어 주시면 좋은 것: ${ks.join(", ")}` : "예: 어디에 쓰는 물건인지, 대략의 크기, 필요한 개수와 날짜"; };
+// hm: 카드 · 아이콘 · 번호 · 머리표 · 회색 띠 없는 모양 (대표님 확인 2027-01-02, 3D 첫 페이지와 같은 디자인). 문장은 건드리지 않고 겉모양만 바꾼다
+const hmPage = (html) => html.replace(/<section class="sec(?: sec--(?:light|soft|tight|blue))*/g, '<section class="sec hm-pg')
+  .replace(/\s*<p class="eyebrow"[^>]*>[\s\S]*?<\/p>/g, "").replace(/<span class="l">Q\d+<\/span>/g, "").replace(/ data-(?:reveal|stagger)(?=[ >])/g, "")
+  .replace(/\s*<dl class="p3x-facts"[\s\S]*?<\/dl>/g, "")
+  .replace(/<ol class="p3x-steps"[^>]*>([\s\S]*?)<\/ol>/g, (_, li) => `<dl class="spec">${li.replace(/<li><b>([\s\S]*?)<\/b>\s*([\s\S]*?)<\/li>/g, "<div><dt>$1</dt><dd>$2</dd></div>")}</dl>`);
 // askTop: 문의 칸을 첫 화면 바로 아래(핵심 요약 앞)로 올린다. 끝에는 칸을 되풀이하지 않고 단추 하나만 (사용자 결정 2026-12-30 시안 A)
 const p3PageAsk = (html, name, askTop) => {
   const re = /<div class="sp-cta" data-reveal>\s*<div><h2 class="h3">([\s\S]*?)<\/h2><p>([\s\S]*?)<\/p><\/div>\s*<div class="btns"><a class="btn btn--blue btn--lg" href="\/3d-printing\/#quote" data-prefill="([^"]*)">[\s\S]*?<\/div>\s*<\/div>/;
@@ -827,6 +832,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
   let body = (post ? rawBody : withTopic(rawBody))
     .replace(/<!--@\s*([\w-]+)\s*-->/g, (_, n) => partial(lang, n === "cta" && sec ? "cta-" + sec : n));
   if (sec === "p3" && !post) body = p3PageAsk(body, meta.name || meta.title, meta.askTop);
+  if (meta.hm) body = hmPage(body);
   if (lang === "ko" && !post && /^\/3d-(viewer|converter|tools)\//.test(route.path)) body = p3ToolAsk(body, meta.name || meta.title, route.path);
   if (lang === "en" && !post && /^\/3d-printing\/./.test(route.path)) body = p3PageAskEn(body, meta.name || meta.title);
   if (lang === "en" && !post && /^\/3d-(viewer|converter|tools)\//.test(route.path)) body = p3ToolAskEn(body, meta.name || meta.title, route.path);
