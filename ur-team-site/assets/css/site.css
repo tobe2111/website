@@ -1582,6 +1582,8 @@ a.prod:hover b { color: var(--accent); }
 .post__cta-tx b { display: block; font-size: clamp(25px, 3vw, 36px); font-weight: 650; line-height: 1.3; letter-spacing: -.035em; text-wrap: balance; }
 .post__cta-tx p { margin-top: 12px; font-size: 16px; line-height: 1.65; color: var(--ink-2); }
 .post__cta-tx .qform__file { font-size: 15px; color: var(--muted); }
+/* 보던 모델이 이미 붙었으면 '3D 파일이 있다면 / 없다면' 안내는 감춘다 */
+.post__cta:has(.p3-attached) .post__cta-tx > b + p + .qform__file { display: none; }
 .post__cta a:not(.btn, .kdone a) { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .qform { display: grid; gap: 24px; }
 .qform__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px; }
@@ -5993,12 +5995,12 @@ body.is-tlnear .float { display: none; }
 .hm-pg h3.h3 { margin: 0 0 12px; font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
 .hm-pg a:not(.btn) { text-decoration: underline; text-underline-offset: 3px; }
 .hm-pg:not(.p3x-hero) > .wrap { row-gap: 0; }
-.hm-pg:not(.p3x-hero):has(.p3x-gal, .post__cta, .sp-cta) > .wrap { display: block; } .hm-pg:has(.p3x-gal) .head .h2 { margin-bottom: 28px; }
-.hm-pg .p3x-gal { display: flex; gap: 32px; align-items: flex-start; } .hm-pg .p3x-gal figure { flex: 1.6 1 0; min-width: 0; } .hm-pg .p3x-gal figure:nth-child(1) { flex-grow: 1.92; } .hm-pg .p3x-gal figure:nth-child(2) { flex-grow: 1.33; }
+.hm-pg:not(.p3x-hero):has(.head + .p3x-gal, .post__cta, .sp-cta) > .wrap { display: block; } .hm-pg:has(.head + .p3x-gal) .head .h2 { margin-bottom: 28px; }
+.hm-pg :not(.head) + .p3x-gal { margin-top: 32px; } .hm-pg .wrap > figure img, .hm-pg .p3-shot img { border-radius: 0; }
+.hm-pg .p3x-gal { display: flex; gap: 32px; align-items: flex-start; } .hm-pg .p3x-gal figure { flex: 1 1 0; min-width: 0; max-width: 760px; }
 .hm-pg .p3x-gal__img { height: auto; aspect-ratio: auto; background: none; } .hm-pg .p3x-gal__img img { position: static; display: block; width: 100%; height: auto; object-fit: contain; }
-.hm-pg .p3x-gal .p3x-gal__big { display: block; } .hm-pg .p3x-gal .p3x-gal__big .p3x-gal__img { height: auto; min-height: 0; aspect-ratio: auto; }
 .hm-pg .p3x-gal figcaption { margin-top: 12px; font-size: 15px; line-height: 1.6; } .hm-pg .p3x-gal figcaption b { display: block; }
-.hm-pg .p3x-spec { display: block; } .hm-pg p + .spec { margin-top: 16px; } .hm-pg .p3-cmp td:first-child { padding-left: 0; }
+.hm-pg .p3x-spec { display: block; } .hm-pg p + .spec { margin-top: 16px; } .hm-pg .spec + :is(.spec, .sp-pc) { margin-top: 40px; } .hm-pg .p3-cmp td:first-child { padding-left: 0; }
 .hm-pg .post__cta { margin: 0; } .hm-pg .sp-cta + div { margin-top: 48px !important; }
 .hm-pg .p3x-gal :is(figure, .p3x-gal__img), .hm-pg .p3x-stage__box { border: 0; border-radius: 0; box-shadow: none; }
 .hm-pg .sp-pc { gap: 32px 48px; } .hm-pg .sp-pc > div { padding: 0; border: 0 !important; }
@@ -6018,5 +6020,43 @@ body.is-tlnear .float { display: none; }
   .hm-pg .lead, .hm-pg .spec dd, .hm-pg .spec dt, .hm-pg .sp-pc li, .hm-pg .acc__body { font-size: 16px; line-height: 1.7; }
   .hm-pg .p3-cmp td, .hm-pg .p3-cmp tbody th { font-size: 14.5px; line-height: 1.6; }
   .hm-pg .spec > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } .hm-pg .acc summary { font-size: 17px; } .hm-pg .acc .acc__body { padding-right: 0; }
-  .hm-pg .hm-wide img { height: 260px; } .hm-pg .p3x-gal { display: grid; gap: 28px; } .hm-pg .p3x-gal figure:nth-child(2) img { width: 74%; }
+  .hm-pg .hm-wide img { height: 260px; } .hm-pg .p3x-gal { display: grid; gap: 28px; }
+}
+
+/* hm 움직임 (대표님 요청 2027-01-02): 처음 열 때 한 번, 그리고 손님이 누르거나 올렸을 때만. 되풀이하지 않는다
+   1) 첫 사진은 3D프린터가 쌓듯 아래에서 위로 한 층씩 드러난다. 사진은 처음부터 그려져 있고 흰 덮개만 올라가므로 첫 화면이 늦어지지 않는다 */
+.hm-pg .p3x-stage__ph::after { content: ""; position: absolute; inset: 0; background: #fff; border-bottom: 2px solid var(--ink); animation: hm-lay 1.5s .2s steps(30) both; pointer-events: none; }
+.hm-pg .p3x-stage.is-paused .p3x-stage__ph::after { animation-play-state: paused; }
+@keyframes hm-lay { to { transform: translateY(-101%); } }
+/* 2) 사진을 누르면 그 자리에서 크게 펼쳐진다 */
+.hm-zf { position: relative; }
+.hm-zb { position: absolute; z-index: 1; inset: 0; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.hm-zb::after { content: ""; position: absolute; right: 12px; bottom: 12px; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(#111315, #111315) center / 15px 1.5px no-repeat, linear-gradient(#111315, #111315) center / 1.5px 15px no-repeat, rgba(255, 255, 255, .94); transition: transform .28s var(--ease); }
+.hm-zb:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+.hm-zd { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 20px clamp(16px, 4vw, 56px) 24px; border: 0; background: #fff; color: var(--ink); }
+.hm-zd[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 16px; }
+.hm-zd::backdrop { background: #fff; }
+.hm-zd__x { justify-self: end; min-height: 44px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.hm-zd__im { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; margin: auto; min-height: 0; object-fit: contain; }
+.hm-zd__f { display: flex; justify-content: space-between; align-items: center; gap: 16px 32px; max-width: 1080px; width: 100%; margin: 0 auto; }
+.hm-zd__f p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--ink-2); word-break: keep-all; } .hm-zd__f p b { display: block; color: var(--ink); }
+.hm-zd__f .btn { flex: none; --accent: #111315; } .hm-zd__f .btn[hidden] { display: none; }
+::view-transition-group(hm-ph) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+::view-transition-old(hm-ph), ::view-transition-new(hm-ph) { width: 100%; height: 100%; object-fit: cover; }
+/* 3) 문의 칸에 사진 이름이 적히면 그 칸이 한 번 밝아져 어디에 적혔는지 알려 준다 */
+.hm-hit { animation: hm-hit 1.6s ease-out both; }
+@keyframes hm-hit { from { background-color: #e6e8ec; } }
+@supports (interpolate-size: allow-keywords) {
+  .hm-acc > details { interpolate-size: allow-keywords; }
+  .hm-acc > details::details-content { height: 0; overflow: clip; transition: height .34s var(--ease), content-visibility .34s allow-discrete; }
+  .hm-acc > details[open]::details-content { height: auto; }
+}
+@media (hover: hover) {
+  .hm-zf img { transition: transform .6s var(--ease); } .hm-zc { overflow: hidden; }
+  .hm-zf:hover .hm-zb::after { transform: rotate(90deg); } .hm-zc:hover img { transform: scale(1.025); }
+}
+@media (max-width: 760px) { .hm-zd { padding: 8px 16px 20px; } .hm-zd__f { flex-direction: column; align-items: stretch; } .hm-zd__f .btn { width: 100%; } .hm-zb::after { width: 36px; height: 36px; right: 8px; bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .hm-pg .p3x-stage__ph::after { display: none; } .hm-hit { animation: none; }
+  .hm-zf img, .hm-zb::after, .hm-acc > details::details-content { transition: none; }
 }
