@@ -9,6 +9,10 @@
   if (!app || !src) return;
   var data;
   try { data = JSON.parse(src.textContent || "null") || {}; } catch (e) { app.innerHTML = '<p class="flash flash-err">리포트를 읽지 못했습니다.</p>'; return; }
+  // 그리다가 틀리면 '불러오는 중'에서 영영 멈춘 것처럼 보이지 않게
+  window.addEventListener("error", function () {
+    if (/불러오는 중/.test(app.textContent)) app.innerHTML = '<p class="flash flash-err">리포트 화면을 그리지 못했습니다. 새로 고침해도 같으면 담당자에게 알려 주세요.</p>';
+  });
   // 서버가 새 리포트를 다 만들 때까지 1분마다 조용히 확인하고, 되면 화면을 바꾼다(새로고침 안 눌러도).
   // 다른 탭에 가 있으면 쉬고, 파일을 고르는 중이면 건드리지 않고, 30분이 지나면 멈춘다.
   function waitForNew(ready) {

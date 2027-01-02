@@ -5,6 +5,20 @@ export function esc(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+/** 리포트 안 '줄의 목록'에 섞인 빈 줄(null)을 모두 뺌. 뺀 개수를 돌려줌 (리포트는 그 자리에서 고쳐짐).
+    빈 줄 하나에 고객 리포트 화면이 '불러오는 중'에서 영영 멈췄음 (2027-01-02, 칸을 비워 보는 시험에서 발견).
+    숫자 목록(그래프 값)의 null 은 '그날 값 없음'이라는 뜻이라 그대로 둠 */
+export function dropHoles(v) {
+  if (!v || typeof v !== "object") return 0;
+  let n = 0;
+  if (Array.isArray(v) && v.some((x) => x && typeof x === "object")) {
+    const keep = v.filter((x) => x != null);
+    n += v.length - keep.length;
+    if (n) v.splice(0, v.length, ...keep);
+  }
+  for (const x of Array.isArray(v) ? v : Object.values(v)) n += dropHoles(x);
+  return n;
+}
 export function cap(s, n) {
   return String(s == null ? "" : s).slice(0, n);
 }

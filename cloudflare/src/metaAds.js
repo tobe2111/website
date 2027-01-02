@@ -6,7 +6,7 @@
 // 반영한 것은 기록에 남고, 그 사이 메타에서 값이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import * as D from "./db.js";
 import * as F from "./mediaFail.js";
-import { stoppedNote, clientName, periodKo } from "./util.js";
+import { dropHoles, stoppedNote, clientName, periodKo } from "./util.js";
 import { withPub, withPubs } from "./pubName.js";
 import { restMap, quietReport } from "./adsRest.js";
 import { readChanges, changesState, changesKey, touchedByHand } from "./metaChanges.js";
@@ -145,6 +145,7 @@ export async function getReport(db, id) {
   try { return JSON.parse(r.json); } catch { return null; }
 }
 export async function saveReport(db, id, report) {
+  dropHoles(report);
   // 새 소재 문구는 일주일에 한 번만 새로 옴. 그 사이에는 지난 것을 이어서 보관
   if (report && report.ideas && report.ideas.keep) {
     const old = await getReport(db, id), was = old && old.ideas;
