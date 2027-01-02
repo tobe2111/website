@@ -104,7 +104,7 @@ test("미리보기 → 적용 → 다시 못 누름 → 그 사이 바뀌면 멈
     assert.match(msgOf(ap), /반영했습니다/);
     const w = calls.filter((c) => c.method === "POST");
     assert.equal(w.length, 1);
-    assert.equal(w[0].path, "/v26.0/23850001");
+    assert.equal(w[0].path, "/v27.0/23850001");
     assert.equal(w[0].body.get("daily_budget"), "12000");
     assert.match(msgOf(await post("/super/meta/1234567/apply", { id: "budget:23850001", preview: "1" })), /이미 반영/);
     const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
