@@ -1,6 +1,6 @@
 // 폼 처리 핸들러 (POST). ctx.form 은 파싱된 FormData.
 import * as D from "./db.js";
-import { verifyPassword, hashPassword, hmacSign, hmacVerify, b64uFromBytes, bytesFromB64u, sha256HexBytes, sha256Hex, randomHex } from "./crypto.js";
+import { verifyPassword, hashPassword, hmacSign, hmacVerify, b64uFromBytes, bytesFromB64u, sha256HexBytes, sha256Hex, randomHex, randomDigits } from "./crypto.js";
 import { sendEmail, sendEmailFor, emailEnabled, mailShell, mailButton } from "./email.js";
 import { sessionTokenForUser, sessionCookie, clearSessionCookie } from "./auth.js";
 import { back, redirect } from "./http.js";
@@ -199,6 +199,8 @@ export async function kakaoCallback(ctx) {
   const kk = await kakaoMe(tok.token);
   if (!kk.ok) return back(at + "/login", `카카오 정보를 읽지 못했습니다. (${kk.error})`, true);
 
+  // '카카오 연결' 은 연결을 누른 그 사람이 로그인한 브라우저에서만 끝낼 수 있다. 남이 보낸 연결 주소로 내 카카오가 남의 계정에 붙지 않게 한다.
+  if (st.uid && (!ctx.user || ctx.user.id !== st.uid)) return back(at + "/login", "연결을 시작한 계정으로 로그인한 뒤 다시 눌러 주세요.", true);
   const r = await resolveKakaoUser(db, kk, { uid: st.uid, assocId: assoc ? assoc.id : null });
   const land = async (u, flash) => {
     const token = await sessionTokenForUser(u, env.SESSION_SECRET);
@@ -254,6 +256,7 @@ export async function register(ctx) {
   if (ctx.assoc && (ctx.assoc.kind === "esign" || ctx.assoc.kind === "franchise"))
     return back(ctx.base + "/", "이 조직은 점포 가입을 받지 않습니다.", true);
   const { db, env, form, addCookie, isProd, base, assoc, ip } = ctx;
+  if (leadRateLimited(ip)) return back(base + "/register", "가입 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.", true);
   if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip))) return back(base + "/register", "봇 방지 확인에 실패했습니다. 다시 시도해 주세요.", true);
   const name = cap((form.get("name") || "").trim(), 60);
   const email = cap((form.get("email") || "").toLowerCase().trim(), 120);
@@ -556,6 +559,8 @@ export async function superNotifySettings(ctx) {
 export async function changePhone(ctx) {
   const { db, form, user } = ctx;
   const raw = (form.get("phone") || "").trim();
+  // 본인확인 표시는 '그 번호를 가진 사람' 이라는 기록이다. 번호가 바뀌면 근거가 사라지므로 함께 내린다.
+  if (user.verified_at && D.normalizePhone(raw) !== D.normalizePhone(user.phone || "") && (!raw || D.isValidPhone(raw))) await D.clearUserVerified(db, user.id);
   if (!raw) { await D.setUserPhone(db, user.id, ""); return back("/account", "휴대폰 번호를 지웠습니다. 알림톡은 발송되지 않습니다."); }
   if (!D.isValidPhone(raw)) return back("/account", "휴대폰 번호 형식을 확인해 주세요. (예: 010-1234-5678)", true);
   await D.setUserPhone(db, user.id, raw);
@@ -1510,7 +1515,7 @@ export async function pinPost(ctx) {
 export async function createComment(ctx) {
   const { db, form, user, base, assoc, params } = ctx;
   const p = await D.getPost(db, Number(params.id));
-  if (!p || p.association_id !== assoc.id) return back(base + "/board", "게시글을 찾을 수 없습니다.", true);
+  if (!p || p.association_id !== assoc.id || (p.audience === "officer" && !D.canSeeOfficer(user))) return back(base + "/board", "게시글을 찾을 수 없습니다.", true);
   const body = cap((form.get("body") || "").trim(), 3000);
   if (!body) return back(base + "/board/" + p.id, "댓글 내용을 입력하세요.", true);
   await D.createComment(db, { postId: p.id, authorId: user.id, body });
@@ -2562,6 +2567,7 @@ export async function pollVote(ctx) {
   const p = await D.getPoll(db, Number(params.id));
   if (!p || p.association_id !== assoc.id) return back(base + "/polls", "투표를 찾을 수 없습니다.", true);
   if (!D.isPollOpen(p)) return back(base + "/polls", "마감된 투표입니다.", true);
+  if (await D.isPendingMember(db, user.id)) return back(base + "/polls", "가입 승인이 끝난 뒤에 투표하실 수 있습니다.", true);
   const choice = form.get("choice");
   // 무엇을 고를 수 있는지는 **안건마다 다르다**(후보를 적어 둔 선거형이면 o0·o1…).
   // 화면이 그린 단추만 믿지 않고 여기서 다시 본다, 주소로 직접 보낸 요청도 여기서 걸린다.
@@ -2605,7 +2611,7 @@ export async function pollOtpSend(ctx) {
   if (cur && Date.parse(cur.created_at.replace(" ", "T") + "Z") > Date.now() - 60 * 1000)
     return back(base + "/polls", "인증번호를 방금 보냈습니다. 1분 뒤에 다시 요청해 주세요.", true);
 
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const code = randomDigits(6);
   await D.upsertPollOtp(db, { pollId: p.id, userId: user.id, codeHash: await sha256Hex(`pollotp|${p.id}|${user.id}|${code}`), phone: user.phone });
   const msg = renderTemplate("poll_otp", { 상호: assoc.name, 안건: p.title, 인증번호: code, 유효시간: D.OTP_TTL_MIN });
   let via = "";
@@ -2806,6 +2812,7 @@ export async function consentSubmit(ctx) {
   if (!f) return back(base + "/", "동의서 링크가 올바르지 않습니다.", true);
   if (!f.enabled) return back(to, "지금은 동의서를 받지 않습니다. 상인회 사무실로 문의해 주세요.", true);
   if (rateLimited(ip)) return back(to, "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.", true);
+  if (leadRateLimited(ip)) return back(to, "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.", true);
   if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip)))
     return back(to, "봇 방지 확인에 실패했습니다. 다시 시도해 주세요.", true);
   if (form.get("website")) return back(to, "동의서가 제출되었습니다.");   // 허니팟, 봇에겐 성공처럼
@@ -3304,6 +3311,7 @@ export async function extSign(ctx) {
   const c = await extCtx(ctx);
   if (!c) return back("/", "링크가 올바르지 않습니다.", true);
   const { signer, doc: d, assoc, to } = c;
+  if (d.draft) return back(to, "아직 보내지 않은 계약서입니다. 요청하신 분께 문의해 주세요.", true);
   if (d.closed) return back(to, "마감된 문서입니다.", true);
   if (D.isPastDue(d)) return back(to, "서명 기한이 지났습니다.", true);
   if (signer.declined_at) return back(to, "이미 거절하신 계약입니다.", true);
@@ -3396,7 +3404,7 @@ export async function extOtpSend(ctx) {
   const cur = await D.getExtOtp(db, signer.id);
   if (cur && Date.parse(cur.created_at.replace(" ", "T") + "Z") > Date.now() - 60 * 1000)
     return back(to, "인증번호를 방금 보냈습니다. 1분 뒤에 다시 요청해 주세요.", true);
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const code = randomDigits(6);
   await D.upsertExtOtp(db, { externalId: signer.id, codeHash: await sha256Hex(`ext|${signer.id}|${code}`), phone: signer.phone });
   const msg = renderTemplate("sign_otp", { 상호: assoc.name, 인증번호: code, 유효시간: D.OTP_TTL_MIN });
   let via = "";
@@ -3495,7 +3503,7 @@ export async function signOtpSend(ctx) {
   if (cur && Date.parse(cur.created_at.replace(" ", "T") + "Z") > Date.now() - 60 * 1000)
     return back(base + "/sign/" + d.id, "인증번호를 방금 보냈습니다. 1분 뒤에 다시 요청해 주세요.", true);
 
-  const code = String(Math.floor(100000 + Math.random() * 900000)); // 6자리
+  const code = randomDigits(6); // 6자리
   await D.upsertSignOtp(db, { documentId: d.id, userId: user.id, codeHash: await sha256Hex(`otp|${d.id}|${user.id}|${code}`), phone: user.phone });
   const msg = renderTemplate("sign_otp", { 상호: assoc.name, 인증번호: code, 유효시간: D.OTP_TTL_MIN });
   // 알림톡이 준비되지 않았어도(카카오 채널 승인 대기 등) 이메일로 보낼 수 있으면 보낸다.
@@ -3901,7 +3909,7 @@ async function applyFieldValues(ctx, doc, fields, rawJson) {
 export async function memberSign(ctx) {
   const { db, env, form, base, assoc, user, ip, request } = ctx;
   const d = await D.getDocument(db, Number(ctx.params.id));
-  if (!d || d.association_id !== assoc.id) return back(base + "/sign", "문서를 찾을 수 없습니다.", true);
+  if (!d || d.association_id !== assoc.id || d.draft) return back(base + "/sign", "문서를 찾을 수 없습니다.", true);
   if (d.closed) return back(base + "/sign", "마감된 문서입니다.", true);
   if (D.isPastDue(d)) return back(base + "/sign", "서명 기한이 지난 문서입니다.", true);
   if (await D.hasSigned(db, d.id, user.id)) return back(base + "/sign", "이미 서명한 문서입니다.", true);
@@ -3985,6 +3993,7 @@ export async function esignSignup(ctx) {
   const { db, env, form, ip, request, addCookie, isProd } = ctx;
   const to = isLibId(String(form.get("form") || "")) ? `/esign/signup?form=${form.get("form")}` : "/esign/signup"; // 잘못 입력해 돌아가도 고른 양식은 남긴다
   if (!(await selfSignupOn(db))) return back(to, "지금은 셀프 가입을 받지 않습니다. 도입 문의로 연락 주세요.", true);
+  if (leadRateLimited(ip)) return back(to, "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.", true);
   if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip)))
     return back(to, "봇 확인에 실패했습니다. 다시 시도해 주세요.", true);
 
@@ -4165,26 +4174,30 @@ export async function superToggleAssociation(ctx) {
 // ---------- 비밀번호 찾기 (내부 알림, 이메일 없이) ----------
 // ----- 비밀번호 재설정 (이메일 링크 · HMAC 토큰 60분) -----
 const RESET_TTL_MS = 60 * 60 * 1000;
-export async function makeResetToken(secret, email) {
+// mark 는 지금 비밀번호 해시다. 서명에 섞어 두면 비밀번호가 바뀌는 순간 그 링크는 다시 쓸 수 없다(한 번만 쓰는 링크).
+export async function makeResetToken(secret, email, mark = "") {
   const exp = Date.now() + RESET_TTL_MS;
-  const payload = `reset|${email}|${exp}`;
+  const payload = `reset|${email}|${exp}|${mark}`;
   const sig = await hmacSign(secret, payload);
   return `${b64uFromBytes(new TextEncoder().encode(email))}.${exp}.${sig}`;
 }
-export async function verifyResetToken(secret, token) {
+export async function verifyResetToken(secret, token, markOf = async () => "") {
   const parts = String(token || "").split(".");
   if (parts.length !== 3) return null;
   let email;
   try { email = new TextDecoder().decode(bytesFromB64u(parts[0])); } catch { return null; }
   const exp = Number(parts[1]);
   if (!exp || Date.now() > exp) return null;
-  if (!(await hmacVerify(secret, `reset|${email}|${exp}`, parts[2]))) return null;
+  if (!(await hmacVerify(secret, `reset|${email}|${exp}|${await markOf(email)}`, parts[2]))) return null;
   return email;
 }
+
+export const resetMark = (db) => async (email) => (await D.getUserByEmail(db, email))?.password_hash || "";
 
 // ---------- 방문자 문의 (관리자 알림함 + 이메일 수신) ----------
 export async function contactSubmit(ctx) {
   const { db, env, form, base, assoc, ip } = ctx;
+  if (leadRateLimited(ip)) return back(base + "/contact", "문의가 너무 많습니다. 잠시 후 다시 시도해 주세요.", true);
   if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip))) return back(base + "/contact", "봇 방지 확인에 실패했습니다. 다시 시도해 주세요.", true);
   if (form.get("website")) return back(base + "/contact", "문의가 접수되었습니다. 확인 후 연락드리겠습니다."); // 허니팟, 봇에겐 성공처럼
   const name = cap((form.get("name") || "").trim(), 60);
@@ -4547,7 +4560,7 @@ export async function forgotPassword(ctx) {
       // 주소 자체가 아니라 해시 꼬리표로 센다, 발송 이력에 원본 주소를 남기지 않기 위함이다.
       const tag = (await sha256Hex(`reset|${email}`)).slice(0, 16);
       if (!(await D.recentMailByTag(db, tag, RESET_COOLDOWN_MIN))) {
-        const token = await makeResetToken(env.SESSION_SECRET, email);
+        const token = await makeResetToken(env.SESSION_SECRET, email, user.password_hash || "");
         const origin = new URL(request.url).origin;
         const link = `${origin}/reset?token=${encodeURIComponent(token)}`;
         // sendEmailFor 를 거쳐야 하루 상한에 함께 잡히고 발송 이력에도 남는다.
@@ -4572,7 +4585,7 @@ export async function forgotPassword(ctx) {
 
 export async function resetPassword(ctx) {
   const { db, env, form } = ctx;
-  const email = await verifyResetToken(env.SESSION_SECRET, form.get("token"));
+  const email = await verifyResetToken(env.SESSION_SECRET, form.get("token"), resetMark(db));
   if (!email) return back("/forgot", "링크가 만료되었거나 올바르지 않습니다. 다시 요청해 주세요.", true);
   const pw = String(form.get("password") || "");
   if (pw.length < 8) return back("/reset?token=" + encodeURIComponent(form.get("token") || ""), "비밀번호는 8자 이상이어야 합니다.", true);
@@ -5019,6 +5032,8 @@ export async function adminLeadDelete(ctx) {
 // ---------- 2단계 인증 (TOTP) ----------
 export async function twofaSetup(ctx) {
   const { db, user } = ctx;
+  // 이미 켜져 있으면 새 키를 내주지 않는다. 내주면 그 순간 꺼진 상태가 되어, 코드 없이도 2단계 인증을 끌 수 있게 된다.
+  if (user.totp_enabled) return back("/account", "2단계 인증이 이미 사용 중입니다. 인증 앱을 바꾸시려면 먼저 해제해 주세요.", true);
   const { generateSecret } = await import("./totp.js");
   await D.setUserTotp(db, user.id, generateSecret(), 0); // 비활성 상태로 시크릿 발급
   return back("/account", "인증 앱에 키를 등록한 뒤 코드로 활성화하세요.");
@@ -5108,6 +5123,7 @@ export async function superSetDomain(ctx) {
 // ---------- 셀프 입점 신청 (공개) ----------
 export async function applySubmit(ctx) {
   const { db, env, form, ip } = ctx;
+  if (leadRateLimited(ip)) return back("/apply", "신청이 너무 많습니다. 잠시 후 다시 시도해 주세요.", true);
   if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip)))
     return back("/apply", "봇 방지 확인에 실패했습니다. 다시 시도해 주세요.", true);
   if (form.get("agree") !== "1") return back("/apply", "개인정보 수집·이용에 동의해 주세요.", true);

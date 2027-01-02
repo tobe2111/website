@@ -134,7 +134,8 @@ export async function buildEvidence(env, db, doc, assoc) {
   });
 
   // ③ 감사 추적 (CSV, 엑셀에서 바로 열림)
-  const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  // 이름 · 상세 · 기기 글은 서명한 사람이 적어 보낸 것이다. 엑셀이 계산식으로 읽지 않게 앞에 ' 를 붙인다.
+  const csvCell = (v) => `"${String(v ?? "").replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
   const csv = "﻿" + [["시각(KST)", "행위", "행위자", "상세", "IP", "기기"].join(",")]
     .concat(events.map((e) => [kstStamp(e.created_at), EVENT_LABEL[e.kind] || e.kind, e.actor_name, e.detail, e.ip, e.user_agent].map(csvCell).join(",")))
     .join("\r\n");

@@ -22,6 +22,13 @@ export function randomHex(nBytes = 16) {
   return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+// 인증번호처럼 사람이 옮겨 적는 숫자. Math.random 은 앞뒤 값을 짐작할 수 있어 쓰지 않는다.
+export function randomDigits(n = 6) {
+  const max = 10 ** n, min = 10 ** (n - 1), span = max - min, limit = Math.floor(2 ** 32 / span) * span;
+  let v; do { v = crypto.getRandomValues(new Uint32Array(1))[0]; } while (v >= limit);
+  return String(min + (v % span));
+}
+
 export async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", enc.encode(String(text ?? "")));
   return [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
