@@ -19,7 +19,7 @@ import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
 import * as gadsMonth from "./gadsMonth.js";
 import { superMonthSent } from "./monthBox.js";
-import { superHoliday } from "./holidayAsk.js";
+import { superHoliday, adsClientHoliday } from "./holidayAsk.js";
 import { mediaHome, linkedHome, mediaShareMonth, superShare, superPubName } from "./mediaShare.js";
 import * as metaPages from "./metaPages.js";
 import * as metaAssetPages from "./metaAssetPages.js";
@@ -170,6 +170,7 @@ export const GLOBAL = [
   ["POST", "/ads/r/:token/actions", adsPages.adsMarkAction],
   ["POST", "/ads/r/:token/margin", adsPages.adsClientMargin],
   ["POST", "/ads/r/:token/calls", adsPages.adsClientCalls],
+  ["POST", "/ads/r/:token/holiday", adsClientHoliday],
   ["POST", "/ads/r/:token/actions/:aid/delete", adsPages.adsDeleteAction],
   ["POST", "/ads/r/:token/actions/:aid/undo", adsPages.adsClientUndo],
   ["POST", "/ads/r/:token/coupang", adsPages.adsClientCoupang],

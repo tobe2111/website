@@ -386,7 +386,8 @@ export async function adsDashboard(ctx) {
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
   const earlier = report ? await A.earlierDays(ctx.db, c.customer_id, report.daily).catch(() => []) : [];      // 리포트는 14일치 날짜뿐이라 그 앞날
-  const body = `<div class="ads ads-app"><div class="container">${note}${staleBar}${monthBar}
+  const holiday = await (await import("./holidayAsk.js")).clientHoliday(ctx.db, c, report, ctx.csrf || "").catch(() => "");
+  const body = `<div class="ads ads-app"><div class="container">${note}${staleBar}${monthBar}${holiday}
     <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), calls, experiment: experiment ? A.experimentLine(experiment) : "",
       ...leadData(c, leads, weekly), haltLine, resumed: now1.resumed, earlier })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
