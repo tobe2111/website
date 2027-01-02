@@ -631,7 +631,7 @@ export async function superMetaDiscover(ctx) {
   if (r.error) return back(HERE, r.error, true);
   await M.saveFound(ctx.db, r.accounts).catch(() => {});
   const have = new Set((await M.listAccounts(ctx.db)).map((a) => a.account_id));
-  const rows = r.accounts.map((a) => `<tr><td class="ads-l"><b>${esc(a.name || "(이름 없음)")}</b><span class="ads-sub2">act_${esc(a.id)}${a.currency ? ` · ${esc(a.currency)}` : ""}</span></td>
+  const rows = r.accounts.map((a) => `<tr><td class="ads-l"><b>${esc(a.name || "(이름 없음)")}</b>${a.active === true ? ` <span class="badge badge-ok">광고 중</span>` : a.active === false ? ` <span class="badge badge-muted">최근 28일 광고 없음</span>` : ""}<span class="ads-sub2">act_${esc(a.id)}${a.currency ? ` · ${esc(a.currency)}` : ""}</span></td>
     <td data-l="상태">${esc(ACCT_STATUS[a.status] || String(a.status || "-"))}</td>
     <td>${have.has(a.id) ? `<span class="badge badge-ok">이미 등록</span>` : `<form method="post" action="${HERE}/account" class="inline-form">${hidden(ctx.csrf)}
       <input type="hidden" name="account_id" value="${esc(a.id)}" /><input type="hidden" name="name" value="${esc(String(a.name || "").slice(0, 60))}" />
@@ -639,6 +639,7 @@ export async function superMetaDiscover(ctx) {
       <button class="btn btn-ghost btn-xs">추가</button></form>`}</td></tr>`).join("");
   const body = `<section class="dash dash-shell ads"><div class="container"><div class="console-grid">${side("meta")}<div class="console-main">
     <section class="panel"><h2 class="panel-title">토큰으로 볼 수 있는 광고 계정 <span class="badge badge-muted">${r.accounts.length}개</span></h2>
+      ${r.accounts.length && r.accounts.every((a) => a.active === false) ? `<p class="ads-small"><b>지금 광고 중인 계정은 없습니다.</b> 추가해도 광고를 시작하기 전에는 분석할 숫자가 없습니다. 고객 계정은 <a href="${HERE}#meta-invite">고객 광고 계정 넘겨받기</a>로 받으세요.</p>` : ""}
       ${r.accounts.length ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">계정</th><th>상태</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="empty">이 토큰으로 볼 수 있는 광고 계정이 없습니다. 비즈니스 설정에서 시스템 사용자에게 광고 계정을 배정해 주세요.</p>`}
       <p class="ads-small ads-muted">추가하면 부가세 포함 · 매일 분석으로 들어갑니다. 마진율은 '모름'으로 두니, 알게 되면 계정 설정에 넣어 주세요.${r.more ? " 계정이 많아 앞의 100개만 보여 줍니다." : ""}</p>
