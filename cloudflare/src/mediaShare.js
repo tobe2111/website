@@ -94,12 +94,12 @@ async function staleWhy(db, x) {
 }
 async function homeOf(ctx, x) {
   const [raw, months, rest, acts, words] = await Promise.all([x.X.getReport(ctx.db, x.id), x.X.listMonths(ctx.db, x.id), restMap(ctx.db), x.X.listActions(ctx.db, x.id), x.words(), x.back ? null : recordOpen(ctx, x.key).catch(() => {})]);
-  const r = quietReport(rest, x.key, raw), t = (r && r.totals) || {}, n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), won = (v) => `${Math.round(Number(v) || 0).toLocaleString("ko-KR")}원`;
+  const r = quietReport(rest, x.key, raw), t = (r && r.totals) || {}, n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), won = (v) => M.inCurrency(`${Math.round(Number(v) || 0).toLocaleString("ko-KR")}원`, x.key[0] === "m" && r && r.account && r.account.currency);
   const kpi = (k, v, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${esc(s)}</span></div>`;
-  const prof = r && r.mode === "profit", at = Date.parse((r && r.generatedAt) || ""), day = Number.isFinite(at) ? new Date(at + 9 * 3600e3) : null;
+  const meta = x.key[0] === "m" && r ? M.resultsOf(r) : null, prof = r && r.mode === "profit" && !(meta && meta.leadOnly), at = Date.parse((r && r.generatedAt) || ""), day = Number.isFinite(at) ? new Date(at + 9 * 3600e3) : null;
   const kpis = r ? [kpi(x.a.vat ? "광고비 (부가세 포함)" : "광고비", won(t.cost)), kpi("클릭", `${n(t.clk)}번`),
-    ...(prof ? [kpi("광고로 생긴 매출", won(t.sales), `구매 ${n(Math.round(Number(t.conv) || 0))}건`)] : []),
-    ...(Number(t.leads) ? [kpi("상담 신청", `${n(t.leads)}건`)] : []),
+    ...(prof ? [kpi("광고로 생긴 매출", won(t.sales), `구매 ${n(meta ? meta.conv : Math.round(Number(t.conv) || 0))}건`)] : []),
+    ...(meta ? (meta.leads || meta.leadOnly ? [kpi("상담 신청", `${n(meta.leads)}건`, meta.cpl ? `1건에 ${won(meta.cpl)}` : "")] : []) : Number(t.leads) ? [kpi("상담 신청", `${n(t.leads)}건`)] : []),
     // 마진율을 받지 않은 고객에게는 남은 돈을 말하지 않음 (결산 · 메일과 같게)
     ...(prof && Number(x.a.margin_confirmed) === 1 && Number.isFinite(t.profit) ? [kpi("원가 · 광고비 빼고 남은 돈", won(t.profit))] : [])] : [];
   // 문의를 받는 구글 광고: 구글이 센 문의 (주간 메일과 같은 셈)

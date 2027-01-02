@@ -250,26 +250,30 @@ export function startBlock(a, s) {
 }
 const SEG_NOTE = "평균 비용이 비싸다고 그 자리나 나이를 빼는 것은 권하지 않습니다. 메타는 다음 1건이 싸게 나올 곳에 돈을 쓰기 때문에, 평균만 보고 빼면 전체 비용이 오히려 오를 수 있습니다.";
 
-export function reportBlock(a, report, csrf, done = new Set(), actions = [], sentRec = null, deals = null, log = null) {
+export const reportBlock = (a, report, ...rest) => M.inCurrency(reportHtml(a, report, ...rest), report && report.account && report.account.currency);
+function reportHtml(a, report, csrf, done = new Set(), actions = [], sentRec = null, deals = null, log = null) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다.</p>`;
-  const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
+  const t = report.totals || {}, rs = M.resultsOf(report), lo = rs.leadOnly, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
   const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
-    <td>${M.won(s.cost)}</td><td>${prof ? pct(s.realRoas) : "-"}</td><td>${prof && known ? M.won(s.profit) : "-"}</td>
+    <td>${M.won(s.cost)}</td><td>${s.isLead && !rs.valued ? `신청 ${Math.round(Number(s.leads) || 0).toLocaleString("ko-KR")}건${s.cpl ? `<span class="ads-sub2">1건 ${M.won(s.cpl)}</span>` : ""}` : prof ? pct(s.realRoas) : "-"}</td><td>${prof && known && (!s.isLead || rs.valued) ? M.won(s.profit) : "-"}</td>
     <td class="ads-l"><span class="ads-v ${VCLASS[s.verdict] || "v-wait"}">${esc(s.verdict || "")}</span>${s.note || s.action ? `<span class="ads-sub2">${esc(s.note || s.action)}</span>` : ""}</td></tr>`).join("");
   // 리포트 요약 줄: 앞의 '- ' 를 떼고 목록으로. 바로 위 칸과 같은 말(광고비 · 남은 돈 · 마진 확인 전)은 두 번 쓰지 않는다
   const comment = (report.comment || []).map((l) => String(l || "").replace(/^\s*[-·•]\s*/, "").trim())
-    .filter((l) => l && !/^최근 \d+일 메타 광고비.*누르고 산 매출|^실제로 남은 돈|^마진율을 아직 넣지 않아/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
+    .filter((l) => l && !(lo && /^최근 \d+일 메타 광고비|^상담 신청/.test(l)) && !/^최근 \d+일 메타 광고비.*누르고 산 매출|^실제로 남은 돈|^마진율을 아직 넣지 않아/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
   const tired = (report.fatigue || []).slice(0, 6).map((f) => `<li>${esc(f.name)} <span class="ads-muted">${esc(f.adset || "")}</span></li>`).join("");
   const skip = M.skipped(report);
   return `${alertsBlock(report, "meta", clientName(a), { key: `m${M.digits(a.account_id)}`, csrf, rec: sentRec })}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기 · 적용이 되지 않습니다.</p>` : ""}
     <div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${M.won(t.cost)}</b></div>
-      <div class="kpi"><span class="kpi-k">인정 매출 (누르고 산 것)</span><b class="kpi-v">${prof ? M.won(t.sales) : "-"}</b></div>
+      ${lo ? `<div class="kpi"><span class="kpi-k">상담 신청</span><b class="kpi-v">${rs.leads.toLocaleString("ko-KR")}건</b></div>
+      <div class="kpi"><span class="kpi-k">신청 1건 비용</span><b class="kpi-v">${rs.cpl ? M.won(rs.cpl) : "-"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${rs.valued && known ? M.won(t.profit) : "상담 가치 확인 전"}</b></div>` : `<div class="kpi"><span class="kpi-k">인정 매출 (누르고 산 것)</span><b class="kpi-v">${prof ? M.won(t.sales) : "-"}</b></div>
       <div class="kpi"><span class="kpi-k">실제 ROAS · 메타 화면 ${prof ? pct(t.metaRoas) : "-"}</span><b class="kpi-v">${prof ? pct(t.realRoas) : "-"}</b></div>
-      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${!prof ? "-" : known ? M.won(t.profit) : "마진 확인 전"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${!prof ? "-" : known ? M.won(t.profit) : "마진 확인 전"}</b></div>`}
     </div>
-    ${prof ? "" : `<p class="honest-line">구매가 잡히지 않아 클릭 효율로만 판단했습니다. <a href="/super/track?meta=${esc(a.account_id)}">구매 추적 점검표</a>에서 픽셀을 확인해 주세요.</p>`}
-    ${prof && !known ? `<p class="honest-line">마진율을 아직 넣지 않아 <b>마진율이 15%든 60%든 결론이 같은 제안만</b> 보여 줍니다.${held ? ` 미뤄 둔 판단이 ${held}건 있습니다.` : ""} 아래 '계정 설정'에 마진율을 넣으면 다음 분석부터 모두 나옵니다.</p>` : ""}
+    ${lo ? (rs.leads ? (rs.valued ? "" : `<p class="honest-line">상담 1건이 얼마의 매출이 되는지 몰라 <b>신청 1건 비용끼리만</b> 견줍니다. 아래 '계정 설정'에 상담 1건 가치를 넣으면 남는 돈까지 봅니다.</p>`)
+      : `<p class="honest-line">아직 잡힌 신청이 없습니다. 막 시작했다면 며칠 지켜봐 주세요. 사흘 넘게 0건이면 <a href="/super/track?meta=${esc(a.account_id)}">구매 추적 점검표</a>로 신청이 잡히는지 확인해 주세요.</p>`) : prof ? "" : `<p class="honest-line">구매가 잡히지 않아 클릭 효율로만 판단했습니다. <a href="/super/track?meta=${esc(a.account_id)}">구매 추적 점검표</a>에서 픽셀을 확인해 주세요.</p>`}
+    ${prof && !known && !lo ? `<p class="honest-line">마진율을 아직 넣지 않아 <b>마진율이 15%든 60%든 결론이 같은 제안만</b> 보여 줍니다.${held ? ` 미뤄 둔 판단이 ${held}건 있습니다.` : ""} 아래 '계정 설정'에 마진율을 넣으면 다음 분석부터 모두 나옵니다.</p>` : ""}
     ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
     ${dealsBlock(a, report, deals, csrf)}
     ${insightsBlock(report.insights)}
@@ -280,7 +284,7 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = [], sen
     ${effectsBlock(a, report, actions, csrf)}
     ${skip.length ? `<details class="ads-diag"><summary>이번에 건너뛴 것 ${skip.length}건</summary><ul class="ads-small">${skip.map((x) => `<li>${esc(x.name)}: ${esc(x.skip)}</li>`).join("")}</ul></details>` : ""}
     ${tired ? `<details class="ads-diag"><summary>지친 소재 (새 소재로 바꿀 때)</summary><ul class="ads-small">${tired}</ul></details>` : ""}
-    ${sets ? `<details class="ads-diag"><summary>광고세트 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">광고세트</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${sets}</tbody></table></div></details>` : ""}
+    ${sets ? `<details class="ads-diag"><summary>광고세트 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">광고세트</th><th>광고비</th><th>${lo && !rs.valued ? "결과" : "실제 ROAS"}</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${sets}</tbody></table></div></details>` : ""}
     <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
 }
 
@@ -686,8 +690,9 @@ export function changeRows(acts) {
   return acts.map((x) => `<tr><td style="white-space:nowrap">${esc(kstStamp(x.done_at, { year: false }).split(" ")[0])}</td><td class="ads-name">${esc(x.name)}</td><td class="ads-l">${x.kind === "pause" ? "끔" : `하루 예산 ${esc(val(x, x.before_v))} → ${esc(val(x, x.after_v))}`}</td></tr>`).join("");
 }
 // pub: 고객이 자기 링크로 여는 화면 {back, others: [[주소, 매체]]}. 운영사 콘솔로 가는 길과 운영사용 안내를 뺀다
-export function monthBody(a, m, acts, title, pub = null) {
-  const t = m.totals || {}, p = m.prevMonth || null, all = a.basis === "all", prof = m.mode === "profit";
+export const monthBody = (a, m, ...rest) => M.inCurrency(monthHtml(a, m, ...rest), m && m.currency);
+function monthHtml(a, m, acts, title, pub = null) {
+  const t = m.totals || {}, p = m.prevMonth || null, all = a.basis === "all", lo = M.resultsOf(m).leadOnly, prof = m.mode === "profit" && !lo;
   const known = prof && !!(m.settings && m.settings.marginConfirmed) && Number(a.margin_confirmed) === 1 && t.profit != null;
   const n = (v) => (Number(v) || 0).toLocaleString("ko-KR"), days = Number((m.period || {}).days) || 30;
   // 두 달 일수가 다르면 하루 평균으로 견준다 (같은 하루 광고비가 '줄었다'로 보이지 않게)
@@ -697,7 +702,7 @@ export function monthBody(a, m, acts, title, pub = null) {
   const cpl = Number(t.cpl) || 0;
   const kpis = [kpi(a.vat ? "광고비 (부가세 포함)" : "광고비", M.won(t.cost), dl("cost", true)), kpi("클릭", `${n(t.clk)}번`, dl("clk"))];
   if (prof) kpis.push(kpi(all ? "광고로 생긴 매출" : "광고를 누르고 산 매출", M.won(t.sales), dl("sales"), `구매 ${n(t.conv)}건`), kpi("매출 ÷ 광고비", t.buyCost ? `${(t.sales / t.buyCost).toFixed(1)}배` : "-", p && p.realRoas ? delta(t.realRoas, p.realRoas) : ""));
-  if (Number(t.leads)) kpis.push(kpi("상담 신청", `${n(t.leads)}건`, dl("leads")), kpi("신청 1건 비용", cpl ? M.won(cpl) : "-", p && p.cpl ? delta(cpl, p.cpl, "low") : ""));
+  if (Number(t.leads) || lo) kpis.push(kpi("상담 신청", `${n(t.leads)}건`, dl("leads")), kpi("신청 1건 비용", cpl ? M.won(cpl) : "-", p && p.cpl ? delta(cpl, p.cpl, "low") : ""));
   const dealCost = cpl * (Number(t.leads) || 0) || (prof ? 0 : Number(t.cost) || 0);
   if (m.deals) kpis.push(kpi("이 달 신청 중 지금까지 계약", `${n(m.deals.contract)}건`, "", `홈페이지 신청 ${n(m.deals.n)}건`), ...(m.deals.contract && dealCost ? [kpi("계약 1건에 든 광고비", M.won(dealCost / m.deals.contract))] : []));
   if (known) kpis.push(kpi("원가 · 광고비 빼고 남은 돈", M.won(t.profit), p && p.cost ? profitDelta(pd(t.profit, days), pd(p.profit, Number(p.days) || days)) : ""));
