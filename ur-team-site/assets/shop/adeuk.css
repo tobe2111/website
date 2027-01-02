@@ -496,3 +496,9 @@
 
 .ax .bx__np span { border-radius: 12px; background: var(--sf2); border-color: transparent; }
 .ax .bx__np input:checked + span { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
+
+/* 아득 영문 로고 (Forum 글꼴을 선으로 바꾼 SVG) */
+.axh__brands img.axlogo { height: 16px; }
+.axf__in > img.axf__lock { height: 84px; }
+.axf__logos img.axlogo { height: 16px; width: auto; }
+.hbrands__logo img[src*="adeuk-small"] { height: 11px; }
