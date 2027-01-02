@@ -41,12 +41,24 @@ export async function runWeeks({ days = 70, onDay = null, extraAlerts = [], star
     // 캠페인 둘: 잘 되는데 예산이 모자란 곳(기존0~3)과 손해 나는 곳(기존4 · 5). 하루 예산까지만 광고가 나감
     const budget = { "cmp-win": 9000, "cmp-loss": 12000 }, campOf = (k) => (!camps ? "cmp-1" : k.id.startsWith("nkw-b") && !k.sell ? "cmp-loss" : "cmp-win");
     const fetchImpl = async (u, init) => {
-      const path = new URL(String(u)).pathname, m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+      const url = new URL(String(u)), path = url.pathname, m = init.method, field = url.searchParams.get("fields");
+      let body = init.body ? JSON.parse(init.body) : undefined;
+      // 네이버는 fields 로 정한 칸만 바꿈 (읽은 것을 통째로 돌려보내도 다른 칸은 그대로)
+      const only = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => /^ncc/.test(k) || ({ budget: ["dailyBudget"], bidAmt: ["bidAmt", "useGroupBidAmt"] }[field] || [field]).includes(k)));
+      if (m === "PUT" && field) body = Array.isArray(body) ? body.map(only) : only(body);
       const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
       const id = path.split("/").pop();
       // 네이버가 가끔 오류: 아예 안 됨(503) · 바뀌었는데 응답만 못 받음(시간 초과)
       const bad = flaky && rnd() < flaky ? (garble ? "garble" : rnd() < 0.5 ? "refuse" : "lost") : "";
       if (bad) faults.push({ day: day0(Date.now()), m, path, bad });
+      if (bad === "garble" && garble === "part") {      // 읽은 답에서 칸 하나만 비었거나 이상한 글자
+        const r = await answer(m, path, id, body, j), d = JSON.parse(JSON.stringify(await r.json()));
+        for (const o of m === "GET" ? [d].flat().filter((x) => x && typeof x === "object") : []) {
+          const ks = Object.keys(o).filter((k) => !/^ncc/.test(k)), k = ks[Math.floor(rnd() * ks.length)];
+          if (k) o[k] = [null, "", "-", []][Math.floor(rnd() * 4)];
+        }
+        return j(r.status, d);
+      }
       if (bad === "refuse" || (bad && m === "GET")) return j(503, { title: "Service Unavailable" });
       const done = await answer(m, path, id, body, j);
       if (bad === "garble") return j(200, [null, {}, []][Math.floor(rnd() * 3)]);      // 됐는데 답이 비어 있음 · 읽기는 빈 답
@@ -235,6 +247,27 @@ test("등록은 됐는데 답이 비어 오거나 끊김: 새 키워드 · 새 �
     const neg = r.blocked.filter((x) => x !== A.NEG_CANARY);
     assert.equal(new Set(neg).size, neg.length, "제외 키워드를 두 번 등록");
     for (const day of r.log) for (const [t, o] of Object.entries(day.out)) assert.ok(!o.error && !o.fault, `${day.d}일째 ${t}: ${o.error}`);
+  }
+});
+
+test("네이버 값 읽기: 숫자 · 켜짐이 아닌 답은 '못 읽음'", () => {
+  for (const v of [null, "", " ", "-", [], {}, true]) assert.equal(A.fieldValue({ bidAmt: v, dailyBudget: v }, "bidAmt"), undefined, JSON.stringify(v));
+  for (const v of [null, "", "-", []]) assert.equal(A.fieldValue({ userLock: v }, "userLock"), undefined, JSON.stringify(v));
+  assert.deepEqual([0, 500, "500"].map((v) => A.fieldValue({ dailyBudget: v }, "budget")), [0, 500, 500]);
+  assert.deepEqual([true, 1, false, 0, undefined].map((v) => A.fieldValue({ userLock: v }, "userLock")), [1, 1, 0, 0, 0]);
+});
+
+test("읽은 답에서 칸 하나가 비어 옴: 못 읽은 값을 '0원' · '켜져 있음'으로 보지 않아, 기록이 실제와 맞고 사람이 바꿨다고 잘못 적지 않음", async () => {
+  const start = Date.parse("2027-04-05T23:10:00Z");
+  for (const [seed, mode, groupBid] of [[11, "efficiency", false], [12, "profit", true], [13, "profit", false], [14, "efficiency", true]]) {
+    const r = await runWeeks({ days: 70, start, flaky: 0.2, garble: "part", seed, mode, groupBid, copy: true, camps: true, slots: 3, spike: [20, 45] }), tag = `우연 ${seed}`;
+    assert.ok(r.faults.length > 50, "칸이 빈 답을 충분히 겪지 않음");
+    assert.deepEqual(await mismatches(r, start + 65 * DAY), [], tag);
+    for (const day of r.log) for (const [t, o] of Object.entries(day.out)) assert.ok(!o.error && !o.fault, `${tag} ${day.d}일째 ${t}: ${o.error}`);
+    const bids = [...r.kw.values()].filter((k) => k.bid < 70 || k.bid > 5000);
+    assert.deepEqual(bids, [], `${tag}: 엉뚱한 입찰가`);
+    const human = (await D.all(r.env.DB, "SELECT item_name, op, apply_json FROM ads_actions")).filter((a) => { const p = JSON.parse(a.apply_json || "{}"); return p.byHuman || p.driftAt || p.drift !== undefined; });
+    assert.deepEqual(human.map((a) => `${a.op} ${a.item_name}`), [], `${tag}: 사람이 바꾼 적이 없는데 바꿨다고 적음`);
   }
 });
 
