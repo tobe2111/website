@@ -7,6 +7,10 @@ const te = new TextEncoder();
 
 export const SEP = encNL;
 export const contentHash = (body) => sha256Hex(String(body ?? ""));
+// 서명 화면에 보여 준 계약(본문 · 첨부 · 칸 배치)의 지문. 화면을 연 뒤 내용이 바뀌었으면 그 서명은 받지 않는다 (2027-01-02)
+// 다른 서명자가 채운 값은 넣지 않는다. 같이 서명하는 동안 바뀌는 것이 정상이기 때문.
+export const docVersion = (d, fields) => sha256Hex(JSON.stringify([d.content_hash, d.title, d.attachment || "",
+  [...(fields || [])].sort((x, y) => x.id - y.id).map((f) => [f.id, f.kind, f.label, f.page, f.x, f.y, f.w, f.h, f.assignee, f.auto || "", f.required])]));
 
 // 봉인 문자열 버전
 //  v1: [문서, 사용자, 서명자명, 문서해시, 시각, IP]            (구버전, 기존 서명 검증용으로 유지)

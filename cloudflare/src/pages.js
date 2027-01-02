@@ -19,7 +19,7 @@ import { countable, countHomeGoal, homeVariantCookie } from "./traffic.js";
 import { galleryItem } from "./media-render.js";
 import { priceOf, costOf, jeonToWon, notifyEnabled, autoNotifyOn, canAutoSend, templateCodeFor, ALIGO_VARS, hasCfg, TEMPLATE_KEYS, TEMPLATES, billingMode, BILLING_MODES, contractPriceOf, ESIGN_TRIAL_DEFAULT } from "./notify.js";
 import { providerLabel } from "./embed.js";
-import { verifySignature, publicKeyJwk, publicKeyFingerprint, keyStorage, algorithm, verifyChain, verifyAnchor } from "./esign.js";
+import { docVersion, verifySignature, publicKeyJwk, publicKeyFingerprint, keyStorage, algorithm, verifyChain, verifyAnchor } from "./esign.js";
 import { renderPaper, fieldBox, FIELD_KINDS, paginate, pageCount } from "./paper.js";
 import { BUILTIN, builtinsFor, builtinById, isBuiltinId, isLibId, normalizeTemplate, extractVars, applyVars, resolveFieldPages } from "./templates.js";
 import { libById, libIndex } from "./formsLib.js";
@@ -4852,6 +4852,7 @@ export async function signForm(ctx) {
   // 지면에 배치된 필드가 있으면 "계약서 위에서 직접 채우는" 방식으로, 없으면 종래의 단일 서명란으로.
   const scans = await D.listDocPages(db, d.id);   // 올린 양식이면 이 그림들이 지면이다
   const fields = await D.listFieldsWithValues(db, d.id);
+  const docVer = await docVersion(d, fields);
   const reqs = fields.length ? await D.listRequestStatus(db, d.id) : [];
   const extNames2 = fields.length ? await D.listExternalSigners(db, d.id) : [];
   const nameOf = (ref) => { if (ref < 0) { const e = extNames2.find((x) => x.id === -ref); return e ? e.name : ""; }
@@ -4886,7 +4887,7 @@ export async function signForm(ctx) {
       <input type="hidden" name="fields" id="fieldValues" />
       ${fileInputs(myFields)}
       <label>서명자 성명<input type="text" name="signer_name" id="signerName" value="${esc(user.name)}" required autocomplete="name" /></label>
-      <label class="check check-tap"><input type="checkbox" name="consent" value="1" required id="signConsent" /> 위 내용을 확인했으며 본인이 전자서명하는 데 동의합니다.</label>
+      <label class="check check-tap"><input type="checkbox" name="consent" value="1" required id="signConsent" /><input type="hidden" name="doc_version" value="${docVer}" /> 위 내용을 확인했으며 본인이 전자서명하는 데 동의합니다.</label>
       <button class="btn btn-primary btn-block" id="signSubmit">전자서명 제출</button>
       <p class="sign-why" id="signWhy">위 <b>동의</b>에 체크하면 제출할 수 있습니다.</p></form>` : ""}
     ${dialog}
@@ -6128,6 +6129,7 @@ export async function extSignForm(ctx) {
       : `<div class="flash flash-warn">연락처가 등록되어 있지 않아 본인확인을 할 수 없습니다. 요청하신 분께 문의해 주세요.</div>`}</section>`;
 
   const fields = await D.listFieldsWithValues(db, d.id);
+  const docVer = await docVersion(d, fields);
   const reqs = await D.listRequestStatus(db, d.id);
   const exts = await D.listExternalSigners(db, d.id);
   const nameOf = (ref) => { if (ref < 0) { const e = exts.find((x) => x.id === -ref); return e ? e.name : ""; }
@@ -6137,7 +6139,8 @@ export async function extSignForm(ctx) {
   const hasSignField = myFields.some((f) => f.kind === "sign");
   const docView = fields.length
     ? `<div class="paper-wrap">${renderPaper(d.body, { scans, mediaUrl, mode: otpDone ? "fill" : "view",
-        fieldsFor: fieldsRenderer(fields, { mode: otpDone ? "fill" : "view", myId: myRef, nameOf }) })}</div>`
+        fieldsFor: fieldsRenderer(fields.map((f) => (f.kind === "file" && f.image && f.assignee !== myRef ? { ...f, image: "" } : f)), // 서명 전에는 남이 올린 서류의 주소를 주지 않는다
+          { mode: otpDone ? "fill" : "view", myId: myRef, nameOf }) })}</div>`
     : `<div class="doc-body">${docBody(d.body)}</div>`;
   const inner = `${flashOf(query)}${otpBlock}
     ${fields.length && otpDone ? `<div class="field-progress" id="fieldProgress"></div>
@@ -6153,7 +6156,7 @@ export async function extSignForm(ctx) {
       <input type="hidden" name="signature" id="signatureData" /><input type="hidden" name="fields" id="fieldValues" />
       ${fileInputs(myFields)}
       <label>서명자 성명<input type="text" name="signer_name" id="signerName" value="${esc(signer.name)}" required maxlength="60" autocomplete="name" /></label>
-      <label class="check check-tap"><input type="checkbox" name="consent" value="1" required id="signConsent" /> 위 내용을 확인했으며 본인이 전자서명하는 데 동의합니다.</label>
+      <label class="check check-tap"><input type="checkbox" name="consent" value="1" required id="signConsent" /><input type="hidden" name="doc_version" value="${docVer}" /> 위 내용을 확인했으며 본인이 전자서명하는 데 동의합니다.</label>
       <button class="btn btn-primary btn-block" id="signSubmit">전자서명 제출</button>
       <p class="sign-why" id="signWhy">위 <b>동의</b>에 체크하면 제출할 수 있습니다.</p></form>` : ""}
     <p class="auth-note">서명 시 서명자·시각·IP·기기·문서해시가 기록되고 Ed25519 디지털 서명으로 봉인됩니다.
@@ -6190,6 +6193,8 @@ async function extDocContext(ctx) {
 export async function extPaper(ctx) {
   const c = await extDocContext(ctx);
   if (!c) return notFoundResponse(ctx);
+  // 완성본에는 다른 서명자가 적은 값과 올린 서류가 들어 있다. 증적 패키지처럼 서명한 사람에게만 보여 준다 (2027-01-02)
+  if (!(await D.hasSignedExt(ctx.db, c.doc.id, c.signer.id))) return redirect(`/esign/${encodeURIComponent(ctx.params.token || "")}`);
   const { doc: d, assoc } = c;
   const scans = await D.listDocPages(ctx.db, d.id);   // 올린 양식이면 이 그림들이 지면이다
   const fields = await D.listFieldsWithValues(ctx.db, d.id);

@@ -8,7 +8,7 @@ import * as storage from "./storage.js";
 import { countable, countHomeGoal } from "./traffic.js";
 import { parseEmbed } from "./embed.js";
 import { cap, sniffImage, EMAIL_RE, MAX_IMAGE_BYTES, slugify, esc, safeNext, composeHours, normalizeHours, normalizeDomain, prettyDomain } from "./util.js";
-import { contentHash, sealRecord, newVerifyCode, SEAL_VER, fieldsHashOf, keyStorage, verifyChain } from "./esign.js";
+import { contentHash, docVersion, sealRecord, newVerifyCode, SEAL_VER, fieldsHashOf, keyStorage, verifyChain } from "./esign.js";
 import { isFieldKind, round4, FIELD_KINDS, pageCount, remapFields } from "./paper.js";
 import { parseTable, toCsv, decodeUtf8, headerRole } from "./csv.js";
 import { builtinById, isBuiltinId, isLibId, normalizeTemplate, extractVars, applyVars, fillVars, resolveFieldPages } from "./templates.js";
@@ -3298,6 +3298,10 @@ export async function adminSetWebhook(ctx) {
   return back(to, url ? "웹훅 주소를 저장했습니다." : "웹훅을 껐습니다.");
 }
 
+// 서명하는 분이 본 계약과 지금 계약이 같은지. 화면을 연 사이 보낸 쪽이 고쳤으면 다시 읽고 서명하게 한다 (2027-01-02)
+const DOC_CHANGED = "화면을 여신 뒤 계약 내용이 바뀌었습니다. 바뀐 내용을 다시 확인하고 서명해 주세요.";
+const docChanged = async (form, d, fields) => { const seen = String(form.get("doc_version") || ""); return !!seen && seen !== await docVersion(d, fields); };
+
 // ================= 외부(비회원) 서명 =================
 // 이 경로에는 로그인 세션이 없다. 권한의 근거는 오직 HMAC 토큰이며, 토큰이 가리키는
 // 서명자 본인의 자리에만 쓸 수 있다. 아래 모든 핸들러가 같은 검증을 먼저 통과한다.
@@ -3331,6 +3335,7 @@ export async function extSign(ctx) {
   }
   const myRef = -signer.id;
   const allFields = await D.listFieldsWithValues(db, d.id);
+  if (await docChanged(form, d, allFields)) return back(to, DOC_CHANGED, true);
   const myFields = allFields.filter((f) => !f.value && !f.image && (f.assignee === myRef || f.assignee === 0));
   let fieldResult = { signKey: "", hadSignField: false };
   if (myFields.length) {
@@ -3931,6 +3936,7 @@ export async function memberSign(ctx) {
   }
   // 지면에 배치된 필드, 내가 채워야 할(아직 비어 있는) 자리만 대상. 화면을 우회한 POST 도 같은 규칙을 받는다.
   const allFields = await D.listFieldsWithValues(db, d.id);
+  if (await docChanged(form, d, allFields)) return back(base + "/sign/" + d.id, DOC_CHANGED, true);
   const myFields = allFields.filter((f) => !f.value && !f.image && (f.assignee === user.id || f.assignee === 0));
   let fieldResult = { signKey: "", hadSignField: false };
   if (myFields.length) {
