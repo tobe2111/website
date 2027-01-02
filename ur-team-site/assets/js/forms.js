@@ -42,6 +42,7 @@
   items.forEach((it) => it.files.forEach((f) => { if (f.id && f.href) local[f.id] = f.href; }));
   const saveAs = (name, ext) => name.replace(/[\\/:*?"<>|]+/g, " ").trim() + "." + ext;
   let cat = -1;
+  const opened = new Set(); // 손님이 편 분류
 
   const row = (it) => `<li class="fm__row" data-n="${esc(it.name)}"${es[it.name] ? ` data-es="${esc(es[it.name])}"` : ""}><span class="fm__name">${esc(nice(it.name))}</span><span class="fm__dl">${it.files.map((f) =>
     `<a href="${esc(local[f.id] || "/api/forms/dl?id=" + encodeURIComponent(f.id))}" rel="nofollow" download="${esc(saveAs(it.name, f.ext))}" data-id="${esc(f.id)}" data-ext="${esc(f.ext)}" data-size="${f.size}" aria-label="${esc(it.name)} ${esc(EXT[f.ext] || f.ext)} 파일 받기">${esc(EXT[f.ext] || String(f.ext).toUpperCase())}${f.size ? ` <small>${kb(f.size)}</small>` : ""}</a>`).join("")}${es[it.name] ? `<a class="fm__es" href="${ESIGN}${esc(es[it.name])}" rel="nofollow" aria-label="${esc(it.name)} 전자계약으로 보내기">전자계약</a>` : ""}</span></li>`;
@@ -61,6 +62,13 @@
       if ((cat === -1 || cat === c) && (!q || squash(it.name).includes(q))) { groups[c].rows.push(it); shown++; }
     });
     $("fmList").innerHTML = groups.map((g, i) => (g.rows.length ? `<section class="fm__grp" id="cat-${i + 1}"><h2 class="fm__h">${esc(g.name)} 양식 <small>${g.rows.length}종</small></h2><ul class="fm__list">${g.rows.map(row).join("")}</ul></section>` : "")).join("");
+    // 휴대폰에서는 분류마다 5개만 먼저 보이고 단추로 마저 편다 (고르거나 찾는 중이면 모두 보인다). 접는 모양은 site.css
+    if (cat === -1 && !q) $("fmList").querySelectorAll(".fm__grp").forEach((g) => {
+      const n = g.querySelectorAll(".fm__row").length;
+      if (n <= 7 || opened.has(g.id)) return;
+      g.classList.add("is-fold");
+      g.insertAdjacentHTML("beforeend", `<button type="button" class="fm__open">${n}종 모두 보기</button>`);
+    });
     $("fmCount").textContent = shown === items.length ? `양식 ${items.length.toLocaleString()}종` : `${shown.toLocaleString()}종 / 전체 ${items.length.toLocaleString()}종`;
     const note = $("fmNote");
     note.hidden = shown > 0;
@@ -68,6 +76,11 @@
   }
 
   $("fmCats").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (!b) return; cat = +b.dataset.c; drawCats(); draw(); });
+  $("fmList").addEventListener("click", (e) => {
+    const b = e.target.closest(".fm__open"); if (!b) return;
+    const g = b.closest(".fm__grp"); opened.add(g.id); g.classList.remove("is-fold"); b.remove();
+    g.querySelector(".fm__row:nth-child(6) a")?.focus({ preventScroll: true });
+  });
   $("fmq").addEventListener("input", () => { if ($("fmq").value.trim() && cat !== -1) { cat = -1; drawCats(); } draw(); });
   const want = new URLSearchParams(location.search).get("q");
   if (want) $("fmq").value = want.slice(0, 40);
