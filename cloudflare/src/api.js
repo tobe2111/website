@@ -1945,7 +1945,7 @@ async function applySeal(ctx, doc) {
   const bytes = new Uint8Array(await src.arrayBuffer());
   const type = sniffImage(bytes);
   if (!type) return -1;
-  const key = await storage.save(env, bytes, type);
+  const key = await storage.save(env, bytes, type, { priv: true });
   const hash = await sha256HexBytes(bytes);
   for (const f of rows) {
     await D.setFieldValue(db, { fieldId: f.id, documentId: doc.id, userId: 0, value: "", image: key, imageHash: hash });
@@ -2878,7 +2878,7 @@ export async function consentSubmit(ctx) {
   if (await D.consentDuplicate(db, f.id, phone, bizName))
     return back(to, "이미 제출하셨습니다. 한 번만 보내시면 됩니다, 상인회에서 확인 후 연락드립니다.");
 
-  const sigKey = storage.enabled(env) ? await storage.save(env, sig, "image/png") : "";
+  const sigKey = storage.enabled(env) ? await storage.save(env, sig, "image/png", { priv: true }) : "";
   await D.createConsent(db, {
     formId: f.id, associationId: assoc.id, bizName, name, phone, email,
     address: cap((form.get("address") || "").trim(), 200),
@@ -3189,7 +3189,7 @@ export async function adminCreateDocument(ctx) {
     if (!(buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46))
       return back(base + "/admin/documents", "PDF 파일만 첨부할 수 있습니다.", true);
     attHash = await sha256HexBytes(buf);
-    attKey = await storage.save(ctx.env, buf, "application/pdf");
+    attKey = await storage.save(ctx.env, buf, "application/pdf", { priv: true });
     attName = cap(String(file.name || "계약서.pdf").replace(/[\\/\x00-\x1f]/g, ""), 120);
   }
   // 올린 양식으로 만드는 계약은 **원본 PDF 가 곧 계약 원문**이다. 그림만 남기면
@@ -3215,7 +3215,7 @@ export async function adminCreateDocument(ctx) {
     const saved = [];
     for (const s of scanFiles) {
       const bytes = new Uint8Array(await s.file.arrayBuffer());
-      saved.push({ media: await storage.save(ctx.env, bytes, "image/jpeg"), w: s.w, h: s.h });
+      saved.push({ media: await storage.save(ctx.env, bytes, "image/jpeg", { priv: true }), w: s.w, h: s.h });
     }
     await D.replaceDocPages(db, doc.id, saved);
   }
@@ -3390,7 +3390,7 @@ export async function extSign(ctx) {
   if (!fieldResult.hadSignField) {
     const bytes = pngFromDataUrl(form.get("signature"));
     if (!bytes) return back(to, "서명을 입력해 주세요.", true);
-    sigKey = storage.enabled(env) ? await storage.save(env, bytes, "image/png") : "";
+    sigKey = storage.enabled(env) ? await storage.save(env, bytes, "image/png", { priv: true }) : "";
   }
   const signerName = cap((form.get("signer_name") || "").replace(/[\x00-\x1f\x7f]/g, " ").trim(), 60) || signer.name;
   const signedAt = new Date().toISOString();
@@ -3946,7 +3946,7 @@ async function applyFieldValues(ctx, doc, fields, rawJson) {
   let signKey = "";
   for (const st of staged) {
     if (st.bytes) {
-      const key = storage.enabled(env) ? await storage.save(env, st.bytes, st.type || "image/png") : "";
+      const key = storage.enabled(env) ? await storage.save(env, st.bytes, st.type || "image/png", { priv: true }) : "";
       const hash = await sha256HexBytes(st.bytes);
       // 첨부는 파일 이름도 함께 남긴다, '사업자등록증.pdf' 인지 '통장사본.jpg' 인지가 증적에서 중요하다.
       // 이름과 해시가 모두 봉인에 들어가므로, 나중에 다른 파일로 바꿔치기하면 드러난다.
@@ -3992,7 +3992,7 @@ export async function memberSign(ctx) {
   if (!fieldResult.hadSignField) {
     const bytes = pngFromDataUrl(form.get("signature"));
     if (!bytes) return back(base + "/sign/" + d.id, "서명을 입력해 주세요.", true);
-    sigKey = storage.enabled(env) ? await storage.save(env, bytes, "image/png") : ""; // R2 미연결 시 이미지 생략(봉인은 유효)
+    sigKey = storage.enabled(env) ? await storage.save(env, bytes, "image/png", { priv: true }) : ""; // R2 미연결 시 이미지 생략(봉인은 유효)
   }
   // 제어문자(개행 등) 제거, 봉인 문자열이 \n 구분이라 이름에 섞이면 인코딩이 모호해짐
   const signerName = cap((form.get("signer_name") || "").replace(/[\x00-\x1f\x7f]/g, " ").trim(), 60) || user.name;

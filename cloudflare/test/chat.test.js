@@ -372,13 +372,16 @@ test("다리를 거쳐 온 요청은 실어 보낸 방문자 주소로 하루 �
     ? new Response(JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ answer: "네", intent: "answer", suggestions: [], link: { href: "", label: "" } }) }] }))
     : real(i, init);
   try {
-    const send = (v) => worker.fetch(new Request(B + "/chat/ask", { method: "POST", headers: { "content-type": "application/json", origin: B, "cf-connecting-ip": "203.0.113.250", "x-chat-visitor": v },
+    const send = (v, from = C.BRIDGE_IP) => worker.fetch(new Request(B + "/chat/ask", { method: "POST", headers: { "content-type": "application/json", origin: B, "cf-connecting-ip": from, "x-chat-visitor": v },
       body: JSON.stringify({ q: "질문", site: "urteam" }) }), env);
     for (let i = 0; i < C.PER_IP_DAY; i++) await send("198.51.100.7");
     const blocked = await (await send("198.51.100.7")).json();
     assert.equal(blocked.reply.intent, "inquiry", "한 방문자는 상한에 걸린다");
     const other = await (await send("198.51.100.8")).json();
     assert.equal(other.reply.body, "네", "다른 방문자는 그대로 답을 받는다, 다리 주소 하나로 묶이지 않는다");
+    for (let i = 0; i < C.PER_IP_DAY; i++) await send(`198.51.100.${i % 250}`, "203.0.113.9");
+    const fake = await (await send("198.51.100.99", "203.0.113.9")).json();
+    assert.equal(fake.reply.intent, "inquiry", "손님이 머리글을 바꿔 보내도 진짜 주소로 센다");
   } finally { globalThis.fetch = real; }
 });
 

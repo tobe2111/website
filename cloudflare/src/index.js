@@ -844,9 +844,10 @@ async function handle(request, env) {
   // 상담 챗봇(회사 사이트의 대화창), JSON 으로 오가는 길이라 폼 · CSRF 보다 먼저 갈라진다.
   // 문턱은 '같은 사이트에서 온 요청인가(Origin)' 와 하루 횟수 상한이다 (chat.js)
   if (pathname.startsWith("/chat/")) {
-    // ur-team.com 은 자기 서버(다리)를 거쳐 오므로, 그 다리가 실어 보낸 방문자 주소로 센다(하루 질문 수 상한용일 뿐, 권한에는 쓰지 않는다)
-    const visitor = (request.headers.get("x-chat-visitor") || "").trim();
-    const res = await chat.handle({ env, db, url, request, ip: /^[0-9a-f:.]{3,45}$/i.test(visitor) ? visitor : ip });
+    // ur-team.com 은 자기 서버(다리)를 거쳐 오므로, 그 다리가 실어 보낸 방문자 주소로 센다(횟수 상한용일 뿐, 권한에는 쓰지 않는다)
+    const res = await chat.handle({ env, db, url, request, ip: chat.visitorIp(request, ip) });
+    // 회사 사이트를 거친 요청에서 손님 주소를 제대로 알아봤는지(ok) 밖에서 확인하는 표시, 주소는 적지 않는다
+    if (pathname === "/chat/config") res.headers.set("x-chat-visitor-seen", request.headers.get("x-chat-visitor") === chat.visitorIp(request, ip) ? "ok" : "ip");
     return finalize(res, setCookies, env, timing);
   }
   if (pathname === "/api/v1" || pathname.startsWith("/api/v1/")) {
@@ -1001,7 +1002,10 @@ async function serveMedia(env, key) {
   const headers = new Headers();
   if (obj.httpMetadata && obj.httpMetadata.contentType) headers.set("content-type", obj.httpMetadata.contentType);
   // 파일명이 콘텐츠 고유(랜덤) → 1년 불변 캐시. Cloudflare 엣지·브라우저가 캐시해 R2 읽기·워커 요청 절감.
-  headers.set("cache-control", "public, max-age=31536000, immutable");
+  // 서명 · 계약서(storage.save 의 priv)는 본인 브라우저만 잠깐 담아 두고, 검색에도 안 걸리게 한다.
+  const priv = !!(obj.customMetadata && obj.customMetadata.priv);
+  headers.set("cache-control", priv ? "private, max-age=3600" : "public, max-age=31536000, immutable");
+  if (priv) headers.set("x-robots-tag", "noindex");
   if (obj.httpEtag) headers.set("etag", obj.httpEtag);
   return new Response(obj.body, { headers });
 }

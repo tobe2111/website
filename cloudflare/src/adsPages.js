@@ -411,12 +411,6 @@ export async function ssoTicket(db, t) {
   if (!SSO_TOKEN.test(t)) return "입장권 모양이 맞지 않습니다.";
   const [expS, nonce] = t.split(".");
   if (!(Number(expS) > Date.now()) || Number(expS) > Date.now() + 120e3) return "입장권이 만료되었습니다(1분).";
-  // 같은 입장권을 두 번 쓰지 못하게, 쓴 것을 D1 에 적어 둔다(만료된 것은 지운다)
-  let used = {};
-  try { used = JSON.parse((await D.getSetting(db, SSO_USED)) || "{}") || {}; } catch { used = {}; }
-  const now = Date.now();
-  for (const k of Object.keys(used)) if (!(used[k] > now)) delete used[k];
-  if (used[nonce]) return "이미 쓴 입장권입니다.";
   let ok = false;
   try {
     const r = await fetch(SSO_CHECK_URL + "?t=" + encodeURIComponent(t), { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) });
@@ -424,9 +418,12 @@ export async function ssoTicket(db, t) {
     ok = !!(j && j.ok === true && j.id === SSO_OWNER);
   } catch { ok = false; }
   if (!ok) return "유어팀 관리자에서 확인되지 않았습니다.";
-  used[nonce] = Number(expS);
-  await D.setSetting(db, SSO_USED, JSON.stringify(used));
-  return "";
+  // 같은 입장권을 두 번 쓰지 못하게 쓴 것을 D1 에 적는다. 한 문장으로 적어서 동시에 두 번 와도 하나만 통과하고,
+  // 적지 못하면 통과시키지 않는다. 지난 기록은 며칠 뒤 정리된다(ads.js takeQuota).
+  try {
+    const first = await D.first(db, "INSERT INTO ads_limits (k, day, n) VALUES (?,?,1) ON CONFLICT(k) DO NOTHING RETURNING n", SSO_USED + ":" + nonce, new Date().toISOString());
+    return first ? "" : "이미 쓴 입장권입니다.";
+  } catch { return "입장권을 확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요."; }
 }
 export async function adsSso(ctx) {
   const { env, db, query, addCookie, isProd } = ctx;
