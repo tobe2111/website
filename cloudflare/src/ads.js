@@ -269,7 +269,9 @@ async function clientsOut(db) {
   const early = await warmEarlyIds(db), out = {}, rests = await restMap(db), miss = await missingMonth(db).catch(() => ({ ids: new Set() }));
   // 운영사가 '쉬는 중'으로 표시한 고객: 1시간 점검이 '클릭 0 · 잔액 바닥' 메일을 보내지 않게
   const resting = Object.keys(rests).some((k) => k[0] === "n") ? dropRest(rests, await costWindows(db).catch(() => new Map()), new Map()) : new Set();
-  const plans = await restPlans(db);
+  const plans = await restPlans(db), { offDoneMap } = await import("./restSwitch.js"), today0 = kstToday();
+  // 콘솔에서 이미 다 꺼 둔 고객에게 '오늘 밤 꺼 주세요' 메일이 가지 않게, 쉬는 첫날 전까지는 일정을 넘기지 않음
+  for (const [k, done] of Object.entries(await offDoneMap(db, plans).catch(() => ({})))) if (done && today0 < plans[k].from) delete plans[k];
   for (const r of await listClients(db)) out[r.customer_id] = { ...clientOut(r), ...(plans[`n${r.customer_id}`] ? { restPlan: plans[`n${r.customer_id}`] } : {}), autopilotWarmEarly: early.includes(String(r.customer_id)), ...(resting.has(String(r.customer_id)) ? { resting: true } : {}), ...(miss.ids.has(String(r.customer_id)) ? { noMonth: miss.ym } : {}),
     ...(r.autopilot && r.autopilot_plus ? { restGroups: await restGroups(db, r.customer_id).catch(() => null) } : {}) };
   return out;
@@ -2030,7 +2032,7 @@ export async function withCreds(env, client, opts = {}) {
   return creds ? { ...opts, creds } : opts;
 }
 // 2분짜리 잠금 (끝나면 부른 쪽이 지움)
-async function takeLock(db, lockKey) {
+export async function takeLock(db, lockKey) {
   const nowIso = new Date().toISOString();
   const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
   const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
@@ -4654,7 +4656,7 @@ export async function superAdsRestPlan(ctx) {
   if (p.error) return back(to, `${c.name}: ${p.error}`, true);
   await setRestPlan(ctx.db, key, p.value);
   await audit(ctx, "광고쉬는기간", `고객번호 ${c.customer_id} · ${p.value.from} ~ ${p.value.to}`);
-  return back(to, `${c.name}: ${planWords(p.value)}로 저장했습니다. 끌 때와 켤 때 알려 드립니다. 광고를 끄고 켜는 것은 네이버에서 직접 해 주세요.`);
+  return back(to, `${c.name}: ${planWords(p.value)}로 저장했습니다. 끌 때와 켤 때 알려 드립니다. 그때 '캠페인 끄기 · 켜기'를 눌러 주세요. 저절로 끄고 켜지는 않습니다.`);
 }
 
 // 고객 카드의 '심의 업종', 자동(이름 · 키워드로 판단) / 심의 업종 / 아님
