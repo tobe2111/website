@@ -1,0 +1,726 @@
+{
+"/assets/shop/adeuk/ankylosaurus-140/11": [
+"#020202",
+"#191a1e"
+],
+"/assets/shop/adeuk/ankylosaurus-140/12": [
+"#a4a4a4",
+"#d5d5d5"
+],
+"/assets/shop/adeuk/ankylosaurus-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/ankylosaurus-140/14": [
+"#a4a4a3",
+"#dadada"
+],
+"/assets/shop/adeuk/ankylosaurus-140/17": [
+"#adaaa1",
+"#b48760"
+],
+"/assets/shop/adeuk/ankylosaurus/11": [
+"#020202",
+"#181a1e"
+],
+"/assets/shop/adeuk/ankylosaurus/12": [
+"#a4a4a4",
+"#d5d5d5"
+],
+"/assets/shop/adeuk/ankylosaurus/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/ankylosaurus/14": [
+"#a2a4a3",
+"#dadada"
+],
+"/assets/shop/adeuk/ankylosaurus/17": [
+"#adaba2",
+"#b58862"
+],
+"/assets/shop/adeuk/ankylosaurus/21": [
+"#020202",
+"#212325"
+],
+"/assets/shop/adeuk/ankylosaurus/22": [
+"#a5a5a5",
+"#d5d5d5"
+],
+"/assets/shop/adeuk/ankylosaurus/23": [
+"#a4a4a4",
+"#52504c"
+],
+"/assets/shop/adeuk/ankylosaurus/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/11": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/12": [
+"#a1a1a1",
+"#d0d0d0"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/14": [
+"#adaaa4",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/17": [
+"#a9a79c",
+"#a77850"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/21": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/22": [
+"#a1a1a2",
+"#d0d0d0"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/23": [
+"#a3a3a3",
+"#595a58"
+],
+"/assets/shop/adeuk/brachiosaurus-quadruped/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/11": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/12": [
+"#a1a1a1",
+"#cfcfcf"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/14": [
+"#a4a5a3",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/17": [
+"#a8a69c",
+"#a87850"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/21": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/22": [
+"#a1a1a1",
+"#cfcfcf"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/23": [
+"#a3a3a3",
+"#504e4c"
+],
+"/assets/shop/adeuk/brachiosaurus-rearing/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/carnotaurus-140/11": [
+"#020202",
+"#1d2127"
+],
+"/assets/shop/adeuk/carnotaurus-140/12": [
+"#a4a4a4",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/carnotaurus-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/carnotaurus-140/14": [
+"#bbb8b1",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/carnotaurus-140/17": [
+"#acaaa0",
+"#b3845c"
+],
+"/assets/shop/adeuk/carnotaurus/11": [
+"#020202",
+"#1c2025"
+],
+"/assets/shop/adeuk/carnotaurus/12": [
+"#a3a3a3",
+"#d5d5d5"
+],
+"/assets/shop/adeuk/carnotaurus/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/carnotaurus/14": [
+"#aaa7a4",
+"#d9d9d8"
+],
+"/assets/shop/adeuk/carnotaurus/17": [
+"#acaaa0",
+"#ae7f57"
+],
+"/assets/shop/adeuk/carnotaurus/21": [
+"#020202",
+"#212429"
+],
+"/assets/shop/adeuk/carnotaurus/22": [
+"#a4a4a4",
+"#d5d5d5"
+],
+"/assets/shop/adeuk/carnotaurus/23": [
+"#a3a3a3",
+"#4b4945"
+],
+"/assets/shop/adeuk/carnotaurus/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/deinonychus/31": [
+"#020202",
+"#252728"
+],
+"/assets/shop/adeuk/deinonychus/32": [
+"#a4a4a4",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/deinonychus/33": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/deinonychus/34": [
+"#cdcac3",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/deinonychus/37": [
+"#adaaa2",
+"#b0835f"
+],
+"/assets/shop/adeuk/deinonychus/41": [
+"#020202",
+"#212526"
+],
+"/assets/shop/adeuk/deinonychus/42": [
+"#a7a6a7",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/deinonychus/44": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/diplodocus/11": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/diplodocus/12": [
+"#a5a5a5",
+"#d6d6d6"
+],
+"/assets/shop/adeuk/diplodocus/14": [
+"#cdcac1",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/diplodocus/17": [
+"#b0ada4",
+"#b78b65"
+],
+"/assets/shop/adeuk/diplodocus/21": [
+"#020202",
+"#21272a"
+],
+"/assets/shop/adeuk/diplodocus/22": [
+"#a4a4a4",
+"#d6d6d6"
+],
+"/assets/shop/adeuk/diplodocus/23": [
+"#c9c6c1",
+"#d7d7d7"
+],
+"/assets/shop/adeuk/diplodocus/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/diplodocus/25": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/giganotosaurus-140/11": [
+"#020202",
+"#1b1f24"
+],
+"/assets/shop/adeuk/giganotosaurus-140/12": [
+"#a4a4a4",
+"#d5d5d5"
+],
+"/assets/shop/adeuk/giganotosaurus-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/giganotosaurus-140/14": [
+"#cac8c1",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/giganotosaurus-140/17": [
+"#aca9a0",
+"#b58965"
+],
+"/assets/shop/adeuk/giganotosaurus/31": [
+"#020202",
+"#242728"
+],
+"/assets/shop/adeuk/giganotosaurus/32": [
+"#a4a4a4",
+"#d5d5d5"
+],
+"/assets/shop/adeuk/giganotosaurus/33": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/giganotosaurus/34": [
+"#cbc8c3",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/giganotosaurus/37": [
+"#aca9a1",
+"#b48761"
+],
+"/assets/shop/adeuk/giganotosaurus/41": [
+"#020202",
+"#22262b"
+],
+"/assets/shop/adeuk/giganotosaurus/42": [
+"#a4a4a4",
+"#d5d5d5"
+],
+"/assets/shop/adeuk/giganotosaurus/43": [
+"#a3a3a3",
+"#464545"
+],
+"/assets/shop/adeuk/giganotosaurus/44": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/life/brachiosaurus-quadruped-03": [
+"#4e382b",
+"#281b12"
+],
+"/assets/shop/adeuk/life/spinosaurus-04": [
+"#413126",
+"#462d1e"
+],
+"/assets/shop/adeuk/quetzalcoatlus-140/11": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/quetzalcoatlus-140/12": [
+"#a0a0a0",
+"#cecece"
+],
+"/assets/shop/adeuk/quetzalcoatlus-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/quetzalcoatlus-140/14": [
+"#a3a3a3",
+"#dadada"
+],
+"/assets/shop/adeuk/quetzalcoatlus-140/17": [
+"#a6a49a",
+"#aa7d55"
+],
+"/assets/shop/adeuk/quetzalcoatlus/11": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/quetzalcoatlus/12": [
+"#a0a0a0",
+"#cfcfcf"
+],
+"/assets/shop/adeuk/quetzalcoatlus/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/quetzalcoatlus/14": [
+"#a3a3a3",
+"#dadada"
+],
+"/assets/shop/adeuk/quetzalcoatlus/17": [
+"#a6a49b",
+"#a97b53"
+],
+"/assets/shop/adeuk/quetzalcoatlus/21": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/quetzalcoatlus/22": [
+"#a0a0a1",
+"#cecece"
+],
+"/assets/shop/adeuk/quetzalcoatlus/23": [
+"#a3a3a2",
+"#5d5d5d"
+],
+"/assets/shop/adeuk/quetzalcoatlus/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/spinosaurus/11": [
+"#020202",
+"#1c2025"
+],
+"/assets/shop/adeuk/spinosaurus/12": [
+"#a4a4a4",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/spinosaurus/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/spinosaurus/14": [
+"#d8d5cf",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/spinosaurus/17": [
+"#aca9a0",
+"#b4865f"
+],
+"/assets/shop/adeuk/spinosaurus/21": [
+"#020202",
+"#1a1c1e"
+],
+"/assets/shop/adeuk/spinosaurus/22": [
+"#a5a5a5",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/spinosaurus/23": [
+"#a4a4a4",
+"#404040"
+],
+"/assets/shop/adeuk/spinosaurus/24": [
+"#020202",
+"#020302"
+],
+"/assets/shop/adeuk/stegosaurus-140/11": [
+"#020202",
+"#12151b"
+],
+"/assets/shop/adeuk/stegosaurus-140/12": [
+"#a4a4a4",
+"#d3d3d3"
+],
+"/assets/shop/adeuk/stegosaurus-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/stegosaurus-140/14": [
+"#c9c6c0",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/stegosaurus-140/17": [
+"#acaaa0",
+"#ad805b"
+],
+"/assets/shop/adeuk/stegosaurus/11": [
+"#020202",
+"#101215"
+],
+"/assets/shop/adeuk/stegosaurus/12": [
+"#a4a4a4",
+"#d3d3d3"
+],
+"/assets/shop/adeuk/stegosaurus/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/stegosaurus/14": [
+"#c0bdb6",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/stegosaurus/17": [
+"#acaaa0",
+"#ac805a"
+],
+"/assets/shop/adeuk/stegosaurus/21": [
+"#020202",
+"#18181a"
+],
+"/assets/shop/adeuk/stegosaurus/22": [
+"#a4a4a4",
+"#d3d3d3"
+],
+"/assets/shop/adeuk/stegosaurus/23": [
+"#a3a3a3",
+"#494a49"
+],
+"/assets/shop/adeuk/stegosaurus/24": [
+"#020202",
+"#2f2c27"
+],
+"/assets/shop/adeuk/t-rex-140/11": [
+"#020202",
+"#1c2025"
+],
+"/assets/shop/adeuk/t-rex-140/12": [
+"#a4a4a4",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/t-rex-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/t-rex-140/14": [
+"#a4a3a2",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/t-rex-140/17": [
+"#adaaa1",
+"#b0825e"
+],
+"/assets/shop/adeuk/t-rex-roaring-140/11": [
+"#020202",
+"#202224"
+],
+"/assets/shop/adeuk/t-rex-roaring-140/12": [
+"#a3a3a3",
+"#d2d2d2"
+],
+"/assets/shop/adeuk/t-rex-roaring-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/t-rex-roaring-140/14": [
+"#c8c5bf",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/t-rex-roaring-140/17": [
+"#aca8a0",
+"#b2835a"
+],
+"/assets/shop/adeuk/t-rex-roaring/11": [
+"#020202",
+"#1f2124"
+],
+"/assets/shop/adeuk/t-rex-roaring/12": [
+"#a3a3a3",
+"#d3d3d2"
+],
+"/assets/shop/adeuk/t-rex-roaring/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/t-rex-roaring/14": [
+"#c6c3ba",
+"#d9d9d7"
+],
+"/assets/shop/adeuk/t-rex-roaring/17": [
+"#aba8a0",
+"#ac7e57"
+],
+"/assets/shop/adeuk/t-rex-roaring/21": [
+"#020202",
+"#1b1e23"
+],
+"/assets/shop/adeuk/t-rex-roaring/22": [
+"#a2a2a2",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/t-rex-roaring/23": [
+"#a3a3a3",
+"#6d6e6d"
+],
+"/assets/shop/adeuk/t-rex-roaring/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/t-rex/11": [
+"#020202",
+"#1c2025"
+],
+"/assets/shop/adeuk/t-rex/12": [
+"#a4a4a4",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/t-rex/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/t-rex/14": [
+"#a2a3a2",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/t-rex/17": [
+"#adaaa1",
+"#b2835c"
+],
+"/assets/shop/adeuk/t-rex/21": [
+"#020202",
+"#202326"
+],
+"/assets/shop/adeuk/t-rex/22": [
+"#a5a5a5",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/t-rex/23": [
+"#a3a3a2",
+"#585450"
+],
+"/assets/shop/adeuk/t-rex/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/triceratops-140/11": [
+"#020202",
+"#1f2124"
+],
+"/assets/shop/adeuk/triceratops-140/12": [
+"#a4a4a4",
+"#d3d3d3"
+],
+"/assets/shop/adeuk/triceratops-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/triceratops-140/14": [
+"#d0cbc5",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/triceratops-140/17": [
+"#adaaa1",
+"#b48863"
+],
+"/assets/shop/adeuk/triceratops/11": [
+"#020202",
+"#242626"
+],
+"/assets/shop/adeuk/triceratops/12": [
+"#a4a4a4",
+"#d3d3d2"
+],
+"/assets/shop/adeuk/triceratops/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/triceratops/14": [
+"#cdc9c1",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/triceratops/17": [
+"#adaaa1",
+"#af825b"
+],
+"/assets/shop/adeuk/triceratops/21": [
+"#020202",
+"#1d1e1e"
+],
+"/assets/shop/adeuk/triceratops/22": [
+"#a3a3a3",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/triceratops/23": [
+"#a3a3a2",
+"#545454"
+],
+"/assets/shop/adeuk/triceratops/24": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/velociraptor-140/11": [
+"#020202",
+"#232526"
+],
+"/assets/shop/adeuk/velociraptor-140/12": [
+"#a3a3a3",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/velociraptor-140/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/velociraptor-140/14": [
+"#a3a3a3",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/velociraptor-140/17": [
+"#aba8a0",
+"#ac805a"
+],
+"/assets/shop/adeuk/velociraptor/31": [
+"#020202",
+"#232526"
+],
+"/assets/shop/adeuk/velociraptor/32": [
+"#a3a3a3",
+"#d3d3d3"
+],
+"/assets/shop/adeuk/velociraptor/33": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/velociraptor/34": [
+"#a3a3a3",
+"#d7d7d7"
+],
+"/assets/shop/adeuk/velociraptor/37": [
+"#a7a599",
+"#b0835d"
+],
+"/assets/shop/adeuk/velociraptor/41": [
+"#020202",
+"#1c2023"
+],
+"/assets/shop/adeuk/velociraptor/42": [
+"#a3a3a3",
+"#d4d4d4"
+],
+"/assets/shop/adeuk/velociraptor/43": [
+"#a4a4a4",
+"#4f4f4f"
+],
+"/assets/shop/adeuk/velociraptor/44": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/woolly-mammoth/11": [
+"#020202",
+"#181a1d"
+],
+"/assets/shop/adeuk/woolly-mammoth/12": [
+"#a2a2a2",
+"#d2d2d2"
+],
+"/assets/shop/adeuk/woolly-mammoth/13": [
+"#020202",
+"#020202"
+],
+"/assets/shop/adeuk/woolly-mammoth/14": [
+"#beb9af",
+"#d9d9d9"
+],
+"/assets/shop/adeuk/woolly-mammoth/17": [
+"#a7a49a",
+"#ae8059"
+],
+"/assets/shop/adeuk/woolly-mammoth/21": [
+"#020202",
+"#111111"
+],
+"/assets/shop/adeuk/woolly-mammoth/22": [
+"#a1a1a1",
+"#d2d2d2"
+],
+"/assets/shop/adeuk/woolly-mammoth/23": [
+"#a3a3a3",
+"#4d4e4e"
+],
+"/assets/shop/adeuk/woolly-mammoth/24": [
+"#020202",
+"#020202"
+]
+}
