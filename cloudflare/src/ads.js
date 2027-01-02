@@ -1529,10 +1529,12 @@ export function profitPerSale(report) {
   return conv > 0 ? Math.max(0, ((Number(t.profit) || 0) + (Number(t.cost) || 0)) / conv) : 0;      // 광고비를 빼기 전 구매 한 건의 이익
 }
 export const UNDO_MIN_CLICKS = 20, UNDO_CPC_RISE = 1.3;   // 매출 모르는 항목: 조치 전 클릭이 이만큼은 있어야 · 클릭 단가가 이 배수 넘게 오르면 역효과
-// 클릭 몇 번의 단가는 우연히도 크게 흔들림: 클릭 수를 감안해도(95%) 견줄 값보다 비싼 것이 확실할 때만 (클릭마다 값의 흔들림은 넉넉히 60%로 봄)
-export const CPC_NOISE = 0.6;
+// 클릭 몇 번의 단가는 우연히도 크게 흔들림: 클릭 수를 감안해도 견줄 값보다 비싼 것이 확실할 때만 (클릭마다 값의 흔들림은 넉넉히 60%로 봄)
+// 확실함의 기준이 1.96(95%)이 아니라 2.8 인 까닭: 28~60일째에 매일 다시 재므로 한 번만 우연히 걸려도 되돌려짐. 아무 효과 없던 조치의
+// 18~23%가 되돌려지던 것이 12%로 줄고(클릭 값이 들쭉날쭉한 하루 1~2클릭 키워드), 정말 2배로 비싸진 것을 찾는 비율은 78% → 74% (2027-01-02 모의 시험 1,500번)
+export const CPC_NOISE = 0.6, CPC_SURE = 2.8;
 const cpcWorse = (c0, n0, c1, n1, trend = 1) => n0 > 0 && n1 > 0 && c1 >= c0 * UNDO_CPC_RISE * trend
-  && (c1 / c0) * Math.exp(-1.96 * CPC_NOISE * Math.sqrt(1 / n0 + 1 / n1)) >= trend;
+  && (c1 / c0) * Math.exp(-CPC_SURE * CPC_NOISE * Math.sqrt(1 / n0 + 1 / n1)) >= trend;
 // 기간 안에서 광고가 멈춘 날 수 (네이버만, 쿠팡은 따로 돌아감)
 const haltedIn = (platform, report, since, until) =>
   (platform === "coupang" || !since || !until ? 0 : ((report && report.halted) || []).filter((d) => d >= since && d <= until).length);
