@@ -30,6 +30,8 @@ export const WORDS = [
   ["역설계 비용", "2027-01-01-reverse-engineering-cost-one-part"],
   ["실험 부품", "2027-01-01-lab-equipment-parts-3d-printing"],
   ["설비 커버", "2027-01-01-machine-cover-custom-making"],
+  ["가전제품 부품", "2027-01-02-home-appliance-plastic-part-making"],
+  ["컨트롤러 부품", "2027-01-02-game-controller-parts-3d-printing"],
   ["스탬프", "2026-12-30-custom-stamp-making"],
   ["캠핑용품|유모차|스키 용품", "2026-12-30-leisure-goods-replacement-parts"],
   ["코스터|컵받침", "2026-12-30-custom-coaster-making"],

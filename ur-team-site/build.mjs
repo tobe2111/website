@@ -706,7 +706,8 @@ const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post_
 const p3AskEn = ({ id, title, text, hint, from }) => `<aside class="post__cta post__cta--p3" id="${id}">
       <div class="post__cta-tx"><b>${title}</b>
         <p>${text} We reply within one business day.</p>
-        <p class="qform__file">Have a 3D file? <a href="/en/3d-printing/price/">See the price now</a></p></div>
+        <p class="qform__file">Have a 3D file? <a href="/en/3d-printing/price/">See the starting price</a></p>
+        <p class="qform__file">Damaged in transit, or a fault on our side? We remake it or refund it at no cost.</p></div>
       <form class="qform" method="post" action="${esc(site.form?.endpoint || "#")}" data-lead novalidate>
         <input type="hidden" name="message" value="">
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
@@ -988,6 +989,8 @@ const POST_TOP = {
   "2027-01-01-reverse-engineering-cost-one-part": ["/3d-tools/photo-measure/", "부품 사진에 치수를 적어 바로 보내 보세요", "사진 치수 적기 열기"],
   "2027-01-01-lab-equipment-parts-3d-printing": ["/3d-tools/fit-tolerance/", "튜브와 구멍 사이 틈, 바로 계산해 보세요", "끼움 여유 계산기 열기"],
   "2027-01-01-machine-cover-custom-making": ["/3d-tools/photo-measure/", "덮을 자리 사진에 치수를 적어 바로 보내 보세요", "사진 치수 적기 열기"],
+  "2027-01-02-home-appliance-plastic-part-making": ["/3d-tools/photo-measure/", "부러진 부품 사진에 치수를 적어 바로 보내 보세요", "사진 치수 적기 열기"],
+  "2027-01-02-game-controller-parts-3d-printing": ["/3d-tools/fit-tolerance/", "기둥과 구멍 사이 틈, 바로 계산해 보세요", "끼움 여유 계산기 열기"],
   "2025-04-03-stl-file-viewer-online": ["/3d-viewer/stl/", "STL 파일, 지금 바로 열어 보세요", "STL 뷰어 열기"],
   "2026-12-20-how-to-open-step-file": ["/3d-viewer/step/", "STEP 파일, 지금 바로 열어 보세요", "STEP 뷰어 열기"],
   "2026-12-29-stl-to-step-conversion": ["/3d-viewer/stl/", "STL 파일부터 열어 크기와 모양을 확인해 보세요", "STL 파일 열어 보기"],
@@ -1303,6 +1306,8 @@ function renderPosts(lang) {
     [/urteam-3d-printing-facts/, "slug", "무엇을 만들고 싶으세요?", "사진이나 그림, 크기만 보내 주세요. 가능한지와 금액을 무료로 알려 드립니다.", "예: 책상에 놓을 모형 1개, 높이 15 cm, 사진 첨부"],
     [/lab-equipment/, "slug", "어떤 실험 부품이 필요하세요?", "손 그림이나 장비 사진, 닿는 약품과 온도만 적어 주세요. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 지름 12 mm 시료 6개 홀더, M4 나사 고정, 에탄올로 닦음, 3개"],
     [/machine-cover/, "slug", "어떤 자리를 덮어야 하나요?", "자리 사진과 가로, 세로, 높이만 보내 주세요. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 센서 덮개, 자리 62 × 62 × 35 mm, 나사 2개, 5개"],
+    [/home-appliance/, "slug", "어떤 부품이 부러졌나요?", "부러진 조각을 자와 함께 찍어 보내 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 무선 청소기 먼지통 걸쇠, 길이 42 mm, 끼우는 폭 9 mm, 2개"],
+    [/game-controller/, "slug", "어떤 부품을 바꾸고 싶으세요?", "지금 부품 사진과 끼우는 곳 치수만 보내 주세요. 맞는 소재와 금액을 무료로 알려 드립니다.", "예: 스틱 캡, 기둥 굵기 4 mm, 지금보다 3 mm 높게, 검정 2개"],
     [/custom-stamp/, "slug", "무엇에 찍을 스탬프인가요?", "로고 그림과 찍을 재료, 크기만 보내 주세요. 맞는 방법과 금액을 무료로 알려 드립니다.", "예: 도자기 바닥에 찍을 공방 로고, 구운 뒤 지름 20mm, 견본 1개"],
     [/leisure-goods/, "slug", "어떤 용품의 어느 조각이 부러졌나요?", "사진과 대략의 치수만 보내 주세요. 만들어도 되는 부품인지와 금액을 무료로 알려 드립니다.", "예: 캠핑 의자 발캡 4개, 봉 지름 16.2mm, 검은색, 사진 있음"],
     [/custom-coaster/, "slug", "어떤 모양의 컵받침을 생각하고 계세요?", "로고나 사진, 크기, 수량만 보내 주세요. 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 카페 건물 모양 컵받침, 10cm, 진한 회색, 견본 1개 뒤 20개, 뜨거운 잔 사용"],
@@ -1710,6 +1715,8 @@ function llms() {
     `- 유어팀 3D프린팅이 믿을 만한 곳인지 확인할 사실(사업자 정보, 장비 62대, 보통 8~15일, 하지 않는 일, 불량 기준, 후기 안내. 2027년 1월 기준): ${BASE}/blog/2027-01-01-urteam-3d-printing-facts/`,
     `- 연구실 실험 부품(시료 홀더, 거치대, 센서 고정대): ${BASE}/blog/2027-01-01-lab-equipment-parts-3d-printing/`,
     `- 공장 설비의 먼지 덮개, 버튼과 센서 커버 1개(사람을 지키는 방호 덮개는 하지 않음): ${BASE}/blog/2027-01-01-machine-cover-custom-making/`,
+    `- 가전제품의 부러진 손잡이, 걸이, 클립(열, 전기, 음식이 닿는 부품은 하지 않음): ${BASE}/blog/2027-01-02-home-appliance-plastic-part-making/`,
+    `- 게임 컨트롤러 스틱 캡, 조이스틱 레버 맞춤: ${BASE}/blog/2027-01-02-game-controller-parts-3d-printing/`,
     `- 문의에 적으면 좋은 것: 만들 것, 크기, 수량, 쓰는 곳, 필요한 날짜. 사진이나 파일은 함께 붙일 수 있습니다.`,
     `- English speakers: upload a file at ${BASE}/en/3d-printing/#quote. Only a photo or sketch: ${BASE}/en/3d-printing/modeling/#inq. Broken part: add sizes to a photo at ${BASE}/en/3d-tools/photo-measure/`, "",
     // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
